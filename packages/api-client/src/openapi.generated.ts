@@ -4093,6 +4093,23 @@ export interface operations {
           "application/json": components["schemas"]["ReadinessResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The API process is running but a dependency is unavailable. */
       503: {
         headers: {
@@ -4122,6 +4139,23 @@ export interface operations {
           "application/json": components["schemas"]["IdentityOverviewResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
     }
   }
   getApiKeyContext: {
@@ -4145,6 +4179,23 @@ export interface operations {
       /** @description The request is missing a valid API key. */
       401: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -4186,6 +4237,23 @@ export interface operations {
       /** @description The session has no active membership in the requested organization. */
       403: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -4239,6 +4307,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The application session context could not be resolved. */
       500: {
         headers: {
@@ -4280,6 +4365,23 @@ export interface operations {
       /** @description The membership cannot read API keys. */
       403: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -4340,6 +4442,23 @@ export interface operations {
       /** @description The membership cannot create API keys. */
       403: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -4426,6 +4545,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description API key update failed. */
       500: {
         headers: {
@@ -4493,6 +4629,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description API key revocation failed. */
       500: {
         headers: {
@@ -4545,6 +4698,23 @@ export interface operations {
       /** @description The actor cannot access the requested organization. */
       403: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -4620,6 +4790,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The workspace operation failed unexpectedly. */
       500: {
         headers: {
@@ -4678,6 +4865,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The workspace operation failed unexpectedly. */
       500: {
         headers: {
@@ -4730,6 +4934,23 @@ export interface operations {
       /** @description The workspace does not exist for the current organization. */
       404: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -4816,6 +5037,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The workspace operation failed unexpectedly. */
       500: {
         headers: {
@@ -4870,6 +5108,23 @@ export interface operations {
       /** @description The API key cannot access the requested organization. */
       403: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -4947,6 +5202,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The document operation failed unexpectedly. */
       500: {
         headers: {
@@ -5012,6 +5284,23 @@ export interface operations {
       /** @description The requested document or storage resource does not exist for the current organization. */
       404: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -5089,6 +5378,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The document operation failed unexpectedly. */
       500: {
         headers: {
@@ -5154,6 +5460,23 @@ export interface operations {
       /** @description The requested document or storage resource does not exist for the current organization. */
       404: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -5240,6 +5563,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The document operation failed unexpectedly. */
       500: {
         headers: {
@@ -5314,6 +5654,23 @@ export interface operations {
       /** @description The requested document transition conflicts with current document state. */
       409: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -5400,6 +5757,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The document operation failed unexpectedly. */
       500: {
         headers: {
@@ -5455,6 +5829,23 @@ export interface operations {
       /** @description The requested document or storage resource does not exist for the current organization. */
       404: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -5529,6 +5920,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The evidence operation failed unexpectedly. */
       500: {
         headers: {
@@ -5583,6 +5991,23 @@ export interface operations {
       /** @description The API key cannot access the requested organization. */
       403: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -5649,6 +6074,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The evidence operation failed unexpectedly. */
       500: {
         headers: {
@@ -5703,6 +6145,23 @@ export interface operations {
       /** @description The requested evidence resource does not exist for the current organization. */
       404: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -5764,6 +6223,23 @@ export interface operations {
       /** @description The requested evidence resource does not exist for the current organization. */
       404: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -5850,6 +6326,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The evidence operation failed unexpectedly. */
       500: {
         headers: {
@@ -5930,6 +6423,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The evidence operation failed unexpectedly. */
       500: {
         headers: {
@@ -5984,6 +6494,23 @@ export interface operations {
       /** @description The API key cannot access the requested organization. */
       403: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -6059,6 +6586,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The export operation failed unexpectedly. */
       500: {
         headers: {
@@ -6122,6 +6666,23 @@ export interface operations {
       /** @description The requested export artifact does not exist for the current organization. */
       404: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -6208,6 +6769,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The export operation failed unexpectedly. */
       500: {
         headers: {
@@ -6288,6 +6866,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The export operation failed unexpectedly. */
       500: {
         headers: {
@@ -6342,6 +6937,23 @@ export interface operations {
       /** @description The API key cannot access organization-scoped agents. */
       403: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -6408,6 +7020,23 @@ export interface operations {
       /** @description The API key cannot access organization-scoped agents. */
       403: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -6492,6 +7121,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
         headers: {
@@ -6544,6 +7190,23 @@ export interface operations {
       /** @description The requested agent resource does not exist for the current organization. */
       404: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -6611,6 +7274,23 @@ export interface operations {
       /** @description The requested agent transition conflicts with current agent state. */
       409: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -6697,6 +7377,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
         headers: {
@@ -6771,6 +7468,23 @@ export interface operations {
       /** @description The requested agent transition conflicts with current agent state. */
       409: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -6857,6 +7571,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
         headers: {
@@ -6931,6 +7662,23 @@ export interface operations {
       /** @description The requested agent transition conflicts with current agent state. */
       409: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -7017,6 +7765,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
         headers: {
@@ -7091,6 +7856,23 @@ export interface operations {
       /** @description The requested agent transition conflicts with current agent state. */
       409: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -7177,6 +7959,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
         headers: {
@@ -7257,6 +8056,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
         headers: {
@@ -7320,6 +8136,23 @@ export interface operations {
       /** @description The requested AI generation resource does not exist. */
       404: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -7397,6 +8230,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
@@ -7457,6 +8307,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
@@ -7509,6 +8376,23 @@ export interface operations {
       /** @description The requested chat resource does not exist for the current organization. */
       404: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -7576,6 +8460,23 @@ export interface operations {
       /** @description The requested chat transition conflicts with current chat state. */
       409: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -7662,6 +8563,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
@@ -7714,6 +8632,23 @@ export interface operations {
       /** @description The requested chat resource does not exist for the current organization. */
       404: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -7800,6 +8735,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
@@ -7874,6 +8826,23 @@ export interface operations {
       /** @description The requested chat transition conflicts with current chat state. */
       409: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -7960,6 +8929,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
@@ -8034,6 +9020,23 @@ export interface operations {
       /** @description The requested chat transition conflicts with current chat state. */
       409: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -8121,6 +9124,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
@@ -8202,6 +9222,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
@@ -8270,6 +9307,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
         headers: {
@@ -8325,6 +9379,23 @@ export interface operations {
       /** @description The API key cannot access the requested organization. */
       403: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -8400,6 +9471,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The connector operation failed unexpectedly. */
       500: {
         headers: {
@@ -8454,6 +9542,23 @@ export interface operations {
       /** @description The requested connector resource does not exist for the current organization. */
       404: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -8534,6 +9639,23 @@ export interface operations {
       /** @description The connector operation conflicts with the current resource state. */
       409: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -8629,6 +9751,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The connector operation failed unexpectedly. */
       500: {
         headers: {
@@ -8694,6 +9833,23 @@ export interface operations {
       /** @description The API key cannot access the requested organization. */
       403: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -8774,6 +9930,23 @@ export interface operations {
       /** @description The connector operation conflicts with the current resource state. */
       409: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -8869,6 +10042,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The connector materialization failed. A recovery object id is returned when reconciliation is required. */
       500: {
         headers: {
@@ -8956,6 +10146,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The payments operation failed unexpectedly. */
       500: {
         headers: {
@@ -9014,6 +10221,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The payments operation failed unexpectedly. */
       500: {
         headers: {
@@ -9054,6 +10278,23 @@ export interface operations {
       /** @description The request body is invalid. */
       400: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {
@@ -9101,6 +10342,23 @@ export interface operations {
       /** @description The actor cannot read this organization dashboard. */
       403: {
         headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
           [name: string]: unknown
         }
         content: {

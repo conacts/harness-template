@@ -83,6 +83,11 @@ It also owns the persistent global request-rate counters in `rate_limit`.
 Application-specific tables should reference these canonical tables instead of
 creating parallel identity models.
 
+`ingress_rate_limit` is separate infrastructure owned by the shared API ingress
+middleware. It stores fixed-window counters for hashed, route-class-namespaced
+client identities. Production API instances update a counter through one atomic
+PostgreSQL upsert; do not reuse Better Auth's `rate_limit` table for this policy.
+
 Application-specific CRUD belongs with the domain that owns the behavior, not in
 `packages/db` by default. Promote shared database helpers into `packages/db`
 only when they are genuinely reusable infrastructure.

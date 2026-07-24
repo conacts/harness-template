@@ -1,3 +1,5 @@
+import { isIP } from "node:net"
+
 import type { Context, MiddlewareHandler } from "hono"
 
 import { createApiErrorBody } from "../errors.js"
@@ -7,14 +9,21 @@ import { createApiErrorBody } from "../errors.js"
  * hosted deployment must supply an atomic, shared store; the in-memory store
  * is useful only for local development and deterministic tests.
  */
-export type IngressRouteClass = "public" | "session" | "api_key" | "webhook" | "cron" | "internal"
+export type IngressRouteClass =
+  | "liveness"
+  | "public"
+  | "session"
+  | "api_key"
+  | "webhook"
+  | "cron"
+  | "internal"
 
 export type IngressRateLimitPolicy = {
   readonly routeClass: IngressRouteClass
   readonly max: number
   readonly windowMs: number
-  /** Better Auth owns its own database-backed limiter for these requests. */
-  readonly enforcement: "enforce" | "delegated"
+  /** Better Auth owns delegated routes; liveness bypasses external dependencies. */
+  readonly enforcement: "bypass" | "delegated" | "enforce"
 }
 
 export type IngressRateLimitConsumeInput = {
@@ -41,9 +50,21 @@ export type IngressRateLimitOptions = {
   readonly store: IngressRateLimitStore
 }
 
+type IngressRateLimitDatabaseRow = {
+  readonly count: number
+  readonly windowStartedAt: number | string
+}
+
+type IngressRateLimitQuery = (
+  text: string,
+  values: readonly unknown[]
+) => Promise<{ readonly rows: readonly IngressRateLimitDatabaseRow[] }>
+
 const minute = 60_000
 
 export const ingressRateLimitPolicies: Record<IngressRouteClass, IngressRateLimitPolicy> = {
+  // Process liveness must not depend on Postgres or another external limiter.
+  liveness: { enforcement: "bypass", max: 0, routeClass: "liveness", windowMs: minute },
   // Load-balancer and OpenAPI probes are public, but are still bounded per client IP.
   public: { enforcement: "enforce", max: 120, routeClass: "public", windowMs: minute },
   session: { enforcement: "enforce", max: 100, routeClass: "session", windowMs: minute },
@@ -55,7 +76,10 @@ export const ingressRateLimitPolicies: Record<IngressRouteClass, IngressRateLimi
 }
 
 export function classifyIngressRoute(pathname: string): IngressRouteClass {
-  if (pathname === "/health" || pathname === "/ready" || pathname === "/openapi.json") {
+  if (pathname === "/health") {
+    return "liveness"
+  }
+  if (pathname === "/ready" || pathname === "/openapi.json") {
     return "public"
   }
   if (pathname === "/api/auth" || pathname.startsWith("/api/auth/")) {
@@ -107,7 +131,9 @@ export function createIngressRateLimitMiddleware(
 
     // Better Auth owns the same concern for its mounted endpoint. Keeping it
     // delegated avoids different counters or recovery behavior for auth flows.
+    // Process liveness also stays independent from external infrastructure.
     if (
+      policy.enforcement === "bypass" ||
       policy.enforcement === "delegated" ||
       pathname === "/api/auth" ||
       pathname.startsWith("/api/auth/")
@@ -124,15 +150,18 @@ export function createIngressRateLimitMiddleware(
       windowMs: policy.windowMs,
     })
 
-    setRateLimitHeaders(c, policy, result, now)
     if (!result.allowed) {
-      return c.json(
+      const response = c.json(
         createApiErrorBody("RATE_LIMITED", "Too many requests. Please retry later."),
         429
       )
+
+      setRateLimitHeaders(response.headers, policy, result, now)
+      return response
     }
 
     await next()
+    setRateLimitHeaders(c.res.headers, policy, result, now)
   }
 }
 
@@ -144,34 +173,21 @@ async function createIngressRateLimitKey(
   c: Pick<Context, "req">,
   routeClass: IngressRouteClass
 ): Promise<string> {
-  const identity = getIngressIdentity(c, routeClass)
+  const identity = getIngressIdentity(c)
 
   return `ingress:${routeClass}:${await sha256(identity)}`
 }
 
-function getIngressIdentity(c: Pick<Context, "req">, routeClass: IngressRouteClass): string {
-  if (routeClass === "webhook") return "stripe"
-  if (routeClass === "cron") return "vercel-cron"
-  if (routeClass === "internal") return "internal-route"
-
-  if (routeClass === "session") {
-    const session = getSessionCookie(c.req.header("cookie"))
-    if (session) return `session:${session}`
-  }
-
-  return `ip:${getClientIp(c.req.header("x-vercel-forwarded-for"))}`
+function getIngressIdentity(c: Pick<Context, "req">): string {
+  return `ip:${getTrustedClientIp(c.req.header("x-vercel-forwarded-for"))}`
 }
 
-function getSessionCookie(cookieHeader: string | undefined): string | null {
-  if (!cookieHeader) return null
+function getTrustedClientIp(forwardedFor: string | undefined): string {
+  const candidate = forwardedFor?.trim()
 
-  const match = cookieHeader.match(/(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=([^;]+)/)
-
-  return match?.[1] ?? null
-}
-
-function getClientIp(forwardedFor: string | undefined): string {
-  return forwardedFor?.split(",", 1)[0]?.trim() || "unknown"
+  // Vercel overwrites this header with one client IP. Reject forwarded chains
+  // and malformed values rather than allowing caller-selected bucket strings.
+  return candidate && !candidate.includes(",") && isIP(candidate) !== 0 ? candidate : "unknown"
 }
 
 async function sha256(value: string): Promise<string> {
@@ -182,17 +198,17 @@ async function sha256(value: string): Promise<string> {
 }
 
 function setRateLimitHeaders(
-  c: Context,
+  headers: Headers,
   policy: IngressRateLimitPolicy,
   result: IngressRateLimitResult,
   now: number
 ) {
-  c.header("RateLimit-Limit", String(policy.max))
-  c.header("RateLimit-Remaining", String(Math.max(0, result.remaining)))
-  c.header("RateLimit-Reset", String(Math.ceil(result.resetAt / 1000)))
+  headers.set("RateLimit-Limit", String(policy.max))
+  headers.set("RateLimit-Remaining", String(Math.max(0, result.remaining)))
+  headers.set("RateLimit-Reset", String(Math.max(0, Math.ceil((result.resetAt - now) / 1000))))
   if (!result.allowed) {
-    c.header("Retry-After", String(Math.max(1, Math.ceil((result.resetAt - now) / 1000))))
-    c.header("Cache-Control", "no-store")
+    headers.set("Retry-After", String(Math.max(1, Math.ceil((result.resetAt - now) / 1000))))
+    headers.set("Cache-Control", "no-store")
   }
 }
 
@@ -214,4 +230,60 @@ export function createMemoryIngressRateLimitStore(): IngressRateLimitStore {
       }
     },
   }
+}
+
+/**
+ * Uses one atomic PostgreSQL upsert per request so all API instances share the
+ * same fixed-window counters. The dedicated table keeps ingress policy
+ * independent from Better Auth's rate-limit persistence.
+ */
+export async function createPostgresIngressRateLimitStore(options?: {
+  readonly query?: IngressRateLimitQuery
+}): Promise<IngressRateLimitStore> {
+  const query = options?.query ?? (await createDefaultIngressRateLimitQuery())
+
+  return {
+    async consume({ key, limit, now, windowMs }) {
+      const result = await query(
+        `
+          insert into "ingress_rate_limit" ("key", "count", "window_started_at")
+          values ($1, 1, $2)
+          on conflict ("key") do update set
+            "count" = case
+              when "ingress_rate_limit"."window_started_at" + $3 <= $2 then 1
+              else "ingress_rate_limit"."count" + 1
+            end,
+            "window_started_at" = case
+              when "ingress_rate_limit"."window_started_at" + $3 <= $2 then $2
+              else "ingress_rate_limit"."window_started_at"
+            end
+          returning "count", "window_started_at" as "windowStartedAt"
+        `,
+        [key, now, windowMs]
+      )
+      const row = result.rows[0]
+      const windowStartedAt = Number(row?.windowStartedAt)
+
+      if (
+        !row ||
+        !Number.isSafeInteger(row.count) ||
+        row.count < 1 ||
+        !Number.isSafeInteger(windowStartedAt)
+      ) {
+        throw new Error("Ingress rate-limit store did not return a valid counter row.")
+      }
+
+      return {
+        allowed: row.count <= limit,
+        remaining: Math.max(0, limit - row.count),
+        resetAt: windowStartedAt + windowMs,
+      }
+    },
+  }
+}
+
+async function createDefaultIngressRateLimitQuery(): Promise<IngressRateLimitQuery> {
+  const { pool } = await import("@repo/db/client")
+
+  return async (text, values) => pool.query<IngressRateLimitDatabaseRow>(text, [...values])
 }

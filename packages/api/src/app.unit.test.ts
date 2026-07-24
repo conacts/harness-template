@@ -242,6 +242,84 @@ describe("api app", () => {
     expect(JSON.stringify(drainEvents[0]?.event)).not.toContain("Database password")
   })
 
+  it("logs rate-limit denials and store failures at the Hono app boundary", async () => {
+    const denialEvents: DrainContext[] = []
+    const deniedApp = createApiTestApp({
+      ingressRateLimit: {
+        store: {
+          consume: async () => ({
+            allowed: false,
+            remaining: 0,
+            resetAt: 2_000,
+          }),
+        },
+      },
+      logger: {
+        drain: (context) => {
+          denialEvents.push(context)
+        },
+        env: createSilentTestLoggerEnv(),
+        serviceName: "api-test",
+      },
+    })
+    const deniedResponse = await deniedApp.request("/ready", {
+      headers: {
+        "x-request-id": "req_limited",
+        "x-vercel-forwarded-for": "198.51.100.10",
+      },
+    })
+
+    expect(deniedResponse.status).toBe(429)
+    expect(denialEvents).toHaveLength(1)
+    expect(denialEvents[0]?.event).toMatchObject({
+      api: {
+        path: "/ready",
+        requestId: "req_limited",
+      },
+      status: 429,
+    })
+
+    const failureEvents: DrainContext[] = []
+    const failedApp = createApiTestApp({
+      ingressRateLimit: {
+        store: {
+          consume: async () => {
+            throw new Error("PostgreSQL password should not leak")
+          },
+        },
+      },
+      logger: {
+        drain: (context) => {
+          failureEvents.push(context)
+        },
+        env: createSilentTestLoggerEnv(),
+        serviceName: "api-test",
+      },
+    })
+    const failedResponse = await failedApp.request("/ready", {
+      headers: {
+        "x-request-id": "req_limiter_failed",
+        "x-vercel-forwarded-for": "198.51.100.10",
+      },
+    })
+
+    await expect(failedResponse.json()).resolves.toEqual({
+      code: "INTERNAL_SERVER_ERROR",
+      error: "Internal server error",
+    })
+    expect(failedResponse.status).toBe(500)
+    expect(failureEvents).toHaveLength(1)
+    expect(failureEvents[0]?.event).toMatchObject({
+      api: {
+        path: "/ready",
+        requestId: "req_limiter_failed",
+      },
+      apiErrorCode: "INTERNAL_SERVER_ERROR",
+      status: 500,
+    })
+    expect(JSON.stringify(failureEvents[0]?.event)).not.toContain("PostgreSQL password")
+  })
+
   it("mounts the Better Auth handler under the auth base path", async () => {
     const app = createApiTestApp({
       authRequestHandler: (request) =>
@@ -575,6 +653,34 @@ describe("api app", () => {
     expect(document.info.title).toBe("Harness Template API")
     expect(document.paths["/health"]).toBeDefined()
     expect(document.paths["/ready"]).toBeDefined()
+    expect(document.paths["/health"].get.responses["429"]).toBeUndefined()
+    expect(document.paths["/ready"].get.responses["429"]).toMatchObject({
+      description: "The ingress rate limit was exceeded.",
+      headers: {
+        "RateLimit-Reset": {
+          description: "Seconds until the current window resets.",
+        },
+        "Retry-After": {
+          description: "Seconds to wait before retrying the request.",
+        },
+      },
+    })
+    const operationsMissingIngressResponse: string[] = []
+
+    for (const [pathname, pathItem] of Object.entries(document.paths)) {
+      for (const operation of Object.values(pathItem as Record<string, unknown>)) {
+        if (typeof operation !== "object" || operation === null || !("responses" in operation)) {
+          continue
+        }
+
+        const responses = (operation as { responses: Record<string, unknown> }).responses
+
+        if (pathname !== "/health" && !responses["429"]) {
+          operationsMissingIngressResponse.push(pathname)
+        }
+      }
+    }
+    expect(operationsMissingIngressResponse).toEqual([])
     expect(document.paths["/api/cron/organization-digest"]).toBeUndefined()
     expect(document.paths["/identity"] ?? document.paths["/identity/"]).toBeDefined()
     expect(document.paths["/identity/session/context"].get.security).toEqual([
@@ -612,6 +718,7 @@ describe("api app", () => {
       "401",
       "403",
       "409",
+      "429",
       "500",
     ])
     expect(document.paths["/workspaces/{workspaceId}"].get.security).toEqual([
@@ -623,7 +730,7 @@ describe("api app", () => {
       },
     ])
     expect(Object.keys(document.paths["/workspaces/{workspaceId}"].patch.responses).sort()).toEqual(
-      ["200", "400", "401", "403", "404", "409", "500"]
+      ["200", "400", "401", "403", "404", "409", "429", "500"]
     )
     const documentsPath = document.paths["/documents"] ?? document.paths["/documents/"]
 
@@ -662,7 +769,7 @@ describe("api app", () => {
     ])
     expect(
       Object.keys(document.paths["/payments/checkout-sessions"].post.responses).sort()
-    ).toEqual(["201", "400", "401", "403", "404", "409", "500"])
+    ).toEqual(["201", "400", "401", "403", "404", "409", "429", "500"])
     expect(document.paths["/payments/status"].get.security).toEqual([
       {
         ApiKeyAuth: [],
@@ -695,7 +802,12 @@ describe("api app", () => {
       },
       required: true,
     })
-    expect(Object.keys(stripeWebhookOperation.responses).sort()).toEqual(["200", "400", "500"])
+    expect(Object.keys(stripeWebhookOperation.responses).sort()).toEqual([
+      "200",
+      "400",
+      "429",
+      "500",
+    ])
     const exportsPath = document.paths["/exports"] ?? document.paths["/exports/"]
 
     expect(exportsPath).toBeDefined()
@@ -715,6 +827,7 @@ describe("api app", () => {
       "401",
       "403",
       "404",
+      "429",
       "500",
       "502",
     ])
