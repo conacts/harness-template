@@ -29,6 +29,7 @@ describe("organization invitation browser adapter", () => {
     invitationRequest.headers.set("authorization", "Bearer must-not-be-forwarded")
     invitationRequest.headers.set("cookie", "better-auth.session_token=redacted; theme=dark")
     invitationRequest.headers.set("x-api-key", "must-not-be-forwarded")
+    invitationRequest.headers.set("x-request-id", "browser-invitation-123")
 
     const response = await POST(invitationRequest)
 
@@ -41,6 +42,7 @@ describe("organization invitation browser adapter", () => {
           "content-type": "application/json",
           cookie: "better-auth.session_token=redacted; theme=dark",
           origin: env.NEXT_PUBLIC_APP_URL,
+          "x-request-id": "browser-invitation-123",
         }),
         method: "POST",
         redirect: "manual",

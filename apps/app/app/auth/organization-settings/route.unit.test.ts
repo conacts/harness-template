@@ -68,6 +68,7 @@ describe("organization settings browser adapter", () => {
           "content-type": "application/json",
           cookie: "better-auth.session_token=redacted",
           origin: "https://app.example.test",
+          "x-request-id": "browser-settings-123",
         },
         method: "POST",
         redirect: "manual",
@@ -197,6 +198,7 @@ function createRequest(body: unknown): Request {
       "content-type": "application/json",
       cookie: "better-auth.session_token=redacted",
       origin: "https://app.example.test",
+      "x-request-id": "browser-settings-123",
     },
     method: "POST",
   })

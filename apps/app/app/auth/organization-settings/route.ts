@@ -6,6 +6,7 @@ import {
   resolveOrganizationInvitationId,
 } from "../../../lib/organization-access-settings.server"
 import { organizationRoleSchema } from "../../../lib/organization-access-settings"
+import { getRequestCorrelationId } from "../../../lib/request-correlation"
 
 const organizationIdSchema = z.string().trim().min(1).max(255)
 const organizationSettingsMutationSchema = z.discriminatedUnion("action", [
@@ -48,6 +49,7 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   const cookie = request.headers.get("cookie") ?? ""
+  const requestId = getRequestCorrelationId(request.headers)
 
   if (!cookie || cookie.length > 16 * 1024) {
     return errorResponse("ORGANIZATION_SETTINGS_UNAUTHENTICATED", 401)
@@ -90,6 +92,7 @@ export async function POST(request: Request): Promise<Response> {
         "content-type": "application/json",
         cookie,
         origin: requestOrigin,
+        "x-request-id": requestId,
       },
       method: "POST",
       redirect: "manual",

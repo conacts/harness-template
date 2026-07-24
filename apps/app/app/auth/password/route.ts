@@ -8,6 +8,7 @@ import {
   type PasswordAuthErrorCode,
 } from "../../../lib/password-auth-errors"
 import { getTrustedRequestOrigin } from "../../../lib/trusted-request-origin"
+import { getRequestCorrelationId } from "../../../lib/request-correlation"
 
 const passwordSchema = z.string().min(8).max(128)
 const passwordAuthInputSchema = z.discriminatedUnion("mode", [
@@ -104,6 +105,8 @@ function createBetterAuthHeaders(request: Request, requestOrigin: string): Heade
   })
   const clientIp = request.headers.get("x-vercel-forwarded-for")?.trim()
   const userAgent = request.headers.get("user-agent")?.trim()
+
+  headers.set("x-request-id", getRequestCorrelationId(request.headers))
 
   if (clientIp && isIP(clientIp)) {
     headers.set("x-vercel-forwarded-for", clientIp)
