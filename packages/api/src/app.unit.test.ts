@@ -667,6 +667,9 @@ describe("api app", () => {
       {
         ApiKeyAuth: [],
       },
+      {
+        BrowserSessionAuth: [],
+      },
     ])
     const stripeWebhookOperation = document.paths["/webhooks/stripe"].post
 

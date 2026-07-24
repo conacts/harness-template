@@ -1,6 +1,6 @@
 import type { AccessPermissionGrant } from "@repo/access"
 import type { AuditActor } from "@repo/audit"
-import type { ApiActorContext } from "@repo/auth"
+import type { ApiActorContext, ProductActorContext } from "@repo/auth"
 import {
   createPaymentsService,
   type BillingCheckoutSessionRecord,
@@ -33,7 +33,7 @@ export type PaymentsApiService = {
     input: CreateBillingCheckoutSessionRequest
   ) => PaymentsApiServiceEffect<BillingCheckoutSessionResponse>
   readonly getBillingStatusEffect: (
-    actor: ApiActorContext,
+    actor: ProductActorContext,
     query: BillingStatusQuery
   ) => PaymentsApiServiceEffect<BillingStatusResponse>
   readonly syncStripeWebhookEffect: (input: {
@@ -83,7 +83,7 @@ const createCheckoutSessionEffect = Effect.fn("api.payments.service.createChecko
 
 const getBillingStatusEffect = Effect.fn("api.payments.service.getBillingStatus")(function* (
   payments: PaymentsService,
-  actor: ApiActorContext,
+  actor: ProductActorContext,
   query: BillingStatusQuery
 ) {
   yield* assertOrganizationAccessEffect(actor, query.organizationId)
@@ -109,7 +109,7 @@ const syncStripeWebhookEffect = Effect.fn("api.payments.service.syncStripeWebhoo
 })
 
 const assertOrganizationAccessEffect = Effect.fn("api.payments.service.assertOrganizationAccess")(
-  function* (actor: ApiActorContext, organizationId: string) {
+  function* (actor: ProductActorContext, organizationId: string) {
     if (actor.organizationId !== organizationId) {
       return yield* Effect.fail(
         new PaymentsOrganizationForbiddenError({
@@ -128,7 +128,24 @@ function createAuditActor(actor: ApiActorContext): AuditActor {
   }
 }
 
-function createPaymentsAuthorization(actor: ApiActorContext): PaymentsAccessAuthorizationInput {
+function createPaymentsAuthorization(actor: ProductActorContext): PaymentsAccessAuthorizationInput {
+  if (actor.actorType === "user") {
+    return {
+      actor: {
+        organizationId: actor.organizationId,
+        type: "user",
+        userId: actor.userId,
+      },
+      permissionGrants: [
+        ...createAccessPermissionGrants(actor.permissions),
+        // The browser route has already verified organization:read for this
+        // active membership. Keep that policy bridge local to the session
+        // adapter instead of expanding Better Auth's generic permission map.
+        { permissions: ["read"], resource: "billing_status" },
+      ],
+    }
+  }
+
   return {
     actor: {
       apiKeyId: actor.apiKeyId,

@@ -1,6 +1,6 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
 import { AccessDeniedError } from "@repo/access"
-import type { ApiActorContext } from "@repo/auth"
+import type { ApiActorContext, UserActorContext } from "@repo/auth"
 import { PaymentsStateError } from "@repo/payments"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
@@ -27,6 +27,14 @@ const validActor = {
     organization: ["read", "write"],
   },
 } satisfies ApiActorContext
+
+const validSessionActor = {
+  actorType: "user",
+  membership: { id: "membership_123", role: "member" },
+  organizationId: "org_123",
+  permissions: { organization: ["read"] },
+  userId: "user_123",
+} satisfies UserActorContext
 
 describe("payments routes", () => {
   it("creates billing checkout-session records through the service", async () => {
@@ -71,6 +79,24 @@ describe("payments routes", () => {
     await expect(response.json()).resolves.toEqual(billingStatusResponse)
     expect(response.status).toBe(200)
     expect(service.getBillingStatusEffect).toHaveBeenCalledWith(validActor, {
+      organizationId: "org_123",
+    })
+  })
+
+  it("gets active-organization billing status through a browser session", async () => {
+    const service = createPaymentsServiceStub()
+    const app = createTestPaymentsApp({
+      resolveSessionActor: async () => validSessionActor,
+      service,
+      verifyApiKey: async () => validActor,
+    })
+
+    const response = await app.request("/status?organizationId=org_123", {
+      headers: { cookie: "better-auth.session_token=redacted" },
+    })
+
+    expect(response.status).toBe(200)
+    expect(service.getBillingStatusEffect).toHaveBeenCalledWith(validSessionActor, {
       organizationId: "org_123",
     })
   })
@@ -296,11 +322,24 @@ describe("payments routes", () => {
   })
 })
 
-function createTestPaymentsApp(options: Parameters<typeof createPaymentRoutes>[0]) {
+function createTestPaymentsApp(
+  options: Omit<Parameters<typeof createPaymentRoutes>[0], "resolveSessionActor"> &
+    Partial<Pick<Parameters<typeof createPaymentRoutes>[0], "resolveSessionActor">>
+) {
   const app = new OpenAPIHono()
 
   app.onError(errorHandler)
-  app.route("/", createPaymentRoutes(options))
+  app.route(
+    "/",
+    createPaymentRoutes({
+      ...options,
+      resolveSessionActor:
+        options.resolveSessionActor ??
+        (async () => {
+          throw new Error("Unexpected browser-session resolution.")
+        }),
+    })
+  )
 
   return app
 }
