@@ -3,18 +3,18 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
-const [serviceName, appPortText, separator, ...command] = process.argv.slice(2)
+const [serviceName, hostname, appPortText, separator, ...command] = process.argv.slice(2)
 
-if (!serviceName || !appPortText || separator !== "--" || command.length === 0) {
+if (!serviceName || !hostname || !appPortText || separator !== "--" || command.length === 0) {
   process.stderr.write(
-    "Usage: node scripts/portless-service.mjs <service-name> <app-port> -- <command> [args...]\\n"
+    "Usage: node scripts/portless-service.mjs <service-name> <hostname> <app-port> -- <command> [args...]\\n"
   )
   process.exitCode = 2
 } else {
-  void run({ appPort: Number(appPortText), command, serviceName })
+  void run({ appPort: Number(appPortText), command, hostname, serviceName })
 }
 
-async function run({ appPort, command, serviceName }) {
+async function run({ appPort, command, hostname, serviceName }) {
   if (!Number.isInteger(appPort) || appPort < 1 || appPort > 65_535) {
     throw new Error(`Invalid Portless app port: ${appPort}`)
   }
@@ -45,7 +45,7 @@ async function run({ appPort, command, serviceName }) {
   for (const signal of signals) process.on(signal, () => forwardSignal(signal))
 
   try {
-    await waitForRegistration({ appPort, serviceName, stateDir, child: portless })
+    await waitForRegistration({ appPort, hostname, stateDir, child: portless })
   } catch (error) {
     portless.kill("SIGTERM")
     throw error
@@ -94,18 +94,18 @@ function removeStaleLock(lockPath) {
   }
 }
 
-async function waitForRegistration({ appPort, child, serviceName, stateDir }) {
+async function waitForRegistration({ appPort, child, hostname, stateDir }) {
   const routesPath = path.join(stateDir, "routes.json")
   const deadline = Date.now() + 15_000
   while (Date.now() < deadline) {
     if (child.exitCode !== null) {
-      throw new Error(`Portless exited before registering ${serviceName}.`)
+      throw new Error(`Portless exited before registering ${hostname}.`)
     }
     try {
       const routes = JSON.parse(fs.readFileSync(routesPath, "utf8"))
       if (
         Array.isArray(routes) &&
-        routes.some((route) => route?.hostname === serviceName && route?.port === appPort)
+        routes.some((route) => route?.hostname === hostname && route?.port === appPort)
       ) {
         return
       }
@@ -114,7 +114,7 @@ async function waitForRegistration({ appPort, child, serviceName, stateDir }) {
     }
     await delay(25)
   }
-  throw new Error(`Timed out waiting for Portless to register ${serviceName}.`)
+  throw new Error(`Timed out waiting for Portless to register ${hostname}.`)
 }
 
 function delay(ms) {

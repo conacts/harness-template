@@ -8,7 +8,7 @@
     "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "dev": "pnpm --dir ../.. harness exec sh -c 'exec env PORT=\"${PORT:-${HARNESS_EMAIL_PORT:-3003}}\" pnpm --filter email dev:email'",
     "dev:email": "email dev --port \"${PORT:-3003}\" --dir ../../packages/email/src/templates",
-    "dev:services": "pnpm --dir ../.. harness exec sh -c 'exec node scripts/portless-service.mjs \"$HARNESS_EMAIL_SERVICE_NAME\" \"$HARNESS_EMAIL_PORT\" -- pnpm --filter email dev:email'",
+    "dev:services": "pnpm --dir ../.. harness exec sh -c 'exec node scripts/portless-service.mjs \"$HARNESS_EMAIL_SERVICE_NAME\" \"$HARNESS_EMAIL_HOST\" \"$HARNESS_EMAIL_PORT\" -- pnpm --filter email dev:email'",
     "build": "pnpm typecheck",
     "export": "email export --dir ../../packages/email/src/templates",
     "format": "oxfmt .",

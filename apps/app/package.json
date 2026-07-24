@@ -8,7 +8,7 @@
     "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "dev": "pnpm --dir ../.. harness exec sh -c 'exec env PORT=\"$HARNESS_APP_PORT\" pnpm --filter app dev:next'",
     "dev:next": "NEXT_TELEMETRY_DISABLED=1 next dev --turbopack",
-    "dev:services": "pnpm --dir ../.. harness exec sh -c 'exec node scripts/portless-service.mjs \"$HARNESS_APP_SERVICE_NAME\" \"$HARNESS_APP_PORT\" -- pnpm --filter app dev:next'",
+    "dev:services": "pnpm --dir ../.. harness exec sh -c 'exec node scripts/portless-service.mjs \"$HARNESS_APP_SERVICE_NAME\" \"$HARNESS_APP_HOST\" \"$HARNESS_APP_PORT\" -- pnpm --filter app dev:next'",
     "build": "pnpm --dir ../.. exec turbo build --filter=app^... && pnpm --dir ../.. harness exec pnpm --filter app build:next",
     "build:next": "next build",
     "start": "pnpm --dir ../.. harness exec sh -c 'exec env PORT=\"$HARNESS_APP_PORT\" pnpm --filter app start:next'",

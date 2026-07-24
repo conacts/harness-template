@@ -20,7 +20,8 @@ async function main() {
     import { spawn } from "node:child_process"
     import fs from "node:fs"
     import path from "node:path"
-    const [hostname, , , port, , ...command] = process.argv.slice(2)
+    const [serviceName, , , port, , ...command] = process.argv.slice(2)
+    const hostname = serviceName + ".localhost"
     const routesPath = path.join(process.env.PORTLESS_STATE_DIR, "routes.json")
     const routes = fs.existsSync(routesPath) ? JSON.parse(fs.readFileSync(routesPath, "utf8")) : []
     await new Promise((resolve) => setTimeout(resolve, 75))
@@ -50,6 +51,13 @@ async function main() {
       reservePort(),
       reservePort(),
     ])
+    const serviceNames = [
+      "api.concurrent",
+      "app.concurrent",
+      "web.concurrent",
+      "email.concurrent",
+      "studio.concurrent",
+    ]
     const names = [
       "api.concurrent.localhost",
       "app.concurrent.localhost",
@@ -62,6 +70,7 @@ async function main() {
         process.execPath,
         [
           "scripts/portless-service.mjs",
+          serviceNames[index],
           name,
           String(ports[index]),
           "--",
