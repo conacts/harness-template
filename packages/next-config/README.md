@@ -10,3 +10,14 @@ PostHog rewrite targets live in `@repo/analytics/next-config`; Next apps pass
 those rewrites into `createNextConfig`. Feature flag toolbar rewrites live in
 `@repo/feature-flags/lib/toolbar` and are composed by the app that exposes
 Flags Explorer.
+
+The package also exports the browser-security baseline used by Next proxies:
+nonce-based CSP construction, narrowly scoped analytics origins, standard
+browser headers, and bounded request-id validation. Apps must apply the CSP to
+both the proxied request (so Next can nonce its runtime scripts) and response.
+Production policies must not add `unsafe-inline` to `script-src`, wildcard
+sources, or broad third-party allowlists. The baseline intentionally permits
+inline style attributes because shared UI primitives use runtime CSS variables.
+When `hasVercelToolbar` is enabled, the policy also adds Vercel's documented
+toolbar origins and its required inline-style exception; apps must gate that
+option on a validated `FLAGS_SECRET`.

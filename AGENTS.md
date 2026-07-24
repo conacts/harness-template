@@ -119,6 +119,11 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   Automation Operations Ledger for material run findings and blocker
   transitions. GitHub issue #9 is an emergency fallback only while Linear is
   unavailable; GitHub otherwise owns branches, PRs, checks, and merge history.
+- Before starting implementation, fetch remote refs and inspect open PRs and
+  local worktrees for the same issue, PR head branch, or recorded work identity.
+  Resume matching durable work instead of creating a duplicate branch or PR.
+  Never modify a dirty, active, or ambiguously owned sibling worktree. Follow
+  the resume-first procedure in `docs/automation/durable-handoffs.md`.
 - Unless the user explicitly requests review-only, local-only, or no
   commit/push, every task authorized to change tracked files must make each
   coherent validated change durable: commit it, push it to the owned remote

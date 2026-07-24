@@ -5,6 +5,8 @@ import {
   type ApiPermissionSet,
 } from "@repo/auth/organization-api-key-policy"
 
+import { getRequestCorrelationId } from "./request-correlation"
+
 const permissionSetSchema = z.record(z.string(), z.array(z.string()))
 const organizationApiKeyGrantSchema = z
   .strictObject({
@@ -135,7 +137,7 @@ export async function createOrganizationApiKey(
   const response = await request("/api/product/api-keys", {
     body: JSON.stringify(parsed.data),
     credentials: "same-origin",
-    headers: { "content-type": "application/json" },
+    headers: createBrowserApiHeaders({ "content-type": "application/json" }),
     method: "POST",
   }).catch(() => null)
 
@@ -154,7 +156,7 @@ export async function revokeOrganizationApiKey(
 
   const response = await request(
     `/api/product/api-keys/${encodeURIComponent(normalizedId)}/revoke`,
-    { credentials: "same-origin", method: "POST" }
+    { credentials: "same-origin", headers: createBrowserApiHeaders(), method: "POST" }
   ).catch(() => null)
 
   return response
@@ -178,7 +180,7 @@ export async function updateOrganizationApiKey(
   const response = await request(`/api/product/api-keys/${encodeURIComponent(normalizedId)}`, {
     body: JSON.stringify(parsed.data),
     credentials: "same-origin",
-    headers: { "content-type": "application/json" },
+    headers: createBrowserApiHeaders({ "content-type": "application/json" }),
     method: "PATCH",
   }).catch(() => null)
 
@@ -232,4 +234,12 @@ function providerFailure() {
     message: "API key settings are temporarily unavailable. Refresh to confirm persisted state.",
     status: "failure",
   } as const
+}
+
+function createBrowserApiHeaders(headers?: HeadersInit): Headers {
+  const requestHeaders = new Headers(headers)
+
+  requestHeaders.set("x-request-id", getRequestCorrelationId(requestHeaders))
+
+  return requestHeaders
 }

@@ -1,4 +1,5 @@
 import { Geist, Geist_Mono } from "next/font/google"
+import { headers } from "next/headers"
 
 import "@repo/ui/globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
@@ -7,6 +8,11 @@ import { Toolbar as FeatureFlagsToolbar } from "@repo/feature-flags/components/t
 import { JsonLd, type WebSite, type WithContext } from "@repo/seo/json-ld"
 import { createMetadata } from "@repo/seo/metadata"
 import { cn } from "@repo/ui/lib/utils"
+
+// The proxy supplies a fresh CSP nonce for every document response. Static
+// prerendering would leave Next's inline bootstrap scripts with a build-time
+// nonce, so this layout must render per request.
+export const dynamic = "force-dynamic"
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })
 
@@ -27,11 +33,13 @@ const websiteJsonLd = {
   description: "A TypeScript starter repository for agent-built applications.",
 } satisfies WithContext<WebSite>
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode
-}>): React.JSX.Element {
+}>): Promise<React.JSX.Element> {
+  const nonce = (await headers()).get("x-nonce")
+
   return (
     <html
       lang="en"
@@ -41,9 +49,9 @@ export default function RootLayout({
       <body>
         <JsonLd code={websiteJsonLd} />
         <AnalyticsProvider>
-          <ThemeProvider>{children}</ThemeProvider>
+          <ThemeProvider nonce={nonce ?? undefined}>{children}</ThemeProvider>
         </AnalyticsProvider>
-        <FeatureFlagsToolbar />
+        <FeatureFlagsToolbar nonce={nonce ?? undefined} />
       </body>
     </html>
   )

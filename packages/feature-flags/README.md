@@ -20,3 +20,8 @@ node -e "console.log(crypto.randomBytes(32).toString('base64url'))"
 
 Use the same `FLAGS_SECRET` for every app project that consumes feature flags
 or exposes a Flags Explorer endpoint.
+
+The web proxy uses the presence of this validated secret to enable only the CSP
+origins required by the Vercel Toolbar. The toolbar component forwards the
+per-request Next.js nonce to the injected script. Apps that render the toolbar
+must therefore use the shared proxy CSP and dynamic document rendering.
