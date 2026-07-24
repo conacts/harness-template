@@ -112,6 +112,7 @@ describe("browser dashboard audit spine", () => {
     ])
     const workspaceName = "Browser audit workspace"
     const workspaceSlug = `browser-audit-workspace-${suffix}`
+    const memberWorkspaceSlug = `member-browser-audit-workspace-${suffix}`
     const deniedWorkspaceSlug = `denied-browser-audit-workspace-${suffix}`
     const updatedOrganizationName = "Browser audit organization updated"
     const ownerBrowser = createBrowserSession(env, `browser-audit-owner-${suffix}`)
@@ -144,13 +145,21 @@ describe("browser dashboard audit spine", () => {
       )
       await expect(ownerBrowser.hasFrameworkError()).resolves.toBe(false)
 
+      await memberBrowser.setCookie(memberCookie)
+      await memberBrowser.openApi("/health")
+      await expect(
+        memberBrowser.postJsonStatus("/workspaces", {
+          name: "Member browser audit workspace",
+          organizationId: ownerOrganization.id,
+          slug: memberWorkspaceSlug,
+        })
+      ).resolves.toBe(201)
+
       const deniedDurableStateBefore = await readDeniedDurableState({
         deniedWorkspaceSlug,
         organizationIds: [ownerOrganization.id, siblingOrganization.id],
       })
 
-      await memberBrowser.setCookie(memberCookie)
-      await memberBrowser.openApi("/health")
       await expect(
         memberBrowser.postJsonStatus("/workspaces", {
           name: "Denied browser audit workspace",
@@ -207,6 +216,37 @@ describe("browser dashboard audit spine", () => {
             outcome: "success",
             resource_id: workspace.id,
             resource_type: "workspace",
+          },
+        ],
+      })
+
+      const outboxEvents = await dbClient.pool.query<{
+        attempt_count: number
+        event_name: string
+        idempotency_key: string
+        organization_id: string
+        payload_json: Record<string, unknown>
+        status: string
+        workspace_id: string
+      }>(
+        `select "attempt_count", "event_name", "idempotency_key", "organization_id", "payload_json", "status", "workspace_id"
+           from "workspace_outbox_event"
+           where "organization_id" = $1 and "workspace_id" = $2`,
+        [ownerOrganization.id, workspace.id]
+      )
+      expect({ rowCount: outboxEvents.rowCount, rows: outboxEvents.rows }).toEqual({
+        rowCount: 1,
+        rows: [
+          {
+            attempt_count: 0,
+            event_name: "workspace.created",
+            idempotency_key: `workspace.created:${workspace.id}`,
+            organization_id: ownerOrganization.id,
+            payload_json: {
+              workspaceId: workspace.id,
+            },
+            status: "delivered",
+            workspace_id: workspace.id,
           },
         ],
       })
