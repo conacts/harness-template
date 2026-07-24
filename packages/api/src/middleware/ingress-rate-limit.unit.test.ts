@@ -1,3 +1,7 @@
+import {
+  createTrustedIngressHeaders,
+  trustedIngressSignatureHeader,
+} from "@repo/auth/trusted-ingress"
 import { Hono } from "hono"
 import { describe, expect, it, vi } from "vitest"
 
@@ -14,6 +18,8 @@ type IngressRateLimitTestQuery = (
   text: string,
   values: readonly unknown[]
 ) => Promise<{ rows: Array<{ count: number; windowExpiresAt: string }> }>
+
+const trustedIdentitySecret = "test-trusted-ingress-secret-at-least-32-characters"
 
 describe("ingress route policy", () => {
   it("keeps the Better Auth surface delegated while classifying every ingress class", () => {
@@ -63,6 +69,18 @@ describe("ingress rate-limit enforcement", () => {
         requireSharedIngressRateLimitStore: true,
       })
     ).toThrow("Ingress rate limiting requires a shared IngressRateLimitStore in this runtime.")
+  })
+
+  it("requires a trusted server identity secret in production", () => {
+    expect(() =>
+      createApiApp({
+        ingressRateLimit: {
+          store: createMemoryIngressRateLimitStore(),
+        },
+        logger: false,
+        requireSharedIngressRateLimitStore: true,
+      })
+    ).toThrow("Ingress rate limiting requires a trusted server identity secret in this runtime.")
   })
 
   it("allows, limits before a side effect, and recovers after the window", async () => {
@@ -172,6 +190,99 @@ describe("ingress rate-limit enforcement", () => {
     expect(first.status).toBe(200)
     expect(rotatedCookie.status).toBe(429)
     expect(otherClient.status).toBe(200)
+  })
+
+  it("preserves separate browser buckets across a trusted server-side hop", async () => {
+    const now = 1_750_000_000_000
+    const app = new Hono()
+    app.use(
+      "*",
+      createIngressRateLimitMiddleware({
+        clock: () => now,
+        policies: {
+          session: { enforcement: "enforce", max: 1, routeClass: "session", windowMs: 1_000 },
+        },
+        store: createMemoryIngressRateLimitStore(),
+        trustedIdentitySecret,
+      })
+    )
+    app.get("/identity", (c) => c.json({ ok: true }))
+
+    const requestFromBrowser = (clientIp: string) => {
+      const headers = createTrustedIngressHeaders({
+        clientIp,
+        now,
+        secret: trustedIdentitySecret,
+      })
+      headers.set("x-vercel-forwarded-for", "203.0.113.50")
+
+      return app.request("http://api.test/identity", { headers })
+    }
+
+    expect((await requestFromBrowser("198.51.100.10")).status).toBe(200)
+    expect((await requestFromBrowser("198.51.100.10")).status).toBe(429)
+    expect((await requestFromBrowser("198.51.100.11")).status).toBe(200)
+  })
+
+  it("ignores a tampered server-side identity and retains the platform bucket", async () => {
+    const now = 1_750_000_000_000
+    const app = new Hono()
+    app.use(
+      "*",
+      createIngressRateLimitMiddleware({
+        clock: () => now,
+        policies: {
+          public: { enforcement: "enforce", max: 1, routeClass: "public", windowMs: 1_000 },
+        },
+        store: createMemoryIngressRateLimitStore(),
+        trustedIdentitySecret,
+      })
+    )
+    app.get("/ready", (c) => c.json({ ok: true }))
+
+    const tampered = createTrustedIngressHeaders({
+      clientIp: "198.51.100.10",
+      now,
+      secret: trustedIdentitySecret,
+    })
+    tampered.set(trustedIngressSignatureHeader, "attacker-selected-signature")
+    tampered.set("x-vercel-forwarded-for", "203.0.113.50")
+
+    const unsigned = new Headers({
+      "x-vercel-forwarded-for": "203.0.113.50",
+    })
+
+    expect((await app.request("http://api.test/ready", { headers: tampered })).status).toBe(200)
+    expect((await app.request("http://api.test/ready", { headers: unsigned })).status).toBe(429)
+  })
+
+  it("passes the verified browser IP to Better Auth and removes internal headers", async () => {
+    const now = 1_750_000_000_000
+    const authRequestHandler = vi.fn<(request: Request) => Promise<Response>>(async (request) => {
+      expect(request.headers.get("x-vercel-forwarded-for")).toBe("198.51.100.10")
+      expect(request.headers.has(trustedIngressSignatureHeader)).toBe(false)
+      return Response.json({ ok: true })
+    })
+    const headers = createTrustedIngressHeaders({
+      clientIp: "198.51.100.10",
+      now,
+      secret: trustedIdentitySecret,
+    })
+    headers.set("x-vercel-forwarded-for", "203.0.113.50")
+    const app = createApiApp({
+      authRequestHandler,
+      ingressRateLimit: {
+        clock: () => now,
+        store: createMemoryIngressRateLimitStore(),
+        trustedIdentitySecret,
+      },
+      logger: false,
+    })
+
+    const response = await app.request("http://api.test/api/auth/session", { headers })
+
+    expect(response.status).toBe(200)
+    expect(authRequestHandler).toHaveBeenCalledOnce()
   })
 
   it.each([

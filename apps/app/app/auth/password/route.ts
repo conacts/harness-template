@@ -1,5 +1,3 @@
-import { isIP } from "node:net"
-
 import { z } from "zod"
 
 import { env } from "../../../env"
@@ -9,6 +7,7 @@ import {
 } from "../../../lib/password-auth-errors"
 import { getTrustedRequestOrigin } from "../../../lib/trusted-request-origin"
 import { getRequestCorrelationId } from "../../../lib/request-correlation"
+import { createServerApiRequestHeaders } from "../../../lib/server-api-headers.server"
 
 const passwordSchema = z.string().min(8).max(128)
 const passwordAuthInputSchema = z.discriminatedUnion("mode", [
@@ -99,22 +98,17 @@ export async function POST(request: Request): Promise<Response> {
 }
 
 function createBetterAuthHeaders(request: Request, requestOrigin: string): Headers {
-  const headers = new Headers({
-    "content-type": "application/json",
-    origin: requestOrigin,
+  const headers = createServerApiRequestHeaders(request.headers, {
+    headers: {
+      "content-type": "application/json",
+      origin: requestOrigin,
+    },
+    includeCookie: false,
+    includeUserAgent: true,
+    secret: env.INGRESS_RATE_LIMIT_IDENTITY_SECRET,
   })
-  const clientIp = request.headers.get("x-vercel-forwarded-for")?.trim()
-  const userAgent = request.headers.get("user-agent")?.trim()
 
   headers.set("x-request-id", getRequestCorrelationId(request.headers))
-
-  if (clientIp && isIP(clientIp)) {
-    headers.set("x-vercel-forwarded-for", clientIp)
-  }
-
-  if (userAgent) {
-    headers.set("user-agent", userAgent)
-  }
 
   return headers
 }

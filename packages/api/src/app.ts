@@ -13,6 +13,7 @@ import {
   classifyIngressRoute,
   createIngressRateLimitMiddleware,
   createMemoryIngressRateLimitStore,
+  createTrustedIngressRequest,
   type IngressRateLimitOptions,
 } from "./middleware/ingress-rate-limit.js"
 import type { ProductAuthVariables, SessionAuthVariables } from "./middleware/product-auth.js"
@@ -127,6 +128,15 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   if (options.requireSharedIngressRateLimitStore && !options.ingressRateLimit) {
     throw new Error(
       "Ingress rate limiting requires a shared IngressRateLimitStore in this runtime."
+    )
+  }
+  if (
+    options.requireSharedIngressRateLimitStore &&
+    (!options.ingressRateLimit?.trustedIdentitySecret ||
+      options.ingressRateLimit.trustedIdentitySecret.length < 32)
+  ) {
+    throw new Error(
+      "Ingress rate limiting requires a trusted server identity secret in this runtime."
     )
   }
 
@@ -274,7 +284,14 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     })
   )
   // Generator insertion point: API module routes.
-  app.on(["GET", "POST"], "/api/auth/*", (c) => authRequestHandler(c.req.raw))
+  app.on(["GET", "POST"], "/api/auth/*", (c) =>
+    authRequestHandler(
+      createTrustedIngressRequest(c.req.raw, {
+        now: options.ingressRateLimit?.clock?.(),
+        secret: options.ingressRateLimit?.trustedIdentitySecret,
+      })
+    )
+  )
   app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyAuth", {
     in: "header",
     name: "x-api-key",

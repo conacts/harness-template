@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { createApiIngressRateLimitOptions } from "./ingress-rate-limit.js"
 
+const identitySecret = "test-trusted-ingress-secret-at-least-32-characters"
 const sharedStore = {
   consume: vi.fn<IngressRateLimitStore["consume"]>(async () => ({
     allowed: true,
@@ -20,9 +21,13 @@ describe("API ingress rate-limit configuration", () => {
     const ingressRateLimit = await createApiIngressRateLimitOptions({
       ...runtime,
       createSharedStore,
+      identitySecret,
     })
 
-    expect(ingressRateLimit).toEqual({ store: sharedStore })
+    expect(ingressRateLimit).toEqual({
+      store: sharedStore,
+      trustedIdentitySecret: identitySecret,
+    })
     expect(createSharedStore).toHaveBeenCalledOnce()
     expect(() =>
       createApiApp({
@@ -33,16 +38,25 @@ describe("API ingress rate-limit configuration", () => {
     ).not.toThrow()
   })
 
-  it("leaves local development and tests on the in-memory app default", async () => {
+  it("uses a local memory store while still verifying trusted browser identity", async () => {
     const createSharedStore = vi.fn<() => Promise<IngressRateLimitStore>>(async () => sharedStore)
 
+    const ingressRateLimit = await createApiIngressRateLimitOptions({
+      createSharedStore,
+      identitySecret,
+      isDeploymentRuntime: false,
+      nodeEnv: "test",
+    })
+
+    expect(ingressRateLimit.trustedIdentitySecret).toBe(identitySecret)
     await expect(
-      createApiIngressRateLimitOptions({
-        createSharedStore,
-        isDeploymentRuntime: false,
-        nodeEnv: "test",
+      ingressRateLimit.store.consume({
+        key: "test",
+        limit: 1,
+        now: 1_000,
+        windowMs: 1_000,
       })
-    ).resolves.toBeUndefined()
+    ).resolves.toMatchObject({ allowed: true })
     expect(createSharedStore).not.toHaveBeenCalled()
   })
 
@@ -52,6 +66,7 @@ describe("API ingress rate-limit configuration", () => {
         createSharedStore: async () => {
           throw new Error("PostgreSQL is unavailable")
         },
+        identitySecret,
         isDeploymentRuntime: true,
         nodeEnv: "production",
       })

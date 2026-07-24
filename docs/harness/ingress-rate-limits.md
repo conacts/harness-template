@@ -9,12 +9,12 @@ built-in memory store is for local development and tests only.
 | Route class | Current paths | Identity | Policy |
 | --- | --- | --- | --- |
 | liveness | `/health` | none | application limiter bypassed |
-| public | `/ready`, `/openapi.json` | trusted platform client IP | 120/min |
-| session | `/api/auth/*`, `/identity/*`, `/api-keys/*` | trusted platform client IP | 100/min; Better Auth owns `/api/auth/*` |
-| API key | product-data routes such as `/documents/*` | trusted platform client IP | 600/min |
-| webhook | `/webhooks/*` | trusted platform client IP | 120/min |
-| cron | `/api/cron/*` | trusted platform client IP | 60/min |
-| internal | unmatched/future internal paths | trusted platform client IP | 60/min |
+| public | `/ready`, `/openapi.json` | trusted client IP | 120/min |
+| session | `/api/auth/*`, `/identity/*`, `/api-keys/*` | trusted client IP | 100/min; Better Auth owns `/api/auth/*` |
+| API key | product-data routes such as `/documents/*` | trusted client IP | 600/min |
+| webhook | `/webhooks/*` | trusted client IP | 120/min |
+| cron | `/api/cron/*` | trusted client IP | 60/min |
+| internal | unmatched/future internal paths | trusted client IP | 60/min |
 
 The current app delegates `/api/auth/*` to Better Auth because its
 database-backed rate limiter already protects the auth surface. Do not stack a
@@ -35,6 +35,18 @@ Client-IP resolution accepts only one valid IP from Vercel's platform-overwritte
 share the `unknown` bucket instead of becoming caller-selected identities.
 Non-Vercel deployments must put the API behind a proxy that overwrites the same
 header with one validated client IP before enabling public traffic.
+
+The product app preserves that browser identity across its server-side API
+calls with the server-only `INGRESS_RATE_LIMIT_IDENTITY_SECRET`. It signs the
+single platform-owned browser IP, an issuance timestamp, and a versioned
+payload into dedicated internal headers. The API accepts the browser IP only
+when the HMAC is valid and fresh, strips the internal headers before Better
+Auth, and otherwise retains the API deployment's platform-owned IP. This keeps
+unrelated browsers behind one app-server egress address in separate buckets
+without trusting caller-selected forwarding headers. Configure the same random
+secret in the app and API deployment projects, rotate both together, and never
+expose it through `NEXT_PUBLIC_*`, logs, responses, or browser code. Local
+runtime setup derives an isolated value per worktree.
 
 Denied requests return `429 RATE_LIMITED`, standard `RateLimit-*` headers, and
 `Retry-After`; `RateLimit-Reset` and `Retry-After` are delay seconds, not epoch

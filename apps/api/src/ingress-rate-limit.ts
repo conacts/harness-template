@@ -2,11 +2,17 @@ import type { IngressRateLimitOptions, IngressRateLimitStore } from "@repo/api"
 
 export async function createApiIngressRateLimitOptions(input: {
   readonly createSharedStore?: () => Promise<IngressRateLimitStore>
+  readonly identitySecret: string
   readonly isDeploymentRuntime: boolean
   readonly nodeEnv: "development" | "production" | "test"
-}): Promise<IngressRateLimitOptions | undefined> {
+}): Promise<IngressRateLimitOptions> {
   if (!input.isDeploymentRuntime && input.nodeEnv !== "production") {
-    return undefined
+    const { createMemoryIngressRateLimitStore } = await import("@repo/api")
+
+    return {
+      store: createMemoryIngressRateLimitStore(),
+      trustedIdentitySecret: input.identitySecret,
+    }
   }
 
   const createSharedStore =
@@ -17,5 +23,8 @@ export async function createApiIngressRateLimitOptions(input: {
       return createPostgresIngressRateLimitStore()
     })
 
-  return { store: await createSharedStore() }
+  return {
+    store: await createSharedStore(),
+    trustedIdentitySecret: input.identitySecret,
+  }
 }

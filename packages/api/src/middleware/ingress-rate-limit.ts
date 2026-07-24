@@ -1,5 +1,11 @@
 import { isIP } from "node:net"
 
+import {
+  getVerifiedTrustedIngressClientIp,
+  trustedIngressClientIpHeader,
+  trustedIngressIssuedAtHeader,
+  trustedIngressSignatureHeader,
+} from "@repo/auth/trusted-ingress"
 import type { Context, MiddlewareHandler } from "hono"
 
 import { ApiError, createApiErrorBody } from "../errors.js"
@@ -48,6 +54,7 @@ export type IngressRateLimitOptions = {
   readonly clock?: () => number
   readonly policies?: Partial<Record<IngressRouteClass, IngressRateLimitPolicy>>
   readonly store: IngressRateLimitStore
+  readonly trustedIdentitySecret?: string
 }
 
 type IngressRateLimitDatabaseRow = {
@@ -147,7 +154,12 @@ export function createIngressRateLimitMiddleware(
 
     try {
       result = await options.store.consume({
-        key: await createIngressRateLimitKey(c, policy.routeClass),
+        key: await createIngressRateLimitKey(
+          c,
+          policy.routeClass,
+          now,
+          options.trustedIdentitySecret
+        ),
         limit: policy.max,
         now,
         windowMs: policy.windowMs,
@@ -181,15 +193,64 @@ export function createIngressRateLimitMiddleware(
  */
 async function createIngressRateLimitKey(
   c: Pick<Context, "req">,
-  routeClass: IngressRouteClass
+  routeClass: IngressRouteClass,
+  now: number,
+  trustedIdentitySecret?: string
 ): Promise<string> {
-  const identity = getIngressIdentity(c)
+  const identity = getIngressIdentity(c, now, trustedIdentitySecret)
 
   return `ingress:${routeClass}:${await sha256(identity)}`
 }
 
-function getIngressIdentity(c: Pick<Context, "req">): string {
-  return `ip:${getTrustedClientIp(c.req.header("x-vercel-forwarded-for"))}`
+function getIngressIdentity(
+  c: Pick<Context, "req">,
+  now: number,
+  trustedIdentitySecret?: string
+): string {
+  const signedClientIp = trustedIdentitySecret
+    ? getVerifiedTrustedIngressClientIp(
+        {
+          get: (name) => c.req.header(name) ?? null,
+        },
+        {
+          now,
+          secret: trustedIdentitySecret,
+        }
+      )
+    : undefined
+
+  return `ip:${signedClientIp ?? getTrustedClientIp(c.req.header("x-vercel-forwarded-for"))}`
+}
+
+/**
+ * Better Auth owns `/api/auth/*` rate limiting, so give its handler the same
+ * verified browser identity used by the application limiter. Unverified
+ * internal headers are stripped and can never replace the platform IP.
+ */
+export function createTrustedIngressRequest(
+  request: Request,
+  options: {
+    readonly now?: number
+    readonly secret?: string
+  }
+): Request {
+  const headers = new Headers(request.headers)
+  const clientIp = options.secret
+    ? getVerifiedTrustedIngressClientIp(headers, {
+        now: options.now,
+        secret: options.secret,
+      })
+    : undefined
+
+  headers.delete(trustedIngressClientIpHeader)
+  headers.delete(trustedIngressIssuedAtHeader)
+  headers.delete(trustedIngressSignatureHeader)
+
+  if (clientIp) {
+    headers.set("x-vercel-forwarded-for", clientIp)
+  }
+
+  return new Request(request, { headers })
 }
 
 function getTrustedClientIp(forwardedFor: string | undefined): string {

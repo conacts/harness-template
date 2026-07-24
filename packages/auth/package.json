@@ -71,6 +71,14 @@
       },
       "types": "./src/testing/index.ts",
       "default": "./src/testing/index.ts"
+    },
+    "./trusted-ingress": {
+      "production": {
+        "types": "./dist/src/trusted-ingress.d.ts",
+        "default": "./dist/src/trusted-ingress.js"
+      },
+      "types": "./src/trusted-ingress.ts",
+      "default": "./src/trusted-ingress.ts"
     }
   },
   "dependencies": {

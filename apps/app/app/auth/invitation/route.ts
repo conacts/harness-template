@@ -7,6 +7,7 @@ import {
 } from "../../../lib/invitation-acceptance"
 import { getTrustedRequestOrigin } from "../../../lib/trusted-request-origin"
 import { getRequestCorrelationId } from "../../../lib/request-correlation"
+import { createServerApiRequestHeaders } from "../../../lib/server-api-headers.server"
 
 const invitationInputSchema = z.object({
   invitationId: z.string().trim().min(1).max(512),
@@ -31,15 +32,14 @@ export async function POST(request: Request): Promise<Response> {
     return redirectWithError(invitationId, "sign-in-required", requestOrigin)
   }
 
-  const headers = new Headers({
-    "content-type": "application/json",
-    origin: requestOrigin,
-    "x-request-id": getRequestCorrelationId(request.headers),
+  const headers = createServerApiRequestHeaders(request.headers, {
+    headers: {
+      "content-type": "application/json",
+      origin: requestOrigin,
+      "x-request-id": getRequestCorrelationId(request.headers),
+    },
+    secret: env.INGRESS_RATE_LIMIT_IDENTITY_SECRET,
   })
-
-  if (cookie) {
-    headers.set("cookie", cookie)
-  }
 
   let response: Response
 

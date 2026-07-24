@@ -91,6 +91,10 @@ describe("writeHarnessRuntimeFiles", () => {
       )
       assert.include(
         fs.readFileSync(result.paths.workspaceJson, "utf8"),
+        '"ingressRateLimitIdentitySecret": "redacted"'
+      )
+      assert.include(
+        fs.readFileSync(result.paths.workspaceJson, "utf8"),
         "postgres://postgres:redacted@localhost:5432/example_agent_one"
       )
       assert.include(fs.readFileSync(result.paths.workspaceJson, "utf8"), '"ignoredLocalKeys": []')

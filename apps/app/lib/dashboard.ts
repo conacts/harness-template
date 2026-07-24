@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { mergeServerApiRequestHeaders } from "./api-request-headers"
+
 const dashboardSchema = z.object({
   membershipRole: z.string().nullable(),
   organizationId: z.string(),
@@ -39,6 +41,7 @@ type LoadDashboardOptions = {
   readonly apiUrl: string
   readonly fetch?: typeof fetch
   readonly organizationId: string
+  readonly trustedHeaders?: HeadersInit
 }
 
 export async function loadDashboard(
@@ -51,7 +54,7 @@ export async function loadDashboard(
   try {
     response = await request(new URL("/dashboard", options.apiUrl), {
       cache: "no-store",
-      headers: cookie ? { cookie } : undefined,
+      headers: mergeServerApiRequestHeaders(cookie, options.trustedHeaders),
     })
   } catch {
     return { status: "failure" }

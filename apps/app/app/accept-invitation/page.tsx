@@ -7,6 +7,7 @@ import {
   getInvitationAcceptanceErrorMessage,
   getInvitationId,
 } from "../../lib/invitation-acceptance"
+import { createServerApiRequestHeaders } from "../../lib/server-api-headers.server"
 
 export default async function AcceptInvitationPage({
   searchParams,
@@ -25,8 +26,14 @@ export default async function AcceptInvitationPage({
     )
   }
 
-  const contextState = await loadApplicationContext((await headers()).get("cookie") ?? "", {
+  const requestHeaders = await headers()
+  const trustedHeaders = createServerApiRequestHeaders(requestHeaders, {
+    includeCookie: false,
+    secret: env.INGRESS_RATE_LIMIT_IDENTITY_SECRET,
+  })
+  const contextState = await loadApplicationContext(requestHeaders.get("cookie") ?? "", {
     apiUrl: env.NEXT_PUBLIC_API_URL,
+    trustedHeaders,
   })
 
   if (contextState.status === "unauthenticated") {

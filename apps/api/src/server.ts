@@ -17,6 +17,7 @@ const workflows = await createApiWorkflowStarter()
 const isDeploymentRuntime = isVercelRuntime()
 const requireSharedIngressRateLimitStore = isDeploymentRuntime || env.NODE_ENV === "production"
 const ingressRateLimit = await createApiIngressRateLimitOptions({
+  identitySecret: env.INGRESS_RATE_LIMIT_IDENTITY_SECRET,
   isDeploymentRuntime,
   nodeEnv: env.NODE_ENV,
 })

@@ -6,6 +6,7 @@ import {
 } from "@repo/auth/organization-api-key-policy"
 
 import { getRequestCorrelationId } from "./request-correlation"
+import { mergeServerApiRequestHeaders } from "./api-request-headers"
 
 const permissionSetSchema = z.record(z.string(), z.array(z.string()))
 const organizationApiKeyGrantSchema = z
@@ -104,12 +105,16 @@ export type ApiKeyMutationResult<T> =
 
 export async function loadOrganizationApiKeys(
   cookie: string,
-  options: { readonly apiUrl: string; readonly fetch?: typeof fetch }
+  options: {
+    readonly apiUrl: string
+    readonly fetch?: typeof fetch
+    readonly trustedHeaders?: HeadersInit
+  }
 ): Promise<ApiKeyListState> {
   const request = options.fetch ?? fetch
   const response = await request(new URL("/api-keys", options.apiUrl), {
     cache: "no-store",
-    headers: cookie ? { cookie } : undefined,
+    headers: mergeServerApiRequestHeaders(cookie, options.trustedHeaders),
   }).catch(() => null)
 
   if (!response) return { status: "failure" }

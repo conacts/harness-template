@@ -4,6 +4,7 @@ import { POST } from "./route"
 
 const { env, invitationId, invitationReference, resolution } = vi.hoisted(() => ({
   env: {
+    INGRESS_RATE_LIMIT_IDENTITY_SECRET: "test-trusted-ingress-secret-at-least-32-characters",
     NEXT_PUBLIC_API_URL: "https://api.example.test",
     NEXT_PUBLIC_APP_URL: "https://app.example.test",
   } as const,
@@ -57,23 +58,22 @@ describe("organization settings browser adapter", () => {
 
     expect(providerRequest).toHaveBeenCalledWith(
       new URL("/api/auth/organization/invite-member", env.NEXT_PUBLIC_API_URL),
-      {
+      expect.objectContaining({
         body: JSON.stringify({
           email: "invitee@example.test",
           organizationId: "org_123",
           role: "member",
         }),
         cache: "no-store",
-        headers: {
-          "content-type": "application/json",
-          cookie: "better-auth.session_token=redacted",
-          origin: "https://app.example.test",
-          "x-request-id": "browser-settings-123",
-        },
         method: "POST",
         redirect: "manual",
-      }
+      })
     )
+    const forwardedHeaders = new Headers(providerRequest.mock.calls[0]?.[1]?.headers)
+    expect(forwardedHeaders.get("content-type")).toBe("application/json")
+    expect(forwardedHeaders.get("cookie")).toBe("better-auth.session_token=redacted")
+    expect(forwardedHeaders.get("origin")).toBe("https://app.example.test")
+    expect(forwardedHeaders.get("x-request-id")).toBe("browser-settings-123")
     const responseBody = await response.text()
     expect(JSON.parse(responseBody)).toEqual({ status: "success" })
     expect(responseBody).not.toContain(invitationId)

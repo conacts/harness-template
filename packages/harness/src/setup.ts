@@ -118,6 +118,7 @@ function stringifyWorkspaceManifest(context: HarnessContext): string {
         emailPort: context.resources.emailPort,
         emailServiceName: context.resources.emailServiceName,
         emailUrl: context.resources.emailUrl,
+        ingressRateLimitIdentitySecret: "redacted",
         portlessProxyPort: context.resources.portlessProxyPort,
         studioBridgeDirectUrl: context.resources.studioBridgeDirectUrl,
         studioBridgePort: context.resources.studioBridgePort,

@@ -5,6 +5,7 @@ import { POST } from "./route"
 const { env } = vi.hoisted(() => ({
   env: {
     HARNESS_APP_URL: "https://app.invitation.example.test",
+    INGRESS_RATE_LIMIT_IDENTITY_SECRET: "test-trusted-ingress-secret-at-least-32-characters",
     NEXT_PUBLIC_API_URL: "https://api.invitation.example.test",
     NEXT_PUBLIC_APP_URL: "https://app.invitation.example.test",
   } as const,

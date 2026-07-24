@@ -1,5 +1,7 @@
 import { z } from "zod"
 
+import { mergeServerApiRequestHeaders } from "./api-request-headers"
+
 const billingSubscriptionStatusSchema = z.enum([
   "incomplete",
   "incomplete_expired",
@@ -44,7 +46,11 @@ export type BillingSettingsState =
 export async function loadBillingSettings(
   cookie: string,
   organizationId: string,
-  options: { readonly apiUrl: string; readonly fetch?: typeof fetch }
+  options: {
+    readonly apiUrl: string
+    readonly fetch?: typeof fetch
+    readonly trustedHeaders?: HeadersInit
+  }
 ): Promise<BillingSettingsState> {
   const request = options.fetch ?? fetch
   const url = new URL("/payments/status", options.apiUrl)
@@ -55,7 +61,7 @@ export async function loadBillingSettings(
   try {
     response = await request(url, {
       cache: "no-store",
-      headers: cookie ? { cookie } : undefined,
+      headers: mergeServerApiRequestHeaders(cookie, options.trustedHeaders),
     })
   } catch {
     return { status: "failure" }

@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
+import {
+  trustedIngressClientIpHeader,
+  trustedIngressSignatureHeader,
+} from "@repo/auth/trusted-ingress"
 
 import { POST } from "./route"
 
 const { env } = vi.hoisted(() => ({
   env: {
     HARNESS_APP_URL: "https://app.password-auth.example.test",
+    INGRESS_RATE_LIMIT_IDENTITY_SECRET: "test-trusted-ingress-secret-at-least-32-characters",
     NEXT_PUBLIC_API_URL: "https://api.password-auth.example.test",
     NEXT_PUBLIC_APP_URL: "https://app.password-auth.example.test",
   } as const,
@@ -44,23 +49,24 @@ describe("password authentication browser adapter", () => {
 
     expect(request).toHaveBeenCalledWith(
       new URL("/api/auth/sign-in/email", env.NEXT_PUBLIC_API_URL),
-      {
+      expect.objectContaining({
         body: JSON.stringify({
           email: "member@example.test",
           password: "correct horse battery staple",
         }),
         cache: "no-store",
-        headers: new Headers({
-          "content-type": "application/json",
-          origin: new URL(env.NEXT_PUBLIC_APP_URL).origin,
-          "user-agent": "Harness Browser/1.0",
-          "x-vercel-forwarded-for": "203.0.113.42",
-          "x-request-id": "browser-password-123",
-        }),
         method: "POST",
         redirect: "manual",
-      }
+      })
     )
+    const forwardedHeaders = new Headers(request.mock.calls[0]?.[1]?.headers)
+    expect(forwardedHeaders.get("content-type")).toBe("application/json")
+    expect(forwardedHeaders.get("origin")).toBe(new URL(env.NEXT_PUBLIC_APP_URL).origin)
+    expect(forwardedHeaders.get("user-agent")).toBe("Harness Browser/1.0")
+    expect(forwardedHeaders.get("x-request-id")).toBe("browser-password-123")
+    expect(forwardedHeaders.get(trustedIngressClientIpHeader)).toBe("203.0.113.42")
+    expect(forwardedHeaders.get(trustedIngressSignatureHeader)).toBeTruthy()
+    expect(forwardedHeaders.has("x-vercel-forwarded-for")).toBe(false)
     expect(response.status).toBe(303)
     expect(response.headers.get("location")).toBe(new URL("/", env.NEXT_PUBLIC_APP_URL).toString())
     expect(response.headers.get("set-cookie")).toContain("better-auth.session_token=redacted")
