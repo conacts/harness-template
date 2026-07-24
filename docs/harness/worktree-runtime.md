@@ -273,6 +273,15 @@ same API, app, web, email, and Studio routes instead of failing on stale route
 ownership. Sibling worktrees still get different route names from their
 workspace slug.
 
+Portless stores all route registrations in machine-shared state. The harness
+serializes only the registration write with a short state-directory lock, then
+releases it after the new route is observable in `routes.json`; service
+processes continue concurrently. This prevents Turbo's concurrent default and
+full service sets from losing each other's routes while preserving sibling
+worktree route isolation. Run `pnpm portless:test:concurrency` for the focused
+regression check: it reproduces concurrent read-modify-write registration and
+proves every canonical service host routes to its own service.
+
 ## Process Lifecycle
 
 `pnpm dev` has one root lifecycle supervisor around the service command. It

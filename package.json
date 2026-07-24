@@ -53,6 +53,7 @@
     "openapi:generate": "pnpm --filter @repo/api-client openapi:generate",
     "payments:setup:stripe": "pnpm --filter @repo/payments stripe:setup",
     "portless:list": "portless list",
+    "portless:test:concurrency": "node scripts/portless-service.unit.test.mjs",
     "portless:proxy:start": "pnpm harness exec -- sh -c 'exec portless proxy start --https -p \"$HARNESS_PORTLESS_PROXY_PORT\"'",
     "prepare": "node scripts/install-lefthook.mjs",
     "doctor": "pnpm --silent runtime:doctor",
