@@ -18,9 +18,11 @@ pnpm --filter <workspace> test:int
 pnpm --filter <workspace> test:e2e
 ```
 
-Use `pnpm ci:pr` while iterating as the practical fast confidence path. The root
-script in `package.json` is the executable source of truth for its checks; do
-not duplicate that list in workflows or prose.
+Use `pnpm ci:pr` while iterating as the practical fast confidence path. It
+includes `pnpm lint`, so the exact-SHA `signoff/ci` handoff cannot succeed with
+a lint violation. The root script in `package.json` is the executable source of
+truth for its remaining checks; do not duplicate that list in workflows or
+prose.
 
 After the pull-request branch is committed and pushed, use `pnpm signoff:ci` as
 the handoff gate. It runs `pnpm ci:pr`, verifies the repository did not change,
@@ -81,7 +83,9 @@ Move a feature to `In Review` only after its targeted layers pass and
 Use `pnpm verify` as the heavier local handoff gate, not the default PR check.
 It checks the workspace script contract and source registry, provisions the
 current worktree database through `pnpm db:setup`, checks OpenAPI drift, then
-runs format, lint, typecheck, build, and standard tests.
+runs format, lint, typecheck, build, and standard tests. Keep format,
+typecheck, and build here: unlike lint, they are not required for every fast
+exact-SHA signoff and some need broader generated/runtime coverage.
 
 Distribution and project-identity changes have explicit disposable checks:
 
