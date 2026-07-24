@@ -89,7 +89,7 @@ describe("browser dashboard audit spine", () => {
         .id(`member_browser_audit_member_${suffix}`)
         .forUser(member)
         .forOrganization(ownerOrganization)
-        .role("member")
+        .admin()
         .insert(dbClient.db),
       memberBuilder()
         .id(`member_browser_audit_sibling_owner_${suffix}`)
