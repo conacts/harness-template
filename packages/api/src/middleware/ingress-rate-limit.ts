@@ -250,11 +250,11 @@ export function createMemoryIngressRateLimitStore(): IngressRateLimitStore {
 }
 
 /**
- * Uses one atomic PostgreSQL statement per request so all API instances share
- * fixed-window counters. Each consume also reclaims one expired bucket through
- * the expiry index, bounding stale-row growth without a separate scheduler.
- * The dedicated table keeps ingress policy independent from Better Auth's
- * rate-limit persistence.
+ * Uses one atomic PostgreSQL upsert per request so all API instances share
+ * fixed-window counters. A separate bounded statement first reclaims one
+ * expired bucket through the expiry index. Keeping cleanup in its own
+ * autocommit statement prevents concurrent buckets from taking opposing row
+ * locks while preserving traffic-proportional reclamation.
  */
 export async function createPostgresIngressRateLimitStore(options?: {
   readonly query?: IngressRateLimitQuery
@@ -263,39 +263,41 @@ export async function createPostgresIngressRateLimitStore(options?: {
 
   return {
     async consume({ key, limit, now, windowMs }) {
-      const result = await query(
+      await query(
         `
-          with "stale_bucket" as (
+          delete from "ingress_rate_limit"
+          where "key" in (
             select "key"
             from "ingress_rate_limit"
-            where "window_expires_at" <= $2
-              and "key" <> $1
-            order by "window_expires_at"
+            where "window_expires_at" <= $1
+            order by "window_expires_at", "key"
             limit 1
-          ),
-          "deleted_stale_bucket" as (
-            delete from "ingress_rate_limit"
-            using "stale_bucket"
-            where "ingress_rate_limit"."key" = "stale_bucket"."key"
+            for update skip locked
           )
+        `,
+        [now]
+      )
+      const result = await query(
+        `
           insert into "ingress_rate_limit" (
             "key",
             "count",
             "window_started_at",
             "window_expires_at"
           )
-          values ($1, 1, $2, $2 + $3)
+          values ($1, 1, $2::bigint, $2::bigint + $3::bigint)
           on conflict ("key") do update set
             "count" = case
-              when "ingress_rate_limit"."window_expires_at" <= $2 then 1
+              when "ingress_rate_limit"."window_expires_at" <= $2::bigint then 1
               else "ingress_rate_limit"."count" + 1
             end,
             "window_started_at" = case
-              when "ingress_rate_limit"."window_expires_at" <= $2 then $2
+              when "ingress_rate_limit"."window_expires_at" <= $2::bigint then $2::bigint
               else "ingress_rate_limit"."window_started_at"
             end,
             "window_expires_at" = case
-              when "ingress_rate_limit"."window_expires_at" <= $2 then $2 + $3
+              when "ingress_rate_limit"."window_expires_at" <= $2::bigint
+                then $2::bigint + $3::bigint
               else "ingress_rate_limit"."window_expires_at"
             end
           returning "count", "window_expires_at" as "windowExpiresAt"

@@ -48,11 +48,14 @@ fail closed as a sanitized `503 INGRESS_RATE_LIMIT_UNAVAILABLE` response.
 external store. `/ready` remains limited and dependency-aware.
 
 Each persistent bucket stores its explicit window expiry. The PostgreSQL store
-uses the indexed expiry column to reclaim one stale bucket in the same statement
-as every consume, excluding the bucket currently being updated. This bounded,
+uses the indexed expiry column to reclaim one stale bucket in a bounded
+autocommit statement before every atomic counter upsert. Cleanup selects with
+`FOR UPDATE SKIP LOCKED`, so concurrent requests do not wait on the same stale
+row, and it commits before the counter statement can lock another bucket. This
 traffic-driven cleanup keeps deletion work predictable while ensuring ongoing
 unique-client traffic cannot leave expired rows accumulating without bound.
-Keep the expiry index and cleanup step together when changing the store.
+Keep the expiry index, separate cleanup statement, and atomic upsert together
+when changing the store.
 
 `apps/api` fails startup in production/deployment mode unless its caller injects
 an atomic shared store. Its normal production composition injects the PostgreSQL

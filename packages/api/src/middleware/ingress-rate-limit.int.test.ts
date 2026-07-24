@@ -99,4 +99,59 @@ describe("PostgreSQL ingress rate-limit store", () => {
       ])
     }
   })
+
+  it("avoids cross-bucket deadlocks while expired clients resume concurrently", async () => {
+    const keys = Array.from({ length: 20 }, () => `ingress:test:${crypto.randomUUID()}`)
+    const store = await createPostgresIngressRateLimitStore()
+
+    try {
+      await dbClient.pool.query(
+        `
+          insert into "ingress_rate_limit" (
+            "key",
+            "count",
+            "window_started_at",
+            "window_expires_at"
+          )
+          select "key", 1, 0, 500
+          from unnest($1::text[]) as "expired"("key")
+        `,
+        [keys]
+      )
+
+      const results = await Promise.all(
+        keys.map((key) =>
+          store.consume({
+            key,
+            limit: 5,
+            now: 1_000,
+            windowMs: 1_000,
+          })
+        )
+      )
+
+      expect(results).toEqual(
+        keys.map(() => ({
+          allowed: true,
+          remaining: 4,
+          resetAt: 2_000,
+        }))
+      )
+      await expect(
+        dbClient.pool.query<{ count: number; key: string }>(
+          `
+            select "key", "count"
+            from "ingress_rate_limit"
+            where "key" = any($1)
+            order by "key"
+          `,
+          [keys]
+        )
+      ).resolves.toMatchObject({
+        rows: [...keys].sort().map((key) => ({ count: 1, key })),
+      })
+    } finally {
+      await dbClient.pool.query('delete from "ingress_rate_limit" where "key" = any($1)', [keys])
+    }
+  })
 })

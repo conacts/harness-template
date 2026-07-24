@@ -85,9 +85,9 @@ creating parallel identity models.
 
 `ingress_rate_limit` is separate infrastructure owned by the shared API ingress
 middleware. It stores fixed-window counters for hashed, route-class-namespaced
-client identities. Production API instances update a counter and reclaim one
-expired bucket through one atomic PostgreSQL statement. Keep
-`window_expires_at` indexed so cleanup remains bounded; do not reuse Better
+client identities. Production API instances reclaim one expired bucket through
+a bounded autocommit statement before atomically updating the current counter.
+Keep `window_expires_at` indexed so cleanup remains bounded; do not reuse Better
 Auth's `rate_limit` table for this policy.
 
 Application-specific CRUD belongs with the domain that owns the behavior, not in

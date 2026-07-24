@@ -10,6 +10,11 @@ import {
 } from "./ingress-rate-limit.js"
 import { createApiApp } from "../app.js"
 
+type IngressRateLimitTestQuery = (
+  text: string,
+  values: readonly unknown[]
+) => Promise<{ rows: Array<{ count: number; windowExpiresAt: string }> }>
+
 describe("ingress route policy", () => {
   it("keeps the Better Auth surface delegated while classifying every ingress class", () => {
     expect(classifyIngressRoute("/health")).toBe("liveness")
@@ -241,14 +246,12 @@ describe("ingress rate-limit enforcement", () => {
   })
 
   it("maps an atomic PostgreSQL counter row and requests bounded stale cleanup", async () => {
-    const query = vi.fn<
-      (
-        text: string,
-        values: readonly unknown[]
-      ) => Promise<{ rows: Array<{ count: number; windowExpiresAt: string }> }>
-    >(async () => ({
-      rows: [{ count: 2, windowExpiresAt: "2000" }],
-    }))
+    const query = vi
+      .fn<IngressRateLimitTestQuery>()
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [{ count: 2, windowExpiresAt: "2000" }],
+      })
     const store = await createPostgresIngressRateLimitStore({ query })
 
     await expect(
@@ -263,19 +266,28 @@ describe("ingress rate-limit enforcement", () => {
       remaining: 0,
       resetAt: 2_000,
     })
-    expect(query).toHaveBeenCalledWith(
+    expect(query).toHaveBeenNthCalledWith(
+      1,
       expect.stringMatching(
-        /where "window_expires_at" <= \$2[\s\S]*limit 1[\s\S]*on conflict \("key"\) do update/
+        /where "window_expires_at" <= \$1[\s\S]*limit 1[\s\S]*for update skip locked/
       ),
+      [1_500]
+    )
+    expect(query).toHaveBeenNthCalledWith(
+      2,
+      expect.stringContaining('on conflict ("key") do update'),
       ["ingress:public:digest", 1_500, 1_000]
     )
   })
 
   it("rejects invalid rows returned by a shared store query", async () => {
     const store = await createPostgresIngressRateLimitStore({
-      query: async () => ({
-        rows: [{ count: 0, windowExpiresAt: "2000" }],
-      }),
+      query: vi
+        .fn<IngressRateLimitTestQuery>()
+        .mockResolvedValueOnce({ rows: [] })
+        .mockResolvedValueOnce({
+          rows: [{ count: 0, windowExpiresAt: "2000" }],
+        }),
     })
 
     await expect(
