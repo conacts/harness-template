@@ -10,6 +10,16 @@ describe("action coverage catalog helpers", () => {
         normalizeActionCoverageCatalog({
           apiOperationIds: ["updateWorkspace", "createWorkspace", "createWorkspace"],
           cliCommands: [],
+          intentionalCliAbsences: [
+            {
+              owner: "@repo/payments",
+              reason: "Payments remains API-first.",
+            },
+            {
+              owner: "@repo/payments",
+              reason: "Payments remains API-first.",
+            },
+          ],
           requiredApiOperationIdsByOwner: [
             {
               operationIds: ["parseUploadedTextDocumentVersion", "createDocument"],
@@ -49,6 +59,12 @@ describe("action coverage catalog helpers", () => {
         {
           apiOperationIds: ["createWorkspace", "updateWorkspace"],
           cliCommands: [],
+          intentionalCliAbsences: [
+            {
+              owner: "@repo/payments",
+              reason: "Payments remains API-first.",
+            },
+          ],
           requiredApiOperationIdsByOwner: [
             {
               operationIds: ["createDocument", "parseUploadedTextDocumentVersion"],

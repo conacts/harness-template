@@ -64,6 +64,22 @@ describe("repository invariant report", () => {
           assert.strictEqual(workspace.classification.distributionRole, "capability")
           assert.strictEqual(workspace.classification.registry.eligible, true)
         }
+
+        const payments = report.workspaces.find(
+          (workspace) => workspace.workspace === "packages/payments"
+        )
+
+        assert.isDefined(payments)
+        assert.strictEqual(payments.derived.surfaces.cli.status, "valid-absence")
+        if (payments.classification.classificationStatus !== "classified") {
+          assert.fail("Payments must remain classified.")
+        }
+        assert.strictEqual(payments.classification.exceptions?.length, 1)
+        assert.strictEqual(payments.classification.exceptions?.[0]?.code, "allow-cli-absence")
+        assert.strictEqual(
+          payments.classification.exceptions?.[0]?.reason,
+          "Payments remains an optional API-first capability; the kernel and default product CLI do not own billing lifecycle commands."
+        )
       }),
     15_000
   )

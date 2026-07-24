@@ -91,6 +91,12 @@ into classification metadata when those facts can be read from package
 manifests and owning source files. The invariant report should derive them and
 compare the result with the declared role.
 
+`packages/payments` is an optional API-first capability in that classification.
+Its default CLI absence is deliberate rather than missing coverage: the
+classification records `cli` as intentionally absent with a reason, and the
+invariant and action checks reject future command drift until a concrete
+Payments operator workflow removes that opt-out.
+
 ## Honest Surfaces
 
 The full reference variant may contain examples and starter rails, but it must

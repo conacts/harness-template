@@ -71,8 +71,21 @@ function formatOptionalCoverageSummary(coverage: ActionCoverageSummary | undefin
     `Journey coverage: ${coverage.checkedJourneyRequirementCount}/${coverage.journeyRequirementCount} checked; ${coverage.uncheckedJourneyRequirementCount} unchecked.`,
     `Required API coverage: ${coverage.checkedRequiredApiOperationCount}/${coverage.requiredApiOperationCount} checked.`,
     `Required CLI coverage: ${coverage.checkedRequiredCliCommandCount}/${coverage.requiredCliCommandCount} checked.`,
+    formatIntentionalCliAbsences(coverage),
     `Required journey coverage: ${coverage.checkedRequiredJourneyCount}/${coverage.requiredJourneyCount} checked.`,
   ]
     .join("\n")
     .concat("\n")
+}
+
+function formatIntentionalCliAbsences(coverage: ActionCoverageSummary): string {
+  const summary = `Intentional CLI absences: ${coverage.intentionalCliAbsences.length} checked.`
+
+  if (coverage.intentionalCliAbsences.length === 0) {
+    return summary
+  }
+
+  return `${summary}\n${coverage.intentionalCliAbsences
+    .map((absence) => `- ${absence.owner}: ${absence.reason}`)
+    .join("\n")}`
 }

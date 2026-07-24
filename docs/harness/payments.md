@@ -29,6 +29,27 @@ core paid-org-access primitive. Keep richer product lookup, plan policy,
 entitlements, and pricing-page behavior in the app or domain module that owns
 the business model.
 
+## Distribution And CLI Contract
+
+Payments is an optional capability in the source-distribution contract. The
+full reference variant keeps its Payments package, API routes, action manifest,
+and product flows, while the kernel and smaller installations do not require
+billing.
+
+The default application CLI intentionally omits Payments commands. The current
+supported operator boundary is API-first and does not need a billing command
+namespace for the kernel's smoke or diagnostic workflows. Stripe credentials
+remain app/provider environment inputs; do not add raw credential commands or
+unauthenticated credential-management routes to justify a CLI surface.
+
+The machine-readable decision lives on `packages/payments` in
+`repository.classification.json`: `cli` is an intentionally absent surface and
+the paired `allow-cli-absence` exception records the rationale. The repository
+invariant report exposes that surface as `valid-absence`, and
+`pnpm actions:check` validates and prints the same owner/reason. A future
+Payments pack may remove the opt-out and add API-backed operator commands only
+when a concrete workflow justifies them.
+
 ## Environment
 
 The Vercel Stripe integration provisions the payment keys. The package validates

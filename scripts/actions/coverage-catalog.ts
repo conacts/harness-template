@@ -1,11 +1,15 @@
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
-import { fileURLToPath } from "node:url"
+import path from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
 
 import { agentWorkflowSurfaceIdCatalog } from "../../packages/agents/src/action-surfaces.js"
 import { aiSdkSurfaceMethodCatalog } from "../../packages/ai/src/action-surfaces.js"
 import { normalizeActionCoverageCatalog } from "../../packages/actions/src/catalog.js"
-import type { ActionCoverageCatalog } from "../../packages/actions/src/coverage.js"
+import type {
+  ActionCoverageCatalog,
+  ActionIntentionalCliAbsence,
+} from "../../packages/actions/src/coverage.js"
 import { exportToolDescriptors } from "../../packages/exports/src/tools/index.js"
 
 const repositoryJourneyCoverageByOwner = [
@@ -48,6 +52,7 @@ export function createRepositoryActionCoverageCatalog(): ActionCoverageCatalog {
   return normalizeActionCoverageCatalog({
     apiOperationIds: collectOpenApiOperationIds(openApiDocument),
     cliCommands: cliCoverageByOwner.flatMap(({ commands }) => commands),
+    intentionalCliAbsences: collectIntentionalCliAbsences(),
     journeyIds: repositoryJourneyCoverageByOwner.flatMap(({ journeyIds }) => journeyIds),
     requiredApiOperationIdsByOwner: repositoryRequiredApiCoverageTags.map(({ owner, tag }) => ({
       operationIds: collectOpenApiOperationIdsByTag(openApiDocument, tag),
@@ -62,6 +67,65 @@ export function createRepositoryActionCoverageCatalog(): ActionCoverageCatalog {
     })),
     workflowIds: agentWorkflowSurfaceIdCatalog,
   })
+}
+
+function collectIntentionalCliAbsences(): ActionIntentionalCliAbsence[] {
+  const classification = parseJsonFile(
+    new URL("../../repository.classification.json", import.meta.url)
+  )
+
+  if (!isRecord(classification) || !Array.isArray(classification.workspaces)) {
+    throw new Error("Repository classification did not return a workspaces array.")
+  }
+
+  return classification.workspaces.flatMap((value) => {
+    if (
+      !isRecord(value) ||
+      value.classificationStatus !== "classified" ||
+      !Array.isArray(value.intentionallyAbsentSurfaces) ||
+      !value.intentionallyAbsentSurfaces.includes("cli")
+    ) {
+      return []
+    }
+
+    if (typeof value.workspace !== "string" || !Array.isArray(value.exceptions)) {
+      throw new Error("CLI absence classification is missing its workspace or exceptions.")
+    }
+
+    const absenceException = value.exceptions.find(
+      (exception) => isRecord(exception) && exception.code === "allow-cli-absence"
+    )
+
+    if (
+      !isRecord(absenceException) ||
+      typeof absenceException.reason !== "string" ||
+      absenceException.reason.length === 0
+    ) {
+      throw new Error(
+        `CLI absence classification for ${value.workspace} is missing an allow-cli-absence reason.`
+      )
+    }
+
+    return [
+      {
+        owner: readWorkspacePackageName(value.workspace),
+        reason: absenceException.reason,
+      },
+    ]
+  })
+}
+
+function readWorkspacePackageName(workspace: string): string {
+  const repositoryRoot = fileURLToPath(new URL("../../", import.meta.url))
+  const packageJson = parseJsonFile(
+    pathToFileURL(path.join(repositoryRoot, workspace, "package.json"))
+  )
+
+  if (!isRecord(packageJson) || typeof packageJson.name !== "string") {
+    throw new Error(`CLI absence workspace ${workspace} is missing a package name.`)
+  }
+
+  return packageJson.name
 }
 
 function collectCliCoverageByOwner(): Array<{ commands: string[]; owner: string }> {

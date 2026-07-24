@@ -1,4 +1,4 @@
-import type { ActionCoverageCatalog } from "./coverage.js"
+import type { ActionCoverageCatalog, ActionIntentionalCliAbsence } from "./coverage.js"
 import type { ActionToolLink } from "./vocabulary.js"
 
 type OptionalStringCatalogKey =
@@ -20,6 +20,7 @@ export function normalizeActionCoverageCatalog(
     ...normalizeOptionalCatalogValues("cliCommands", catalog.cliCommands),
     ...normalizeOptionalCatalogValues("cronJobIds", catalog.cronJobIds),
     ...normalizeOptionalCatalogValues("harnessCommands", catalog.harnessCommands),
+    ...normalizeIntentionalCliAbsences(catalog.intentionalCliAbsences),
     ...normalizeOptionalCatalogValues("journeyIds", catalog.journeyIds),
     ...normalizeRequiredApiOperationCoverage(catalog.requiredApiOperationIdsByOwner),
     ...normalizeRequiredCliCommandCoverage(catalog.requiredCliCommandsByOwner),
@@ -40,6 +41,32 @@ function normalizeOptionalCatalogValues<TKey extends OptionalStringCatalogKey>(
 
   return {
     [key]: [...new Set(values)].sort(),
+  }
+}
+
+function normalizeIntentionalCliAbsences(
+  values: ActionCoverageCatalog["intentionalCliAbsences"]
+): Pick<ActionCoverageCatalog, "intentionalCliAbsences"> | object {
+  if (values === undefined) {
+    return {}
+  }
+
+  const absencesByOwner = new Map<string, ActionIntentionalCliAbsence>()
+
+  for (const value of values) {
+    const existing = absencesByOwner.get(value.owner)
+
+    if (existing !== undefined && existing.reason !== value.reason) {
+      throw new Error(`Conflicting intentional CLI absence reasons for ${value.owner}.`)
+    }
+
+    absencesByOwner.set(value.owner, value)
+  }
+
+  return {
+    intentionalCliAbsences: [...absencesByOwner.values()].sort((left, right) =>
+      left.owner.localeCompare(right.owner)
+    ),
   }
 }
 

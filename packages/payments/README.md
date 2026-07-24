@@ -20,6 +20,25 @@ This package owns:
 This package does not own product plan policy, entitlements, pricing-page UI,
 invoice history, customer-portal behavior, or subscription mutation APIs.
 
+## Distribution And CLI Contract
+
+Payments is an optional source-distributed capability, not a kernel dependency.
+The full reference variant keeps its API and product behavior so applications
+can prove hosted checkout, webhook sync, and billing status flows without making
+every generated project install billing.
+
+The default product CLI intentionally has no Payments namespace. Billing
+lifecycle commands would expose neither a required agent smoke path nor a safe
+credential-management boundary today; supported product calls remain API-first,
+and Stripe credentials stay in the existing app/provider environment contracts.
+A future Payments pack may add API-backed operator commands when a concrete
+workflow justifies them.
+
+`repository.classification.json` records `cli` as intentionally absent and
+carries the rationale consumed by `pnpm invariants:report` and
+`pnpm actions:check`. Adding a Payments CLI command or action surface requires
+removing that opt-out in the same change.
+
 ## Transaction Matrix
 
 | Transition | Service Method | Mode | Atomic Writes | External Work |

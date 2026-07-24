@@ -402,6 +402,7 @@
       "installationStatus": "optional",
       "maturity": "durable",
       "registry": { "eligible": true, "itemName": "capability-payments" },
+      "intentionallyAbsentSurfaces": ["cli"],
       "requiredSurfaces": [
         "actions",
         "access",
@@ -412,7 +413,13 @@
         "api",
         "env"
       ],
-      "runtime": { "environments": ["node"], "providers": ["stripe"] }
+      "runtime": { "environments": ["node"], "providers": ["stripe"] },
+      "exceptions": [
+        {
+          "code": "allow-cli-absence",
+          "reason": "Payments remains an optional API-first capability; the kernel and default product CLI do not own billing lifecycle commands."
+        }
+      ]
     },
     {
       "classificationStatus": "classified",

@@ -23,11 +23,17 @@ export type ActionRequiredJourneyCoverage = {
   readonly owner: string
 }
 
+export type ActionIntentionalCliAbsence = {
+  readonly owner: string
+  readonly reason: string
+}
+
 export type ActionCoverageCatalog = {
   readonly apiOperationIds?: readonly string[]
   readonly cliCommands?: readonly string[]
   readonly cronJobIds?: readonly string[]
   readonly harnessCommands?: readonly string[]
+  readonly intentionalCliAbsences?: readonly ActionIntentionalCliAbsence[]
   readonly journeyIds?: readonly string[]
   readonly requiredApiOperationIdsByOwner?: readonly ActionRequiredApiOperationCoverage[]
   readonly requiredCliCommandsByOwner?: readonly ActionRequiredCliCommandCoverage[]
@@ -45,6 +51,7 @@ export type ActionCoverageSummary = {
   readonly checkedRequiredCliCommandCount: number
   readonly checkedRequiredJourneyCount: number
   readonly checkedSurfaceReferenceCount: number
+  readonly intentionalCliAbsences: readonly ActionIntentionalCliAbsence[]
   readonly journeyRequirementCount: number
   readonly requiredApiOperationCount: number
   readonly requiredCliCommandCount: number
@@ -92,6 +99,11 @@ export const checkActionCoverageEffect = Effect.fn("actions.coverage.check")(fun
   }
 
   yield* checkRequiredApiOperationCoverageEffect({
+    actions: input.actions,
+    catalog: input.catalog,
+    summary,
+  })
+  yield* checkIntentionalCliAbsenceCoverageEffect({
     actions: input.actions,
     catalog: input.catalog,
     summary,
@@ -365,6 +377,61 @@ const checkRequiredCliCommandCoverageEffect = Effect.fn(
   }
 })
 
+const checkIntentionalCliAbsenceCoverageEffect = Effect.fn(
+  "actions.coverage.checkIntentionalCliAbsenceCoverage"
+)(function* (input: {
+  readonly actions: readonly ActionDefinition[]
+  readonly catalog: ActionCoverageCatalog
+  readonly summary: MutableActionCoverageSummary
+}) {
+  const absences = input.catalog.intentionalCliAbsences ?? []
+  const publicActionOwners = new Set(
+    input.actions.filter((action) => action.visibility === "public").map((action) => action.owner)
+  )
+  const publicCliSurfaceOwners = createPublicCliSurfaceOwners(input.actions)
+  const registeredCliOwners = new Set(
+    (input.catalog.requiredCliCommandsByOwner ?? [])
+      .filter((requirement) => requirement.commands.length > 0)
+      .map((requirement) => requirement.owner)
+  )
+
+  for (const absence of absences) {
+    if (!publicActionOwners.has(absence.owner)) {
+      return yield* failIntentionalCliAbsenceEffect(
+        absence.owner,
+        "intentional CLI absence does not match an owner with public actions"
+      )
+    }
+
+    if (registeredCliOwners.has(absence.owner)) {
+      return yield* failIntentionalCliAbsenceEffect(
+        absence.owner,
+        "registered CLI commands contradict the intentional CLI absence"
+      )
+    }
+
+    if (publicCliSurfaceOwners.has(absence.owner)) {
+      return yield* failIntentionalCliAbsenceEffect(
+        absence.owner,
+        "public action CLI surfaces contradict the intentional CLI absence"
+      )
+    }
+
+    input.summary.intentionalCliAbsences.push(absence)
+  }
+})
+
+function failIntentionalCliAbsenceEffect(owner: string, reason: string) {
+  return Effect.fail(
+    new ActionRequiredCoverageError({
+      owner,
+      reason,
+      reference: owner,
+      referenceType: "intentional cli absence",
+    })
+  )
+}
+
 const checkRequiredJourneyCoverageEffect = Effect.fn(
   "actions.coverage.checkRequiredJourneyCoverage"
 )(function* (input: {
@@ -447,6 +514,26 @@ function createPublicCliCommandsByOwner(
   return commandsByOwner
 }
 
+function createPublicCliSurfaceOwners(actions: readonly ActionDefinition[]): Set<string> {
+  const owners = new Set<string>()
+
+  for (const action of actions) {
+    if (action.visibility !== "public") {
+      continue
+    }
+
+    if (
+      action.surfaces.some(
+        (surface) => surface === "cli" || (typeof surface !== "string" && surface.type === "cli")
+      )
+    ) {
+      owners.add(action.owner)
+    }
+  }
+
+  return owners
+}
+
 function createPublicJourneyIdsByOwner(
   actions: readonly ActionDefinition[]
 ): Map<string, Set<string>> {
@@ -496,6 +583,7 @@ function createEmptyCoverageSummary(): MutableActionCoverageSummary {
     checkedRequiredCliCommandCount: 0,
     checkedRequiredJourneyCount: 0,
     checkedSurfaceReferenceCount: 0,
+    intentionalCliAbsences: [],
     journeyRequirementCount: 0,
     requiredApiOperationCount: 0,
     requiredCliCommandCount: 0,
@@ -542,6 +630,7 @@ type MutableActionCoverageSummary = {
   checkedRequiredCliCommandCount: number
   checkedRequiredJourneyCount: number
   checkedSurfaceReferenceCount: number
+  intentionalCliAbsences: ActionIntentionalCliAbsence[]
   journeyRequirementCount: number
   requiredApiOperationCount: number
   requiredCliCommandCount: number
