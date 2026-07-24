@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { apiKeyHeaderName } from "../../middleware/api-key-auth.js"
 import { errorHandler } from "../../middleware/error-handler.js"
+import { ApiError } from "../../errors.js"
 
 import { PaymentsOrganizationForbiddenError } from "./errors.js"
 import { createPaymentRoutes, createPaymentWebhookRoutes } from "./routes.js"
@@ -85,8 +86,9 @@ describe("payments routes", () => {
 
   it("gets active-organization billing status through a browser session", async () => {
     const service = createPaymentsServiceStub()
+    const resolveSessionActor = vi.fn(async () => validSessionActor)
     const app = createTestPaymentsApp({
-      resolveSessionActor: async () => validSessionActor,
+      resolveSessionActor,
       service,
       verifyApiKey: async () => validActor,
     })
@@ -99,6 +101,39 @@ describe("payments routes", () => {
     expect(service.getBillingStatusEffect).toHaveBeenCalledWith(validSessionActor, {
       organizationId: "org_123",
     })
+    expect(resolveSessionActor).toHaveBeenCalledWith({
+      cookie: "better-auth.session_token=redacted",
+      organizationId: "org_123",
+      permissions: { organization: ["read"] },
+    })
+  })
+
+  it("rejects a browser-session request for another organization before calling payments", async () => {
+    const service = createPaymentsServiceStub()
+    const resolveSessionActor = vi.fn(async ({ organizationId }: { organizationId?: string }) => {
+      if (organizationId !== validSessionActor.organizationId) {
+        throw new ApiError(403, "SESSION_ORGANIZATION_MISMATCH", "Organization mismatch.")
+      }
+
+      return validSessionActor
+    })
+    const app = createTestPaymentsApp({
+      resolveSessionActor,
+      service,
+      verifyApiKey: async () => validActor,
+    })
+
+    const response = await app.request("/status?organizationId=org_other", {
+      headers: { cookie: "better-auth.session_token=redacted" },
+    })
+
+    expect(response.status).toBe(403)
+    expect(resolveSessionActor).toHaveBeenCalledWith({
+      cookie: "better-auth.session_token=redacted",
+      organizationId: "org_other",
+      permissions: { organization: ["read"] },
+    })
+    expect(service.getBillingStatusEffect).not.toHaveBeenCalled()
   })
 
   it("rejects checkout creation without write permissions", async () => {

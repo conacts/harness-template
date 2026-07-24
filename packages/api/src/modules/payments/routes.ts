@@ -185,6 +185,7 @@ export function createPaymentRoutes(options: CreatePaymentRoutesOptions) {
     {
       ...getBillingStatusRoute,
       middleware: requireProductActor({
+        organizationId: (c) => c.req.query("organizationId"),
         permissions: readPaymentsPermissions,
         resolveSessionActor: options.resolveSessionActor,
         verifyApiKey: options.verifyApiKey,
