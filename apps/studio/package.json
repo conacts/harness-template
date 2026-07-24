@@ -6,7 +6,7 @@
   "scripts": {
     "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "dev": "pnpm --dir ../.. harness exec sh -c 'exec node apps/studio/dev-server.mjs'",
-    "dev:services": "pnpm --dir ../.. harness exec sh -c 'exec portless \"$HARNESS_STUDIO_SERVICE_NAME\" --force --app-port \"$HARNESS_STUDIO_PORT\" -- node apps/studio/dev-server.mjs'",
+    "dev:services": "pnpm --dir ../.. harness portless service studio -- node apps/studio/dev-server.mjs",
     "format": "oxfmt .",
     "format:check": "oxfmt --check ."
   },

@@ -38,6 +38,21 @@ export class HarnessChildProcessError extends Data.TaggedError("HarnessChildProc
   }
 }
 
+export class HarnessPortlessRegistrationError extends Data.TaggedError(
+  "HarnessPortlessRegistrationError"
+)<{
+  readonly cause: unknown
+  readonly message: string
+  readonly operation: string
+}> {
+  constructor(args: { readonly cause: unknown; readonly operation: string }) {
+    super({
+      ...args,
+      message: `${args.operation} failed: ${formatCause(args.cause)}`,
+    })
+  }
+}
+
 export class HarnessFileSystemError extends Data.TaggedError("HarnessFileSystemError")<{
   readonly cause: unknown
   readonly message: string
@@ -354,6 +369,7 @@ export type HarnessCliError =
   | HarnessDoctorError
   | HarnessDatabaseSetupError
   | HarnessCommandError
+  | HarnessPortlessRegistrationError
   | HarnessRuntimeEnvError
   | HarnessSetupError
   | HarnessUsageError

@@ -49,6 +49,11 @@ and resource derivation continue to come from the path or explicit
   connectivity, app, browser, and auth readiness.
 - `pnpm dev:cleanup`: stop current-worktree portless service processes after an
   interrupted dev session.
+- `pnpm harness portless service <service> -- <command>`: launch one
+  harness-owned development service with serialized Portless registration.
+  Root and package scripts own this internal operator boundary; normal
+  development should use `pnpm dev`, `pnpm dev:all`, or their unsupervised
+  `dev:services` variants.
 - `pnpm logs`: print recent structured evlog events from `.evlog/logs`.
 - `pnpm logs:errors`: print recent error-like structured evlog events from
   `.evlog/logs`.
@@ -267,11 +272,16 @@ workspace contract. Port `1355` avoids elevating portless through `sudo` while
 retaining local TLS and named routes. Certificate trust may still require an
 explicit first-time operator approval.
 
-Each package `dev:services` command registers its current worktree route with
-`portless --force`. A second `pnpm dev` in the same worktree should reclaim the
-same API, app, web, email, and Studio routes instead of failing on stale route
-ownership. Sibling worktrees still get different route names from their
-workspace slug.
+Each package `dev:services` command launches through
+`pnpm harness portless service`. The harness serializes the short registration
+phase across concurrent Turbo tasks, waits until the route registry names the
+new Portless owner, and then releases the registration lock while the service
+continues to run. This prevents sibling route writes from overwriting one
+another without making the harness own or restart the shared Portless proxy.
+The underlying registration retains `portless --force`, so a second `pnpm dev`
+in the same worktree reclaims the same API, app, web, email, and Studio routes
+instead of failing on stale route ownership. Sibling worktrees still get
+different route names from their workspace slug.
 
 ## Process Lifecycle
 

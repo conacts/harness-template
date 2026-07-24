@@ -13,7 +13,9 @@ import { redactUrl } from "../env.js"
 import { HarnessUsageError, type HarnessCliError } from "../errors.js"
 import { buildPostgresMcpCommandEffect, runMcpCommandEffect } from "../mcp.js"
 import { HarnessFileSystem, HarnessProcess, provideHarnessPlatform } from "../platform.js"
+import { launchPortlessServiceEffect } from "../portless-registration.js"
 import { renameProjectEffect, type ProjectRenameMode } from "../project-rename.js"
+import { HARNESS_SERVICE_KEYS, type HarnessServiceKey } from "../resources.js"
 import { readHarnessRuntimeEnvEffect } from "../runtime-env.js"
 import {
   readCurrentSignoffStatusEffect,
@@ -49,6 +51,10 @@ export const runHarnessCliEffect = Effect.fn("harness.cli.run")(function* (
 
   if (isCodexStartPassthroughRequest(options.argv)) {
     return yield* runCodexStartPassthroughEffect(options)
+  }
+
+  if (isPortlessServicePassthroughRequest(options.argv)) {
+    return yield* runPortlessServicePassthroughEffect(options)
   }
 
   const exitCodeRef = yield* Ref.make(0)
@@ -225,9 +231,53 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
     ])
   )
 
+  const portlessService = Command.make(
+    "service",
+    {
+      service: Argument.choice("service", [...HARNESS_SERVICE_KEYS]).pipe(
+        Argument.withDescription("Harness service to register")
+      ),
+      command: Argument.string("command").pipe(
+        Argument.withDescription("Command and arguments to run behind Portless"),
+        Argument.variadic({ min: 1 })
+      ),
+    },
+    (config) =>
+      toHandler(
+        runPortlessServiceCommandEffect(options, {
+          commandArgs: config.command,
+          serviceKey: config.service,
+        })
+      )
+  ).pipe(
+    Command.withDescription("Serialize one harness-owned Portless service registration"),
+    Command.withExamples([
+      {
+        command: "pnpm harness portless service app -- pnpm --filter app dev:next",
+        description: "Register the app route before running the development server",
+      },
+    ])
+  )
+
+  const portless = Command.make("portless").pipe(
+    Command.withDescription("Manage deterministic Portless service registration"),
+    Command.withSubcommands([portlessService])
+  )
+
   return Command.make("harness").pipe(
     Command.withDescription("Manage harness worktree runtime state"),
-    Command.withSubcommands([setup, doctor, db, cleanupDev, rename, signoff, codex, mcp, exec]),
+    Command.withSubcommands([
+      setup,
+      doctor,
+      db,
+      cleanupDev,
+      rename,
+      signoff,
+      codex,
+      mcp,
+      exec,
+      portless,
+    ]),
     Command.withExamples([
       {
         command: "pnpm harness setup",
@@ -272,6 +322,16 @@ function isExecPassthroughRequest(argv: readonly string[]): boolean {
 
 function isCodexStartPassthroughRequest(argv: readonly string[]): boolean {
   return argv[0] === "codex" && argv[1] === "start" && argv[2] !== "--help" && argv[2] !== "-h"
+}
+
+function isPortlessServicePassthroughRequest(argv: readonly string[]): boolean {
+  return (
+    argv[0] === "portless" &&
+    argv[1] === "service" &&
+    argv[2] !== undefined &&
+    argv[2] !== "--help" &&
+    argv[2] !== "-h"
+  )
 }
 
 const runSetupEffect = Effect.fn("harness.cli.setup")(function* (options: HarnessCliOptions) {
@@ -545,6 +605,66 @@ const runExecCommandEffect = Effect.fn("harness.cli.exec")(function* (
 
   return ok(child.exitCode)
 })
+
+const runPortlessServicePassthroughEffect = Effect.fn("harness.cli.portless.service.raw")(
+  function* (options: HarnessCliOptions) {
+    const serviceKey = options.argv[2]
+    const args = options.argv.slice(3)
+    const commandArgs = args[0] === "--" ? args.slice(1) : args
+
+    if (!isHarnessServiceKey(serviceKey)) {
+      return yield* usageError(
+        `Usage: pnpm harness portless service <${HARNESS_SERVICE_KEYS.join("|")}> -- <command>\n`
+      )
+    }
+
+    return yield* runPortlessServiceCommandEffect(options, {
+      commandArgs,
+      serviceKey,
+    })
+  }
+)
+
+const runPortlessServiceCommandEffect = Effect.fn("harness.cli.portless.service")(function* (
+  options: HarnessCliOptions,
+  config: {
+    readonly commandArgs: readonly string[]
+    readonly serviceKey: HarnessServiceKey
+  }
+) {
+  const binary = config.commandArgs[0]
+
+  if (!binary) {
+    return yield* usageError(
+      `Usage: pnpm harness portless service ${config.serviceKey} -- <command>\n`
+    )
+  }
+
+  const context = yield* resolveContextEffect({ options })
+  const runtimeEnv = yield* readRuntimeEnvEffect({ context })
+  const nodeExtraCaCerts = yield* resolveNodeExtraCaCertsEffect(options.env)
+  const childEnv = mergeHarnessExecEnv({
+    nodeExtraCaCerts,
+    runtimeEnv,
+    shellEnv: options.env,
+  })
+  const service = context.resources.services[config.serviceKey]
+  const exitCode = yield* launchPortlessServiceEffect({
+    command: binary,
+    commandArgs: config.commandArgs.slice(1),
+    cwd: context.repoRoot,
+    env: childEnv,
+    hostname: service.host,
+    port: service.port,
+    serviceName: service.serviceName,
+  })
+
+  return ok(exitCode)
+})
+
+function isHarnessServiceKey(value: string | undefined): value is HarnessServiceKey {
+  return value !== undefined && HARNESS_SERVICE_KEYS.includes(value as HarnessServiceKey)
+}
 
 const resolveContextEffect = Effect.fn("harness.cli.resolveContext")(function* ({
   options,
