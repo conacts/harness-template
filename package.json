@@ -77,7 +77,7 @@
     "test": "turbo test --concurrency=4",
     "test:e2e": "pnpm harness exec sh -c 'if [ -z \"$NODE_EXTRA_CA_CERTS\" ] && [ -f \"$HOME/.portless/ca.pem\" ]; then export NODE_EXTRA_CA_CERTS=\"$HOME/.portless/ca.pem\"; fi; exec turbo test:e2e --concurrency=1'",
     "test:int": "turbo test:int",
-    "test:unit": "node --test scripts/dev-supervisor.unit.test.mjs && turbo test:unit",
+    "test:unit": "node --test scripts/dev-supervisor.unit.test.mjs scripts/report-action-audit-proof.unit.test.mjs && turbo test:unit",
     "test:watch": "turbo test:watch --concurrency=32",
     "typecheck": "turbo typecheck",
     "vercel:env:ls:api": "pnpm --dir apps/api exec vercel env ls",
