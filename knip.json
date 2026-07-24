@@ -149,7 +149,7 @@
       "project": ["src/**/*.ts"]
     },
     "packages/feature-flags": {
-      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.{ts,tsx}"],
       "project": ["src/**/*.{ts,tsx}"]
     },
     "packages/payments": {

@@ -16,6 +16,7 @@ export function proxy(request: NextRequest): NextResponse {
   const correlationId = isRequestId(requestId) ? requestId : createRequestId()
   const contentSecurityPolicy = createContentSecurityPolicy({
     hasGoogleAnalytics: Boolean(env.NEXT_PUBLIC_GA_MEASUREMENT_ID),
+    hasVercelToolbar: Boolean(env.FLAGS_SECRET),
     isDevelopment: env.NODE_ENV === "development",
     nonce,
   })

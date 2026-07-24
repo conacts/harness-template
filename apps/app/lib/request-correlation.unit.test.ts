@@ -9,11 +9,14 @@ describe("getRequestCorrelationId", () => {
     )
   })
 
-  it("replaces unsafe incoming request identifiers", () => {
-    vi.spyOn(crypto, "randomUUID").mockReturnValue("generated-123")
+  it.each(["invalid value", "browser.review", "x".repeat(129)])(
+    "replaces an API-incompatible incoming request identifier: %s",
+    (requestId) => {
+      vi.spyOn(crypto, "randomUUID").mockReturnValue("generated-123")
 
-    expect(getRequestCorrelationId(new Headers({ "x-request-id": "invalid value" }))).toBe(
-      "browser-generated-123"
-    )
-  })
+      expect(getRequestCorrelationId(new Headers({ "x-request-id": requestId }))).toBe(
+        "browser-generated-123"
+      )
+    }
+  )
 })
