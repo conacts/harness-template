@@ -116,6 +116,13 @@ These invariants should hold across the repository:
 - Logs, audit metadata, CLI output, test failure output, and machine-readable
   diagnostics must redact API keys, tokens, cookies, provider credentials,
   secrets, raw prompts, raw provider responses, and large customer payloads.
+- Browser applications must send a nonce-based CSP and baseline security
+  headers on document responses. Keep script execution nonce-based and never
+  enable `unsafe-inline` for scripts in production. Keep CSP sources explicit;
+  narrowly scope any required style exception to documented component or
+  provider behavior, and do not enable wildcard sources or broad third-party
+  allowlists. Browser-to-API adapters must forward a bounded request id so an
+  operator can correlate an exposed failure with its redacted API request log.
 - Local worktrees must derive isolated resources. Do not fall back silently to
   shared databases, production env, shared browser state, or production MCP
   connections.

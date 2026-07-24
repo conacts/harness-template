@@ -1,5 +1,5 @@
 import { Geist, Geist_Mono } from "next/font/google"
-import { cookies } from "next/headers"
+import { cookies, headers } from "next/headers"
 
 import "@repo/ui/globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
@@ -35,9 +35,10 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode
 }>): Promise<React.JSX.Element> {
-  const cookieStore = await cookies()
+  const [cookieStore, requestHeaders] = await Promise.all([cookies(), headers()])
   const themePreference = cookieStore.get(appThemeCookieName)?.value
   const defaultTheme = isAppThemePreference(themePreference) ? themePreference : "system"
+  const nonce = requestHeaders.get("x-nonce")
 
   return (
     <html
@@ -48,7 +49,7 @@ export default async function RootLayout({
       <body>
         <JsonLd code={applicationJsonLd} />
         <AnalyticsProvider>
-          <ThemeProvider defaultTheme={defaultTheme}>
+          <ThemeProvider defaultTheme={defaultTheme} nonce={nonce ?? undefined}>
             <TooltipProvider>{children}</TooltipProvider>
           </ThemeProvider>
         </AnalyticsProvider>

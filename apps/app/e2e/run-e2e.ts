@@ -24,12 +24,23 @@ type CommandResult = {
 async function main(): Promise<void> {
   const services = createManagedServices()
   const managedServices: ChildProcess[] = []
+  const requestedTestFiles = process.argv.slice(2)
 
   try {
     const readyState = await Promise.all(services.map((service) => service.isReady()))
 
     if (readyState.includes(false)) {
       await runRequiredCommand("pnpm", ["portless:proxy:start"])
+    }
+
+    for (const workspace of [
+      { index: 1, name: "app" },
+      { index: 2, name: "web" },
+    ]) {
+      if (!readyState[workspace.index]) {
+        process.stdout.write(`Building ${workspace.name} for production-mode app e2e.\n`)
+        await runRequiredCommand("pnpm", ["--filter", workspace.name, "build"])
+      }
     }
 
     for (const [index, service] of services.entries()) {
@@ -54,6 +65,7 @@ async function main(): Promise<void> {
       "run",
       "--config",
       "vitest.e2e.config.ts",
+      ...requestedTestFiles,
     ])
 
     process.exitCode = result.code ?? 1
@@ -67,6 +79,7 @@ async function main(): Promise<void> {
 function createManagedServices(): ManagedService[] {
   const apiUrl = readRequiredUrl(env.HARNESS_API_URL, "HARNESS_API_URL")
   const appUrl = readRequiredUrl(env.HARNESS_APP_URL, "HARNESS_APP_URL")
+  const webUrl = readRequiredUrl(env.HARNESS_WEB_URL, "HARNESS_WEB_URL")
 
   return [
     {
@@ -78,12 +91,20 @@ function createManagedServices(): ManagedService[] {
       url: apiUrl,
     },
     {
-      command: ["pnpm", "--filter", "app", "dev:next"],
-      isReady: () => isAppReady(appUrl),
+      command: ["pnpm", "--filter", "app", "start:next"],
+      isReady: () => isBrowserAppReady(new URL("/sign-in", appUrl).toString()),
       name: "App",
       port: readRequiredEnv(env.HARNESS_APP_PORT, "HARNESS_APP_PORT"),
       serviceName: readRequiredEnv(env.HARNESS_APP_SERVICE_NAME, "HARNESS_APP_SERVICE_NAME"),
       url: appUrl,
+    },
+    {
+      command: ["pnpm", "--filter", "web", "start:next"],
+      isReady: () => isBrowserAppReady(webUrl),
+      name: "Web",
+      port: readRequiredEnv(env.HARNESS_WEB_PORT, "HARNESS_WEB_PORT"),
+      serviceName: readRequiredEnv(env.HARNESS_WEB_SERVICE_NAME, "HARNESS_WEB_SERVICE_NAME"),
+      url: webUrl,
     },
   ]
 }
@@ -111,11 +132,11 @@ async function isApiReady(baseUrl: string): Promise<boolean> {
   }
 }
 
-async function isAppReady(baseUrl: string): Promise<boolean> {
+async function isBrowserAppReady(baseUrl: string): Promise<boolean> {
   try {
-    const response = await fetch(new URL("/sign-in", baseUrl))
+    const response = await fetch(baseUrl)
 
-    return response.ok && (await response.text()).includes("Sign in")
+    return response.ok && (await response.text()).includes("<!DOCTYPE html>")
   } catch {
     return false
   }

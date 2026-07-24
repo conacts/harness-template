@@ -38,6 +38,12 @@ The Connector integration suites call `assertTestDatabaseReady` from
 missing current-schema tables and points agents to `pnpm db:setup`; it does not
 provision databases or suppress cleanup failures.
 
+The app-owned e2e runner builds and starts the app and web workspaces with
+`next start` when their worktree targets are not already running. This keeps
+browser-security assertions on the production rendering path, including
+per-request nonce injection and cache behavior. The API remains a managed local
+service for full-stack scenarios.
+
 ## Feature Verification Contract
 
 The owning Linear issue must name the smallest sufficient verification layers

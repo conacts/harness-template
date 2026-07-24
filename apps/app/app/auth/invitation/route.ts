@@ -6,6 +6,7 @@ import {
   type InvitationAcceptanceErrorCode,
 } from "../../../lib/invitation-acceptance"
 import { getTrustedRequestOrigin } from "../../../lib/trusted-request-origin"
+import { getRequestCorrelationId } from "../../../lib/request-correlation"
 
 const invitationInputSchema = z.object({
   invitationId: z.string().trim().min(1).max(512),
@@ -33,6 +34,7 @@ export async function POST(request: Request): Promise<Response> {
   const headers = new Headers({
     "content-type": "application/json",
     origin: requestOrigin,
+    "x-request-id": getRequestCorrelationId(request.headers),
   })
 
   if (cookie) {

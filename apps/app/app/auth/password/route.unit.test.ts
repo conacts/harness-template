@@ -35,6 +35,7 @@ describe("password authentication browser adapter", () => {
     passwordRequest.headers.set("cookie", "better-auth.session_token=must-not-be-forwarded")
     passwordRequest.headers.set("user-agent", "Harness Browser/1.0")
     passwordRequest.headers.set("x-api-key", "must-not-be-forwarded")
+    passwordRequest.headers.set("x-request-id", "browser-password-123")
     passwordRequest.headers.set("x-forwarded-for", "198.51.100.10")
     passwordRequest.headers.set("x-unrelated", "must-not-be-forwarded")
     passwordRequest.headers.set("x-vercel-forwarded-for", "203.0.113.42")
@@ -54,6 +55,7 @@ describe("password authentication browser adapter", () => {
           origin: new URL(env.NEXT_PUBLIC_APP_URL).origin,
           "user-agent": "Harness Browser/1.0",
           "x-vercel-forwarded-for": "203.0.113.42",
+          "x-request-id": "browser-password-123",
         }),
         method: "POST",
         redirect: "manual",

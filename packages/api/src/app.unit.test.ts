@@ -226,6 +226,7 @@ describe("api app", () => {
       error: "Internal server error",
     })
     expect(response.status).toBe(500)
+    expect(response.headers.get("x-request-id")).toBe("req_error")
     expect(drainEvents).toHaveLength(1)
     expect(drainEvents[0]?.event).toMatchObject({
       api: {
