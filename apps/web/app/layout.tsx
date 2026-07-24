@@ -8,6 +8,11 @@ import { JsonLd, type WebSite, type WithContext } from "@repo/seo/json-ld"
 import { createMetadata } from "@repo/seo/metadata"
 import { cn } from "@repo/ui/lib/utils"
 
+// The proxy supplies a fresh CSP nonce for every document response. Static
+// prerendering would leave Next's inline bootstrap scripts with a build-time
+// nonce, so this layout must render per request.
+export const dynamic = "force-dynamic"
+
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })
 
 const fontMono = Geist_Mono({
