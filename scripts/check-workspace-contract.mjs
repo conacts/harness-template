@@ -37,6 +37,13 @@ const deployableAppBuilds = new Map([
   ["apps/app", "app"],
   ["apps/web", "web"],
 ])
+const portlessServiceScripts = new Map([
+  ["apps/api", "api"],
+  ["apps/app", "app"],
+  ["apps/email", "email"],
+  ["apps/studio", "studio"],
+  ["apps/web", "web"],
+])
 
 function readJson(relativePath) {
   return JSON.parse(readFileSync(path.join(root, relativePath), "utf8"))
@@ -165,6 +172,7 @@ function checkWorkspacePackage(relativePackagePath) {
   }
 
   const deployableAppName = deployableAppBuilds.get(relativeDir)
+  const portlessServiceName = portlessServiceScripts.get(relativeDir)
   if (deployableAppName) {
     const dependencies = Object.keys({
       ...(pkg.dependencies ?? {}),
@@ -199,6 +207,16 @@ function checkWorkspacePackage(relativePackagePath) {
     ) {
       failures.push(
         `${pkg.name} (${relativeDir}) dev:next must explicitly use Turbopack so local development matches the supported Next.js default.`
+      )
+    }
+  }
+
+  if (portlessServiceName) {
+    const expectedPrefix = `pnpm --dir ../.. harness portless service ${portlessServiceName} -- `
+
+    if (!scripts["dev:services"]?.startsWith(expectedPrefix)) {
+      failures.push(
+        `${pkg.name} (${relativeDir}) dev:services must start with "${expectedPrefix}" so concurrent Portless registration is serialized.`
       )
     }
   }
