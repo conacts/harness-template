@@ -8995,7 +8995,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The request is missing a valid API key. */
+      /** @description A valid API key or browser session is required. */
       401: {
         headers: {
           [name: string]: unknown
@@ -9004,7 +9004,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The API key cannot access the requested organization. */
+      /** @description The actor cannot access billing status for the requested organization. */
       403: {
         headers: {
           [name: string]: unknown
