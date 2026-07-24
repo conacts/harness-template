@@ -28,8 +28,7 @@ describe("organization access settings", () => {
   })
 
   it("renders invitation dates in UTC when the host timezone crosses a day boundary", () => {
-    const previousTimezone = process.env.TZ
-    process.env.TZ = "America/Chicago"
+    vi.stubEnv("TZ", "America/Chicago")
 
     try {
       const markup = renderToStaticMarkup(
@@ -48,11 +47,7 @@ describe("organization access settings", () => {
       expect(markup).toContain("Jan 1, 2030")
       expect(markup).not.toContain("Dec 31, 2029")
     } finally {
-      if (previousTimezone) {
-        process.env.TZ = previousTimezone
-      } else {
-        delete process.env.TZ
-      }
+      vi.unstubAllEnvs()
     }
   })
 
