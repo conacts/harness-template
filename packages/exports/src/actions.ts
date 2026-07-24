@@ -3,11 +3,38 @@ import { defineAction, type ActionDefinition } from "@repo/actions"
 import { exportToolSurfaceIds, exportToolSurfaceNames } from "./action-surfaces.js"
 import { exportAuditActions } from "./audit/actions.js"
 
+const exportAuditRecorderPath = "packages/exports/src/audit/recorders.ts"
+const exportServicePath = "packages/exports/src/service/factory.ts"
+const exportIntegrationTestPath = "packages/exports/src/service.int.test.ts"
+const exportUnitTestPath = "packages/exports/src/service.unit.test.ts"
+
 export const exportActionManifest = [
   defineAction({
     auditExpectations: [
-      { action: exportAuditActions.created, outcomes: ["success"] },
-      { action: exportAuditActions.completed, outcomes: ["success"] },
+      {
+        action: exportAuditActions.created,
+        outcomes: ["success"],
+        proof: {
+          auditRecorderPaths: [exportAuditRecorderPath],
+          servicePaths: [exportServicePath],
+          tests: [
+            { kind: "rollback", path: exportIntegrationTestPath },
+            { kind: "unit", path: exportUnitTestPath },
+          ],
+        },
+      },
+      {
+        action: exportAuditActions.completed,
+        outcomes: ["success"],
+        proof: {
+          auditRecorderPaths: [exportAuditRecorderPath],
+          servicePaths: [exportServicePath],
+          tests: [
+            { kind: "rollback", path: exportIntegrationTestPath },
+            { kind: "unit", path: exportUnitTestPath },
+          ],
+        },
+      },
     ],
     id: "exports.create",
     journeyRequirements: [
@@ -33,7 +60,20 @@ export const exportActionManifest = [
     },
   }),
   defineAction({
-    auditExpectations: [{ action: exportAuditActions.completed, outcomes: ["success"] }],
+    auditExpectations: [
+      {
+        action: exportAuditActions.completed,
+        outcomes: ["success"],
+        proof: {
+          auditRecorderPaths: [exportAuditRecorderPath],
+          servicePaths: [exportServicePath],
+          tests: [
+            { kind: "rollback", path: exportIntegrationTestPath },
+            { kind: "unit", path: exportUnitTestPath },
+          ],
+        },
+      },
+    ],
     id: "exports.complete",
     kind: "mutation",
     owner: "@repo/exports",
@@ -44,7 +84,17 @@ export const exportActionManifest = [
     ],
   }),
   defineAction({
-    auditExpectations: [{ action: exportAuditActions.failed, outcomes: ["failure"] }],
+    auditExpectations: [
+      {
+        action: exportAuditActions.failed,
+        outcomes: ["failure"],
+        proof: {
+          auditRecorderPaths: [exportAuditRecorderPath],
+          servicePaths: [exportServicePath],
+          tests: [{ kind: "unit", path: exportUnitTestPath }],
+        },
+      },
+    ],
     id: "exports.fail",
     kind: "mutation",
     owner: "@repo/exports",

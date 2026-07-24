@@ -387,6 +387,45 @@ The expected future direction is coverage enforcement:
 - harness-exposed actions have at least one harness/API journey;
 - API/CLI/SDK surfaces cannot drift silently from the manifest.
 
+## Audit Proof Report
+
+Run the source-derived audit proof inventory with:
+
+```sh
+pnpm actions:audit:report -- --pretty
+```
+
+Every action audit expectation appears in the JSON report. Owning manifests may
+attach repository-relative service, audit-recorder, and test paths directly to
+an expectation. The report validates those paths against tracked repository
+source and assigns one status:
+
+- `rollback-proven`: at least one declared integration test proves required
+  audit failure rolls back the matching lifecycle write;
+- `unit-only`: unit coverage observes or fails the audit behavior, but no
+  rollback integration proof is declared;
+- `missing-proof`: the expectation has no declared test proof, including when
+  its service and recorder paths are known;
+- `exception`: a source-owned reason explains why the expectation is delegated
+  or cannot use the ordinary proof shape.
+
+Connectors, Exports, and Payments are the initial deliberately uneven fixtures.
+They demonstrate all four states without pretending that a file name proves the
+quality of its assertions.
+
+This inventory is advisory. `missing-proof` entries do not fail
+`actions:check`, `ci:pr`, or exact-head signoff. Invalid manifest metadata,
+contradictory exception/test declarations, and stale evidence paths do fail
+report generation because publishing false source evidence is mechanical drift,
+not an audit-quality judgment. Promote a proof class into a hard repository gate
+only after the relevant owner set, evidence semantics, and noise threshold are
+stable.
+
+Keep proof metadata declarative. It may point to product services, package audit
+recorders, and focused tests, but it must not make `@repo/actions` import or
+execute those implementations. Subjective review of authorization, transaction
+scope, event content, and test quality remains outside this report.
+
 ## Documents And Storage
 
 Document upload-native behavior is intentionally represented as document

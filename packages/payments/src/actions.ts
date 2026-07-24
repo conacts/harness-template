@@ -4,7 +4,20 @@ import { paymentsAuditActions } from "./audit/actions.js"
 
 export const paymentsActionManifest = [
   defineAction({
-    auditExpectations: [{ action: paymentsAuditActions.checkoutStarted, outcomes: ["success"] }],
+    auditExpectations: [
+      {
+        action: paymentsAuditActions.checkoutStarted,
+        outcomes: ["success"],
+        proof: {
+          auditRecorderPaths: ["packages/payments/src/audit/recorders.ts"],
+          servicePaths: ["packages/payments/src/service/factory.ts"],
+          tests: [
+            { kind: "rollback", path: "packages/payments/src/service.int.test.ts" },
+            { kind: "unit", path: "packages/payments/src/service.unit.test.ts" },
+          ],
+        },
+      },
+    ],
     id: "payments.checkout_session.create",
     kind: "mutation",
     owner: "@repo/payments",

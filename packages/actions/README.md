@@ -58,6 +58,7 @@ The core vocabulary is available from `@repo/actions`:
 - `ActionVisibility`: `public` or `internal`
 - `ActionPermissionRequirement`
 - `ActionAuditExpectation`
+- `ActionAuditProof` and `ActionAuditProofTest`
 - `ActionJourneyRequirement`
 - `ActionToolLink`
 - `ActionTrustedActorType`
@@ -125,6 +126,19 @@ Current validation rules:
 
 Do not add a repository or database schema until action manifests need durable
 storage. The initial registry should be source-code declarations plus a checker.
+
+## Audit Proof Inventory
+
+An audit expectation may declare repository-relative service, recorder, and test
+paths through its optional `proof` field. Run the root
+`pnpm actions:audit:report -- --pretty` command to list every expectation and
+classify it as `rollback-proven`, `unit-only`, `missing-proof`, or `exception`.
+
+The report is advisory for proof gaps. Missing proof does not fail the action
+checker or PR signoff. Registry-invalid metadata and evidence paths that no
+longer exist fail report generation because they would make the inventory
+factually stale. Keep the metadata declarative; product services and audit
+recording continue to belong to their owning packages.
 
 ## Checker
 

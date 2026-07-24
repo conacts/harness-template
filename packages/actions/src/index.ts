@@ -1,6 +1,7 @@
 export const actionsPackageStatus = "durable-primitive"
 
 export * from "./action.js"
+export * from "./audit-proof.js"
 export * from "./catalog.js"
 export * from "./checker.js"
 export * from "./coverage.js"

@@ -77,9 +77,26 @@ export const actionAuditOutcomes = ["success", "failure", "denied", "skipped"] a
 
 export type ActionAuditOutcome = (typeof actionAuditOutcomes)[number]
 
+export const actionAuditProofTestKinds = ["rollback", "unit"] as const
+
+export type ActionAuditProofTestKind = (typeof actionAuditProofTestKinds)[number]
+
+export type ActionAuditProofTest = {
+  readonly kind: ActionAuditProofTestKind
+  readonly path: string
+}
+
+export type ActionAuditProof = {
+  readonly auditRecorderPaths: readonly string[]
+  readonly exceptionReason?: string
+  readonly servicePaths: readonly string[]
+  readonly tests: readonly ActionAuditProofTest[]
+}
+
 export type ActionAuditExpectation = {
   readonly action: string
   readonly outcomes?: readonly ActionAuditOutcome[]
+  readonly proof?: ActionAuditProof
   readonly resourceType?: string
 }
 
