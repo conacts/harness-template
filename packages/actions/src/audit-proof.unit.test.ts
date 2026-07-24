@@ -180,7 +180,6 @@ describe("action audit proof report", () => {
       cwd: repoRoot,
       encoding: "utf8",
       env: {
-        ...process.env,
         PATH: "",
       },
     })
