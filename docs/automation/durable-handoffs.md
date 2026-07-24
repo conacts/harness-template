@@ -150,7 +150,8 @@ Before claiming successful completion, require and report:
 - the published branch;
 - local commit SHA;
 - verified matching remote SHA;
-- a clean tracked worktree;
+- no uncommitted task-owned changes, with any unrelated pre-existing changes
+  preserved and reported;
 - focused checks run before publication; and
 - exact-head `signoff/ci` when claiming review readiness.
 
