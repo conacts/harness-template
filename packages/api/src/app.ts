@@ -9,6 +9,11 @@ import { secureHeaders } from "hono/secure-headers"
 
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js"
 import type { ApiAuthVariables, ApiKeyVerifier } from "./middleware/api-key-auth.js"
+import {
+  createIngressRateLimitMiddleware,
+  createMemoryIngressRateLimitStore,
+  type IngressRateLimitOptions,
+} from "./middleware/ingress-rate-limit.js"
 import type { ProductAuthVariables, SessionAuthVariables } from "./middleware/product-auth.js"
 import {
   createApiRequestLoggingMiddleware,
@@ -70,6 +75,7 @@ export type CreateApiAppOptions = {
   documentsService?: DocumentsApiService
   evidenceService?: EvidenceApiService
   exportsService?: ExportsApiService
+  ingressRateLimit?: IngressRateLimitOptions
   workflows?: OrganizationDigestWorkflowStarter
   logger?: false | ApiRequestLoggingOptions
   organizationApiKeyManager?: OrganizationApiKeyManager
@@ -126,6 +132,12 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
 
   app.use("*", requestId())
   app.use("*", secureHeaders())
+  app.use(
+    "*",
+    createIngressRateLimitMiddleware(
+      options.ingressRateLimit ?? { store: createMemoryIngressRateLimitStore() }
+    )
+  )
   if (options.logger !== false) {
     app.use("*", createApiRequestLoggingMiddleware(options.logger))
   }

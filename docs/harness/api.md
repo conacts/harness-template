@@ -1,5 +1,9 @@
 # API Standard
 
+Read [`ingress-rate-limits.md`](./ingress-rate-limits.md) before changing
+shared API ingress middleware, public routes, auth route mounting, webhooks,
+cron triggers, or provider-facing request enforcement.
+
 `packages/api` owns the shared Hono application and API domain modules.
 `apps/api` is only the process shell that validates runtime env and starts the
 server.

@@ -1,0 +1,222 @@
+import type { Context, MiddlewareHandler } from "hono"
+
+import { createApiErrorBody } from "../errors.js"
+
+/**
+ * The ingress policy is intentionally separate from the backing provider. A
+ * hosted deployment must supply an atomic, shared store; the in-memory store
+ * is useful only for local development and deterministic tests.
+ */
+export type IngressRouteClass = "public" | "session" | "api_key" | "webhook" | "cron" | "internal"
+
+export type IngressRateLimitPolicy = {
+  readonly routeClass: IngressRouteClass
+  readonly max: number
+  readonly windowMs: number
+  /** Better Auth owns its own database-backed limiter for these requests. */
+  readonly enforcement: "enforce" | "delegated"
+}
+
+export type IngressRateLimitConsumeInput = {
+  readonly key: string
+  readonly limit: number
+  readonly now: number
+  readonly windowMs: number
+}
+
+export type IngressRateLimitResult = {
+  readonly allowed: boolean
+  readonly remaining: number
+  readonly resetAt: number
+}
+
+/** A provider implementation must make consume atomic across API instances. */
+export type IngressRateLimitStore = {
+  consume(input: IngressRateLimitConsumeInput): Promise<IngressRateLimitResult>
+}
+
+export type IngressRateLimitOptions = {
+  readonly clock?: () => number
+  readonly policies?: Partial<Record<IngressRouteClass, IngressRateLimitPolicy>>
+  readonly store: IngressRateLimitStore
+}
+
+const minute = 60_000
+
+export const ingressRateLimitPolicies: Record<IngressRouteClass, IngressRateLimitPolicy> = {
+  // Load-balancer and OpenAPI probes are public, but are still bounded per client IP.
+  public: { enforcement: "enforce", max: 120, routeClass: "public", windowMs: minute },
+  session: { enforcement: "enforce", max: 100, routeClass: "session", windowMs: minute },
+  api_key: { enforcement: "enforce", max: 600, routeClass: "api_key", windowMs: minute },
+  webhook: { enforcement: "enforce", max: 120, routeClass: "webhook", windowMs: minute },
+  cron: { enforcement: "enforce", max: 60, routeClass: "cron", windowMs: minute },
+  // Unknown/internal paths are not allowed an unlimited path around the ingress boundary.
+  internal: { enforcement: "enforce", max: 60, routeClass: "internal", windowMs: minute },
+}
+
+export function classifyIngressRoute(pathname: string): IngressRouteClass {
+  if (pathname === "/health" || pathname === "/ready" || pathname === "/openapi.json") {
+    return "public"
+  }
+  if (pathname === "/api/auth" || pathname.startsWith("/api/auth/")) {
+    return "session"
+  }
+  if (pathname === "/webhooks" || pathname.startsWith("/webhooks/")) {
+    return "webhook"
+  }
+  if (pathname === "/api/cron" || pathname.startsWith("/api/cron/")) {
+    return "cron"
+  }
+  if (
+    [
+      "/workspaces",
+      "/documents",
+      "/evidence",
+      "/exports",
+      "/agents",
+      "/ai",
+      "/chats",
+      "/connectors",
+      "/payments",
+      "/dashboard",
+    ].some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`))
+  ) {
+    return "api_key"
+  }
+  if (
+    pathname === "/identity" ||
+    pathname.startsWith("/identity/") ||
+    pathname === "/api-keys" ||
+    pathname.startsWith("/api-keys/")
+  ) {
+    return "session"
+  }
+
+  return "internal"
+}
+
+export function createIngressRateLimitMiddleware(
+  options: IngressRateLimitOptions
+): MiddlewareHandler {
+  const clock = options.clock ?? Date.now
+  const policies = { ...ingressRateLimitPolicies, ...options.policies }
+
+  return async (c, next) => {
+    const pathname = new URL(c.req.url).pathname
+    const policy = policies[classifyIngressRoute(pathname)]
+
+    // Better Auth owns the same concern for its mounted endpoint. Keeping it
+    // delegated avoids different counters or recovery behavior for auth flows.
+    if (
+      policy.enforcement === "delegated" ||
+      pathname === "/api/auth" ||
+      pathname.startsWith("/api/auth/")
+    ) {
+      await next()
+      return
+    }
+
+    const now = clock()
+    const result = await options.store.consume({
+      key: await createIngressRateLimitKey(c, policy.routeClass),
+      limit: policy.max,
+      now,
+      windowMs: policy.windowMs,
+    })
+
+    setRateLimitHeaders(c, policy, result, now)
+    if (!result.allowed) {
+      return c.json(
+        createApiErrorBody("RATE_LIMITED", "Too many requests. Please retry later."),
+        429
+      )
+    }
+
+    await next()
+  }
+}
+
+/**
+ * Keeps credentials out of rate-limit providers, logs, and diagnostics. The
+ * provider receives only a one-way digest with the route class namespace.
+ */
+async function createIngressRateLimitKey(
+  c: Pick<Context, "req">,
+  routeClass: IngressRouteClass
+): Promise<string> {
+  const identity = getIngressIdentity(c, routeClass)
+
+  return `ingress:${routeClass}:${await sha256(identity)}`
+}
+
+function getIngressIdentity(c: Pick<Context, "req">, routeClass: IngressRouteClass): string {
+  if (routeClass === "webhook") return "stripe"
+  if (routeClass === "cron") return "vercel-cron"
+  if (routeClass === "internal") return "internal-route"
+
+  if (routeClass === "api_key") {
+    const apiKey = c.req.header("x-api-key")
+    if (apiKey) return `api-key:${apiKey}`
+  }
+
+  if (routeClass === "api_key" || routeClass === "session") {
+    const session = getSessionCookie(c.req.header("cookie"))
+    if (session) return `session:${session}`
+  }
+
+  return `ip:${getClientIp(c.req.header("x-vercel-forwarded-for"))}`
+}
+
+function getSessionCookie(cookieHeader: string | undefined): string | null {
+  if (!cookieHeader) return null
+
+  const match = cookieHeader.match(/(?:^|;\s*)(?:__Secure-)?better-auth\.session_token=([^;]+)/)
+
+  return match?.[1] ?? null
+}
+
+function getClientIp(forwardedFor: string | undefined): string {
+  return forwardedFor?.split(",", 1)[0]?.trim() || "unknown"
+}
+
+async function sha256(value: string): Promise<string> {
+  const bytes = new TextEncoder().encode(value)
+  const digest = await crypto.subtle.digest("SHA-256", bytes)
+
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("")
+}
+
+function setRateLimitHeaders(
+  c: Context,
+  policy: IngressRateLimitPolicy,
+  result: IngressRateLimitResult,
+  now: number
+) {
+  c.header("RateLimit-Limit", String(policy.max))
+  c.header("RateLimit-Remaining", String(Math.max(0, result.remaining)))
+  c.header("RateLimit-Reset", String(Math.ceil(result.resetAt / 1000)))
+  if (!result.allowed) {
+    c.header("Retry-After", String(Math.max(1, Math.ceil((result.resetAt - now) / 1000))))
+    c.header("Cache-Control", "no-store")
+  }
+}
+
+export function createMemoryIngressRateLimitStore(): IngressRateLimitStore {
+  const windows = new Map<string, { count: number; resetAt: number }>()
+
+  return {
+    async consume({ key, limit, now, windowMs }) {
+      const current = windows.get(key)
+      const window =
+        !current || current.resetAt <= now ? { count: 0, resetAt: now + windowMs } : current
+      window.count += 1
+      windows.set(key, window)
+
+      return {
+        allowed: window.count <= limit,
+        remaining: Math.max(0, limit - window.count),
+        resetAt: window.resetAt,
+      }
+    },
+  }
+}
