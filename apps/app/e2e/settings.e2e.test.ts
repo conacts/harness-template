@@ -1,7 +1,4 @@
-import { execFile } from "node:child_process"
 import crypto from "node:crypto"
-import path from "node:path"
-import { promisify } from "node:util"
 
 import {
   cleanupTestDatabaseResources,
@@ -15,14 +12,13 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { z } from "zod"
 
 import { env as appEnv } from "../env"
+import { createBrowserSession } from "../test-support/browser-session"
 
 const settingsE2eEnvSchema = z.object({
   HARNESS_API_URL: z.url(),
   HARNESS_APP_URL: z.url(),
   HARNESS_BROWSER_PROFILE: z.string().min(1),
 })
-
-const execFileAsync = promisify(execFile)
 
 type DbClientModule = typeof import("@repo/db/client")
 type AuthTestingModule = typeof import("@repo/auth/testing")
@@ -522,140 +518,6 @@ function getBillingStatusResponse(
     },
   })
 }
-
-function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, session: string) {
-  const profile = path.join(env.HARNESS_BROWSER_PROFILE, session)
-
-  async function run(args: string[]) {
-    const { stdout } = await execFileAsync(
-      "agent-browser",
-      ["--json", "--ignore-https-errors", "--profile", profile, "--session", session, ...args],
-      { maxBuffer: 1_000_000 }
-    )
-    const result = z
-      .object({
-        data: z.object({ result: z.unknown().optional() }).passthrough(),
-        error: z.string().nullable(),
-        success: z.boolean(),
-      })
-      .parse(JSON.parse(stdout))
-
-    if (!result.success) {
-      throw new Error(result.error ?? `agent-browser ${args[0] ?? "command"} failed.`)
-    }
-
-    return result.data.result
-  }
-
-  return {
-    clickButton: (name: string) =>
-      run(["find", "role", "button", "click", "--name", name, "--exact"]),
-    clickButtonByAriaLabel: async (name: string) => {
-      const focused = await run([
-        "eval",
-        `(() => { const button = Array.from(document.querySelectorAll("button")).find((candidate) => candidate.getAttribute("aria-label") === ${JSON.stringify(name)}); if (!(button instanceof HTMLButtonElement) || button.disabled) return false; button.focus(); return document.activeElement === button; })()`,
-      ])
-      if (focused !== true) {
-        throw new Error(`Could not focus enabled button with aria-label ${name}.`)
-      }
-      await run(["press", "Enter"])
-      await run(["wait", "100"])
-    },
-    clickButtonByText: async (name: string) => {
-      const clicked = await run([
-        "eval",
-        `(() => { const button = Array.from(document.querySelectorAll("button")).find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(name)}); button?.click(); return Boolean(button); })()`,
-      ])
-      if (clicked !== true) throw new Error(`Could not find button named ${name}.`)
-      await run(["wait", "100"])
-    },
-    check: (selector: string) => run(["check", selector]),
-    close: () => run(["close"]),
-    fill: (label: string, value: string) => run(["find", "label", label, "fill", value, "--exact"]),
-    fillSelector: (selector: string, value: string) => run(["fill", selector, value]),
-    hasFrameworkError: () =>
-      run([
-        "eval",
-        'Boolean(document.querySelector("[data-nextjs-dialog], #webpack-dev-server-client-overlay"))',
-      ]),
-    hasText: (text: string) =>
-      run(["eval", `document.body.textContent?.includes(${JSON.stringify(text)}) ?? false`]),
-    isButtonDisabled: (name: string) =>
-      run([
-        "eval",
-        `Array.from(document.querySelectorAll("button")).some((button) => button.textContent?.trim() === ${JSON.stringify(name)} && button.disabled)`,
-      ]),
-    isControlDisabled: (selector: string) =>
-      run([
-        "eval",
-        `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLButtonElement && document.querySelector(${JSON.stringify(selector)}).disabled`,
-      ]),
-    isDisabled: (selector: string) =>
-      run([
-        "eval",
-        `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLInputElement && document.querySelector(${JSON.stringify(selector)}).disabled`,
-      ]),
-    open: async (path: string) => {
-      await run(["open", new URL(path, env.HARNESS_APP_URL).toString()])
-    },
-    patchJsonStatus: (url: string, body: unknown) =>
-      run([
-        "eval",
-        `fetch(${JSON.stringify(url)}, { body: ${JSON.stringify(JSON.stringify(body))}, credentials: "same-origin", headers: { "content-type": "application/json" }, method: "PATCH" }).then((response) => response.status)`,
-      ]),
-    postJsonStatus: (url: string, body: unknown) =>
-      run([
-        "eval",
-        `fetch(${JSON.stringify(url)}, { body: ${JSON.stringify(JSON.stringify(body))}, credentials: "same-origin", headers: { "content-type": "application/json" }, method: "POST" }).then((response) => response.status)`,
-      ]),
-    readInputValue: (selector: string) =>
-      run([
-        "eval",
-        `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLInputElement ? document.querySelector(${JSON.stringify(selector)}).value : null`,
-      ]),
-    readSelectValue: (selector: string) =>
-      run([
-        "eval",
-        `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLSelectElement ? document.querySelector(${JSON.stringify(selector)}).value : null`,
-      ]),
-    reload: () => run(["reload"]),
-    readPageErrors: () => run(["errors"]).then((errors) => errors ?? []),
-    select: (selector: string, value: string) => run(["select", selector, value]),
-    setCookie: async (cookieHeader: string) => {
-      const cookie = readCookie(cookieHeader)
-      await run([
-        "cookies",
-        "set",
-        cookie.name,
-        cookie.value,
-        "--url",
-        env.HARNESS_APP_URL,
-        "--httpOnly",
-        "--secure",
-        "--sameSite",
-        "Lax",
-      ])
-    },
-    setHeaders: (headers: Readonly<Record<string, string>>) =>
-      run(["set", "headers", JSON.stringify(headers)]),
-    waitForText: (text: string) => run(["wait", "--text", text]),
-  }
-}
-
-function readCookie(cookieHeader: string) {
-  const pair = cookieHeader.split(";", 1)[0]
-  const separator = pair?.indexOf("=") ?? -1
-
-  if (!pair || separator <= 0) {
-    throw new Error("Better Auth test login returned an invalid browser cookie.")
-  }
-
-  return {
-    name: pair.slice(0, separator),
-    value: pair.slice(separator + 1),
-  }
-}
-
 function postAppAuthMutation(
   env: ReturnType<typeof readSettingsE2eEnv>,
   path: string,
