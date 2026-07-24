@@ -8,6 +8,8 @@ dependency services.
 
 Each workflow module lives in `packages/workflows/src/modules/<workflow-name>/`.
 
+- `README.md` classifies generated output as workflow starter scaffolding and
+  records when action, audit, dependency, and journey closure become required.
 - `schemas.ts` owns serializable input, result, trigger, and run contracts
   using Effect Schema.
 - `workflow.ts` owns the Vercel `"use workflow"` and `"use step"` functions.
@@ -112,6 +114,7 @@ understands the provider's idempotency and transient failures.
 
 The workflow generator should teach the minimum standard:
 
+- module-local starter status and closure guidance
 - schemas
 - Effect Schema validation
 - workflow and step functions
@@ -123,3 +126,6 @@ The workflow generator should teach the minimum standard:
 
 Do not update the generator to emit module-local services, layers, or
 `dependencies.ts` until generated workflows need a real dependency by default.
+Do not emit placeholder action, audit, or journey rails. Add those only when a
+named product capability owns the corresponding surface, lifecycle event, or
+end-to-end proof.

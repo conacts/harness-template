@@ -266,6 +266,12 @@
         {
           "kind": "object",
           "type": "add",
+          "path": "packages/workflows/src/modules/{{ name }}/README.md",
+          "templateFile": "templates/workflow-module/README.md.hbs"
+        },
+        {
+          "kind": "object",
+          "type": "add",
           "path": "packages/workflows/src/modules/{{ name }}/index.ts",
           "templateFile": "templates/workflow-module/index.ts.hbs"
         },

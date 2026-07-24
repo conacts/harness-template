@@ -7,6 +7,24 @@ import {
 } from "../kernel.js"
 import type { GeneratorRegistry } from "../registry.js"
 
+export function createWorkflowModuleTemplateAnswers(rawName: string): Record<string, string> {
+  const name = normalizeDashedName(rawName, [
+    "packages/workflows/src/modules/",
+    "workflows/",
+    "modules/",
+  ])
+  const symbolName = name.endsWith("-workflow") ? name.slice(0, -"-workflow".length) : name
+  const normalizedSymbolName = symbolName || name
+
+  return {
+    name,
+    workflowCamelName: toCamelCase(normalizedSymbolName),
+    workflowLabelName: normalizedSymbolName.replaceAll("-", " "),
+    workflowPascalName: toPascalCase(normalizedSymbolName),
+    workflowTitleName: toTitleCase(normalizedSymbolName),
+  }
+}
+
 export function registerWorkflowModuleGenerator(plop: GeneratorRegistry): void {
   plop.setGenerator("workflow-module", {
     description: "Generate a packages/workflows module and wire it into the starter",
@@ -26,20 +44,16 @@ export function registerWorkflowModuleGenerator(plop: GeneratorRegistry): void {
           throw new Error("Workflow module name is required.")
         }
 
-        const name = normalizeDashedName(rawName, [
-          "packages/workflows/src/modules/",
-          "workflows/",
-          "modules/",
-        ])
-        const symbolName = name.endsWith("-workflow") ? name.slice(0, -"-workflow".length) : name
+        const templateAnswers = createWorkflowModuleTemplateAnswers(rawName)
 
-        answers.name = name
-        answers.workflowCamelName = toCamelCase(symbolName || name)
-        answers.workflowPascalName = toPascalCase(symbolName || name)
-        answers.workflowLabelName = (symbolName || name).replaceAll("-", " ")
-        answers.workflowTitleName = toTitleCase(symbolName || name)
+        Object.assign(answers, templateAnswers)
 
-        return `Configured workflow module ${name}`
+        return `Configured workflow module ${templateAnswers.name}`
+      },
+      {
+        type: "add",
+        path: "packages/workflows/src/modules/{{ name }}/README.md",
+        templateFile: "templates/workflow-module/README.md.hbs",
       },
       {
         type: "add",

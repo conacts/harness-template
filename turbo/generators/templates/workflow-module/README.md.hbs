@@ -1,0 +1,30 @@
+# {{ workflowTitleName }} Workflow
+
+Module status: `workflow starter scaffolding`.
+
+This generated module supplies serializable schemas, Effect-backed workflow
+steps, a `WorkflowRuntime` starter, and focused tests. It is a compiling
+starting point, not a completed product operation.
+
+This module lives inside the already classified `@repo/workflows` workspace.
+It does not create a new workspace or a new
+`repository.classification.json` entry.
+
+## Closure Status
+
+No product action, audit event, or journey is generated because the workflow
+does not yet own a named product capability. Keep product persistence,
+authorization, and lifecycle audit in the package that owns the operation.
+
+When the workflow starts or coordinates a named product capability:
+
+1. call the owning package service rather than duplicating product behavior;
+2. pass a verified actor and satisfy the owning action's access policy;
+3. add module-local `dependencies.ts` only when a step owns real IO;
+4. declare a workflow surface only when starting this workflow is itself a
+   public or system product capability; and
+5. add action, audit, and journey proof at the boundary that owns those
+   responsibilities.
+
+Do not add placeholder action, audit, dependency, or journey files merely to
+make the starter look complete.

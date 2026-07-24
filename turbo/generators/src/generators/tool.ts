@@ -21,6 +21,41 @@ import {
 } from "../kernel.js"
 import type { GeneratorRegistry } from "../registry.js"
 
+type ToolTemplateInput = {
+  readonly description?: string
+  readonly fileName?: string
+  readonly needsApproval?: string | boolean
+  readonly packageName: string
+  readonly toolId: string
+}
+
+export function createToolTemplateAnswers(input: ToolTemplateInput): Record<string, string> {
+  const packageName = normalizeDashedName(input.packageName, ["@repo/", "packages/"])
+  const toolId = normalizeToolId(input.toolId)
+  const fileName = normalizeOptionalDashedName(input.fileName ?? "", deriveToolFileName(toolId))
+  const description = stripArgPrefix(input.description ?? "")
+  const toolDescription = description || `TODO: Describe the ${toSentenceCase(fileName)} tool.`
+  const toolName = deriveToolName(toolId)
+  const needsApproval = parseBooleanAnswer(input.needsApproval)
+
+  return {
+    fileName,
+    needsApprovalLiteral: needsApproval ? "true" : "false",
+    packageName,
+    permissionResource: packageName,
+    permissionResourceLiteral: toTypeScriptStringLiteral(packageName),
+    toolCamelName: toCamelCase(fileName),
+    toolDescription,
+    toolDescriptionLiteral: toTypeScriptStringLiteral(toolDescription),
+    toolId,
+    toolIdLiteral: toTypeScriptStringLiteral(toolId),
+    toolName,
+    toolNameLiteral: toTypeScriptStringLiteral(toolName),
+    toolPascalName: toPascalCase(fileName),
+    toolTitleName: toTitleCase(fileName),
+  }
+}
+
 export function registerToolGenerator(plop: GeneratorRegistry): void {
   plop.setGenerator("tool", {
     description: "Generate an AI SDK-aligned product tool in an existing package",
@@ -65,18 +100,18 @@ export function registerToolGenerator(plop: GeneratorRegistry): void {
           throw new Error("Tool id is required.")
         }
 
-        const packageName = normalizeDashedName(rawPackageName, ["@repo/", "packages/"])
-        const toolId = normalizeToolId(rawToolId)
-        const defaultFileName = deriveToolFileName(toolId)
         const rawFileName = readStringAnswer(answers, "fileName", "") ?? ""
-        const fileName = normalizeOptionalDashedName(rawFileName, defaultFileName)
+        const templateAnswers = createToolTemplateAnswers({
+          description: readStringAnswer(answers, "description", ""),
+          fileName: rawFileName,
+          needsApproval: readStringAnswer(answers, "needsApproval"),
+          packageName: rawPackageName,
+          toolId: rawToolId,
+        })
+        const { fileName, packageName, toolId } = templateAnswers
         const packageDirectory = `packages/${packageName}`
         const toolPath = `${packageDirectory}/src/tools/${fileName}.ts`
         const testPath = `${packageDirectory}/src/tools/${fileName}.unit.test.ts`
-        const description = stripArgPrefix(readStringAnswer(answers, "description", "") ?? "")
-        const toolDescription =
-          description || `TODO: Describe the ${toSentenceCase(fileName)} tool.`
-        const needsApproval = parseBooleanAnswer(readStringAnswer(answers, "needsApproval"))
 
         if (packageName === "tools") {
           throw new Error(
@@ -98,20 +133,7 @@ export function registerToolGenerator(plop: GeneratorRegistry): void {
           throw new Error(`Tool ${fileName} already exists in ${packageDirectory}/src/tools.`)
         }
 
-        answers.packageName = packageName
-        answers.toolId = toolId
-        answers.toolName = deriveToolName(toolId)
-        answers.fileName = fileName
-        answers.toolCamelName = toCamelCase(fileName)
-        answers.toolPascalName = toPascalCase(fileName)
-        answers.toolTitleName = toTitleCase(fileName)
-        answers.toolDescription = toolDescription
-        answers.toolDescriptionLiteral = toTypeScriptStringLiteral(toolDescription)
-        answers.toolIdLiteral = toTypeScriptStringLiteral(toolId)
-        answers.toolNameLiteral = toTypeScriptStringLiteral(deriveToolName(toolId))
-        answers.permissionResourceLiteral = toTypeScriptStringLiteral(packageName)
-        answers.needsApprovalLiteral = needsApproval ? "true" : "false"
-        answers.permissionResource = packageName
+        Object.assign(answers, templateAnswers)
 
         return `Configured ${toolId} in ${packageDirectory}`
       },
