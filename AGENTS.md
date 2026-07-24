@@ -119,12 +119,18 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   Automation Operations Ledger for material run findings and blocker
   transitions. GitHub issue #9 is an emergency fallback only while Linear is
   unavailable; GitHub otherwise owns branches, PRs, checks, and merge history.
-- Unattended builders and responders must make a coherent validated fix durable
-  by committing and pushing it immediately to their already-owned branch. If a
-  later blocker prevents signoff or handoff, publish a parseable partial comment
-  and stop without claiming readiness. A blocker known before work begins is a
-  no-op: do not lease, edit, commit, push, or mutate work state. Follow
-  `docs/automation/durable-handoffs.md`.
+- Unless the user explicitly requests review-only, local-only, or no
+  commit/push, every task authorized to change tracked files must make each
+  coherent validated change durable: commit it, push it to the owned remote
+  branch, and verify the remote SHA before claiming completion. Existing PR
+  fixes belong on the PR head branch, not an unlinked side branch. Run broad
+  checks and exact-head `pnpm signoff:ci` after the first durable push. Review
+  and diagnosis tasks remain read-only; route accepted findings to a responder
+  so the final head still receives independent review. If safe publication is
+  blocked by failed focused checks, possible secrets, ambiguous scope, missing
+  write access, or remote divergence, preserve the worktree and report the
+  blocker without claiming completion. Never force-push merely to preserve
+  work. Follow `docs/automation/durable-handoffs.md`.
 - Directory-local `AGENTS.md` files add package-specific rules. Read the
   nearest one before editing files under that directory.
 - Every local resource used by a worktree must be derivable, inspectable, and
