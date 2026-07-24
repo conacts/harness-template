@@ -44,6 +44,41 @@ implements the change, it has changed roles and must not present its own
 post-change assessment as independent review. The resulting exact head still
 requires an independent reviewer.
 
+## Resume Existing Work Before Starting
+
+Implementation starts with a resume-first inventory, before creating a branch,
+worktree, lease, or PR:
+
+```bash
+git fetch --prune origin
+git worktree list --porcelain
+gh pr list --state open \
+  --json number,title,url,headRefName,headRefOid,baseRefName,isDraft
+```
+
+Correlate candidates by durable identity: the Linear issue, linked PR, recorded
+branch, PR head branch, lease, or handoff marker. A similar title alone is not
+enough to adopt work. Inspect the status and current SHA of only the matching
+worktrees and remote branches before deciding:
+
+- when a matching open PR exists, resume its exact head branch and reuse its
+  clean owning worktree when safe;
+- when matching branch-only work exists, follow its recorded ownership,
+  lease, and orphan-recovery contract instead of silently adopting it;
+- when a matching worktree is dirty, actively leased, or ambiguously owned, do
+  not edit, switch, detach, delete, or clean it; coordinate with its owner or
+  report the conflict;
+- when a closed or merged PR contains the requested work, verify whether the
+  request is already complete or requires a follow-up from current
+  `origin/main`; and
+- only create a new branch or PR after the inventory establishes that no
+  resumable owned work exists.
+
+Record the selected branch and source SHA before editing. Re-read the remote
+head before every push so a resumed task cannot overwrite a concurrent writer.
+This inventory discovers work; it does not override role leases, Linear state,
+branch ownership, or the no-force-push rule.
+
 ## Existing Pull Request Branches
 
 An implementation task for an existing PR owns that PR's head branch unless the
@@ -57,10 +92,25 @@ editing, record the PR head branch and source SHA. Before pushing:
 4. push the new commit normally to the PR head branch without force; and
 5. read the remote branch back and require its SHA to equal local `HEAD`.
 
-A detached worktree is acceptable when another worktree already has the PR
-branch checked out. Commit in the detached worktree and use an explicit
+Prefer the worktree that already has the PR head branch attached. A detached
+worktree is a publication-only fallback when another worktree already has that
+branch checked out: commit the bounded fix there and use an explicit
 fast-forward push from `HEAD` to the recorded PR head branch. Publishing an
 unlinked side branch does not update the PR and does not satisfy the handoff.
+
+A detached worktree cannot run exact-head signoff. After the push, either:
+
+1. resume the clean, idle worktree that owns the named PR branch, fetch the
+   remote head, fast-forward it to the verified pushed SHA, and run
+   `pnpm signoff:ci` there; or
+2. after proving the branch-owning worktree is clean and idle, release the
+   branch there, attach the current worktree to the PR head branch, verify its
+   configured push target and exact remote SHA, and run signoff.
+
+Never detach, switch, clean, or rewrite another dirty or active worktree to make
+signoff possible. If neither attachment path is safe, leave the pushed commit
+as a parseable partial handoff and report signoff as blocked; do not claim
+review readiness.
 
 For work without an existing PR, use the deterministic issue branch or another
 explicitly owned branch, push it with upstream tracking, and preserve that
