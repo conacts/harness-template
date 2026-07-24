@@ -38,6 +38,16 @@
           "target": "~/packages/actions/src/action.unit.test.ts"
         },
         {
+          "path": "src/audit-proof.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/audit-proof.ts"
+        },
+        {
+          "path": "src/audit-proof.unit.test.ts",
+          "type": "registry:file",
+          "target": "~/packages/actions/src/audit-proof.unit.test.ts"
+        },
+        {
           "path": "src/catalog.ts",
           "type": "registry:file",
           "target": "~/packages/actions/src/catalog.ts"
