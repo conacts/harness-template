@@ -8,18 +8,40 @@ import { createActionAuditProofReportEffect } from "../packages/actions/src/audi
 
 const root = fileURLToPath(new URL("..", import.meta.url))
 const pretty = process.argv.includes("--pretty")
-const availablePaths = execFileSync("git", ["ls-files"], {
-  cwd: root,
-  encoding: "utf8",
+
+class ActionAuditProofSourceInventoryError extends Error {
+  readonly _tag = "ActionAuditProofSourceInventoryError"
+
+  constructor(input: { readonly cause: unknown; readonly message: string }) {
+    super(input.message, {
+      cause: input.cause,
+    })
+    this.name = this._tag
+  }
+}
+
+const readAvailablePathsEffect = Effect.try({
+  try: () =>
+    execFileSync("git", ["ls-files"], {
+      cwd: root,
+      encoding: "utf8",
+    })
+      .split("\n")
+      .filter((filePath) => filePath.length > 0),
+  catch: (cause) =>
+    new ActionAuditProofSourceInventoryError({
+      cause,
+      message: "Failed to read tracked repository source with `git ls-files`.",
+    }),
 })
-  .split("\n")
-  .filter((filePath) => filePath.length > 0)
 
 Effect.runPromise(
-  createActionAuditProofReportEffect({
-    actions: actionManifest,
-    availablePaths,
-  })
+  Effect.flatMap(readAvailablePathsEffect, (availablePaths) =>
+    createActionAuditProofReportEffect({
+      actions: actionManifest,
+      availablePaths,
+    })
+  )
 ).then(
   (report) => process.stdout.write(`${JSON.stringify(report, null, pretty ? 2 : undefined)}\n`),
   (error: unknown) => {

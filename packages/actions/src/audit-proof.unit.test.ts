@@ -1,3 +1,7 @@
+import { spawnSync } from "node:child_process"
+import { resolve } from "node:path"
+import { fileURLToPath } from "node:url"
+
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
@@ -165,4 +169,30 @@ describe("action audit proof report", () => {
       assert.include(error.reason, "cannot declare both test evidence and an exception")
     })
   )
+
+  it("keeps source inventory failures machine-readable at the operator boundary", () => {
+    const repoRoot = fileURLToPath(new URL("../../..", import.meta.url))
+    const reportScript = fileURLToPath(
+      new URL("../../../scripts/report-action-audit-proof.ts", import.meta.url)
+    )
+    const tsxCli = resolve(repoRoot, "packages/harness/node_modules/tsx/dist/cli.mjs")
+    const result = spawnSync(process.execPath, [tsxCli, reportScript], {
+      cwd: repoRoot,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        PATH: "",
+      },
+    })
+
+    assert.strictEqual(result.status, 1)
+    assert.strictEqual(result.stdout, "")
+    assert.deepStrictEqual(JSON.parse(result.stderr), {
+      actionId: null,
+      auditAction: null,
+      code: "ActionAuditProofSourceInventoryError",
+      filePath: null,
+      message: "Failed to read tracked repository source with `git ls-files`.",
+    })
+  })
 })
