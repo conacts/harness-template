@@ -11,9 +11,15 @@ import { createVercelWorkspaceQueuePublisher } from "@repo/workspaces"
 import { createApiAgentsService, shouldIncludeHarnessDevTools } from "./agent-service.js"
 import { createApiExportsService } from "./export-service.js"
 import { env } from "./env.js"
+import { createApiIngressRateLimitOptions } from "./ingress-rate-limit.js"
 
 const workflows = await createApiWorkflowStarter()
 const isDeploymentRuntime = isVercelRuntime()
+const requireSharedIngressRateLimitStore = isDeploymentRuntime || env.NODE_ENV === "production"
+const ingressRateLimit = await createApiIngressRateLimitOptions({
+  isDeploymentRuntime,
+  nodeEnv: env.NODE_ENV,
+})
 const agentsService = await createApiAgentsService({
   includeHarnessDevTools: shouldIncludeHarnessDevTools({
     isDeploymentRuntime,
@@ -35,6 +41,8 @@ const app = createApiApp({
     ? createDocumentsApiService({ storage: localStorageService })
     : undefined,
   exportsService: createApiExportsService({ storage: localStorageService }),
+  ingressRateLimit,
+  requireSharedIngressRateLimitStore,
   workspaceQueuePublisher: isDeploymentRuntime ? createVercelWorkspaceQueuePublisher() : undefined,
   workflows,
 })
