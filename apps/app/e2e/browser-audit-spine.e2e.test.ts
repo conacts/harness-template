@@ -1,7 +1,4 @@
-import { execFile } from "node:child_process"
 import crypto from "node:crypto"
-import path from "node:path"
-import { promisify } from "node:util"
 
 import {
   cleanupTestDatabaseResources,
@@ -14,14 +11,13 @@ import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { z } from "zod"
 
 import { env as appEnv } from "../env"
+import { createBrowserSession } from "../test-support/browser-session"
 
 const browserAuditE2eEnvSchema = z.object({
   HARNESS_API_URL: z.url(),
   HARNESS_APP_URL: z.url(),
   HARNESS_BROWSER_PROFILE: z.string().min(1),
 })
-
-const execFileAsync = promisify(execFile)
 
 type DbClientModule = typeof import("@repo/db/client")
 type AuthTestingModule = typeof import("@repo/auth/testing")
@@ -54,29 +50,34 @@ describe("browser dashboard audit spine", () => {
       .name("Browser Audit Owner Organization")
       .slug(`browser-audit-owner-${suffix}`)
       .insert(dbClient.db)
+    organizationIds.push(ownerOrganization.id)
     const siblingOrganization = await organizationBuilder()
       .id(`org_browser_audit_sibling_${suffix}`)
       .name("Browser Audit Sibling Organization")
       .slug(`browser-audit-sibling-${suffix}`)
       .insert(dbClient.db)
+    organizationIds.push(siblingOrganization.id)
     const owner = await userBuilder()
       .id(`user_browser_audit_owner_${suffix}`)
       .email(`browser-audit-owner-${suffix}@example.test`)
       .name("Browser Audit Owner")
       .emailVerified()
       .insert(dbClient.db)
+    userIds.push(owner.id)
     const member = await userBuilder()
       .id(`user_browser_audit_member_${suffix}`)
       .email(`browser-audit-member-${suffix}@example.test`)
       .name("Browser Audit Member")
       .emailVerified()
       .insert(dbClient.db)
+    userIds.push(member.id)
     const siblingOwner = await userBuilder()
       .id(`user_browser_audit_sibling_owner_${suffix}`)
       .email(`browser-audit-sibling-owner-${suffix}@example.test`)
       .name("Browser Audit Sibling Owner")
       .emailVerified()
       .insert(dbClient.db)
+    userIds.push(siblingOwner.id)
 
     await Promise.all([
       memberBuilder()
@@ -98,8 +99,6 @@ describe("browser dashboard audit spine", () => {
         .owner()
         .insert(dbClient.db),
     ])
-    organizationIds.push(ownerOrganization.id, siblingOrganization.id)
-    userIds.push(owner.id, member.id, siblingOwner.id)
 
     const [ownerCookie, memberCookie] = await Promise.all([
       authTesting.createSignedBrowserSessionForTesting({
@@ -113,10 +112,11 @@ describe("browser dashboard audit spine", () => {
     ])
     const workspaceName = "Browser audit workspace"
     const workspaceSlug = `browser-audit-workspace-${suffix}`
+    const memberWorkspaceSlug = `member-browser-audit-workspace-${suffix}`
     const deniedWorkspaceSlug = `denied-browser-audit-workspace-${suffix}`
     const updatedOrganizationName = "Browser audit organization updated"
-    const ownerBrowser = createSecretSafeBrowserSession(env, `browser-audit-owner-${suffix}`)
-    const memberBrowser = createSecretSafeBrowserSession(env, `browser-audit-member-${suffix}`)
+    const ownerBrowser = createBrowserSession(env, `browser-audit-owner-${suffix}`)
+    const memberBrowser = createBrowserSession(env, `browser-audit-member-${suffix}`)
 
     try {
       await ownerBrowser.setCookie(ownerCookie)
@@ -146,7 +146,21 @@ describe("browser dashboard audit spine", () => {
       await expect(ownerBrowser.hasFrameworkError()).resolves.toBe(false)
 
       await memberBrowser.setCookie(memberCookie)
+      await memberBrowser.setApiCookie(memberCookie)
       await memberBrowser.openApi("/health")
+      await expect(
+        memberBrowser.postJsonStatus("/workspaces", {
+          name: "Member browser audit workspace",
+          organizationId: ownerOrganization.id,
+          slug: memberWorkspaceSlug,
+        })
+      ).resolves.toBe(201)
+
+      const deniedDurableStateBefore = await readDeniedDurableState({
+        deniedWorkspaceSlug,
+        organizationIds: [ownerOrganization.id, siblingOrganization.id],
+      })
+
       await expect(
         memberBrowser.postJsonStatus("/workspaces", {
           name: "Denied browser audit workspace",
@@ -156,28 +170,23 @@ describe("browser dashboard audit spine", () => {
       ).resolves.toBe(403)
 
       await expect(
-        dbClient.pool.query<{ id: string }>(
-          'select "id" from "workspace" where "organization_id" = $1 and "slug" = $2',
-          [siblingOrganization.id, deniedWorkspaceSlug]
-        )
-      ).resolves.toMatchObject({ rows: [] })
-      await expect(
-        dbClient.pool.query<{ id: string }>(
-          'select "id" from "audit_event" where "organization_id" = $1 and "actor_id" = $2 and "metadata_json" ->> \'workspaceSlug\' = $3',
-          [siblingOrganization.id, member.id, deniedWorkspaceSlug]
-        )
-      ).resolves.toMatchObject({ rows: [] })
+        readDeniedDurableState({
+          deniedWorkspaceSlug,
+          organizationIds: [ownerOrganization.id, siblingOrganization.id],
+        })
+      ).resolves.toEqual(deniedDurableStateBefore)
 
       const auditEvents = await dbClient.pool.query<{
         action: string
         actor_id: string | null
         actor_type: string
+        metadata_json: Record<string, unknown> | null
         organization_id: string
         outcome: string
         resource_id: string
         resource_type: string
       }>(
-        `select "action", "actor_id", "actor_type", "organization_id", "outcome", "resource_id", "resource_type"
+        `select "action", "actor_id", "actor_type", "metadata_json", "organization_id", "outcome", "resource_id", "resource_type"
            from "audit_event"
            where "organization_id" = $1
              and (("action" = $2 and "resource_id" = $3) or ("action" = $4 and "resource_id" = $1))
@@ -191,6 +200,7 @@ describe("browser dashboard audit spine", () => {
             action: "organization.profile.updated",
             actor_id: owner.id,
             actor_type: "user",
+            metadata_json: null,
             organization_id: ownerOrganization.id,
             outcome: "success",
             resource_id: ownerOrganization.id,
@@ -200,10 +210,44 @@ describe("browser dashboard audit spine", () => {
             action: "workspace.created",
             actor_id: owner.id,
             actor_type: "user",
+            metadata_json: {
+              workspaceSlug,
+            },
             organization_id: ownerOrganization.id,
             outcome: "success",
             resource_id: workspace.id,
             resource_type: "workspace",
+          },
+        ],
+      })
+
+      const outboxEvents = await dbClient.pool.query<{
+        attempt_count: number
+        event_name: string
+        idempotency_key: string
+        organization_id: string
+        payload_json: Record<string, unknown>
+        status: string
+        workspace_id: string
+      }>(
+        `select "attempt_count", "event_name", "idempotency_key", "organization_id", "payload_json", "status", "workspace_id"
+           from "workspace_outbox_event"
+           where "organization_id" = $1 and "workspace_id" = $2`,
+        [ownerOrganization.id, workspace.id]
+      )
+      expect({ rowCount: outboxEvents.rowCount, rows: outboxEvents.rows }).toEqual({
+        rowCount: 1,
+        rows: [
+          {
+            attempt_count: 0,
+            event_name: "workspace.created",
+            idempotency_key: `workspace.created:${workspace.id}`,
+            organization_id: ownerOrganization.id,
+            payload_json: {
+              workspaceId: workspace.id,
+            },
+            status: "delivered",
+            workspace_id: workspace.id,
           },
         ],
       })
@@ -223,98 +267,34 @@ function readBrowserAuditE2eEnv() {
   throw new Error("Browser audit e2e requires HARNESS_APP_URL and HARNESS_API_URL.")
 }
 
-function createSecretSafeBrowserSession(
-  env: ReturnType<typeof readBrowserAuditE2eEnv>,
-  session: string
-) {
-  const profile = path.join(env.HARNESS_BROWSER_PROFILE, session)
-
-  async function run(args: string[]) {
-    let stdout: string
-
-    try {
-      ;({ stdout } = await execFileAsync(
-        "agent-browser",
-        ["--json", "--ignore-https-errors", "--profile", profile, "--session", session, ...args],
-        { maxBuffer: 1_000_000 }
-      ))
-    } catch {
-      throw browserCommandFailure(args)
-    }
-
-    const parsed = z
-      .object({
-        data: z.object({ result: z.unknown().optional() }).passthrough(),
-        success: z.boolean(),
-      })
-      .safeParse(JSON.parse(stdout))
-
-    if (!parsed.success || !parsed.data.success) {
-      throw browserCommandFailure(args)
-    }
-
-    return parsed.data.data.result
-  }
+async function readDeniedDurableState(input: {
+  readonly deniedWorkspaceSlug: string
+  readonly organizationIds: readonly [string, string]
+}) {
+  const [workspaceRows, auditRows, outboxRows] = await Promise.all([
+    dbClient.pool.query<{ count: string }>(
+      'select count(*)::text as "count" from "workspace" where "slug" = $1',
+      [input.deniedWorkspaceSlug]
+    ),
+    dbClient.pool.query<{ count: string }>(
+      'select count(*)::text as "count" from "audit_event" where "organization_id" in ($1, $2)',
+      [...input.organizationIds]
+    ),
+    dbClient.pool.query<{ count: string }>(
+      'select count(*)::text as "count" from "workspace_outbox_event" where "organization_id" in ($1, $2)',
+      [...input.organizationIds]
+    ),
+  ])
 
   return {
-    clickButton: (name: string) =>
-      run(["find", "role", "button", "click", "--name", name, "--exact"]),
-    close: () => run(["close"]),
-    fill: (label: string, value: string) => run(["find", "label", label, "fill", value, "--exact"]),
-    hasFrameworkError: () =>
-      run([
-        "eval",
-        'Boolean(document.querySelector("[data-nextjs-dialog], #webpack-dev-server-client-overlay"))',
-      ]),
-    open: (location: string) => run(["open", new URL(location, env.HARNESS_APP_URL).toString()]),
-    openApi: (location: string) => run(["open", new URL(location, env.HARNESS_API_URL).toString()]),
-    postJsonStatus: (location: string, body: unknown) =>
-      run([
-        "eval",
-        `fetch(${JSON.stringify(location)}, { body: ${JSON.stringify(JSON.stringify(body))}, credentials: "same-origin", headers: { "content-type": "application/json" }, method: "POST" }).then((response) => response.status)`,
-      ]),
-    readInputValue: (selector: string) =>
-      run([
-        "eval",
-        `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLInputElement ? document.querySelector(${JSON.stringify(selector)}).value : null`,
-      ]),
-    reload: () => run(["reload"]),
-    setCookie: async (cookieHeader: string) => {
-      const cookie = readCookie(cookieHeader)
-      for (const url of [env.HARNESS_APP_URL, env.HARNESS_API_URL]) {
-        await run([
-          "cookies",
-          "set",
-          cookie.name,
-          cookie.value,
-          "--url",
-          url,
-          "--httpOnly",
-          "--secure",
-          "--sameSite",
-          "Lax",
-        ])
-      }
-    },
-    waitForText: (text: string) => run(["wait", "--text", text]),
+    auditEventCount: readCount(auditRows.rows),
+    workspaceCount: readCount(workspaceRows.rows),
+    workspaceOutboxEventCount: readCount(outboxRows.rows),
   }
 }
 
-function browserCommandFailure(args: readonly string[]) {
-  const command = args[0] ?? "command"
-
-  return new Error(`Browser ${command} command failed. Browser command output is redacted.`)
-}
-
-function readCookie(cookieHeader: string) {
-  const pair = cookieHeader.split(";", 1)[0]
-  const separator = pair?.indexOf("=") ?? -1
-
-  if (!pair || separator <= 0) {
-    throw new Error("Browser test login returned an invalid cookie header.")
-  }
-
-  return { name: pair.slice(0, separator), value: pair.slice(separator + 1) }
+function readCount(rows: readonly { readonly count: string }[]) {
+  return Number.parseInt(rows[0]?.count ?? "", 10)
 }
 
 function postWorkspace(
