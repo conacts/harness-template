@@ -10,6 +10,7 @@ import {
   userBuilder,
 } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
+import { createProxyServer } from "next/experimental/testmode/proxy"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 import { z } from "zod"
 
@@ -137,8 +138,9 @@ describe("application settings", () => {
       await adminBrowser.waitForText("Settings browser key")
       await adminBrowser.check("#api-key-secret-acknowledged")
       await adminBrowser.clickButton("Dismiss secret")
-      await adminBrowser.clickButton("Edit")
-      await adminBrowser.fill("Updated key name", "Updated settings browser key")
+      await adminBrowser.clickButtonByText("Edit")
+      await adminBrowser.waitForText("Only changed settings are submitted.")
+      await adminBrowser.fillSelector('[id^="api-key-edit-name-"]', "Updated settings browser key")
       await adminBrowser.clickButton("Save key changes")
       await adminBrowser.waitForText("API key updated.")
       await adminBrowser.waitForText("Updated settings browser key")
@@ -205,18 +207,18 @@ describe("application settings", () => {
       )
       expect(deniedOrganizationUpdate.status).toBe(403)
 
-      await adminBrowser.clickButton(`Cancel invitation for invitee-${suffix}@example.test`)
+      const cancelInvitationSelector = `[aria-label="Cancel invitation for invitee-${suffix}@example.test"]`
+      await expect(adminBrowser.isControlDisabled(cancelInvitationSelector)).resolves.toBe(false)
+      await adminBrowser.clickButtonByAriaLabel(
+        `Cancel invitation for invitee-${suffix}@example.test`
+      )
       await adminBrowser.waitForText("Invitation canceled.")
       await adminBrowser.reload()
       await adminBrowser.waitForText("Canceled")
-      await expect(
-        adminBrowser.isControlDisabled(
-          `[aria-label="Cancel invitation for invitee-${suffix}@example.test"]`
-        )
-      ).resolves.toBe(true)
+      await expect(adminBrowser.isControlDisabled(cancelInvitationSelector)).resolves.toBe(true)
 
       await adminBrowser.select(`#member-role-member_app_settings_member_${suffix}`, "admin")
-      await adminBrowser.clickButton("Update role for Settings E2E Member")
+      await adminBrowser.clickButtonByAriaLabel("Update role for Settings E2E Member")
       await adminBrowser.waitForText("Member role updated.")
       await adminBrowser.reload()
       await adminBrowser.waitForText("Settings E2E Member")
@@ -224,7 +226,7 @@ describe("application settings", () => {
         adminBrowser.readSelectValue(`#member-role-member_app_settings_member_${suffix}`)
       ).resolves.toBe("admin")
 
-      await adminBrowser.clickButton("Remove Settings E2E Member")
+      await adminBrowser.clickButtonByAriaLabel("Remove Settings E2E Member")
       await adminBrowser.waitForText("Member removed.")
       await adminBrowser.reload()
       await adminBrowser.waitForText("Settings")
@@ -292,6 +294,178 @@ describe("application settings", () => {
       dbClient.pool.query(`select "id" from "member" where "user_id" = $1`, [member.id])
     ).resolves.toMatchObject({ rows: [] })
   }, 90_000)
+
+  it("renders only the active organization's durable billing lifecycle", async () => {
+    const env = readSettingsE2eEnv()
+    const suffix = crypto.randomUUID().replaceAll("-", "")
+    const organization = await organizationBuilder()
+      .id(`org_app_billing_${suffix}`)
+      .name("Billing E2E Organization")
+      .slug(`billing-e2e-${suffix}`)
+      .insert(dbClient.db)
+    const otherOrganization = await organizationBuilder()
+      .id(`org_app_billing_other_${suffix}`)
+      .name("Other Billing E2E Organization")
+      .slug(`billing-e2e-other-${suffix}`)
+      .insert(dbClient.db)
+    const owner = await userBuilder()
+      .id(`user_app_billing_${suffix}`)
+      .email(`billing-owner-${suffix}@example.test`)
+      .name("Billing E2E Owner")
+      .emailVerified()
+      .insert(dbClient.db)
+
+    await memberBuilder()
+      .id(`member_app_billing_${suffix}`)
+      .forUser(owner)
+      .forOrganization(organization)
+      .owner()
+      .insert(dbClient.db)
+    organizationIds.push(organization.id, otherOrganization.id)
+    userIds.push(owner.id)
+
+    await insertBillingCustomer({
+      id: `billing_customer_other_${suffix}`,
+      organizationId: otherOrganization.id,
+      providerCustomerId: `cus_other_${suffix}`,
+    })
+    await insertBillingSubscription({
+      billingCustomerId: `billing_customer_other_${suffix}`,
+      id: `billing_subscription_other_${suffix}`,
+      organizationId: otherOrganization.id,
+      providerSubscriptionId: `sub_other_${suffix}`,
+      status: "active",
+    })
+
+    const cookie = await authTesting.createSignedBrowserSessionForTesting({
+      organizationId: organization.id,
+      userId: owner.id,
+    })
+    const browser = createBrowserSession(env, `settings-billing-${suffix}`)
+    const billingCustomerId = `billing_customer_${suffix}`
+    const billingSubscriptionId = `billing_subscription_${suffix}`
+    const providerCustomerId = `cus_private_${suffix}`
+    const providerSubscriptionId = `sub_private_${suffix}`
+
+    try {
+      await browser.setCookie(cookie)
+      await browser.open("/settings")
+      await browser.waitForText("No subscription is recorded for this organization.")
+      await expect(browser.hasText("The organization has an active subscription.")).resolves.toBe(
+        false
+      )
+      await expect(
+        getBillingStatusResponse(env, cookie, otherOrganization.id).then(
+          (response) => response.status
+        )
+      ).resolves.toBe(403)
+
+      await insertBillingCustomer({
+        id: billingCustomerId,
+        organizationId: organization.id,
+        providerCustomerId,
+      })
+      await insertBillingSubscription({
+        billingCustomerId,
+        id: billingSubscriptionId,
+        organizationId: organization.id,
+        providerSubscriptionId,
+        status: "past_due",
+      })
+      await browser.reload()
+      await browser.waitForText(
+        "The subscription needs attention. Contact your billing contact to resolve its payment status."
+      )
+      await expect(browser.hasText(providerCustomerId)).resolves.toBe(false)
+      await expect(browser.hasText(providerSubscriptionId)).resolves.toBe(false)
+
+      await dbClient.pool.query(
+        `update "billing_subscription" set "status" = 'active' where "id" = $1`,
+        [billingSubscriptionId]
+      )
+      await browser.reload()
+      await browser.waitForText("The organization has an active subscription.")
+
+      await dbClient.pool.query(`delete from "billing_subscription" where "id" = $1`, [
+        billingSubscriptionId,
+      ])
+      await browser.reload()
+      await browser.waitForText("No subscription is recorded for this organization.")
+      await expect(browser.hasFrameworkError()).resolves.toBe(false)
+    } finally {
+      await browser.close()
+    }
+  }, 90_000)
+
+  it("renders the capability-absent billing state through the real settings page", async () => {
+    const env = readSettingsE2eEnv()
+    const suffix = crypto.randomUUID().replaceAll("-", "")
+    const organization = await organizationBuilder()
+      .id(`org_app_billing_unconfigured_${suffix}`)
+      .name("Unconfigured Billing E2E Organization")
+      .slug(`billing-unconfigured-e2e-${suffix}`)
+      .insert(dbClient.db)
+    const owner = await userBuilder()
+      .id(`user_app_billing_unconfigured_${suffix}`)
+      .email(`billing-unconfigured-owner-${suffix}@example.test`)
+      .name("Unconfigured Billing E2E Owner")
+      .emailVerified()
+      .insert(dbClient.db)
+
+    await memberBuilder()
+      .id(`member_app_billing_unconfigured_${suffix}`)
+      .forUser(owner)
+      .forOrganization(organization)
+      .owner()
+      .insert(dbClient.db)
+    organizationIds.push(organization.id)
+    userIds.push(owner.id)
+
+    const cookie = await authTesting.createSignedBrowserSessionForTesting({
+      organizationId: organization.id,
+      userId: owner.id,
+    })
+    const browser = createBrowserSession(env, `settings-billing-unconfigured-${suffix}`)
+    const testData = `payments-unconfigured-${suffix}`
+    const billingStatusOrganizationIds: string[] = []
+    const proxy = await createProxyServer({
+      onFetch: async (receivedTestData, request) => {
+        const url = new URL(request.url)
+
+        if (
+          receivedTestData === testData &&
+          request.method === "GET" &&
+          url.pathname === "/payments/status"
+        ) {
+          billingStatusOrganizationIds.push(url.searchParams.get("organizationId") ?? "")
+          return new Response(null, { status: 404 })
+        }
+
+        return "continue"
+      },
+    })
+
+    try {
+      await browser.setCookie(cookie)
+      await browser.setHeaders({
+        "Next-Test-Data": testData,
+        "Next-Test-Proxy-Port": String(proxy.port),
+      })
+      await browser.open("/settings")
+      await browser.waitForText("Unconfigured")
+      await browser.waitForText("Billing has not been configured for this application.")
+      await expect(
+        browser.hasText("No subscription is recorded for this organization.")
+      ).resolves.toBe(false)
+      await expect(browser.hasFrameworkError()).resolves.toBe(false)
+      await expect(browser.readPageErrors()).resolves.toEqual([])
+      expect(billingStatusOrganizationIds).not.toHaveLength(0)
+      expect(new Set(billingStatusOrganizationIds)).toEqual(new Set([organization.id]))
+    } finally {
+      await browser.close()
+      proxy.close()
+    }
+  }, 90_000)
 })
 
 function readSettingsE2eEnv() {
@@ -302,6 +476,51 @@ function readSettingsE2eEnv() {
   }
 
   throw new Error("App settings e2e requires HARNESS_APP_URL and HARNESS_API_URL.")
+}
+
+function insertBillingCustomer(input: {
+  readonly id: string
+  readonly organizationId: string
+  readonly providerCustomerId: string
+}) {
+  return dbClient.pool.query(
+    `insert into "billing_customer" ("id", "organization_id", "provider_customer_id") values ($1, $2, $3)`,
+    [input.id, input.organizationId, input.providerCustomerId]
+  )
+}
+
+function insertBillingSubscription(input: {
+  readonly billingCustomerId: string
+  readonly id: string
+  readonly organizationId: string
+  readonly providerSubscriptionId: string
+  readonly status: "active" | "past_due"
+}) {
+  return dbClient.pool.query(
+    `insert into "billing_subscription" ("id", "organization_id", "billing_customer_id", "provider_subscription_id", "status") values ($1, $2, $3, $4, $5)`,
+    [
+      input.id,
+      input.organizationId,
+      input.billingCustomerId,
+      input.providerSubscriptionId,
+      input.status,
+    ]
+  )
+}
+
+function getBillingStatusResponse(
+  env: ReturnType<typeof readSettingsE2eEnv>,
+  cookie: string,
+  organizationId: string
+) {
+  const url = new URL("/payments/status", env.HARNESS_API_URL)
+  url.searchParams.set("organizationId", organizationId)
+
+  return fetch(url, {
+    headers: {
+      cookie,
+    },
+  })
 }
 
 function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, session: string) {
@@ -331,6 +550,17 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
   return {
     clickButton: (name: string) =>
       run(["find", "role", "button", "click", "--name", name, "--exact"]),
+    clickButtonByAriaLabel: async (name: string) => {
+      const focused = await run([
+        "eval",
+        `(() => { const button = Array.from(document.querySelectorAll("button")).find((candidate) => candidate.getAttribute("aria-label") === ${JSON.stringify(name)}); if (!(button instanceof HTMLButtonElement) || button.disabled) return false; button.focus(); return document.activeElement === button; })()`,
+      ])
+      if (focused !== true) {
+        throw new Error(`Could not focus enabled button with aria-label ${name}.`)
+      }
+      await run(["press", "Enter"])
+      await run(["wait", "100"])
+    },
     clickButtonByText: async (name: string) => {
       const clicked = await run([
         "eval",
@@ -342,6 +572,7 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
     check: (selector: string) => run(["check", selector]),
     close: () => run(["close"]),
     fill: (label: string, value: string) => run(["find", "label", label, "fill", value, "--exact"]),
+    fillSelector: (selector: string, value: string) => run(["fill", selector, value]),
     hasFrameworkError: () =>
       run([
         "eval",
@@ -388,6 +619,7 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
         `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLSelectElement ? document.querySelector(${JSON.stringify(selector)}).value : null`,
       ]),
     reload: () => run(["reload"]),
+    readPageErrors: () => run(["errors"]).then((errors) => errors ?? []),
     select: (selector: string, value: string) => run(["select", selector, value]),
     setCookie: async (cookieHeader: string) => {
       const cookie = readCookie(cookieHeader)
@@ -404,6 +636,8 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
         "Lax",
       ])
     },
+    setHeaders: (headers: Readonly<Record<string, string>>) =>
+      run(["set", "headers", JSON.stringify(headers)]),
     waitForText: (text: string) => run(["wait", "--text", text]),
   }
 }
