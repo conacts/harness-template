@@ -9,6 +9,61 @@ const env = {
 }
 
 describe("browser session diagnostics", () => {
+  it("scopes app and API cookies to their requested origins", async () => {
+    const calls: string[][] = []
+    const browser = createBrowserSession(env, "cookie-scope-test", {
+      execute: async (args) => {
+        calls.push([...args])
+        return JSON.stringify({ data: {}, error: null, success: true })
+      },
+    })
+
+    await browser.setCookie("session_token=app-secret")
+    await browser.setApiCookie("session_token=api-secret")
+
+    expect(calls.map((call) => call.slice(-8))).toEqual([
+      [
+        "session_token",
+        "app-secret",
+        "--url",
+        env.HARNESS_APP_URL,
+        "--httpOnly",
+        "--secure",
+        "--sameSite",
+        "Lax",
+      ],
+      [
+        "session_token",
+        "api-secret",
+        "--url",
+        env.HARNESS_API_URL,
+        "--httpOnly",
+        "--secure",
+        "--sameSite",
+        "Lax",
+      ],
+    ])
+  })
+
+  it("scopes navigation headers to the opened app origin", async () => {
+    const calls: string[][] = []
+    const browser = createBrowserSession(env, "header-setup-test", {
+      execute: async (args) => {
+        calls.push([...args])
+        return JSON.stringify({ data: {}, error: null, success: true })
+      },
+    })
+
+    await browser.openWithHeaders("/settings", { "Next-Test-Data": "fixture" })
+
+    expect(calls[0]?.slice(6)).toEqual([
+      "open",
+      `${env.HARNESS_APP_URL}/settings`,
+      "--headers",
+      '{"Next-Test-Data":"fixture"}',
+    ])
+  })
+
   it("returns successful command results", () => {
     expect(
       parseAgentBrowserCommandOutput(

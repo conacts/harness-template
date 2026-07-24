@@ -48,6 +48,23 @@ export function createBrowserSession(
     }
   }
 
+  async function setCookieForUrl(cookieHeader: string, url: string) {
+    const cookie = readCookie(cookieHeader)
+
+    await run([
+      "cookies",
+      "set",
+      cookie.name,
+      cookie.value,
+      "--url",
+      url,
+      "--httpOnly",
+      "--secure",
+      "--sameSite",
+      "Lax",
+    ])
+  }
+
   return {
     check: (selector: string) => run(["check", selector]),
     clickButton: (name: string) =>
@@ -109,6 +126,13 @@ export function createBrowserSession(
         `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLInputElement && document.querySelector(${JSON.stringify(selector)}).disabled`,
       ]),
     open: (location: string) => run(["open", new URL(location, env.HARNESS_APP_URL).toString()]),
+    openWithHeaders: (location: string, headers: Readonly<Record<string, string>>) =>
+      run([
+        "open",
+        new URL(location, env.HARNESS_APP_URL).toString(),
+        "--headers",
+        JSON.stringify(headers),
+      ]),
     openApi: (location: string) => run(["open", new URL(location, env.HARNESS_API_URL).toString()]),
     patchJsonStatus: (location: string, body: unknown) =>
       run([
@@ -133,26 +157,8 @@ export function createBrowserSession(
     reload: () => run(["reload"]),
     readPageErrors: () => run(["errors"]).then((errors) => errors ?? []),
     select: (selector: string, value: string) => run(["select", selector, value]),
-    setCookie: async (cookieHeader: string) => {
-      const cookie = readCookie(cookieHeader)
-
-      for (const url of [env.HARNESS_APP_URL, env.HARNESS_API_URL]) {
-        await run([
-          "cookies",
-          "set",
-          cookie.name,
-          cookie.value,
-          "--url",
-          url,
-          "--httpOnly",
-          "--secure",
-          "--sameSite",
-          "Lax",
-        ])
-      }
-    },
-    setHeaders: (headers: Readonly<Record<string, string>>) =>
-      run(["set", "headers", JSON.stringify(headers)]),
+    setApiCookie: (cookieHeader: string) => setCookieForUrl(cookieHeader, env.HARNESS_API_URL),
+    setCookie: (cookieHeader: string) => setCookieForUrl(cookieHeader, env.HARNESS_APP_URL),
     waitForText: (text: string) => run(["wait", "--text", text]),
   }
 }

@@ -42,7 +42,9 @@ The app-owned e2e runner builds and starts the app and web workspaces with
 `next start` when their worktree targets are not already running. This keeps
 browser-security assertions on the production rendering path, including
 per-request nonce injection and cache behavior. The API remains a managed local
-service for full-stack scenarios.
+service for full-stack scenarios. The product app enables Next's test proxy for
+local worktree builds, including this production-mode runner, while deployed
+production builds leave it disabled.
 
 ## Feature Verification Contract
 

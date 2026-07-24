@@ -443,11 +443,12 @@ describe("application settings", () => {
 
     try {
       await browser.setCookie(cookie)
-      await browser.setHeaders({
+      await browser.openWithHeaders("/settings", {
         "Next-Test-Data": testData,
         "Next-Test-Proxy-Port": String(proxy.port),
       })
-      await browser.open("/settings")
+      expect(billingStatusOrganizationIds).not.toHaveLength(0)
+      expect(new Set(billingStatusOrganizationIds)).toEqual(new Set([organization.id]))
       await browser.waitForText("Unconfigured")
       await browser.waitForText("Billing has not been configured for this application.")
       await expect(
@@ -455,8 +456,6 @@ describe("application settings", () => {
       ).resolves.toBe(false)
       await expect(browser.hasFrameworkError()).resolves.toBe(false)
       await expect(browser.readPageErrors()).resolves.toEqual([])
-      expect(billingStatusOrganizationIds).not.toHaveLength(0)
-      expect(new Set(billingStatusOrganizationIds)).toEqual(new Set([organization.id]))
     } finally {
       await browser.close()
       proxy.close()

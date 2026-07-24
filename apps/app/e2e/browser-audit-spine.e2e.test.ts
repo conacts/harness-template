@@ -146,6 +146,7 @@ describe("browser dashboard audit spine", () => {
       await expect(ownerBrowser.hasFrameworkError()).resolves.toBe(false)
 
       await memberBrowser.setCookie(memberCookie)
+      await memberBrowser.setApiCookie(memberCookie)
       await memberBrowser.openApi("/health")
       await expect(
         memberBrowser.postJsonStatus("/workspaces", {
