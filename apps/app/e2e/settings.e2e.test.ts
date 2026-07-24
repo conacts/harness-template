@@ -137,8 +137,9 @@ describe("application settings", () => {
       await adminBrowser.waitForText("Settings browser key")
       await adminBrowser.check("#api-key-secret-acknowledged")
       await adminBrowser.clickButton("Dismiss secret")
-      await adminBrowser.clickButton("Edit")
-      await adminBrowser.fill("Updated key name", "Updated settings browser key")
+      await adminBrowser.clickButtonByText("Edit")
+      await adminBrowser.waitForText("Only changed settings are submitted.")
+      await adminBrowser.fillSelector('[id^="api-key-edit-name-"]', "Updated settings browser key")
       await adminBrowser.clickButton("Save key changes")
       await adminBrowser.waitForText("API key updated.")
       await adminBrowser.waitForText("Updated settings browser key")
@@ -292,6 +293,108 @@ describe("application settings", () => {
       dbClient.pool.query(`select "id" from "member" where "user_id" = $1`, [member.id])
     ).resolves.toMatchObject({ rows: [] })
   }, 90_000)
+
+  it("renders only the active organization's durable billing lifecycle", async () => {
+    const env = readSettingsE2eEnv()
+    const suffix = crypto.randomUUID().replaceAll("-", "")
+    const organization = await organizationBuilder()
+      .id(`org_app_billing_${suffix}`)
+      .name("Billing E2E Organization")
+      .slug(`billing-e2e-${suffix}`)
+      .insert(dbClient.db)
+    const otherOrganization = await organizationBuilder()
+      .id(`org_app_billing_other_${suffix}`)
+      .name("Other Billing E2E Organization")
+      .slug(`billing-e2e-other-${suffix}`)
+      .insert(dbClient.db)
+    const owner = await userBuilder()
+      .id(`user_app_billing_${suffix}`)
+      .email(`billing-owner-${suffix}@example.test`)
+      .name("Billing E2E Owner")
+      .emailVerified()
+      .insert(dbClient.db)
+
+    await memberBuilder()
+      .id(`member_app_billing_${suffix}`)
+      .forUser(owner)
+      .forOrganization(organization)
+      .owner()
+      .insert(dbClient.db)
+    organizationIds.push(organization.id, otherOrganization.id)
+    userIds.push(owner.id)
+
+    await insertBillingCustomer({
+      id: `billing_customer_other_${suffix}`,
+      organizationId: otherOrganization.id,
+      providerCustomerId: `cus_other_${suffix}`,
+    })
+    await insertBillingSubscription({
+      billingCustomerId: `billing_customer_other_${suffix}`,
+      id: `billing_subscription_other_${suffix}`,
+      organizationId: otherOrganization.id,
+      providerSubscriptionId: `sub_other_${suffix}`,
+      status: "active",
+    })
+
+    const cookie = await authTesting.createSignedBrowserSessionForTesting({
+      organizationId: organization.id,
+      userId: owner.id,
+    })
+    const browser = createBrowserSession(env, `settings-billing-${suffix}`)
+    const billingCustomerId = `billing_customer_${suffix}`
+    const billingSubscriptionId = `billing_subscription_${suffix}`
+    const providerCustomerId = `cus_private_${suffix}`
+    const providerSubscriptionId = `sub_private_${suffix}`
+
+    try {
+      await browser.setCookie(cookie)
+      await browser.open("/settings")
+      await browser.waitForText("No subscription is recorded for this organization.")
+      await expect(browser.hasText("The organization has an active subscription.")).resolves.toBe(
+        false
+      )
+      await expect(
+        getBillingStatusResponse(env, cookie, otherOrganization.id).then(
+          (response) => response.status
+        )
+      ).resolves.toBe(403)
+
+      await insertBillingCustomer({
+        id: billingCustomerId,
+        organizationId: organization.id,
+        providerCustomerId,
+      })
+      await insertBillingSubscription({
+        billingCustomerId,
+        id: billingSubscriptionId,
+        organizationId: organization.id,
+        providerSubscriptionId,
+        status: "past_due",
+      })
+      await browser.reload()
+      await browser.waitForText(
+        "The subscription needs attention. Contact your billing contact to resolve its payment status."
+      )
+      await expect(browser.hasText(providerCustomerId)).resolves.toBe(false)
+      await expect(browser.hasText(providerSubscriptionId)).resolves.toBe(false)
+
+      await dbClient.pool.query(
+        `update "billing_subscription" set "status" = 'active' where "id" = $1`,
+        [billingSubscriptionId]
+      )
+      await browser.reload()
+      await browser.waitForText("The organization has an active subscription.")
+
+      await dbClient.pool.query(`delete from "billing_subscription" where "id" = $1`, [
+        billingSubscriptionId,
+      ])
+      await browser.reload()
+      await browser.waitForText("No subscription is recorded for this organization.")
+      await expect(browser.hasFrameworkError()).resolves.toBe(false)
+    } finally {
+      await browser.close()
+    }
+  }, 90_000)
 })
 
 function readSettingsE2eEnv() {
@@ -302,6 +405,51 @@ function readSettingsE2eEnv() {
   }
 
   throw new Error("App settings e2e requires HARNESS_APP_URL and HARNESS_API_URL.")
+}
+
+function insertBillingCustomer(input: {
+  readonly id: string
+  readonly organizationId: string
+  readonly providerCustomerId: string
+}) {
+  return dbClient.pool.query(
+    `insert into "billing_customer" ("id", "organization_id", "provider_customer_id") values ($1, $2, $3)`,
+    [input.id, input.organizationId, input.providerCustomerId]
+  )
+}
+
+function insertBillingSubscription(input: {
+  readonly billingCustomerId: string
+  readonly id: string
+  readonly organizationId: string
+  readonly providerSubscriptionId: string
+  readonly status: "active" | "past_due"
+}) {
+  return dbClient.pool.query(
+    `insert into "billing_subscription" ("id", "organization_id", "billing_customer_id", "provider_subscription_id", "status") values ($1, $2, $3, $4, $5)`,
+    [
+      input.id,
+      input.organizationId,
+      input.billingCustomerId,
+      input.providerSubscriptionId,
+      input.status,
+    ]
+  )
+}
+
+function getBillingStatusResponse(
+  env: ReturnType<typeof readSettingsE2eEnv>,
+  cookie: string,
+  organizationId: string
+) {
+  const url = new URL("/payments/status", env.HARNESS_API_URL)
+  url.searchParams.set("organizationId", organizationId)
+
+  return fetch(url, {
+    headers: {
+      cookie,
+    },
+  })
 }
 
 function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, session: string) {
@@ -342,6 +490,7 @@ function createBrowserSession(env: ReturnType<typeof readSettingsE2eEnv>, sessio
     check: (selector: string) => run(["check", selector]),
     close: () => run(["close"]),
     fill: (label: string, value: string) => run(["find", "label", label, "fill", value, "--exact"]),
+    fillSelector: (selector: string, value: string) => run(["fill", selector, value]),
     hasFrameworkError: () =>
       run([
         "eval",
