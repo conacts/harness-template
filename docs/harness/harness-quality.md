@@ -375,7 +375,8 @@ These are known gaps, not accidental omissions:
   first-class workflow.
 - No `justfile` or Taskfile. Root `pnpm` scripts are the command surface until
   the command menu becomes too dense.
-- No Docker Compose app runtime. Local development currently expects host
+- No Docker Compose orchestration yet. The root Dockerfile provides independent
+  production runtime images, while local development continues to expect host
   portless and a reachable Postgres-compatible database.
 - No broad provider emulation layer. Add emulators only when a provider path
   owns meaningful behavior that needs local tests.

@@ -11,6 +11,12 @@ those rewrites into `createNextConfig`. Feature flag toolbar rewrites live in
 `@repo/feature-flags/lib/toolbar` and are composed by the app that exposes
 Flags Explorer.
 
+`createNextConfig` also accepts an explicit `standalone` option for
+self-hosted container builds. The option enables Next.js standalone output and
+sets the monorepo tracing root. App-local configs opt into it only when
+`DEPLOYMENT_RUNTIME=self-hosted`; Vercel and local builds retain their existing
+output shape.
+
 The package also exports the browser-security baseline used by Next proxies:
 nonce-based CSP construction, narrowly scoped analytics origins, standard
 browser headers, and bounded request-id validation. Apps must apply the CSP to

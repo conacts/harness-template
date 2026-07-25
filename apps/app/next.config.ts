@@ -1,4 +1,5 @@
 import type { NextConfig } from "next"
+import { fileURLToPath } from "node:url"
 import { createPostHogProxyRewrites } from "@repo/analytics/next-config"
 import { createNextConfig } from "@repo/next-config"
 
@@ -25,6 +26,13 @@ const sharedConfig = createNextConfig({
       postHogHost: env.NEXT_PUBLIC_POSTHOG_HOST,
     }),
   ],
+  ...(env.DEPLOYMENT_RUNTIME === "self-hosted"
+    ? {
+        standalone: {
+          outputFileTracingRoot: fileURLToPath(new URL("../..", import.meta.url)),
+        },
+      }
+    : {}),
 })
 
 const nextConfig = {
