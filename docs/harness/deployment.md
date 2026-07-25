@@ -157,6 +157,7 @@ Required for Preview and Production:
 ```txt
 DATABASE_URL
 BETTER_AUTH_SECRET
+INGRESS_RATE_LIMIT_IDENTITY_SECRET
 ```
 
 Provider values:
@@ -186,6 +187,12 @@ Vercel Queues authentication should use the SDK's Vercel OIDC flow. Vercel sets
 `BETTER_AUTH_SECRET` should be a strong random value with at least 32
 characters. Set it in Preview and Production. Keep it out of Development so the
 local harness can generate worktree-specific values.
+
+`INGRESS_RATE_LIMIT_IDENTITY_SECRET` must be a strong random value with at
+least 32 characters. Set the identical server-only value in the API and app
+projects for Preview and Production. It signs the preserved browser rate-limit
+identity on app-to-API requests; never expose it through a `NEXT_PUBLIC_*`
+variable.
 
 `CRON_SECRET` should be a strong random value with at least 32 characters. Set
 it in Production before promoting a job to `enabled-product`. The default
@@ -251,6 +258,7 @@ capture; Production without an explicit mode fails at the send boundary.
 The app project owns product-application browser values:
 
 ```txt
+INGRESS_RATE_LIMIT_IDENTITY_SECRET
 NEXT_PUBLIC_API_URL
 NEXT_PUBLIC_APP_URL
 NEXT_PUBLIC_WEB_URL
@@ -260,6 +268,11 @@ FLAGS_SECRET
 NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY
 NEXT_PUBLIC_GA_MEASUREMENT_ID
 ```
+
+`INGRESS_RATE_LIMIT_IDENTITY_SECRET` is also required in Preview and
+Production. Use the same strong server-only value as `apps/api`; it lets the
+app sign the browser rate-limit identity before forwarding a request to the
+API.
 
 PostHog can stay Preview and Production only. If local capture is desired,
 enable the PostHog variables for Development and run `pnpm vercel:env:pull:app`.
