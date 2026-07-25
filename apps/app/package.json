@@ -11,7 +11,7 @@
     "dev:services": "pnpm --dir ../.. harness portless service app -- pnpm --filter app dev:next",
     "build": "pnpm --dir ../.. exec turbo build --filter=app^... && pnpm --dir ../.. harness exec pnpm --filter app build:next",
     "build:next": "next build",
-    "start": "pnpm --dir ../.. harness exec sh -c 'exec env PORT=\"$HARNESS_APP_PORT\" pnpm --filter app start:next'",
+    "start": "pnpm --dir ../.. harness exec sh -c 'exec env PORT=\"${PORT:-$HARNESS_APP_PORT}\" pnpm --filter app start:next'",
     "start:next": "next start",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",

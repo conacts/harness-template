@@ -62,6 +62,10 @@ Use these deterministic service ports as the initial allocation:
 | 4104 | Drizzle Studio, optional      |
 | 4105 | reserved                      |
 
+Set each deployed app's `PORT` to its allocated value. The app and web
+production start wrappers preserve that explicit value and use their
+worktree-derived `HARNESS_*_PORT` only as a local fallback.
+
 Prefer routing the stable app, API, and web origins through Dokploy's Traefik
 network. If direct host ports are temporarily used for IP-based staging, the
 firewall must allow them only from the trusted LAN and VPN networks. Never add

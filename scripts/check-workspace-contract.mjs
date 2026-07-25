@@ -209,6 +209,17 @@ function checkWorkspacePackage(relativePackagePath) {
         `${pkg.name} (${relativeDir}) dev:next must explicitly use Turbopack so local development matches the supported Next.js default.`
       )
     }
+
+    if (["app", "web"].includes(deployableAppName)) {
+      const harnessPortVariable = `HARNESS_${deployableAppName.toUpperCase()}_PORT`
+      const expectedPortFallback = `PORT="\${PORT:-$${harnessPortVariable}}"`
+
+      if (!scripts.start?.includes(expectedPortFallback)) {
+        failures.push(
+          `${pkg.name} (${relativeDir}) start must preserve an explicit PORT and use ${harnessPortVariable} only as its local fallback.`
+        )
+      }
+    }
   }
 
   if (portlessServiceName) {
