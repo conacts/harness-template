@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from "vitest"
 import { createConnectorsServiceDependencies } from "./dependencies.js"
 
 vi.mock("@repo/documents", () => ({
-  createDocumentsService: vi.fn(),
+  createDocumentsService: vi.fn<typeof createDocumentsService>(),
 }))
 
 describe("connectors service dependencies", () => {
