@@ -62,62 +62,47 @@ Queues.
 
 ## First useful operation
 
-Use the real service with the package-owned actor, workspace repository, and
-outbox testing surfaces. The Vitest boundary owns the Effect runtime:
+Use the direct Workspaces test harness to construct the real service over
+stable package-owned workspace, audit, and outbox state. Actor construction and
+the Effect runtime remain explicit at the Vitest boundary:
 
 ```ts
 import { assert, it } from "@effect/vitest"
-import { createAuditTestHarness } from "@repo/audit/testing"
-import {
-  createInMemoryWorkspaceOutboxRepository,
-  createNoopWorkspaceQueuePublisher,
-  createWorkspacesService,
-} from "@repo/workspaces"
 import {
   buildWorkspaceActorContext,
-  createInMemoryWorkspaceRepository,
+  createDirectWorkspacesTestHarness,
 } from "@repo/workspaces/testing"
 import { Effect } from "effect"
 
 it.effect("creates a workspace and exposes its lifecycle evidence", () =>
   Effect.gen(function* () {
     const organizationId = "org_first_use"
-    const audit = createAuditTestHarness()
-    const workspaces = createInMemoryWorkspaceRepository()
-    const outbox = createInMemoryWorkspaceOutboxRepository()
-    const service = createWorkspacesService({
-      audit: audit.auditService,
-      getOutboxRepository: () => outbox,
-      getRepository: () => workspaces.repository,
-      persistenceMode: "direct",
-      queuePublisher: createNoopWorkspaceQueuePublisher(),
-    })
+    const actor = buildWorkspaceActorContext({ organizationId })
+    const harness = createDirectWorkspacesTestHarness()
 
-    const workspace = yield* service.createWorkspaceEffect(
-      buildWorkspaceActorContext({ organizationId }),
-      {
-        name: "First Workspace",
-        organizationId,
-        slug: "first-workspace",
-      }
-    )
-    const auditEvents = yield* audit.auditService.getResourceTimelineEffect({
+    const workspace = yield* harness.service.createWorkspaceEffect(actor, {
+      name: "First Workspace",
+      organizationId,
+      slug: "first-workspace",
+    })
+    const auditEvents = yield* harness.audit.auditService.getResourceTimelineEffect({
       organizationId,
       resource: { id: workspace.id, type: "workspace" },
     })
 
-    assert.strictEqual(workspaces.records()[0]?.id, workspace.id)
+    assert.strictEqual(harness.persistenceMode, "direct")
+    assert.strictEqual(harness.workspaces.records()[0]?.id, workspace.id)
     assert.strictEqual(auditEvents[0]?.action, "workspace.created")
-    assert.strictEqual(outbox.records()[0]?.status, "delivered")
+    assert.strictEqual(harness.outbox.records()[0]?.status, "delivered")
   })
 )
 ```
 
-This example explicitly selects direct in-memory persistence. It is
-provider-free but does not reproduce transactional rollback across the
-workspace, audit, and outbox stores. The no-op publisher performs no network
-work; its successful post-write dispatch leaves the observable outbox event
-`delivered`.
+The harness reports `persistenceMode === "direct"` and uses a no-op queue
+publisher, so this path is provider-free and performs no network work. Direct
+mode is deliberately non-atomic: it does not reproduce database transaction
+rollback across the workspace, audit, and outbox stores. A successful
+post-write dispatch leaves the observable outbox event `delivered`.
 
 ## Persistence Modes
 
@@ -135,13 +120,24 @@ so adding one test dependency cannot silently downgrade the production
 transaction.
 
 Repository resolvers are stable-view ports, not fresh-store factories. The
-service may resolve the workspace repository before a transaction and the
-outbox repository again for post-commit dispatch. Direct and custom callers
-must therefore return repository views backed by the same state on every
-resolution. Construct in-memory repositories once, as the first-use example
-does, rather than constructing them inside `getRepository` or
-`getOutboxRepository`. HAR-169 owns a package-local testing harness that will
-make this safe composition less repetitive.
+service may invoke either resolver repeatedly as lifecycle and post-commit work
+requires. Direct and custom callers must therefore return repository views
+backed by the same shared state on every resolution. This is invalid:
+
+```ts
+createWorkspacesService({
+  getOutboxRepository: () => createInMemoryWorkspaceOutboxRepository(),
+  getRepository: () => createInMemoryWorkspaceRepository().repository,
+  persistenceMode: "direct",
+})
+```
+
+Each resolver invocation above creates a different store, so a lifecycle write
+can disappear before later work reads it. Use
+`createDirectWorkspacesTestHarness` for ordinary direct-mode tests. When
+composing a service manually, construct each repository once and have its
+resolver return that stable instance; do not rely on an exact resolver call
+count.
 
 ## Transaction Matrix
 
