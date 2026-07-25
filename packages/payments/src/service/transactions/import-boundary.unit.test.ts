@@ -1716,24 +1716,6 @@ function unwrapExpression(node: ts.ConciseBody): ts.Expression {
   return expression
 }
 
-function findNearestFunction(node: ts.Node): ts.FunctionLikeDeclaration | undefined {
-  let current = node.parent
-
-  while (current) {
-    if (
-      ts.isArrowFunction(current) ||
-      ts.isFunctionExpression(current) ||
-      ts.isFunctionDeclaration(current) ||
-      ts.isMethodDeclaration(current)
-    ) {
-      return current
-    }
-    current = current.parent
-  }
-
-  return undefined
-}
-
 function evaluateStaticString(expression: ts.Expression | undefined): string | undefined {
   if (
     expression &&
