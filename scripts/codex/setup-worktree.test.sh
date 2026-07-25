@@ -17,25 +17,33 @@ if [ "${AMBIENT_NODE_MODE:-available}" = "unavailable" ]; then
   exit 127
 fi
 case "${1:-}" in
+  --version)
+    printf 'v%s\n' "${AMBIENT_NODE_VERSION:-26.5.0}"
+    exit 0
+    ;;
   */scripts/repository-health.mjs)
     shift
     printf '%s\n' "$*" >>"$HEALTH_RECORD_LOG"
     exit 0
     ;;
 esac
-printf '%s\n' "${AMBIENT_NODE_MAJOR:-26}"
+printf 'v%s\n' "${AMBIENT_NODE_VERSION:-26.5.0}"
 EOF
 
 cat >"$fixture_dir/node-24/bin/node" <<'EOF'
 #!/bin/sh
 case "${1:-}" in
+  --version)
+    printf 'v24.18.0\n'
+    exit 0
+    ;;
   */scripts/repository-health.mjs)
     shift
     printf '%s\n' "$*" >>"$HEALTH_RECORD_LOG"
     exit 0
     ;;
 esac
-printf '24\n'
+printf 'v24.18.0\n'
 EOF
 
 cat >"$fixture_dir/node-24/bin/pnpm" <<'EOF'
@@ -97,6 +105,9 @@ if [ -n "${NVM_SOURCE_LOG:-}" ]; then
   printf 'sourced\n' >>"$NVM_SOURCE_LOG"
 fi
 nvm() {
+  if [ -n "${NVM_USE_LOG:-}" ]; then
+    printf '%s\n' "$*" >>"$NVM_USE_LOG"
+  fi
   if [ "${NVM_NODE_MODE:-available}" = "unavailable" ]; then
     return 1
   fi
@@ -119,7 +130,7 @@ build'
 
 run_setup_case() {
   case_name="$1"
-  ambient_node_major="$2"
+  ambient_node_version="$2"
   ambient_pnpm_mode="$3"
   nvm_pnpm_mode="$4"
   expected_nvm_source="$5"
@@ -129,12 +140,13 @@ run_setup_case() {
   git_log="$fixture_dir/git-$case_name.log"
   health_record_log="$fixture_dir/health-$case_name.log"
   nvm_source_log="$fixture_dir/nvm-$case_name.log"
+  nvm_use_log="$fixture_dir/nvm-use-$case_name.log"
   mkdir -p "$case_worktree"
 
   (
     cd "$case_worktree"
     env -i \
-      AMBIENT_NODE_MAJOR="$ambient_node_major" \
+      AMBIENT_NODE_VERSION="$ambient_node_version" \
       AMBIENT_PNPM_MODE="$ambient_pnpm_mode" \
       HOME="$fixture_dir/home" \
       GIT_LOG="$git_log" \
@@ -142,6 +154,7 @@ run_setup_case() {
       NVM_DIR="$fixture_dir/home/.nvm" \
       NVM_PNPM_MODE="$nvm_pnpm_mode" \
       NVM_SOURCE_LOG="$nvm_source_log" \
+      NVM_USE_LOG="$nvm_use_log" \
       PATH="$fixture_dir/bin:/usr/bin:/bin" \
       SETUP_LOG="$case_log" \
       SETUP_NODE_24_BIN="$fixture_dir/node-24/bin" \
@@ -157,6 +170,16 @@ run_setup_case() {
   actual_nvm_source="$(test -f "$nvm_source_log" && cat "$nvm_source_log" || true)"
   if [ "$actual_nvm_source" != "$expected_nvm_source" ]; then
     printf 'Unexpected NVM source state for %s: %s\n' "$case_name" "$actual_nvm_source" >&2
+    exit 1
+  fi
+
+  expected_nvm_use=""
+  if [ -n "$expected_nvm_source" ]; then
+    expected_nvm_use="use --silent 24.18.0"
+  fi
+  actual_nvm_use="$(test -f "$nvm_use_log" && cat "$nvm_use_log" || true)"
+  if [ "$actual_nvm_use" != "$expected_nvm_use" ]; then
+    printf 'Unexpected NVM use target for %s: %s\n' "$case_name" "$actual_nvm_use" >&2
     exit 1
   fi
 
@@ -183,7 +206,7 @@ run_setup_case() {
   (
     cd "$case_worktree"
     env -i \
-      AMBIENT_NODE_MAJOR="$ambient_node_major" \
+      AMBIENT_NODE_VERSION="$ambient_node_version" \
       AMBIENT_PNPM_MODE="$ambient_pnpm_mode" \
       HOME="$fixture_dir/home" \
       GIT_LOG="$git_log" \
@@ -191,6 +214,7 @@ run_setup_case() {
       NVM_DIR="$fixture_dir/home/.nvm" \
       NVM_PNPM_MODE="$nvm_pnpm_mode" \
       NVM_SOURCE_LOG="$nvm_source_log" \
+      NVM_USE_LOG="$nvm_use_log" \
       PATH="$fixture_dir/bin:/usr/bin:/bin" \
       SETUP_LOG="$case_log" \
       SETUP_NODE_24_BIN="$fixture_dir/node-24/bin" \
@@ -214,7 +238,7 @@ run_partial_effect_checkout_case() {
   (
     cd "$case_worktree"
     env -i \
-      AMBIENT_NODE_MAJOR="24" \
+      AMBIENT_NODE_VERSION="24.18.0" \
       AMBIENT_PNPM_MODE="working" \
       GIT_LOG="$git_log" \
       HEALTH_RECORD_LOG="$health_record_log" \
@@ -265,7 +289,7 @@ run_node_unavailable_case() {
     exit 1
   fi
 
-  if ! grep -q 'requires Node.js 24.x' "$case_output"; then
+  if ! grep -q 'requires Node.js v24.18.0' "$case_output"; then
     printf 'Expected the unavailable Node.js diagnostic\n' >&2
     exit 1
   fi
@@ -276,11 +300,12 @@ run_node_unavailable_case() {
   fi
 }
 
-run_setup_case "direct-node24" "24" "working" "broken" ""
-run_setup_case "ambient-pnpm" "26" "working" "broken" "sourced"
-run_setup_case "nvm-pnpm" "26" "broken" "working" "sourced"
-run_setup_case "wrong-version-pnpm" "26" "wrong-version" "working" "sourced"
-run_setup_case "legacy-entrypoint" "24" "working" "broken" "" \
+run_setup_case "direct-node24" "24.18.0" "working" "broken" ""
+run_setup_case "older-node24" "24.14.1" "working" "broken" "sourced"
+run_setup_case "ambient-pnpm" "26.5.0" "working" "broken" "sourced"
+run_setup_case "nvm-pnpm" "26.5.0" "broken" "working" "sourced"
+run_setup_case "wrong-version-pnpm" "26.5.0" "wrong-version" "working" "sourced"
+run_setup_case "legacy-entrypoint" "24.18.0" "working" "broken" "" \
   "$repository_root/scripts/codex/setup-worktree.sh"
 run_partial_effect_checkout_case
 run_node_unavailable_case

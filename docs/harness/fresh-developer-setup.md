@@ -20,7 +20,7 @@ Install the baseline tools from
 [`machine-requirements.md`](./machine-requirements.md):
 
 - Git
-- Node.js 24.x
+- Node.js 24.18.0
 - Corepack with pnpm 10.33.4
 - GitHub CLI authenticated for repository work
 - Skills CLI for repo-pinned agent skill restoration
@@ -32,6 +32,17 @@ Install the baseline tools from
 For provider-specific work, install the relevant CLIs from
 [`provider-tools.md`](./provider-tools.md), especially Stripe CLI when working
 on payments.
+
+The tracked `.nvmrc` selects Node.js 24.18.0. With NVM installed, activate the
+repository runtime before running project commands:
+
+```bash
+nvm install
+nvm use
+```
+
+The root `engines.node` contract is enforced during pnpm installation, so a
+checkout cannot be prepared under an unsupported Node version.
 
 ## First Checkout
 
@@ -192,9 +203,9 @@ automatically.
 
 Codex app worktrees also use the tracked local environment config at
 `.codex/environments/environment.toml`. When Codex creates a worktree-backed
-thread, it runs `.codex/setup-worktree.sh`. The script verifies Node.js
-24.x first and selects an installed NVM Node 24 runtime when the ambient Codex
-process uses another version. It then installs dependencies, restores
+thread, it runs `.codex/setup-worktree.sh`. The script reads the tracked
+`.nvmrc`, requires Node.js 24.18.0, and selects that installed NVM runtime when
+the ambient Codex process uses another version. It then installs dependencies, restores
 repo-pinned skills, clones the ignored `.repos/effect` source reference when
 missing, prepares `.codex/.env.local`, seeds root
 `.env.local` from `.env.example` when missing, derives the worktree runtime env

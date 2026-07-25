@@ -4,7 +4,7 @@
 # Use it to inspect the expected toolchain for a clean checkout or to run
 # non-browser shell workflows in a disposable Linux environment.
 
-FROM node:24.15.0-bookworm-slim AS harness-machine
+FROM node:24.18.0-bookworm-slim AS harness-machine
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
