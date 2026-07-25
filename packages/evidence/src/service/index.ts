@@ -8,6 +8,8 @@ export type {
   EvidenceClaimBundle,
   EvidenceClaimLinkTarget,
   EvidenceHealth,
+  EvidencePersistenceMode,
+  EvidenceRepositoryResolver,
   EvidenceService,
   EvidenceServiceEffect,
   EvidenceSourceResourceInput,
@@ -15,5 +17,6 @@ export type {
   GetEvidenceClaimLinkTargetInput,
   ListEvidenceCitationsInput,
   ListEvidenceClaimsInput,
+  RunEvidenceLifecycleTransactionEffect,
   UpdateEvidenceClaimSupportStatusInput,
 } from "./types.js"

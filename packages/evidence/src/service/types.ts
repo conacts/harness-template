@@ -10,6 +10,9 @@ import type {
   EvidenceClaimRecord,
   EvidenceRepository,
 } from "../repository/index.js"
+import type { RunEvidenceLifecycleTransactionEffect } from "./transactions/types.js"
+
+export type { RunEvidenceLifecycleTransactionEffect } from "./transactions/types.js"
 
 export type EvidenceHealth = {
   readonly ok: true
@@ -152,12 +155,42 @@ export type EvidenceService = {
   ) => EvidenceServiceEffect<EvidenceClaimRecord>
 }
 
-export type CreateEvidenceServiceOptions = {
-  readonly audit?: AuditService
+export type EvidencePersistenceMode = "custom-transaction" | "database" | "direct"
+
+export type EvidenceRepositoryResolver = () => EvidenceRepository | Promise<EvidenceRepository>
+
+type CreateEvidenceServiceCommonOptions = {
   readonly createCitationId?: () => string
   readonly createClaimId?: () => string
   readonly generationReader?: EvidenceAiGenerationReader
-  readonly getRepository?: () => EvidenceRepository | Promise<EvidenceRepository>
   readonly now?: () => Date
   readonly packageName?: string
 }
+
+type CreateDatabaseEvidenceServiceOptions = {
+  readonly audit?: never
+  readonly getRepository?: never
+  readonly persistenceMode?: "database"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateDirectEvidenceServiceOptions = {
+  readonly audit?: AuditService
+  readonly getRepository?: EvidenceRepositoryResolver
+  readonly persistenceMode: "direct"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateCustomTransactionEvidenceServiceOptions = {
+  readonly audit?: never
+  readonly getRepository: EvidenceRepositoryResolver
+  readonly persistenceMode: "custom-transaction"
+  readonly runLifecycleTransactionEffect: RunEvidenceLifecycleTransactionEffect
+}
+
+export type CreateEvidenceServiceOptions = CreateEvidenceServiceCommonOptions &
+  (
+    | CreateCustomTransactionEvidenceServiceOptions
+    | CreateDatabaseEvidenceServiceOptions
+    | CreateDirectEvidenceServiceOptions
+  )

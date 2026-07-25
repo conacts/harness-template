@@ -52,6 +52,7 @@ describe("createEvidenceApiService", () => {
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
         now: () => evidenceTestDate,
+        persistenceMode: "direct",
       })
       const service = createEvidenceApiService({
         evidence,
@@ -155,6 +156,7 @@ describe("createEvidenceApiService", () => {
       const service = createEvidenceApiService({
         evidence: createEvidenceService({
           getRepository: () => createMemoryEvidenceRepository(),
+          persistenceMode: "direct",
         }),
       })
       const error = yield* Effect.flip(
@@ -187,6 +189,7 @@ describe("createEvidenceApiService", () => {
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
         now: () => evidenceTestDate,
+        persistenceMode: "direct",
       })
       const service = createEvidenceApiService({
         evidence,
@@ -234,6 +237,7 @@ describe("createEvidenceApiService", () => {
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
         now: () => evidenceTestDate,
+        persistenceMode: "direct",
       })
       const service = createEvidenceApiService({
         evidence,

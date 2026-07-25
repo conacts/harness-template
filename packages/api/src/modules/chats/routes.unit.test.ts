@@ -384,6 +384,7 @@ describe("chat routes", () => {
             { id: "workspace_456", organizationId: "org_123" },
           ],
         }),
+      persistenceMode: "direct",
     })
     const chat = createChatService({
       audit: createAuditService({

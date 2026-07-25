@@ -374,6 +374,7 @@ describe("createChatService", () => {
                 { id: "workspace_2", organizationId: "org_1" },
               ],
             }),
+          persistenceMode: "direct",
         }),
       })
       const context = createTestContext({
@@ -708,6 +709,7 @@ function createTestChatServiceWithOwnerResources(
     createEvidenceService({
       getRepository: () => createMemoryEvidenceRepository(),
       now: () => chatTestDate,
+      persistenceMode: "direct",
     })
   const { auditRepository, repository } = createTestChatService()
   const guardedService = createChatService({

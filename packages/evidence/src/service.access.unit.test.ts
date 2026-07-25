@@ -36,6 +36,7 @@ describe("evidence service access policy", () => {
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
         now: () => evidenceTestDate,
+        persistenceMode: "direct",
       })
       const organizationOnlyAuthorization = createEvidenceAuthorization("org_1", [
         { permissions: ["read", "write"], resource: "organization" },
@@ -157,6 +158,7 @@ describe("evidence service access policy", () => {
       const service = createEvidenceService({
         audit: createTestAuditService(),
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
       const authorization = createEvidenceAuthorization("org_1", [
         { permissions: ["read"], resource: "organization" },
@@ -244,6 +246,7 @@ describe("evidence service access policy", () => {
       const service = createEvidenceService({
         audit: createTestAuditService(),
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
       const authorization = createEvidenceAuthorization("org_1")
       const workspaceAuthorization = {
@@ -298,6 +301,7 @@ describe("evidence service access policy", () => {
       const service = createEvidenceService({
         audit: createTestAuditService(),
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
       const authorization = createEvidenceAuthorization("org_1")
       const claims = yield* service.listClaimsEffect({

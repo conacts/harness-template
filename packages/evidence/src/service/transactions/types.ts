@@ -13,13 +13,22 @@ export type RunEvidenceLifecycleTransactionEffect = <A, E>(
   run: (repositories: EvidenceLifecycleRepositories) => Effect.Effect<A, E>
 ) => Effect.Effect<A, E | EvidenceRepositoryError>
 
-export type EvidenceLifecycleTransactionRunnerInput = {
-  readonly auditService: AuditService
-  readonly resolveRepositoryEffect: () => Effect.Effect<EvidenceRepository, EvidenceRepositoryError>
-  readonly useDefaultTransaction: boolean
+type DatabaseEvidenceLifecycleTransactionRunnerInput = {
+  readonly mode: "database"
 }
 
-export type DirectEvidenceLifecycleTransactionRunnerInput = Pick<
-  EvidenceLifecycleTransactionRunnerInput,
-  "auditService" | "resolveRepositoryEffect"
->
+type CustomEvidenceLifecycleTransactionRunnerInput = {
+  readonly mode: "custom-transaction"
+  readonly runLifecycleTransactionEffect: RunEvidenceLifecycleTransactionEffect
+}
+
+export type DirectEvidenceLifecycleTransactionRunnerInput = {
+  readonly auditService: AuditService
+  readonly mode: "direct"
+  readonly resolveRepositoryEffect: () => Effect.Effect<EvidenceRepository, EvidenceRepositoryError>
+}
+
+export type EvidenceLifecycleTransactionRunnerInput =
+  | CustomEvidenceLifecycleTransactionRunnerInput
+  | DatabaseEvidenceLifecycleTransactionRunnerInput
+  | DirectEvidenceLifecycleTransactionRunnerInput
