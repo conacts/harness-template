@@ -1,10 +1,6 @@
 import { relatedProjects, type VercelRelatedProject } from "@vercel/related-projects"
 
-type DeploymentEnv = Record<string, string | undefined>
-
-export type DeploymentRuntime = {
-  kind: "local" | "vercel"
-}
+type DeploymentEnv = Readonly<Record<string, string | undefined>>
 
 export type ResolveRelatedProjectUrlOptions = {
   fallbackUrl?: string
@@ -16,16 +12,6 @@ export type ResolveRelatedProjectUrlOptions = {
 export type ResolveVercelSelfUrlOptions = {
   env?: DeploymentEnv
   fallbackUrl?: string
-}
-
-export function isVercelRuntime(env: DeploymentEnv = process.env) {
-  return Boolean(env.VERCEL || env.VERCEL_ENV || env.VERCEL_RELATED_PROJECTS || env.VERCEL_URL)
-}
-
-export function getDeploymentRuntime(env: DeploymentEnv = process.env): DeploymentRuntime {
-  return {
-    kind: isVercelRuntime(env) ? "vercel" : "local",
-  }
 }
 
 export function resolveRelatedProjectUrl(options: ResolveRelatedProjectUrlOptions) {

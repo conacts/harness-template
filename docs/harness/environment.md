@@ -45,6 +45,9 @@ Use T3 Env for typed environment variable contracts.
 - `packages/logger/src/env.ts` validates optional structured logging
   configuration before logger initialization or local filesystem drains are
   created.
+- `packages/deployment/src/runtime.ts` provides the pure `DEPLOYMENT_RUNTIME`
+  classifier. Each deployable app reads the variable from its own `env.ts` and
+  uses that classifier for local, self-hosted, and Vercel behavior.
 - `packages/deployment/src/vercel.ts` owns Vercel system-env URL resolution and
   is the only package that should coerce Vercel hostnames into HTTPS origins.
 - `packages/payments/src/env.ts` validates optional Stripe API keys, the fixed
@@ -116,6 +119,26 @@ Use T3 Env for typed environment variable contracts.
   `BETTER_AUTH_URL`, or service URLs in examples. They come from
   `pnpm runtime:setup`. App examples may document the generated URL shape in
   comments, but must not include a copied worktree-specific value.
+
+## Deployment Runtime
+
+`DEPLOYMENT_RUNTIME` separates the execution platform from the product
+environment:
+
+- unset or `local` uses generated, worktree-isolated harness resources;
+- `self-hosted` uses operator-supplied URLs and services without loading
+  `.harness` runtime state; and
+- `vercel` uses Vercel deployment behavior.
+
+When the variable is unset, Vercel system variables still infer `vercel` so
+existing Vercel projects do not need a new setting. An explicit value wins over
+inference. Unsupported values fail during environment loading.
+
+`self-hosted` is a deployment runtime, not a request to enable Vercel providers.
+It omits harness-only variables and process-local storage, but Vercel Queues,
+related-project discovery, and other Vercel platform integrations stay off
+unless their own future self-hosted adapter is selected. See
+[`dokploy-staging.md`](./dokploy-staging.md).
 
 ## Service URL Variables
 

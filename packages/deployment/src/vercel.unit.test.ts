@@ -1,13 +1,12 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  getDeploymentRuntime,
-  isVercelRuntime,
   resolveRelatedProjectUrl,
   resolveRelatedProjectUrls,
   resolveVercelSelfUrl,
   toVercelHttpsUrl,
 } from "./vercel.js"
+import { getDeploymentRuntime, isDeploymentRuntime, isVercelRuntime } from "./runtime.js"
 
 const relatedProjects = [
   {
@@ -41,12 +40,37 @@ describe("isVercelRuntime", () => {
     expect(isVercelRuntime({ VERCEL_RELATED_PROJECTS: "[]" })).toBe(true)
     expect(isVercelRuntime({ VERCEL_URL: "example.vercel.app" })).toBe(true)
   })
+
+  it("uses an explicit runtime instead of inferred platform markers", () => {
+    expect(isVercelRuntime({ DEPLOYMENT_RUNTIME: "self-hosted", VERCEL: "1" })).toBe(false)
+    expect(isVercelRuntime({ DEPLOYMENT_RUNTIME: "vercel" })).toBe(true)
+  })
 })
 
 describe("getDeploymentRuntime", () => {
-  it("classifies local and Vercel runtimes", () => {
+  it("preserves local and inferred Vercel behavior", () => {
     expect(getDeploymentRuntime({})).toEqual({ kind: "local" })
     expect(getDeploymentRuntime({ VERCEL: "1" })).toEqual({ kind: "vercel" })
+  })
+
+  it("classifies an explicit self-hosted deployment", () => {
+    expect(getDeploymentRuntime({ DEPLOYMENT_RUNTIME: "self-hosted" })).toEqual({
+      kind: "self-hosted",
+    })
+    expect(isDeploymentRuntime({ DEPLOYMENT_RUNTIME: "self-hosted" })).toBe(true)
+  })
+
+  it("lets an explicit runtime override platform inference", () => {
+    expect(getDeploymentRuntime({ DEPLOYMENT_RUNTIME: "local", VERCEL: "1" })).toEqual({
+      kind: "local",
+    })
+    expect(getDeploymentRuntime({ DEPLOYMENT_RUNTIME: "vercel" })).toEqual({ kind: "vercel" })
+  })
+
+  it("rejects unsupported runtime values", () => {
+    expect(() => getDeploymentRuntime({ DEPLOYMENT_RUNTIME: "remote" })).toThrow(
+      'Invalid DEPLOYMENT_RUNTIME "remote". Expected local, self-hosted, or vercel.'
+    )
   })
 })
 

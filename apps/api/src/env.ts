@@ -1,8 +1,5 @@
-import {
-  isVercelRuntime,
-  resolveRelatedProjectUrl,
-  resolveVercelSelfUrl,
-} from "@repo/deployment/vercel"
+import { resolveRelatedProjectUrl, resolveVercelSelfUrl } from "@repo/deployment/vercel"
+import { getDeploymentRuntime } from "@repo/deployment/runtime"
 import { createFeatureFlagsEnv } from "@repo/feature-flags/keys"
 import { blobReadWriteTokenSchema } from "@repo/storage"
 import { createEnv } from "@t3-oss/env-core"
@@ -25,12 +22,16 @@ const postgresUrlSchema = z
     message: "Expected a Postgres connection string.",
   })
 
-const isDeploymentRuntime = isVercelRuntime()
+export const deploymentRuntime = getDeploymentRuntime(process.env)
+const isDeploymentRuntime = deploymentRuntime.kind !== "local"
 const localOnly = <Schema extends z.ZodType>(schema: Schema) =>
   isDeploymentRuntime ? schema.optional() : schema
-const setupHint = isDeploymentRuntime
-  ? "Check the harness-template-api Vercel project env vars and related project settings for this deployment target."
-  : "Run `pnpm runtime:setup` before API build or dev commands."
+const setupHint =
+  deploymentRuntime.kind === "vercel"
+    ? "Check the harness-template-api Vercel project env vars and related project settings for this deployment target."
+    : deploymentRuntime.kind === "self-hosted"
+      ? "Check the harness-template-api Dokploy environment for this self-hosted deployment."
+      : "Run `pnpm runtime:setup` before API build or dev commands."
 
 const apiUrl = resolveVercelSelfUrl({
   env: process.env,
@@ -53,6 +54,7 @@ export const env = createEnv({
     BLOB_READ_WRITE_TOKEN: blobReadWriteTokenSchema.optional(),
     CRON_SECRET: z.string().min(32).optional(),
     DATABASE_URL: postgresUrlSchema,
+    DEPLOYMENT_RUNTIME: z.enum(["local", "self-hosted", "vercel"]).optional(),
     HARNESS_API_DIRECT_URL: localOnly(z.url()),
     HARNESS_API_HOST: localOnly(z.string().min(1)),
     HARNESS_API_PORT: localOnly(portSchema),
@@ -74,6 +76,7 @@ export const env = createEnv({
     BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN,
     CRON_SECRET: process.env.CRON_SECRET,
     DATABASE_URL: process.env.DATABASE_URL,
+    DEPLOYMENT_RUNTIME: process.env.DEPLOYMENT_RUNTIME,
     HARNESS_API_DIRECT_URL: process.env.HARNESS_API_DIRECT_URL,
     HARNESS_API_HOST: process.env.HARNESS_API_HOST,
     HARNESS_API_PORT: process.env.HARNESS_API_PORT,
@@ -112,9 +115,11 @@ if (env.BETTER_AUTH_URL !== env.NEXT_PUBLIC_API_URL) {
       "BETTER_AUTH_URL must match NEXT_PUBLIC_API_URL.",
       `BETTER_AUTH_URL=${env.BETTER_AUTH_URL}`,
       `NEXT_PUBLIC_API_URL=${env.NEXT_PUBLIC_API_URL}`,
-      isDeploymentRuntime
+      deploymentRuntime.kind === "vercel"
         ? "In the API Vercel project, keep both values on the same origin or omit both so the app uses VERCEL_URL."
-        : "Regenerate local harness env with `pnpm runtime:setup`.",
+        : deploymentRuntime.kind === "self-hosted"
+          ? "In Dokploy, keep both values on the same stable API origin."
+          : "Regenerate local harness env with `pnpm runtime:setup`.",
     ].join("\n")
   )
 }

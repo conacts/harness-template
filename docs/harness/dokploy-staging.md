@@ -1,0 +1,148 @@
+# Dokploy Staging Runtime
+
+This is the bounded contract for running the current `main` branch on the
+`cs-box` home server. It is a LAN/VPN staging target for debugging and team use,
+not a replacement for Vercel and not a customer-facing production environment.
+
+## Scope
+
+The first useful deployment consists of:
+
+- the product app from `apps/app`;
+- the API from `apps/api`;
+- the marketing/docs app from `apps/web`;
+- one persistent Postgres service; and
+- one migration step that must succeed before the new API revision becomes
+  healthy.
+
+React Email preview and Drizzle Studio are optional operator tools. They are
+not part of the application health contract and should remain stopped unless
+actively needed.
+
+The deployed revision comes from `main`. Codex worktrees stay on their current
+host and continue using the local harness; Dokploy receives source through the
+repository deployment flow rather than mounting active agent worktrees.
+
+## Runtime Selection
+
+Set this value in every deployed app:
+
+```txt
+DEPLOYMENT_RUNTIME=self-hosted
+NODE_ENV=production
+```
+
+`self-hosted` means:
+
+- app env validation accepts explicit stable URLs without any `HARNESS_*`
+  variables;
+- root `harness exec` wrappers preserve the container env rather than loading a
+  worktree `.harness` bundle;
+- harness-only agent tools and process-local storage are disabled;
+- shared ingress rate-limit storage is required; and
+- Vercel Queues remain disabled.
+
+Omitting `DEPLOYMENT_RUNTIME` keeps normal local behavior unless Vercel system
+variables are present. Existing Vercel projects therefore continue to infer
+the Vercel runtime.
+
+## Address And Port Contract
+
+The operator supplies the staging host or IP. Do not commit it or derive it from
+a developer workstation.
+
+Use these deterministic service ports as the initial allocation:
+
+| Port | Service                       |
+| ---- | ----------------------------- |
+| 4100 | product app                   |
+| 4101 | API                           |
+| 4102 | marketing/docs app            |
+| 4103 | React Email preview, optional |
+| 4104 | Drizzle Studio, optional      |
+| 4105 | reserved                      |
+
+Prefer routing the stable app, API, and web origins through Dokploy's Traefik
+network. If direct host ports are temporarily used for IP-based staging, the
+firewall must allow them only from the trusted LAN and VPN networks. Never add
+an unrestricted Docker port publish as a shortcut.
+
+Configure all three stable origins explicitly:
+
+```txt
+NEXT_PUBLIC_APP_URL=http://STAGING_HOST:4100
+NEXT_PUBLIC_API_URL=http://STAGING_HOST:4101
+NEXT_PUBLIC_WEB_URL=http://STAGING_HOST:4102
+BETTER_AUTH_URL=http://STAGING_HOST:4101
+```
+
+`BETTER_AUTH_URL` must exactly equal `NEXT_PUBLIC_API_URL`. These examples use
+HTTP only because the current trust boundary is a private LAN/VPN. Prefer
+Traefik-managed HTTPS before expanding access or handling sensitive data.
+
+## Required API Services
+
+The API deployment owns at least:
+
+```txt
+DATABASE_URL
+BETTER_AUTH_SECRET
+INGRESS_RATE_LIMIT_IDENTITY_SECRET
+```
+
+Use one dedicated staging database and a persistent Dokploy volume. Generate
+the two secrets independently with at least 32 random characters. The app and
+API must share `INGRESS_RATE_LIMIT_IDENTITY_SECRET`; no browser-visible app
+receives it.
+
+The current Better Auth client-IP boundary trusts Vercel's overwritten
+forwarding header. A self-hosted equivalent must be designed and verified
+before public ingress is considered. Until then, keep the deployment restricted
+to the firewall-approved LAN/VPN boundary and do not trust caller-supplied
+forwarding chains.
+
+## Provider Defaults
+
+Self-hosting does not imply self-hosting every provider:
+
+| Capability        | Initial staging behavior                                      |
+| ----------------- | ------------------------------------------------------------- |
+| Postgres          | one persistent local container                                |
+| object storage    | no in-memory fallback; add S3-compatible storage when required |
+| queues            | Vercel Queues disabled                                         |
+| workflows         | disabled unless explicitly enabled and verified                |
+| AI                | fake mode unless live credentials are intentionally provided   |
+| email             | capture/testing only until a delivery provider is configured   |
+| Stripe            | disabled unless the feature is under explicit staging test     |
+| analytics/logging | optional; local structured logs remain acceptable initially    |
+
+Do not create a new bucket per deployment. When durable object storage becomes
+necessary, use one staging bucket with application-owned object prefixes and
+metadata rather than preview-specific buckets.
+
+## Deployment Lifecycle
+
+For each `main` deployment:
+
+1. Build immutable app, API, and web images from the same Git revision.
+2. Back up the staging database before a destructive or irreversible migration.
+3. Run the repository migrations once against the staging database.
+4. Start or replace the application services.
+5. Require API health before declaring the revision usable.
+6. Verify the app can load and reach the API through the configured origins.
+7. Retain the prior working image long enough for a quick rollback.
+
+Stopping or replacing an application revision must not delete the Postgres
+volume. Optional tools should be stopped when not in use to return RAM to the
+host.
+
+## Trust Boundary And Non-Goals
+
+The accepted boundary is the trusted LAN plus the configured VPN. Public
+internet ingress, customer production traffic, automatic per-branch previews,
+dynamic DNS, multi-region failover, and Vercel feature parity are out of scope.
+
+Container images, compose/Dokploy definitions, proxy-forwarding trust, backup
+automation, and rollback automation are follow-on implementation work. Keep
+each addition justified by an observed staging need rather than treating
+self-hosting as a platform-reimplementation project.

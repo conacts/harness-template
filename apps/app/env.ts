@@ -1,9 +1,6 @@
 import { createAnalyticsEnv } from "@repo/analytics/env"
-import {
-  isVercelRuntime,
-  resolveRelatedProjectUrl,
-  resolveVercelSelfUrl,
-} from "@repo/deployment/vercel"
+import { resolveRelatedProjectUrl, resolveVercelSelfUrl } from "@repo/deployment/vercel"
+import { getDeploymentRuntime } from "@repo/deployment/runtime"
 import { createEnv } from "@t3-oss/env-nextjs"
 import { z } from "zod"
 
@@ -18,12 +15,16 @@ const portSchema = z.string().refine(
   }
 )
 
-const isDeploymentRuntime = isVercelRuntime()
+const deploymentRuntime = getDeploymentRuntime(process.env)
+const isDeploymentRuntime = deploymentRuntime.kind !== "local"
 const localOnly = <Schema extends z.ZodType>(schema: Schema) =>
   isDeploymentRuntime ? schema.optional() : schema
-const setupHint = isDeploymentRuntime
-  ? "Check the harness-template-app Vercel project env vars and related project settings for this deployment target."
-  : "Run `pnpm runtime:setup` before app build or dev commands."
+const setupHint =
+  deploymentRuntime.kind === "vercel"
+    ? "Check the harness-template-app Vercel project env vars and related project settings for this deployment target."
+    : deploymentRuntime.kind === "self-hosted"
+      ? "Check the harness-template-app Dokploy environment for this self-hosted deployment."
+      : "Run `pnpm runtime:setup` before app build or dev commands."
 
 const apiUrl = resolveRelatedProjectUrl({
   fallbackUrl: process.env.NEXT_PUBLIC_API_URL,
@@ -41,6 +42,7 @@ const webUrl = resolveRelatedProjectUrl({
 export const env = createEnv({
   extends: [createAnalyticsEnv()],
   server: {
+    DEPLOYMENT_RUNTIME: z.enum(["local", "self-hosted", "vercel"]).optional(),
     HARNESS_API_DIRECT_URL: localOnly(z.url()),
     HARNESS_API_HOST: localOnly(z.string().min(1)),
     HARNESS_API_PORT: localOnly(portSchema),
@@ -69,6 +71,7 @@ export const env = createEnv({
     NEXT_PUBLIC_WEB_URL: z.url(),
   },
   runtimeEnv: {
+    DEPLOYMENT_RUNTIME: process.env.DEPLOYMENT_RUNTIME,
     HARNESS_API_DIRECT_URL: process.env.HARNESS_API_DIRECT_URL,
     HARNESS_API_HOST: process.env.HARNESS_API_HOST,
     HARNESS_API_PORT: process.env.HARNESS_API_PORT,

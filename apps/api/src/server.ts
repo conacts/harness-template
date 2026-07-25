@@ -1,6 +1,5 @@
 import { createApiApp, createConnectorsApiService, createDocumentsApiService } from "@repo/api"
 import { hasEnabledCronJobs } from "@repo/cron"
-import { isVercelRuntime } from "@repo/deployment/vercel"
 import {
   createInMemoryStorageBlobService,
   createStorageService,
@@ -9,12 +8,14 @@ import {
 import { createVercelWorkspaceQueuePublisher } from "@repo/workspaces"
 
 import { createApiAgentsService, shouldIncludeHarnessDevTools } from "./agent-service.js"
+import { resolveApiDeploymentCapabilities } from "./deployment-runtime.js"
 import { createApiExportsService } from "./export-service.js"
-import { env } from "./env.js"
+import { deploymentRuntime, env } from "./env.js"
 import { createApiIngressRateLimitOptions } from "./ingress-rate-limit.js"
 
 const workflows = await createApiWorkflowStarter()
-const isDeploymentRuntime = isVercelRuntime()
+const deploymentCapabilities = resolveApiDeploymentCapabilities(deploymentRuntime)
+const { isDeploymentRuntime } = deploymentCapabilities
 const requireSharedIngressRateLimitStore = isDeploymentRuntime || env.NODE_ENV === "production"
 const ingressRateLimit = await createApiIngressRateLimitOptions({
   identitySecret: env.INGRESS_RATE_LIMIT_IDENTITY_SECRET,
@@ -44,7 +45,9 @@ const app = createApiApp({
   exportsService: createApiExportsService({ storage: localStorageService }),
   ingressRateLimit,
   requireSharedIngressRateLimitStore,
-  workspaceQueuePublisher: isDeploymentRuntime ? createVercelWorkspaceQueuePublisher() : undefined,
+  workspaceQueuePublisher: deploymentCapabilities.useVercelWorkspaceQueue
+    ? createVercelWorkspaceQueuePublisher()
+    : undefined,
   workflows,
 })
 
