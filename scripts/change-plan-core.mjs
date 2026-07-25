@@ -39,11 +39,19 @@ const isDatabasePath = pathMatcher({
   prefixes: ["packages/db/src/schema/", "packages/db/src/migrations/", "packages/db/drizzle/"],
   includes: ["/migrations/"],
 })
-const isArchitecturePath = pathMatcher({
+const isArchitectureContractPath = pathMatcher({
   exact: ["actions.manifest.ts", "pnpm-workspace.yaml", "tsconfig.json", "turbo.json"],
+  prefixes: ["turbo/generators/templates/"],
   suffixes: ["/package.json", "/tsconfig.json"],
-  includes: ["/service/transactions/"],
+  includes: ["/repository/transactions/", "/service/transactions/"],
 })
+const isPackageSourcePath = (file) =>
+  /^packages\/[^/]+\/src\/.+\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/u.test(file)
+const isPackageCapabilityPath = (file) =>
+  /^packages\/[^/]+\/src\/(?:audit|queues)(?:\/|$)/u.test(file)
+const isArchitecturePath = (file) =>
+  isArchitectureContractPath(file) || isPackageSourcePath(file) || isPackageCapabilityPath(file)
+const isSourceCodePath = (file) => /\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/u.test(file)
 const isBrowserPath = pathMatcher({
   prefixes: ["apps/app/", "apps/web/"],
   suffixes: [".e2e.test.ts", ".e2e.test.tsx"],
@@ -118,7 +126,8 @@ const FOCUSED_CHECK_RULES = [
   {
     matches: isArchitecturePath,
     command: "pnpm architecture:check",
-    reason: "Package boundaries, transaction layout, or shared TypeScript contracts changed.",
+    reason:
+      "Package boundaries, generator templates, transaction layout, audit behavior, or capability folders changed.",
   },
   {
     matches: isBrowserPath,
@@ -151,6 +160,12 @@ const FOCUSED_CHECK_RULES = [
     matches: isLintConfigPath,
     command: "pnpm lint",
     reason: "The repository lint policy changed and must validate the full source surface.",
+  },
+  {
+    matches: isSourceCodePath,
+    command: "pnpm lint",
+    reason:
+      "JavaScript or TypeScript source changed; path-only planning cannot rule out environment-access guardrail changes.",
   },
   {
     matches: isFormatConfigPath,

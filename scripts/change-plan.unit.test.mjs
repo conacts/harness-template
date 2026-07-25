@@ -105,6 +105,45 @@ test("generator changes include the deterministic generator proof", () => {
   )
 })
 
+test("source edits conservatively include the environment-access lint guardrail", () => {
+  for (const file of [
+    "apps/api/src/server.ts",
+    "packages/auth/src/session.ts",
+    "scripts/change-plan-runtime.mjs",
+  ]) {
+    const recommendations = createRecommendations([file], {
+      baseRef: "origin/main",
+      headRef: "HEAD",
+    })
+
+    assert.ok(
+      recommendations.focusedChecks.some((check) => check.command === "pnpm lint"),
+      `${file} should recommend pnpm lint`
+    )
+  }
+})
+
+test("architecture-sensitive paths include every mechanically enforced surface", () => {
+  for (const file of [
+    "packages/example/package.json",
+    "turbo/generators/templates/package/src/service.ts.hbs",
+    "packages/example/src/service.ts",
+    "packages/example/src/repository/transactions/create.ts",
+    "packages/example/src/audit/recorders.ts",
+    "packages/example/src/queues/.gitkeep",
+  ]) {
+    const recommendations = createRecommendations([file], {
+      baseRef: "origin/main",
+      headRef: "HEAD",
+    })
+
+    assert.ok(
+      recommendations.focusedChecks.some((check) => check.command === "pnpm architecture:check"),
+      `${file} should recommend pnpm architecture:check`
+    )
+  }
+})
+
 test("repository risk surfaces recommend their owning durable checks", () => {
   const recommendations = createRecommendations(
     [

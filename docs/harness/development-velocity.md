@@ -68,6 +68,14 @@ worktree's code.
 development aids: they do not replace the verification layers named by the
 Linear issue and do not replace `ci:pr`.
 
+The planner classifies paths, not source contents. It therefore recommends
+`pnpm lint` for every JavaScript or TypeScript edit so a newly introduced raw
+`process.env` read cannot bypass the environment-access guardrail. It likewise
+recommends `pnpm architecture:check` for package source, generator templates,
+transaction layouts, and package-local `src/audit/` or `src/queues/` capability
+folders. These conservative recommendations keep content-sensitive mechanical
+rules visible without putting source-code parsing inside the planner.
+
 The working-tree overlay preserves both the source and destination of detected
 renames. When a dirty path has no current workspace owner, including root
 configuration and a removed workspace, the dirty pass conservatively selects
