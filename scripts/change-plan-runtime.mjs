@@ -47,6 +47,7 @@ export function collectGitChangeSet({ repositoryRoot, baseRef, headRef, runGit =
   return {
     baseCommit,
     headCommit,
+    checkedOutHeadCommit,
     mergeBase,
     workingTreeOverlayIncluded,
     committed,
@@ -253,12 +254,21 @@ export function resolveRepositoryRoot(cwd = process.cwd()) {
 
 function resolveChangeContext({ repositoryRoot, baseRef, headRef, runGit }) {
   const gitChangeSet = collectGitChangeSet({ repositoryRoot, baseRef, headRef, runGit })
+  assertRequestedHeadIsCheckedOut(gitChangeSet, headRef)
   const workspaceOwners = discoverWorkspaceOwners(repositoryRoot)
   const dirtyWorkspaces = findDirectlyChangedWorkspaces(
     collectWorkingTreeOverlayPaths(gitChangeSet),
     workspaceOwners
   )
   return { gitChangeSet, workspaceOwners, dirtyWorkspaces }
+}
+
+function assertRequestedHeadIsCheckedOut(gitChangeSet, headRef) {
+  if (gitChangeSet.headCommit !== gitChangeSet.checkedOutHeadCommit) {
+    throw new Error(
+      `Requested head "${headRef}" is not checked out. Switch to or check out that head before running change:plan or change:check.`
+    )
+  }
 }
 
 function runTurboDryInvocation({
@@ -334,7 +344,7 @@ function runGitCommand(args, repositoryRoot) {
     maxBuffer: 32 * 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],
   })
-  assertSuccessfulChild(result, `git ${args[0]}`)
+  assertSuccessfulChild(result, `git ${args[0]}`, { includeStderr: true })
   return result.stdout
 }
 
@@ -350,19 +360,23 @@ function turboEnvironment(mergeBase, headCommit) {
   }
 }
 
-function assertSuccessfulChild(result, label) {
+function assertSuccessfulChild(result, label, { includeStderr = false } = {}) {
   if (result.error !== undefined) {
     throw new Error(`${label} could not start: ${result.error.message}`)
   }
   if (result.status !== 0) {
-    const detail = [result.stderr, result.stdout]
-      .filter((value) => typeof value === "string" && value.trim().length > 0)
-      .join("\n")
-      .trim()
+    const detail = includeStderr ? boundedDiagnostic(result.stderr) : ""
     throw new Error(
       `${label} exited with status ${result.status ?? "unknown"}${detail ? `: ${detail}` : "."}`
     )
   }
+}
+
+function boundedDiagnostic(value) {
+  if (typeof value !== "string") {
+    return ""
+  }
+  return value.trim().replace(/\s+/gu, " ").slice(0, 500)
 }
 
 function compareStrings(left, right) {

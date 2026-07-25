@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
+import { fileURLToPath } from "node:url"
 
 import {
   buildChangePlan,
@@ -14,6 +15,8 @@ import {
 } from "./change-plan-core.mjs"
 import {
   collectGitChangeSet,
+  createChangePlan,
+  executeChangeChecks,
   runTurboCheckPasses,
   runTurboPlanningPasses,
 } from "./change-plan-runtime.mjs"
@@ -38,6 +41,20 @@ test("package-only changes use affected checks without escalating to the full PR
     ),
     ["@repo/auth"]
   )
+})
+
+test("empty ranges preserve the selected non-default refs", () => {
+  const recommendations = createRecommendations([], {
+    baseRef: "origin/stacked-parent",
+    headRef: "feature/empty-range",
+  })
+
+  assert.deepEqual(recommendations.focusedChecks, [
+    {
+      command: "pnpm change:check --base origin/stacked-parent --head feature/empty-range",
+      reason: "No changed paths were detected; confirm the selected ref range remains empty.",
+    },
+  ])
 })
 
 test("database migrations require isolated setup and integration coverage", () => {
@@ -104,6 +121,69 @@ test("repository risk surfaces recommend their owning durable checks", () => {
   assert.ok(commands.includes("pnpm codex:worktree-setup:test"))
 })
 
+test("repository policy configs name their owning checks and conservatively run the PR gate", () => {
+  const cases = [
+    [".oxlintrc.json", "pnpm lint"],
+    [".oxfmtrc.json", "pnpm format:check"],
+    ["knip.json", "pnpm knip"],
+  ]
+
+  for (const [file, owningCommand] of cases) {
+    const recommendations = createRecommendations([file], {
+      baseRef: "origin/main",
+      headRef: "HEAD",
+    })
+    assert.ok(
+      recommendations.focusedChecks.some((check) => check.command === owningCommand),
+      `${file} should recommend ${owningCommand}`
+    )
+    assert.ok(recommendations.escalations.some((check) => check.command === "pnpm ci:pr"))
+  }
+})
+
+test("focused paths stay classified while unmatched repository config escalates", () => {
+  const changeset = createRecommendations([".changeset/config.json"], {
+    baseRef: "origin/main",
+    headRef: "HEAD",
+  })
+  assert.ok(changeset.focusedChecks.some((check) => check.command === "pnpm registry:check"))
+  assert.deepEqual(changeset.escalations, [])
+
+  for (const file of ["apps/api/vercel.json", "apps/api/Dockerfile.runtime"]) {
+    const deployment = createRecommendations([file], {
+      baseRef: "origin/main",
+      headRef: "HEAD",
+    })
+    assert.ok(
+      deployment.focusedChecks.some(
+        (check) => check.command === "pnpm deployment:smoke:self-hosted"
+      )
+    )
+    assert.deepEqual(deployment.escalations, [])
+  }
+
+  const ordinaryPackage = createRecommendations(["packages/auth/src/session.ts"], {
+    baseRef: "origin/main",
+    headRef: "HEAD",
+  })
+  assert.ok(
+    ordinaryPackage.focusedChecks.some((check) => check.command.startsWith("pnpm change:check"))
+  )
+  assert.deepEqual(ordinaryPackage.escalations, [])
+
+  const unmatched = createRecommendations([".openai/hosting.json"], {
+    baseRef: "origin/main",
+    headRef: "HEAD",
+  })
+  assert.deepEqual(unmatched.escalations, [
+    {
+      command: "pnpm ci:pr",
+      reason:
+        "Conservative full PR validation is required for unclassified paths: .openai/hosting.json.",
+    },
+  ])
+})
+
 test("unknown root paths conservatively escalate to the full PR gate", () => {
   const recommendations = createRecommendations(["unexpected-root-config.json"], {
     baseRef: "origin/main",
@@ -114,7 +194,7 @@ test("unknown root paths conservatively escalate to the full PR gate", () => {
     {
       command: "pnpm ci:pr",
       reason:
-        "Conservative full PR validation is required for unclassified repository-root paths: unexpected-root-config.json.",
+        "Conservative full PR validation is required for unclassified paths: unexpected-root-config.json.",
     },
   ])
 })
@@ -174,10 +254,30 @@ test("stacked bases exclude parent-branch commits while retaining dirty and untr
     })
 
     assert.equal(foreignHeadChanges.workingTreeOverlayIncluded, false)
+    assert.notEqual(foreignHeadChanges.headCommit, foreignHeadChanges.checkedOutHeadCommit)
     assert.deepEqual(foreignHeadChanges.changedFiles, ["docs/parent-only.md"])
     assert.deepEqual(foreignHeadChanges.staged, [])
     assert.deepEqual(foreignHeadChanges.unstaged, [])
     assert.deepEqual(foreignHeadChanges.untracked, [])
+
+    let turboCalls = 0
+    for (const runCommand of [createChangePlan, executeChangeChecks]) {
+      const error = captureError(() =>
+        runCommand({
+          repositoryRoot,
+          baseRef: "main",
+          headRef: "stack-base",
+          runTurbo() {
+            turboCalls += 1
+            return { status: 0, stdout: '{"packages":[],"tasks":[]}', stderr: "" }
+          },
+        })
+      )
+      assert.match(error.message, /Switch to or check out that head/u)
+      assert.ok(!error.message.includes("git push"))
+      assert.ok(!error.message.includes("signoff"))
+    }
+    assert.equal(turboCalls, 0)
   } finally {
     rmSync(repositoryRoot, { recursive: true, force: true })
   }
@@ -271,6 +371,48 @@ test("Turbo planning uses separate affected and dirty-workspace passes", () => {
   })
 })
 
+test("failed Turbo discovery does not expose stdout or environment metadata", () => {
+  const error = captureError(() =>
+    runTurboPlanningPasses({
+      repositoryRoot: "/repository",
+      mergeBase: "base-sha",
+      headCommit: "head-sha",
+      dirtyWorkspaces: [],
+      run() {
+        return {
+          status: 17,
+          stdout: '{"environmentVariables":{"values":["SECRET=value"]}}',
+          stderr: "SECRET=value",
+        }
+      },
+    })
+  )
+
+  assert.match(error.message, /exited with status 17/u)
+  assert.ok(!error.message.includes("SECRET"))
+  assert.ok(!error.message.includes("value"))
+  assert.ok(!error.message.includes("environmentVariables"))
+})
+
+test("pnpm silent change plan emits parseable JSON without command banners", () => {
+  const repositoryRoot = fileURLToPath(new URL("..", import.meta.url))
+  const output = execFileSync(
+    "pnpm",
+    ["--silent", "change:plan", "--base", "HEAD", "--head", "HEAD"],
+    {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+      maxBuffer: 32 * 1024 * 1024,
+      stdio: ["ignore", "pipe", "pipe"],
+    }
+  )
+  const plan = JSON.parse(output)
+
+  assert.equal(plan.schemaVersion, 1)
+  assert.equal(plan.baseRef, "HEAD")
+  assert.equal(plan.headRef, "HEAD")
+})
+
 test("Turbo checks fail if either pass fails and skip the dirty pass when empty", () => {
   const failedInvocations = []
   const statuses = [0, 7]
@@ -305,20 +447,20 @@ test("Turbo checks fail if either pass fails and skip the dirty pass when empty"
   })
   assert.equal(affectedFailureStatus, 1)
 
-  let foreignHeadInvocations = 0
-  const foreignHeadStatus = runTurboCheckPasses({
+  let emptyDirtyWorkspaceInvocations = 0
+  const emptyDirtyWorkspaceStatus = runTurboCheckPasses({
     repositoryRoot: "/repository",
     mergeBase: "base-sha",
-    headCommit: "foreign-sha",
+    headCommit: "head-sha",
     dirtyWorkspaces: [],
     run() {
-      foreignHeadInvocations += 1
+      emptyDirtyWorkspaceInvocations += 1
       return { status: 0 }
     },
   })
 
-  assert.equal(foreignHeadStatus, 0)
-  assert.equal(foreignHeadInvocations, 1)
+  assert.equal(emptyDirtyWorkspaceStatus, 0)
+  assert.equal(emptyDirtyWorkspaceInvocations, 1)
 })
 
 test("plan arrays and conflict surfaces remain deterministically sorted", () => {
@@ -440,4 +582,13 @@ function sequenceStatusRunner(statuses) {
   return () => {
     return { status: statuses.shift() }
   }
+}
+
+function captureError(callback) {
+  try {
+    callback()
+  } catch (error) {
+    return error
+  }
+  assert.fail("Expected callback to throw.")
 }

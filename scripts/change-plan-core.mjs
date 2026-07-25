@@ -16,47 +16,6 @@ const CONFLICT_SURFACES = new Map([
   ["pnpm-lock.yaml", "The workspace lockfile is shared by dependency changes across all packages."],
 ])
 
-const KNOWN_ROOT_FILES = new Set([
-  ".dockerignore",
-  ".editorconfig",
-  ".gitignore",
-  ".node-version",
-  ".npmrc",
-  ".oxfmtrc.json",
-  ".oxlintrc.json",
-  "AGENTS.md",
-  "Dockerfile",
-  "Dockerfile.agent",
-  "LICENSE",
-  "README.md",
-  "actions.manifest.ts",
-  "distribution.json",
-  "docker-compose.yml",
-  "knip.json",
-  "lefthook.yml",
-  "package.json",
-  "pnpm-lock.yaml",
-  "pnpm-workspace.yaml",
-  "registry.json",
-  "skills-lock.json",
-  "tsconfig.json",
-  "turbo.json",
-  "vercel.json",
-])
-
-const KNOWN_TOP_LEVEL_DIRECTORIES = new Set([
-  ".changeset",
-  ".codex",
-  ".github",
-  ".openai",
-  "apps",
-  "docs",
-  "packages",
-  "registry",
-  "scripts",
-  "turbo",
-])
-
 const isDocumentationPath = pathMatcher({
   exact: ["AGENTS.md", "README.md"],
   prefixes: ["docs/"],
@@ -100,7 +59,7 @@ const isRegistryDistributionPath = pathMatcher({
     "scripts/sync-registry-manifests.ts",
     "turbo/generators/src/registry.ts",
   ],
-  prefixes: ["registry/", "packages/harness/src/distribution-policy/"],
+  prefixes: [".changeset/", "registry/", "packages/harness/src/distribution-policy/"],
   suffixes: ["/registry.json"],
 })
 const isDeploymentContainerPath = pathMatcher({
@@ -111,12 +70,17 @@ const isDeploymentContainerPath = pathMatcher({
     "vercel.json",
   ],
   prefixes: ["Dockerfile", "packages/deployment/", "scripts/container-"],
+  suffixes: ["/.dockerignore", "/docker-compose.yaml", "/docker-compose.yml", "/vercel.json"],
+  includes: ["/Dockerfile"],
 })
 const isCodexWorktreeSetupPath = pathMatcher({
   prefixes: [".codex/", "scripts/codex/", "packages/harness/src/codex"],
 })
+const isLintConfigPath = pathMatcher({ exact: [".oxlintrc.json"] })
+const isFormatConfigPath = pathMatcher({ exact: [".oxfmtrc.json"] })
+const isKnipConfigPath = pathMatcher({ exact: ["knip.json"] })
 const isRepositoryAutomationPath = pathMatcher({
-  exact: ["package.json", "turbo.json"],
+  exact: [".oxfmtrc.json", ".oxlintrc.json", "knip.json", "package.json", "turbo.json"],
   prefixes: [".github/workflows/", "scripts/"],
 })
 
@@ -182,6 +146,21 @@ const FOCUSED_CHECK_RULES = [
     matches: isCodexWorktreeSetupPath,
     command: "pnpm codex:worktree-setup:test",
     reason: "Codex or worktree setup behavior changed and needs isolated setup-fixture coverage.",
+  },
+  {
+    matches: isLintConfigPath,
+    command: "pnpm lint",
+    reason: "The repository lint policy changed and must validate the full source surface.",
+  },
+  {
+    matches: isFormatConfigPath,
+    command: "pnpm format:check",
+    reason: "The repository formatting policy changed and must validate the full source surface.",
+  },
+  {
+    matches: isKnipConfigPath,
+    command: "pnpm knip",
+    reason: "The repository dependency and dead-code policy changed.",
   },
 ]
 
@@ -263,17 +242,18 @@ export function createRecommendations(changedFiles, { baseRef, headRef }) {
   const focusedChecks = []
   const escalations = []
   const docsOnly = files.length > 0 && files.every(isDocumentationPath)
+  const affectedCommand = `pnpm change:check --base ${shellQuote(baseRef)} --head ${shellQuote(headRef)}`
 
   if (files.length === 0) {
     addRecommendation(
       focusedChecks,
-      "pnpm change:check",
-      "No changed paths were detected; this confirms the affected Turbo graph remains empty."
+      affectedCommand,
+      "No changed paths were detected; confirm the selected ref range remains empty."
     )
   } else if (!docsOnly) {
     addRecommendation(
       focusedChecks,
-      `pnpm change:check --base ${shellQuote(baseRef)} --head ${shellQuote(headRef)}`,
+      affectedCommand,
       "Run dependency-aware typechecks and unit tests for the affected workspace graph."
     )
   }
@@ -294,12 +274,12 @@ export function createRecommendations(changedFiles, { baseRef, headRef }) {
     }
   }
 
-  const unknownRootPaths = files.filter(isUnknownRootPath)
-  if (unknownRootPaths.length > 0) {
+  const unclassifiedPaths = files.filter((file) => !isClassifiedPath(file))
+  if (unclassifiedPaths.length > 0) {
     addRecommendation(
       escalations,
       "pnpm ci:pr",
-      `Conservative full PR validation is required for unclassified repository-root paths: ${unknownRootPaths.join(", ")}.`
+      `Conservative full PR validation is required for unclassified paths: ${unclassifiedPaths.join(", ")}.`
     )
   }
   if (!docsOnly && files.some(isRepositoryAutomationPath)) {
@@ -445,11 +425,13 @@ function pathMatcher({ exact = [], prefixes = [], suffixes = [], includes = [] }
     includes.some((fragment) => file.includes(fragment))
 }
 
-function isUnknownRootPath(file) {
-  if (!file.includes("/")) {
-    return !KNOWN_ROOT_FILES.has(file)
-  }
-  return !KNOWN_TOP_LEVEL_DIRECTORIES.has(file.slice(0, file.indexOf("/")))
+function isClassifiedPath(file) {
+  return (
+    /^(?:apps|packages)\/[^/]+\//u.test(file) ||
+    isDocumentationPath(file) ||
+    isRepositoryAutomationPath(file) ||
+    FOCUSED_CHECK_RULES.some((rule) => rule.matches(file))
+  )
 }
 
 function shellQuote(value) {
