@@ -100,14 +100,16 @@ email address, credential, or other sensitive value.
 
 Creation reserves the scope in the current process, then persists the
 deterministically named organization as the first database write. Immediately
-after that write succeeds, acquisition retains the deterministic organization
-identifier for cleanup before decoding or asserting the returned Better Auth
+after each organization or user write succeeds, acquisition retains the
+returned stable identifier when valid and the deterministic expected identifier
+as a cleanup fallback before decoding or asserting the returned Better Auth
 record. A malformed adapter result therefore cannot strand a successfully
-written scope claim. The organization's unique identifier is the database-level
-scope claim. A second caller using the same live scope fails before it can
-create users, so concurrent callers cannot share or partially own the same
-mutable graph. Cleanup releases the process-local reservation only after
-database cleanup succeeds, allowing a later test to reuse the scope safely.
+written scope claim or user. The organization's unique identifier is the
+database-level scope claim. A second caller using the same live scope fails
+before it can create users, so concurrent callers cannot share or partially own
+the same mutable graph. Cleanup releases the process-local reservation only
+after database cleanup succeeds, allowing a later test to reuse the scope
+safely.
 
 The organization and user identities are deterministic for a scope. Membership
 identifiers are created by Better Auth and remain stable for the acquired

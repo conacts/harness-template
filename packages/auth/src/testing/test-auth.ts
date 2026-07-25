@@ -7,11 +7,12 @@ export async function createBrowserSessionCookieForTesting(input: {
   readonly organizationId?: string
   readonly userId: string
 }): Promise<string> {
+  assertOptionalOrganizationId(input.organizationId)
   const testAuth = await getTestAuthForTesting()
   const context = await testAuth.$context
   const login = await context.test.login({ userId: input.userId })
 
-  if (input.organizationId) {
+  if (input.organizationId !== undefined) {
     await testAuth.api.setActiveOrganization({
       body: {
         organizationId: input.organizationId,
@@ -61,6 +62,12 @@ function getTestAuthForTesting() {
   })
 
   return testAuthPromise
+}
+
+function assertOptionalOrganizationId(organizationId: string | undefined): void {
+  if (organizationId !== undefined && organizationId.length === 0) {
+    throw new Error("Better Auth test session organizationId must be non-empty when provided.")
+  }
 }
 
 async function createTestAuthForTesting() {

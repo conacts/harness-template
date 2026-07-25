@@ -285,7 +285,12 @@ async function saveReferenceUser(
       name: definition.name,
     })
   )
-  resources.userIds.push(user.id)
+  if (typeof user.id === "string") {
+    resources.userIds.push(user.id)
+  }
+  if (user.id !== definition.id) {
+    resources.userIds.push(definition.id)
+  }
   assertCreatedId(`${definition.role ?? "outsider"} user`, user.id, definition.id)
 
   return {

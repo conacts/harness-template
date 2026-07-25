@@ -390,6 +390,57 @@ describe("reference organization testing scenario", () => {
     ).resolves.toMatchObject({ rows: [{ count: "0" }] })
   })
 
+  it("retains a saved user before validating a malformed returned record", async () => {
+    const scopeId = createScope("malformed-user")
+    const organizationId = `authref_org_${scopeId}`
+    const ownerUserId = `authref_user_owner_${scopeId}`
+    const helpers = await authTestRuntime.getOrganizationTestHelpersForTesting()
+    let cleanedUserIds: string[] = []
+    let saveUserCalls = 0
+
+    await expect(
+      referenceOrganizationModule.createReferenceOrganizationScenarioWithRuntimeForTesting(
+        { scopeId },
+        {
+          cleanupResources: async (resources) => {
+            cleanedUserIds = [...(resources.userIds ?? [])]
+            await cleanupTestDatabaseResources(dbClient.pool, resources)
+          },
+          ensureDatabaseReady: async () => undefined,
+          getOrganizationHelpers: async () => ({
+            ...helpers,
+            saveUser: async (user) => {
+              const savedUser = await helpers.saveUser(user)
+              saveUserCalls += 1
+
+              if (saveUserCalls === 1) {
+                const malformedUser = { ...savedUser }
+                Reflect.deleteProperty(malformedUser, "id")
+                return malformedUser
+              }
+
+              return savedUser
+            },
+          }),
+        }
+      )
+    ).rejects.toThrow("Better Auth did not preserve the scoped owner user identifier.")
+
+    expect(cleanedUserIds).toEqual([ownerUserId])
+    await expect(
+      dbClient.pool.query<{ count: string }>(
+        `select count(*)::text as "count" from "user" where "id" = $1`,
+        [ownerUserId]
+      )
+    ).resolves.toMatchObject({ rows: [{ count: "0" }] })
+    await expect(
+      dbClient.pool.query<{ count: string }>(
+        `select count(*)::text as "count" from "organization" where "id" = $1`,
+        [organizationId]
+      )
+    ).resolves.toMatchObject({ rows: [{ count: "0" }] })
+  })
+
   it("retains direct resource cleanup until a later before-test attempt succeeds", async () => {
     const cleanupFailure = new Error("transient direct cleanup failure")
     const observedResources: DirectTestResources[] = []
