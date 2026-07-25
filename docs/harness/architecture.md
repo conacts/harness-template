@@ -64,6 +64,22 @@ Capability folders are opt-in and should make package behavior obvious:
 - do not create empty capability folders. Add them in the same change that adds
   real behavior.
 
+Shared UI styles follow the same owner-first boundary. `packages/ui` owns theme
+tokens and source discovery for its own components; it must not reach into
+repository apps. Every consuming app owns a local global stylesheet that imports
+the public package stylesheet and registers only that app's source root:
+
+```css
+@import "@repo/ui/globals.css";
+@source "../**/*.{ts,tsx}";
+```
+
+Tailwind resolves `@source` paths relative to the stylesheet that declares
+them, so keep the consumer file at a stable app-local path and adjust the glob
+when using another layout. Consumers may set `--font-sans-override` to a
+framework-managed font variable. Without that override, `@repo/ui` uses an
+explicit system sans-serif stack.
+
 ## Transaction Boundaries
 
 `packages/db` owns the shared transaction primitive. Use

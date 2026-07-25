@@ -1,7 +1,7 @@
 import { Geist, Geist_Mono } from "next/font/google"
 import { headers } from "next/headers"
 
-import "@repo/ui/globals.css"
+import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { AnalyticsProvider } from "@repo/analytics/provider"
 import { Toolbar as FeatureFlagsToolbar } from "@repo/feature-flags/components/toolbar"
@@ -14,7 +14,7 @@ import { cn } from "@repo/ui/lib/utils"
 // nonce, so this layout must render per request.
 export const dynamic = "force-dynamic"
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })
+const geist = Geist({ subsets: ["latin"], variable: "--font-sans-override" })
 
 const fontMono = Geist_Mono({
   subsets: ["latin"],
