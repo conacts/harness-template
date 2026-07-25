@@ -41,16 +41,12 @@ export type StorageBlobBody = Body
 
 export type UploadStorageObjectBlobInput = UploadStorageProviderObjectInput<
   StorageBlobBody,
-  BlobReadWriteToken,
-  StorageProviderAccess
+  BlobReadWriteToken
 >
 
 export type DeleteStorageObjectBlobInput = DeleteStorageProviderObjectInput<BlobReadWriteToken>
 
-export type ReadStorageObjectBlobTextInput = ReadStorageProviderObjectTextInput<
-  BlobReadWriteToken,
-  StorageProviderAccess
->
+export type ReadStorageObjectBlobTextInput = ReadStorageProviderObjectTextInput<BlobReadWriteToken>
 
 type VercelBlobDownloadOptions = DownloadOptions & {
   readonly useCache?: boolean

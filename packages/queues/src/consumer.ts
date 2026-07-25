@@ -181,7 +181,7 @@ export function createVercelQueueHandler(
     })
   const client = options.queueClient ?? createVercelQueueClient(options.queuesEnv ?? env)
 
-  return client.handleCallback<unknown>(
+  return client.handleCallback(
     (message, metadata) =>
       runPromiseEffectOrThrow(
         dispatchVercelQueueMessageEffect(message, metadata, dispatcher, options)
@@ -204,7 +204,7 @@ export function createVercelQueueNodeHandler(
     })
   const client = options.queueClient ?? createVercelQueueClient(options.queuesEnv ?? env)
 
-  return client.handleNodeCallback<unknown>(
+  return client.handleNodeCallback(
     (message, metadata) =>
       runPromiseEffectOrThrow(
         dispatchVercelQueueMessageEffect(message, metadata, dispatcher, options)

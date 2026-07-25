@@ -21,7 +21,7 @@ describe("organization audit hooks", () => {
       getRepository: () => repository,
       now: () => new Date("2030-01-01T12:00:00.000Z"),
     })
-    const hook = createOrganizationAuditHooks({ audit }).afterUpdateOrganization!
+    const hook = requireAfterUpdateOrganizationHook(createOrganizationAuditHooks({ audit }))
 
     await hook(createUpdateHookInput())
 
@@ -55,7 +55,7 @@ describe("organization audit hooks", () => {
         listAuditEventsEffect: () => Effect.succeed([]),
       }),
     })
-    const hook = createOrganizationAuditHooks({ audit }).afterUpdateOrganization!
+    const hook = requireAfterUpdateOrganizationHook(createOrganizationAuditHooks({ audit }))
 
     await expect(hook(createUpdateHookInput())).rejects.toMatchObject({
       cause: auditFailure,
@@ -65,13 +65,18 @@ describe("organization audit hooks", () => {
   })
 
   it("rejects an organization that does not match the acting membership", async () => {
-    const hook = createOrganizationAuditHooks().afterUpdateOrganization!
+    const hook = requireAfterUpdateOrganizationHook(createOrganizationAuditHooks())
+    const input = createUpdateHookInput()
+
+    if (!input.organization) {
+      throw new Error("Expected the organization update hook input to include an organization.")
+    }
 
     await expect(
       hook({
-        ...createUpdateHookInput(),
+        ...input,
         organization: {
-          ...createUpdateHookInput().organization!,
+          ...input.organization,
           id: "org_other",
         },
       })
@@ -124,6 +129,18 @@ describe("organization audit hooks", () => {
     expect(JSON.stringify(events)).not.toContain("example.test")
   })
 })
+
+function requireAfterUpdateOrganizationHook(
+  hooks: ReturnType<typeof createOrganizationAuditHooks>
+): NonNullable<ReturnType<typeof createOrganizationAuditHooks>["afterUpdateOrganization"]> {
+  const hook = hooks.afterUpdateOrganization
+
+  if (!hook) {
+    throw new Error("Expected organization audit hooks to include afterUpdateOrganization.")
+  }
+
+  return hook
+}
 
 function createUpdateHookInput() {
   const now = new Date("2030-01-01T12:00:00.000Z")

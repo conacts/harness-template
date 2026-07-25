@@ -123,13 +123,19 @@ describe("Better Auth API keys", () => {
     const listed = await authServer.listOrganizationApiKeys(actor, { headers })
 
     expect(listed.apiKeys).toHaveLength(1)
-    expect(listed.apiKeys[0]).toMatchObject({
+    const [listedApiKey] = listed.apiKeys
+
+    if (!listedApiKey) {
+      throw new Error("Expected the created organization API key to be listed.")
+    }
+
+    expect(listedApiKey).toMatchObject({
       configId: apiKeyConfigIds.orgTest,
       enabled: true,
       id: created.id,
       referenceId: testOrganization.id,
     })
-    expect("key" in listed.apiKeys[0]!).toBe(false)
+    expect("key" in listedApiKey).toBe(false)
 
     const auditAfterCreate = await dbClient.pool.query<{
       action: string
@@ -369,14 +375,20 @@ describe("Better Auth API keys", () => {
     })
 
     expect(listed.total).toBe(1)
-    expect(listed.apiKeys[0]).toMatchObject({
+    const [listedApiKey] = listed.apiKeys
+
+    if (!listedApiKey) {
+      throw new Error("Expected the created managed API key to be listed.")
+    }
+
+    expect(listedApiKey).toMatchObject({
       configId: apiKeyConfigIds.orgTest,
       enabled: true,
       id: createdKey.id,
       referenceId: testOrganization.id,
       referenceType: "organization",
     })
-    expect("key" in listed.apiKeys[0]!).toBe(false)
+    expect("key" in listedApiKey).toBe(false)
 
     const revoked = await authServer.revokeManagedApiKey({
       configId: apiKeyConfigIds.orgTest,
@@ -480,8 +492,8 @@ describe("Better Auth email and password", () => {
     const suffix = crypto.randomUUID()
     const email = `password-${suffix}@example.test`
     const password = "correct horse battery staple"
-    const origin = process.env.NEXT_PUBLIC_APP_URL!
-    const authBaseUrl = process.env.BETTER_AUTH_URL!
+    const origin = readRequiredHarnessEnv("NEXT_PUBLIC_APP_URL")
+    const authBaseUrl = readRequiredHarnessEnv("BETTER_AUTH_URL")
 
     const signUpResponse = await authServer.auth.handler(
       new Request(new URL("/api/auth/sign-up/email", authBaseUrl), {
@@ -1084,7 +1096,7 @@ function createTestAuth(options: ProductionBetterAuthOptions) {
 
 async function createPasswordAccountSession(email: string, name: string) {
   const response = await authServer.auth.handler(
-    new Request(new URL("/api/auth/sign-up/email", process.env.BETTER_AUTH_URL!), {
+    new Request(new URL("/api/auth/sign-up/email", readRequiredHarnessEnv("BETTER_AUTH_URL")), {
       body: JSON.stringify({
         email,
         name,
@@ -1092,7 +1104,7 @@ async function createPasswordAccountSession(email: string, name: string) {
       }),
       headers: {
         "content-type": "application/json",
-        origin: process.env.NEXT_PUBLIC_APP_URL!,
+        origin: readRequiredHarnessEnv("NEXT_PUBLIC_APP_URL"),
       },
       method: "POST",
     })
@@ -1119,15 +1131,21 @@ async function createPasswordAccountSession(email: string, name: string) {
 
 function requestInvitationAcceptance(invitationId: string, sessionCookie: string) {
   return authServer.auth.handler(
-    new Request(new URL("/api/auth/organization/accept-invitation", process.env.BETTER_AUTH_URL!), {
-      body: JSON.stringify({ invitationId }),
-      headers: {
-        "content-type": "application/json",
-        cookie: sessionCookie,
-        origin: process.env.NEXT_PUBLIC_APP_URL!,
-      },
-      method: "POST",
-    })
+    new Request(
+      new URL(
+        "/api/auth/organization/accept-invitation",
+        readRequiredHarnessEnv("BETTER_AUTH_URL")
+      ),
+      {
+        body: JSON.stringify({ invitationId }),
+        headers: {
+          "content-type": "application/json",
+          cookie: sessionCookie,
+          origin: readRequiredHarnessEnv("NEXT_PUBLIC_APP_URL"),
+        },
+        method: "POST",
+      }
+    )
   )
 }
 
@@ -1141,21 +1159,24 @@ function requestOrganizationSwitch(options: {
   headers.set("origin", options.origin)
 
   return authServer.auth.handler(
-    new Request(new URL("/api/auth/organization/set-active", process.env.BETTER_AUTH_URL!), {
-      body: JSON.stringify({ organizationId: options.organizationId }),
-      headers,
-      method: "POST",
-    })
+    new Request(
+      new URL("/api/auth/organization/set-active", readRequiredHarnessEnv("BETTER_AUTH_URL")),
+      {
+        body: JSON.stringify({ organizationId: options.organizationId }),
+        headers,
+        method: "POST",
+      }
+    )
   )
 }
 
 function requestAccountUpdate(name: string, sessionHeaders: Headers) {
   const headers = new Headers(sessionHeaders)
   headers.set("content-type", "application/json")
-  headers.set("origin", process.env.NEXT_PUBLIC_APP_URL!)
+  headers.set("origin", readRequiredHarnessEnv("NEXT_PUBLIC_APP_URL"))
 
   return authServer.auth.handler(
-    new Request(new URL("/api/auth/update-user", process.env.BETTER_AUTH_URL!), {
+    new Request(new URL("/api/auth/update-user", readRequiredHarnessEnv("BETTER_AUTH_URL")), {
       body: JSON.stringify({ name }),
       headers,
       method: "POST",
@@ -1166,14 +1187,17 @@ function requestAccountUpdate(name: string, sessionHeaders: Headers) {
 function requestOrganizationUpdate(organizationId: string, name: string, sessionHeaders: Headers) {
   const headers = new Headers(sessionHeaders)
   headers.set("content-type", "application/json")
-  headers.set("origin", process.env.NEXT_PUBLIC_APP_URL!)
+  headers.set("origin", readRequiredHarnessEnv("NEXT_PUBLIC_APP_URL"))
 
   return authServer.auth.handler(
-    new Request(new URL("/api/auth/organization/update", process.env.BETTER_AUTH_URL!), {
-      body: JSON.stringify({ data: { name }, organizationId }),
-      headers,
-      method: "POST",
-    })
+    new Request(
+      new URL("/api/auth/organization/update", readRequiredHarnessEnv("BETTER_AUTH_URL")),
+      {
+        body: JSON.stringify({ data: { name }, organizationId }),
+        headers,
+        method: "POST",
+      }
+    )
   )
 }
 
@@ -1184,15 +1208,25 @@ function requestOrganizationMutation(
 ) {
   const headers = new Headers(sessionHeaders)
   headers.set("content-type", "application/json")
-  headers.set("origin", process.env.NEXT_PUBLIC_APP_URL!)
+  headers.set("origin", readRequiredHarnessEnv("NEXT_PUBLIC_APP_URL"))
 
   return authServer.auth.handler(
-    new Request(new URL(pathname, process.env.BETTER_AUTH_URL!), {
+    new Request(new URL(pathname, readRequiredHarnessEnv("BETTER_AUTH_URL")), {
       body: JSON.stringify(body),
       headers,
       method: "POST",
     })
   )
+}
+
+function readRequiredHarnessEnv(key: "BETTER_AUTH_URL" | "NEXT_PUBLIC_APP_URL"): string {
+  const value = process.env[key]
+
+  if (!value) {
+    throw new Error(`Auth integration tests require ${key}. Run pnpm runtime:setup before testing.`)
+  }
+
+  return value
 }
 
 function assertHarnessEnv(): void {

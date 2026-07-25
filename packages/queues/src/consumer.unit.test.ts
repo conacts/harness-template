@@ -394,19 +394,17 @@ function createDispatcherStub(): QueueEventDispatcher {
 
 function createNodeQueueClientStub(): VercelQueueNodeHandlerClient & {
   callback: ReturnType<VercelQueueNodeHandlerClient["handleNodeCallback"]>
-  invoke: MessageHandler<unknown>
+  invoke: MessageHandler
 } {
-  let capturedHandler: MessageHandler<unknown> | undefined
+  let capturedHandler: MessageHandler | undefined
   const callback = async () => undefined
 
   return {
     callback,
     handleNodeCallback: vi.fn<
-      (
-        handler: MessageHandler<unknown>
-      ) => ReturnType<VercelQueueNodeHandlerClient["handleNodeCallback"]>
+      (handler: MessageHandler) => ReturnType<VercelQueueNodeHandlerClient["handleNodeCallback"]>
     >((handler) => {
-      capturedHandler = handler as MessageHandler<unknown>
+      capturedHandler = handler
 
       return callback
     }) as unknown as VercelQueueNodeHandlerClient["handleNodeCallback"],
@@ -422,17 +420,17 @@ function createNodeQueueClientStub(): VercelQueueNodeHandlerClient & {
 
 function createQueueClientStub(): VercelQueueHandlerClient & {
   callback: ReturnType<VercelQueueHandlerClient["handleCallback"]>
-  invoke: MessageHandler<unknown>
+  invoke: MessageHandler
 } {
-  let capturedHandler: MessageHandler<unknown> | undefined
+  let capturedHandler: MessageHandler | undefined
   const callback = async () => new Response(null, { status: 204 })
 
   return {
     callback,
     handleCallback: vi.fn<
-      (handler: MessageHandler<unknown>) => ReturnType<VercelQueueHandlerClient["handleCallback"]>
+      (handler: MessageHandler) => ReturnType<VercelQueueHandlerClient["handleCallback"]>
     >((handler) => {
-      capturedHandler = handler as MessageHandler<unknown>
+      capturedHandler = handler
 
       return callback
     }) as unknown as VercelQueueHandlerClient["handleCallback"],

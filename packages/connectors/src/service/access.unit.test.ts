@@ -137,7 +137,7 @@ describe("connectors service access policy", () => {
       },
     },
   ])("denies organization-only callers for $name", async ({ run }) => {
-    const effect = (await run()) as Effect.Effect<unknown, unknown, never>
+    const effect = (await run()) as Effect.Effect<unknown, unknown>
     const error = await Effect.runPromise(Effect.flip(effect))
 
     expect(error).toBeInstanceOf(AccessDeniedError)
