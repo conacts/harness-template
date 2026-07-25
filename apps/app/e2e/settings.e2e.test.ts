@@ -1,14 +1,19 @@
 import crypto from "node:crypto"
 
 import {
+  assertTestDatabaseReady,
   cleanupTestDatabaseResources,
   memberBuilder,
   organizationBuilder,
   userBuilder,
 } from "@repo/db/testing"
-import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
+import { createRetryableCleanupSlot } from "@repo/harness/testing/cleanup"
+import {
+  assertCurrentWorktreeTestDatabaseTarget,
+  loadResolvedHarnessEnv,
+} from "@repo/harness/testing/env"
 import { createProxyServer } from "next/experimental/testmode/proxy"
-import { afterEach, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { z } from "zod"
 
 import { env as appEnv } from "../env"
@@ -21,75 +26,46 @@ const settingsE2eEnvSchema = z.object({
 })
 
 type DbClientModule = typeof import("@repo/db/client")
+type DbEnvModule = typeof import("@repo/db/env")
 type AuthTestingModule = typeof import("@repo/auth/testing")
 
 let dbClient: DbClientModule
+let databaseEnv: DbEnvModule
 let authTesting: AuthTestingModule
+let settingsE2eSetupComplete = false
+const referenceOrganizationCleanup = createRetryableCleanupSlot()
 const organizationIds: string[] = []
 const userIds: string[] = []
 
 beforeAll(async () => {
   loadResolvedHarnessEnv()
-  ;[dbClient, authTesting] = await Promise.all([
+  ;[dbClient, databaseEnv, authTesting] = await Promise.all([
     import("@repo/db/client"),
+    import("@repo/db/env"),
     import("@repo/auth/testing"),
   ])
+  assertCurrentWorktreeTestDatabaseTarget({
+    databaseUrl: databaseEnv.env.DATABASE_URL,
+  })
+  await assertTestDatabaseReady(dbClient.pool)
+  settingsE2eSetupComplete = true
 })
 
-afterEach(async () => {
-  await cleanupTestDatabaseResources(dbClient.pool, {
-    organizationIds,
-    userIds,
-  })
-  organizationIds.length = 0
-  userIds.length = 0
-})
+beforeEach(cleanupSettingsE2eResources)
+afterEach(cleanupSettingsE2eResources)
+afterAll(cleanupSettingsE2eResources)
 
 describe("application settings", () => {
   it("persists settings, organization access, and API-key lifecycle changes", async () => {
     const env = readSettingsE2eEnv()
     const suffix = crypto.randomUUID().replaceAll("-", "")
-    const organization = await organizationBuilder()
-      .id(`org_app_settings_${suffix}`)
-      .name("Settings E2E Organization")
-      .slug(`settings-e2e-${suffix}`)
-      .insert(dbClient.db)
-    const admin = await userBuilder()
-      .id(`user_app_settings_admin_${suffix}`)
-      .email(`settings-admin-${suffix}@example.test`)
-      .name("Settings E2E Admin")
-      .emailVerified()
-      .insert(dbClient.db)
-    const member = await userBuilder()
-      .id(`user_app_settings_member_${suffix}`)
-      .email(`settings-member-${suffix}@example.test`)
-      .name("Settings E2E Member")
-      .emailVerified()
-      .insert(dbClient.db)
-
-    await memberBuilder()
-      .id(`member_app_settings_admin_${suffix}`)
-      .forUser(admin)
-      .forOrganization(organization)
-      .admin()
-      .insert(dbClient.db)
-    await memberBuilder()
-      .id(`member_app_settings_member_${suffix}`)
-      .forUser(member)
-      .forOrganization(organization)
-      .role("member")
-      .insert(dbClient.db)
-    organizationIds.push(organization.id)
-    userIds.push(admin.id, member.id)
-
-    const adminCookie = await authTesting.createSignedBrowserSessionForTesting({
-      organizationId: organization.id,
-      userId: admin.id,
+    const scenario = await authTesting.createReferenceOrganizationScenarioForTesting({
+      scopeId: suffix,
     })
-    const memberCookie = await authTesting.createSignedBrowserSessionForTesting({
-      organizationId: organization.id,
-      userId: member.id,
-    })
+    referenceOrganizationCleanup.register(scenario.cleanup)
+    const { admin, member, organization } = scenario
+    const adminCookie = await admin.getBrowserSessionCookie()
+    const memberCookie = await member.getBrowserSessionCookie()
 
     const adminBrowser = createBrowserSession(env, `settings-admin-${suffix}`)
     const memberBrowser = createBrowserSession(env, `settings-member-${suffix}`)
@@ -98,9 +74,9 @@ describe("application settings", () => {
       await adminBrowser.setCookie(adminCookie)
       await adminBrowser.open("/settings")
       await adminBrowser.waitForText("Settings")
-      await expect(adminBrowser.readInputValue("#account-name")).resolves.toBe("Settings E2E Admin")
+      await expect(adminBrowser.readInputValue("#account-name")).resolves.toBe("Reference Admin")
       await expect(adminBrowser.readInputValue("#organization-name")).resolves.toBe(
-        "Settings E2E Organization"
+        "Harness Reference Organization"
       )
 
       await adminBrowser.fill("Display name", "Persisted Settings Admin")
@@ -118,7 +94,7 @@ describe("application settings", () => {
       await expect(adminBrowser.readInputValue("#organization-name")).resolves.toBe(
         "Persisted Settings Organization"
       )
-      await adminBrowser.waitForText("Settings E2E Member")
+      await adminBrowser.waitForText("Reference Member")
       await adminBrowser.fill("Email address", `invitee-${suffix}@example.test`)
       await adminBrowser.select("#invitation-role", "member")
       await adminBrowser.clickButton("Send invitation")
@@ -213,20 +189,20 @@ describe("application settings", () => {
       await adminBrowser.waitForText("Canceled")
       await expect(adminBrowser.isControlDisabled(cancelInvitationSelector)).resolves.toBe(true)
 
-      await adminBrowser.select(`#member-role-member_app_settings_member_${suffix}`, "admin")
-      await adminBrowser.clickButtonByAriaLabel("Update role for Settings E2E Member")
+      await adminBrowser.select(`#member-role-${member.membership.id}`, "admin")
+      await adminBrowser.clickButtonByAriaLabel("Update role for Reference Member")
       await adminBrowser.waitForText("Member role updated.")
       await adminBrowser.reload()
-      await adminBrowser.waitForText("Settings E2E Member")
+      await adminBrowser.waitForText("Reference Member")
       await expect(
-        adminBrowser.readSelectValue(`#member-role-member_app_settings_member_${suffix}`)
+        adminBrowser.readSelectValue(`#member-role-${member.membership.id}`)
       ).resolves.toBe("admin")
 
-      await adminBrowser.clickButtonByAriaLabel("Remove Settings E2E Member")
+      await adminBrowser.clickButtonByAriaLabel("Remove Reference Member")
       await adminBrowser.waitForText("Member removed.")
       await adminBrowser.reload()
       await adminBrowser.waitForText("Settings")
-      await expect(adminBrowser.hasText("Settings E2E Member")).resolves.toBe(false)
+      await expect(adminBrowser.hasText("Reference Member")).resolves.toBe(false)
       await expect(adminBrowser.hasFrameworkError()).resolves.toBe(false)
     } finally {
       await Promise.allSettled([adminBrowser.close(), memberBrowser.close()])
@@ -245,31 +221,31 @@ describe("application settings", () => {
       rows: expect.arrayContaining([
         {
           action: "organization.profile.updated",
-          actor_id: admin.id,
+          actor_id: admin.user.id,
         },
         {
           action: "organization.invitation.sent",
-          actor_id: admin.id,
+          actor_id: admin.user.id,
         },
         {
           action: "organization.invitation.sent",
-          actor_id: member.id,
+          actor_id: member.user.id,
         },
         {
           action: "organization.invitation.canceled",
-          actor_id: admin.id,
+          actor_id: admin.user.id,
         },
         {
           action: "organization.member.role.updated",
-          actor_id: admin.id,
+          actor_id: admin.user.id,
         },
         {
           action: "organization.member.removed",
-          actor_id: admin.id,
+          actor_id: admin.user.id,
         },
-        { action: "api_key.created", actor_id: admin.id },
-        { action: "api_key.updated", actor_id: admin.id },
-        { action: "api_key.revoked", actor_id: admin.id },
+        { action: "api_key.created", actor_id: admin.user.id },
+        { action: "api_key.updated", actor_id: admin.user.id },
+        { action: "api_key.revoked", actor_id: admin.user.id },
       ]),
     })
     await expect(
@@ -287,7 +263,7 @@ describe("application settings", () => {
       )
     ).resolves.toMatchObject({ rows: [{ status: "canceled" }] })
     await expect(
-      dbClient.pool.query(`select "id" from "member" where "user_id" = $1`, [member.id])
+      dbClient.pool.query(`select "id" from "member" where "user_id" = $1`, [member.user.id])
     ).resolves.toMatchObject({ rows: [] })
   }, 90_000)
 
@@ -299,17 +275,20 @@ describe("application settings", () => {
       .name("Billing E2E Organization")
       .slug(`billing-e2e-${suffix}`)
       .insert(dbClient.db)
+    organizationIds.push(organization.id)
     const otherOrganization = await organizationBuilder()
       .id(`org_app_billing_other_${suffix}`)
       .name("Other Billing E2E Organization")
       .slug(`billing-e2e-other-${suffix}`)
       .insert(dbClient.db)
+    organizationIds.push(otherOrganization.id)
     const owner = await userBuilder()
       .id(`user_app_billing_${suffix}`)
       .email(`billing-owner-${suffix}@example.test`)
       .name("Billing E2E Owner")
       .emailVerified()
       .insert(dbClient.db)
+    userIds.push(owner.id)
 
     await memberBuilder()
       .id(`member_app_billing_${suffix}`)
@@ -317,8 +296,6 @@ describe("application settings", () => {
       .forOrganization(organization)
       .owner()
       .insert(dbClient.db)
-    organizationIds.push(organization.id, otherOrganization.id)
-    userIds.push(owner.id)
 
     await insertBillingCustomer({
       id: `billing_customer_other_${suffix}`,
@@ -401,12 +378,14 @@ describe("application settings", () => {
       .name("Unconfigured Billing E2E Organization")
       .slug(`billing-unconfigured-e2e-${suffix}`)
       .insert(dbClient.db)
+    organizationIds.push(organization.id)
     const owner = await userBuilder()
       .id(`user_app_billing_unconfigured_${suffix}`)
       .email(`billing-unconfigured-owner-${suffix}@example.test`)
       .name("Unconfigured Billing E2E Owner")
       .emailVerified()
       .insert(dbClient.db)
+    userIds.push(owner.id)
 
     await memberBuilder()
       .id(`member_app_billing_unconfigured_${suffix}`)
@@ -414,8 +393,6 @@ describe("application settings", () => {
       .forOrganization(organization)
       .owner()
       .insert(dbClient.db)
-    organizationIds.push(organization.id)
-    userIds.push(owner.id)
 
     const cookie = await authTesting.createSignedBrowserSessionForTesting({
       organizationId: organization.id,
@@ -471,6 +448,35 @@ function readSettingsE2eEnv() {
   }
 
   throw new Error("App settings e2e requires HARNESS_APP_URL and HARNESS_API_URL.")
+}
+
+async function cleanupSettingsE2eResources(): Promise<void> {
+  if (!settingsE2eSetupComplete) {
+    return
+  }
+
+  const failures: unknown[] = []
+
+  try {
+    await referenceOrganizationCleanup.run()
+  } catch (cause) {
+    failures.push(cause)
+  }
+
+  try {
+    await cleanupTestDatabaseResources(dbClient.pool, {
+      organizationIds,
+      userIds,
+    })
+    organizationIds.length = 0
+    userIds.length = 0
+  } catch (cause) {
+    failures.push(cause)
+  }
+
+  if (failures.length > 0) {
+    throw new AggregateError(failures, "Settings e2e cleanup could not complete.")
+  }
 }
 
 function insertBillingCustomer(input: {

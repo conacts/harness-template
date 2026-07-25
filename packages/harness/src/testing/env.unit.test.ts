@@ -4,7 +4,14 @@ import path from "node:path"
 
 import { describe, expect, it } from "vitest"
 
-import { findResolvedHarnessEnvPath, loadResolvedHarnessEnv } from "./env.js"
+import {
+  assertCurrentWorktreeTestDatabaseTarget,
+  findResolvedHarnessEnvPath,
+  loadResolvedHarnessEnv,
+} from "./env.js"
+
+const DATABASE_TARGET_MISMATCH_MESSAGE =
+  "DB-backed tests require the harness-selected current-worktree database. Run `pnpm db:setup` before DB-backed tests."
 
 describe("resolved harness env loading", () => {
   it("loads resolved.env from the nearest harness root without overwriting existing values", async () => {
@@ -45,4 +52,167 @@ describe("resolved harness env loading", () => {
       HARNESS_BROWSER_PROFILE: "/tmp/Harness Profile",
     })
   })
+
+  it("accepts the active local database selected by the nearest resolved harness env", async () => {
+    const { nested, resolvedDatabaseUrl } = await createResolvedDatabaseTarget()
+
+    expect(() =>
+      assertCurrentWorktreeTestDatabaseTarget({
+        cwd: nested,
+        databaseUrl: resolvedDatabaseUrl,
+      })
+    ).not.toThrow()
+  })
+
+  it("rejects an inherited sibling database even when inherited metadata agrees with it", async () => {
+    const { nested, resolvedDatabaseUrl } = await createResolvedDatabaseTarget()
+    const siblingDatabaseUrl = new URL(resolvedDatabaseUrl)
+    siblingDatabaseUrl.pathname = "/harness_sibling"
+    const inheritedEnv: NodeJS.ProcessEnv = {
+      DATABASE_URL: siblingDatabaseUrl.toString(),
+      HARNESS_DATABASE_NAME: "harness_sibling",
+    }
+
+    loadResolvedHarnessEnv({
+      cwd: nested,
+      env: inheritedEnv,
+    })
+
+    expect(() =>
+      assertCurrentWorktreeTestDatabaseTarget({
+        cwd: nested,
+        databaseUrl: inheritedEnv.DATABASE_URL ?? "",
+      })
+    ).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
+  })
+
+  it("rejects a resolved database name that disagrees with its URL", async () => {
+    const { envPath, nested, resolvedDatabaseUrl } = await createResolvedDatabaseTarget()
+    await fs.writeFile(
+      envPath,
+      [`DATABASE_URL=${resolvedDatabaseUrl}`, "HARNESS_DATABASE_NAME=harness_different"].join("\n")
+    )
+
+    expect(() =>
+      assertCurrentWorktreeTestDatabaseTarget({
+        cwd: nested,
+        databaseUrl: resolvedDatabaseUrl,
+      })
+    ).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
+  })
+
+  it.each([
+    ["host override", "host=remote.example.test"],
+    ["port override", "port=6432"],
+    ["percent-encoded host key", "%68ost=remote.example.test"],
+    ["repeated host key", "host=127.0.0.1&host=remote.example.test"],
+    ["repeated port key", "port=5433&port=6432"],
+    ["Unix socket host override", "host=%2Fvar%2Frun%2Fpostgresql"],
+  ])("rejects an active database URL with a pg %s query parameter", async (_case, query) => {
+    const { nested, resolvedDatabaseUrl } = await createResolvedDatabaseTarget()
+    const activeDatabaseUrl = new URL(resolvedDatabaseUrl)
+    activeDatabaseUrl.search = query
+
+    expect(() =>
+      assertCurrentWorktreeTestDatabaseTarget({
+        cwd: nested,
+        databaseUrl: activeDatabaseUrl.toString(),
+      })
+    ).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
+  })
+
+  it.each([
+    ["host override", "host=remote.example.test"],
+    ["port override", "port=6432"],
+  ])("rejects a resolved database URL with a pg %s query parameter", async (_case, query) => {
+    const { envPath, nested, resolvedDatabaseUrl } = await createResolvedDatabaseTarget()
+    const resolvedDatabaseUrlWithOverride = new URL(resolvedDatabaseUrl)
+    resolvedDatabaseUrlWithOverride.search = query
+
+    await fs.writeFile(
+      envPath,
+      [
+        `DATABASE_URL=${resolvedDatabaseUrlWithOverride.toString()}`,
+        "HARNESS_DATABASE_NAME=harness_current_worktree",
+      ].join("\n")
+    )
+
+    expect(() =>
+      assertCurrentWorktreeTestDatabaseTarget({
+        cwd: nested,
+        databaseUrl: resolvedDatabaseUrl,
+      })
+    ).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
+  })
+
+  it("accepts query parameters that pg does not use to override target identity", async () => {
+    const { envPath, nested, resolvedDatabaseUrl } = await createResolvedDatabaseTarget()
+    const databaseUrlWithSafeParameters = new URL(resolvedDatabaseUrl)
+    databaseUrlWithSafeParameters.search =
+      "sslmode=disable&application_name=harness-tests&hostaddr=203.0.113.1&dbname=ignored&database=ignored&HOST=remote.example.test&%50ORT=6432"
+
+    await fs.writeFile(
+      envPath,
+      [
+        `DATABASE_URL=${databaseUrlWithSafeParameters.toString()}`,
+        "HARNESS_DATABASE_NAME=harness_current_worktree",
+      ].join("\n")
+    )
+
+    expect(() =>
+      assertCurrentWorktreeTestDatabaseTarget({
+        cwd: nested,
+        databaseUrl: databaseUrlWithSafeParameters.toString(),
+      })
+    ).not.toThrow()
+  })
+
+  it("rejects database paths whose reserved encoding resolves to a different pg database name", async () => {
+    const { envPath, nested, resolvedDatabaseUrl } = await createResolvedDatabaseTarget()
+    const resolvedDatabaseUrlWithEncodedSlash = new URL(resolvedDatabaseUrl)
+    resolvedDatabaseUrlWithEncodedSlash.pathname = "/harness_current%2Fworktree"
+    const activeDatabaseUrl = new URL(resolvedDatabaseUrl)
+    activeDatabaseUrl.pathname = "/harness_current/worktree"
+
+    await fs.writeFile(
+      envPath,
+      [
+        `DATABASE_URL=${resolvedDatabaseUrlWithEncodedSlash.toString()}`,
+        "HARNESS_DATABASE_NAME=harness_current/worktree",
+      ].join("\n")
+    )
+
+    expect(() =>
+      assertCurrentWorktreeTestDatabaseTarget({
+        cwd: nested,
+        databaseUrl: activeDatabaseUrl.toString(),
+      })
+    ).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
+  })
 })
+
+async function createResolvedDatabaseTarget() {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "harness-db-target-"))
+  const nested = path.join(root, "packages", "auth")
+  const envPath = path.join(root, ".harness", "local", "resolved.env")
+  const resolvedDatabaseUrl = "postgres://postgres:postgres@127.0.0.1:5433/harness_current_worktree"
+
+  await fs.mkdir(path.dirname(envPath), {
+    recursive: true,
+  })
+  await fs.mkdir(nested, {
+    recursive: true,
+  })
+  await fs.writeFile(
+    envPath,
+    [`DATABASE_URL=${resolvedDatabaseUrl}`, "HARNESS_DATABASE_NAME=harness_current_worktree"].join(
+      "\n"
+    )
+  )
+
+  return {
+    envPath,
+    nested,
+    resolvedDatabaseUrl,
+  }
+}

@@ -40,10 +40,34 @@ Pair the signoff handoff with targeted DB or e2e checks when the change touches
 persistence, migrations, API runtime behavior, or cross-package journeys. Prefer
 package-scoped commands such as `pnpm --filter @repo/documents test:int` or
 `pnpm --filter @repo/journeys test:e2e` over running the whole repo by habit.
-The Connector integration suites call `assertTestDatabaseReady` from
-`@repo/db/testing` before fixtures or shared cleanup. The preflight reports
-missing current-schema tables and points agents to `pnpm db:setup`; it does not
-provision databases or suppress cleanup failures.
+Suites that use direct database builders, queries, or cleanup first call
+`assertCurrentWorktreeTestDatabaseTarget` from `@repo/harness/testing/env` in
+`beforeAll`, after loading resolved harness env and before any write. That
+test-only guard compares the active database URL with the nearest checkout's
+resolved harness target, so an inherited sibling-worktree `DATABASE_URL` fails
+instead of receiving test mutations. Worktree target selection stays in the
+harness testing boundary rather than being coupled to a particular fixture or
+generic database writer. The guard mirrors node-postgres target parsing: it
+rejects decoded exact lowercase `host` and `port` URL query keys in both the
+active and resolved connection strings, including percent-encoded and repeated
+forms, and preserves reserved database-path encoding when comparing database
+names. Case-distinct and unrelated query parameters remain allowed because
+node-postgres does not use them to override the host, port, or pathname-selected
+database in this connection path. The suite then calls `assertTestDatabaseReady`
+from `@repo/db/testing`; this separate schema preflight reports missing
+current-schema tables and points agents to `pnpm db:setup`. Neither guard
+provisions databases or suppresses cleanup failures.
+
+When cleanup must outlive one test hook, retain it with
+`createRetryableCleanupSlot` from `@repo/harness/testing/cleanup`. Registering a
+replacement while cleanup remains pending fails loudly. Pair the ordinary
+`afterEach` attempt with a `beforeEach` retry that must finish before another
+test body can acquire resources, plus one bounded final `afterAll` retry. A
+suite that owns both a scenario callback and directly inserted builder records
+should use separate retained slots and attempt both from every hook. Register
+the direct-resource slot before the first write and add each stable identifier
+immediately after its write succeeds; do not leave those identifiers only in a
+test-local `finally` that disappears when cleanup rejects.
 
 The app-owned e2e runner builds and starts the app and web workspaces with
 `next start` when their worktree targets are not already running. This keeps
@@ -234,6 +258,14 @@ The full ladder is:
 ```text
 builder -> factory -> scenario -> example -> future seed/materializer
 ```
+
+The auth-owned reference organization is the canonical persisted scenario for
+tests that compare owner, admin, member, and authenticated non-member behavior.
+Use its public `@repo/auth/testing` boundary instead of hand-inserting a shared
+identity graph, and follow its scope, lazy-session, and cleanup contract in
+[`reference-organization.md`](./reference-organization.md). It remains an
+ephemeral scenario at the `scenario` rung of this ladder; do not treat it as a
+persistent seed or example materializer.
 
 `docs/harness/generator-contract.md` defines how generators express this ladder.
 Generated packages should create only the helper levels that are valid for the
