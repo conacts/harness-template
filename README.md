@@ -117,7 +117,10 @@ work.
   Vercel's guidance.
 - `Dockerfile.agent`: optional buildable machine baseline for agent shell
   tooling. It documents expected tools and is not the app runtime.
-- `.repos`: gitignored reference clone and experiment area.
+- `.repos`: gitignored external repository checkouts used for local source
+  inspection and comparison.
+- `.experiments`: gitignored one-off scripts, package API trials, temporary
+  reports, and lightweight learning applications.
 
 ## Commands
 

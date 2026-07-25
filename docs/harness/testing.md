@@ -68,6 +68,19 @@ successful path and important denied or failed path in a repeatable suite.
 Record useful screenshot and log references in Linear or the PR without
 recording cookies, keys, tokens, or secrets.
 
+## Disposable Experiments
+
+Use `.experiments/` for PR-specific scripts, free-form package API trials,
+temporary diagnostics, and lightweight applications that help answer a
+development question. Keep these experiments outside `pnpm-workspace.yaml` and
+assume they can be deleted at any time.
+
+An ignored experiment is exploratory evidence, not a required verification
+layer. If a behavior matters to the product or harness contract, promote it
+into the smallest appropriate tracked unit, integration, journey, browser test,
+example, or operator command. Use `.repos/` only for external repository
+checkouts used as source references.
+
 Desktop-level computer-use control and browser automation are separate
 capabilities. Linux agents commonly lack desktop computer-use while still
 supporting headless Chromium through `agent-browser`, Playwright, or the

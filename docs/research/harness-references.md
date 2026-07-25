@@ -4,6 +4,10 @@ This is a working research index for ideas that may influence the template.
 Clone candidates into `.repos/` when local inspection is useful, then promote
 only the durable learning into tracked docs or code.
 
+`.repos/` is reserved for external repository checkouts. Put harness-specific
+scripts, package API trials, generated reports, and disposable learning
+applications under `.experiments/`.
+
 ## OpenAI Harness Engineering
 
 Source: https://openai.com/index/harness-engineering/

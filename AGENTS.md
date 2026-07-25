@@ -162,8 +162,13 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   `process.env` reads inside the relevant `env.ts` file unless wiring the
   `runtimeEnvStrict`/`runtimeEnv` object for that contract.
 - Do not commit local runtime files, generated env bundles, browser state,
-  cookies, database dumps, or anything under `.repos/` except
-  `.repos/README.md`.
+  cookies, database dumps, or anything under `.repos/` or `.experiments/`
+  except their tracked README files.
+- Treat `.repos/` as the local checkout area for external reference
+  repositories. Use `.experiments/` for disposable repository-specific
+  scripts, package API trials, generated diagnostics, and lightweight learning
+  applications. Ignored experiments do not replace durable tests, examples,
+  docs, or operator commands; promote useful behavior before relying on it.
 - Do not commit generated skill payloads under `.agents/skills/`. Keep
   `skills-lock.json` tracked and run `pnpm skills:install` to restore skills in
   a checkout.

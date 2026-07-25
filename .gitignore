@@ -56,9 +56,13 @@ npm-debug.log*
 .DS_Store
 *.pem
 
-# Throwaway reference clones and experiments
+# Local reference repository clones
 /.repos/*
 !/.repos/README.md
+
+# Disposable scripts, package sandboxes, and learning applications
+/.experiments/*
+!/.experiments/README.md
 
 # Temporary planning notes distilled into durable docs before commit
 /threads/
