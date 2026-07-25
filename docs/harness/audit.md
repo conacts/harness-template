@@ -238,6 +238,57 @@ non-JSON-compatible values such as `Date`, `Map`, `Set`, `undefined`,
 functions, symbols, and non-finite numbers. Callers should still avoid sending
 sensitive data to audit in the first place.
 
+## Testing Recipe
+
+Use the public `@repo/audit/testing` harness for normal unit tests that need the
+real audit service with memory persistence:
+
+```ts
+import { assert, it } from "@effect/vitest"
+import { buildRecordAuditEventInput, createAuditTestHarness } from "@repo/audit/testing"
+import { Effect } from "effect"
+
+it.effect("records redacted audit history", () =>
+  Effect.gen(function* () {
+    const { auditRepository, auditService } = createAuditTestHarness()
+    const recorded = yield* auditService.recordAuditEventEffect(
+      buildRecordAuditEventInput({
+        metadata: {
+          source: "unit-test",
+          token: "secret",
+        },
+      })
+    )
+    const events = yield* auditRepository.listAuditEventsEffect({
+      limit: 10,
+      organizationId: recorded.organizationId,
+    })
+
+    assert.strictEqual(recorded.id, "audit_test_1")
+    assert.deepStrictEqual(events[0]?.metadataJson, {
+      source: "unit-test",
+      token: "[REDACTED]",
+    })
+  })
+)
+```
+
+`createAuditTestHarness` returns `{ auditService, auditRepository }`. It builds
+the real `createAuditService` over `createMemoryAuditEventRepository`, so
+normalization, metadata redaction, limits, and typed repository failures stay on
+the production code path. Each harness owns a fresh monotonic
+`audit_test_<n>` id sequence. The default service and repository clocks both use
+`auditTestDate`; callers may override `createId` and `now` or seed repository
+`records`.
+
+Keep product-local custom or failing `AuditService` implementations when the
+test specifically proves required-audit failure, selective action failure, or
+downstream fan-out suppression. Those failures should remain obvious in the
+test. Use `createMemoryAuditEventRepository` directly when testing repository
+filtering, ordering, or duplicate-key behavior itself. Do not grow the shared
+harness into call capture, an assertion DSL, failure swallowing, product
+vocabulary, or a generic service abstraction.
+
 ## API Module Integration
 
 API modules should inject the audit service through their module dependency

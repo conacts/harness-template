@@ -2,13 +2,8 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
 import { AccessInputError } from "@repo/access"
-import {
-  AuditInputError,
-  createAuditService,
-  type AuditActor,
-  type AuditService,
-} from "@repo/audit"
-import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import { AuditInputError, type AuditActor, type AuditService } from "@repo/audit"
+import { createAuditTestHarness } from "@repo/audit/testing"
 import { aiAuditActions, createAiService } from "@repo/ai"
 import { createFakeAiProvider } from "@repo/ai/providers/fake"
 import { createMemoryAiGenerationRepository } from "@repo/ai/testing"
@@ -62,11 +57,11 @@ describe("createDocumentsService", () => {
 
   it.effect("creates and lists normalized document records", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
         createDocumentId: createIdSequence([" doc_1 ", "doc_2"]),
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -129,12 +124,12 @@ describe("createDocumentsService", () => {
 
   it.effect("creates document versions with monotonically increasing numbers", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: createIdSequence(["docver_1", "docver_2"]),
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -173,7 +168,7 @@ describe("createDocumentsService", () => {
 
   it.effect("creates upload-backed versions from organization storage object metadata", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const storage = createStorageValidationService([
         createStorageObjectRecord({
@@ -192,7 +187,7 @@ describe("createDocumentsService", () => {
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
         storage,
@@ -221,7 +216,7 @@ describe("createDocumentsService", () => {
 
   it.effect("creates connector-backed versions from organization storage object metadata", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const storage = createStorageValidationService([
         createStorageObjectRecord({
@@ -240,7 +235,7 @@ describe("createDocumentsService", () => {
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
         storage,
@@ -268,7 +263,7 @@ describe("createDocumentsService", () => {
 
   it.effect("rejects upload-backed versions for storage outside the document organization", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const storage = createStorageValidationService([
         createStorageObjectRecord({
@@ -283,7 +278,7 @@ describe("createDocumentsService", () => {
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
         storage,
@@ -308,7 +303,7 @@ describe("createDocumentsService", () => {
 
   it.effect("rejects upload-backed versions for unavailable storage objects", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const storage = createStorageValidationService([
         createStorageObjectRecord({
@@ -323,7 +318,7 @@ describe("createDocumentsService", () => {
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
         storage,
@@ -348,12 +343,12 @@ describe("createDocumentsService", () => {
 
   it.effect("rejects generic upload source versions", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -379,12 +374,12 @@ describe("createDocumentsService", () => {
 
   it.effect("rejects generic connector source versions", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -410,7 +405,7 @@ describe("createDocumentsService", () => {
 
   it.effect("parses upload-backed text/plain versions from storage content", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const storage = createStorageValidationService(
         [
@@ -438,7 +433,7 @@ describe("createDocumentsService", () => {
         createParseRunId: () => "docparse_1",
         createSourceSpanId: createIdSequence(["docspan_1", "docspan_2"]),
         createVersionId: () => "docver_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
         storage,
@@ -457,7 +452,7 @@ describe("createDocumentsService", () => {
         documentVersionId: version.id,
         organizationId: document.organizationId,
       })
-      const events = yield* audit.service.listAuditEventsEffect({
+      const events = yield* audit.auditService.listAuditEventsEffect({
         limit: 20,
         organizationId: document.organizationId,
       })
@@ -479,7 +474,7 @@ describe("createDocumentsService", () => {
 
   it.effect("parses upload-backed Markdown and CSV versions from storage content", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const storage = createStorageValidationService(
         [
@@ -517,7 +512,7 @@ describe("createDocumentsService", () => {
         createParseRunId: createIdSequence(["docparse_markdown", "docparse_csv"]),
         createSourceSpanId: createIdSequence(["docspan_1", "docspan_2", "docspan_3"]),
         createVersionId: createIdSequence(["docver_markdown", "docver_csv"]),
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
         storage,
@@ -561,7 +556,7 @@ describe("createDocumentsService", () => {
 
   it.effect("parses connector-backed Markdown versions from storage content", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const storage = createStorageValidationService(
         [
@@ -588,7 +583,7 @@ describe("createDocumentsService", () => {
         createParseRunId: () => "docparse_1",
         createSourceSpanId: createIdSequence(["docspan_1", "docspan_2"]),
         createVersionId: () => "docver_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
         storage,
@@ -619,7 +614,7 @@ describe("createDocumentsService", () => {
 
   it.effect("rejects uploaded parsing for non-text storage-backed versions", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const storage = createStorageValidationService([
         createStorageObjectRecord({
@@ -636,7 +631,7 @@ describe("createDocumentsService", () => {
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
         storage,
@@ -657,7 +652,7 @@ describe("createDocumentsService", () => {
           organizationId: document.organizationId,
         })
       )
-      const events = yield* audit.service.listAuditEventsEffect({
+      const events = yield* audit.auditService.listAuditEventsEffect({
         limit: 20,
         organizationId: document.organizationId,
       })
@@ -673,7 +668,7 @@ describe("createDocumentsService", () => {
 
   it.effect("marks uploaded text parse runs failed when storage content cannot be read", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const storage = createStorageValidationService([
         createStorageObjectRecord({
@@ -691,7 +686,7 @@ describe("createDocumentsService", () => {
         createDocumentId: () => "doc_1",
         createParseRunId: () => "docparse_1",
         createVersionId: () => "docver_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
         storage,
@@ -712,7 +707,7 @@ describe("createDocumentsService", () => {
           organizationId: document.organizationId,
         })
       )
-      const events = yield* audit.service.listAuditEventsEffect({
+      const events = yield* audit.auditService.listAuditEventsEffect({
         limit: 20,
         organizationId: document.organizationId,
       })
@@ -729,10 +724,10 @@ describe("createDocumentsService", () => {
 
   it.effect("fails loudly when creating a version for a missing document", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
       })
       const error = yield* Effect.flip(
@@ -752,10 +747,10 @@ describe("createDocumentsService", () => {
 
   it.effect("rejects parse-run starts for non-available document versions", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
       })
 
@@ -781,7 +776,7 @@ describe("createDocumentsService", () => {
         assert.strictEqual(error.status, status)
       }
 
-      const events = yield* audit.service.listAuditEventsEffect({
+      const events = yield* audit.auditService.listAuditEventsEffect({
         limit: 10,
         organizationId: "org_1",
       })
@@ -792,7 +787,7 @@ describe("createDocumentsService", () => {
 
   it.effect("starts and completes parse runs with durable chunks", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
         createChunkId: createIdSequence(["docchunk_1", "docchunk_2"]),
@@ -800,7 +795,7 @@ describe("createDocumentsService", () => {
         createParseRunId: () => "docparse_1",
         createSourceSpanId: createIdSequence(["docspan_1", "docspan_2"]),
         createVersionId: () => "docver_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -902,13 +897,13 @@ describe("createDocumentsService", () => {
 
   it.effect("fails parse runs and rejects terminal parse-run transitions", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createParseRunId: () => "docparse_1",
         createVersionId: () => "docver_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -954,10 +949,10 @@ describe("createDocumentsService", () => {
 
   it.effect("rejects invalid lifecycle input", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
       })
       const emptyTitle = yield* Effect.flip(
@@ -982,11 +977,11 @@ describe("createDocumentsService", () => {
 
   it.effect("denies explicit document action authorization before lifecycle writes", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -1002,7 +997,7 @@ describe("createDocumentsService", () => {
         limit: 10,
         organizationId: "org_1",
       })
-      const events = yield* audit.service.listAuditEventsEffect({
+      const events = yield* audit.auditService.listAuditEventsEffect({
         limit: 10,
         organizationId: "org_1",
       })
@@ -1052,7 +1047,7 @@ describe("createDocumentsService", () => {
 
   it.effect("emits audit events for successful document lifecycle transitions", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
         createChunkId: () => "docchunk_1",
@@ -1060,7 +1055,7 @@ describe("createDocumentsService", () => {
         createParseRunId: createIdSequence(["docparse_1", "docparse_2"]),
         createSourceSpanId: () => "docspan_1",
         createVersionId: createIdSequence(["docver_1", "docver_2"]),
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
       })
@@ -1118,7 +1113,7 @@ describe("createDocumentsService", () => {
         parseRunId: completedParseRun.id,
       })
 
-      const events = yield* audit.service.listAuditEventsEffect({
+      const events = yield* audit.auditService.listAuditEventsEffect({
         limit: 20,
         organizationId: document.organizationId,
       })
@@ -1190,7 +1185,7 @@ describe("createDocumentsService", () => {
         id: "api_key_1",
         type: "api_key",
       } satisfies AuditActor
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const aiRepository = createMemoryAiGenerationRepository({
         workspaceLinks: [
           {
@@ -1214,7 +1209,7 @@ describe("createDocumentsService", () => {
       ])
       const ai = createAiService({
         createGenerationId: () => "aigen_document_parse_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => aiRepository,
         now: () => documentsTestDate,
         provider: createFakeAiProvider({
@@ -1227,7 +1222,7 @@ describe("createDocumentsService", () => {
         createParseRunId: () => "docparse_ai_1",
         createSourceSpanId: () => "docspan_ai_1",
         createVersionId: () => "docver_ai_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => documentsRepository,
         now: () => documentsTestDate,
         storage,
@@ -1277,7 +1272,7 @@ describe("createDocumentsService", () => {
         parseRunId: parseRun.id,
       })
       const generations = aiRepository.listGenerations()
-      const events = yield* audit.service.listAuditEventsEffect({
+      const events = yield* audit.auditService.listAuditEventsEffect({
         limit: 20,
         organizationId: document.organizationId,
       })
@@ -1328,7 +1323,7 @@ describe("createDocumentsService", () => {
         id: "api_key_1",
         type: "api_key",
       } satisfies AuditActor
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const aiRepository = createMemoryAiGenerationRepository()
       const documentsRepository = createMemoryDocumentsRepository()
       const storage = createStorageValidationService([
@@ -1345,7 +1340,7 @@ describe("createDocumentsService", () => {
       ])
       const ai = createAiService({
         createGenerationId: () => "aigen_document_parse_failure_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => aiRepository,
         now: () => documentsTestDate,
         provider: createFakeAiProvider({
@@ -1358,7 +1353,7 @@ describe("createDocumentsService", () => {
         createDocumentId: () => "doc_ai_failure_1",
         createParseRunId: () => "docparse_ai_failure_1",
         createVersionId: () => "docver_ai_failure_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => documentsRepository,
         now: () => documentsTestDate,
         storage,
@@ -1407,20 +1402,6 @@ describe("createDocumentsService", () => {
     })
   )
 })
-
-function createTestAuditHarness() {
-  const repository = createMemoryAuditEventRepository()
-  const service = createAuditService({
-    createId: createAuditEventIdFactory(),
-    getRepository: () => repository,
-    now: () => documentsTestDate,
-  })
-
-  return {
-    repository,
-    service,
-  }
-}
 
 function createDocumentsService(options: CreateDocumentsServiceOptions = {}): DocumentsService {
   const service = createDocumentsServiceBase(options)
@@ -1479,16 +1460,6 @@ function createDocumentAuthorization(
       type: "api_key",
     },
     permissionGrants,
-  }
-}
-
-function createAuditEventIdFactory(): () => string {
-  let index = 0
-
-  return () => {
-    index += 1
-
-    return `audit_documents_${index}`
   }
 }
 
