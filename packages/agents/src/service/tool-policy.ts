@@ -25,6 +25,8 @@ import type {
 import type { RecordAgentToolInvocationInput } from "./types.js"
 import { assertRecordWorkspaceScopeEffect } from "./scope.js"
 
+type AgentsToolPolicyRepository = Pick<AgentsRepository, "findAgentPermissionSnapshotByRunIdEffect">
+
 export const getToolDescriptorEffect = Effect.fn("agents.service.getToolDescriptor")(function* (
   toolsService: ToolsService,
   toolId: string
@@ -40,7 +42,17 @@ export const getToolDescriptorEffect = Effect.fn("agents.service.getToolDescript
     )
   )
 
-  return tool.descriptor
+  return {
+    description: tool.descriptor.description,
+    id: tool.descriptor.id,
+    needsApproval: tool.descriptor.needsApproval,
+    requiredPermissions: tool.descriptor.requiredPermissions.map((requirement) => ({
+      permissions: [...requirement.permissions],
+      resource: requirement.resource,
+    })),
+    strict: tool.descriptor.strict,
+    toolName: tool.descriptor.toolName,
+  } satisfies ToolDescriptor
 })
 
 export const assertToolNameMatchesDescriptorEffect = Effect.fn("agents.service.assertToolName")(
@@ -70,7 +82,11 @@ export const assertToolNameMatchesDescriptorEffect = Effect.fn("agents.service.a
 )
 
 export const getRunPermissionSnapshotEffect = Effect.fn("agents.service.getPermissionSnapshot")(
-  function* (repository: AgentsRepository, context: AgentOrganizationContext, agentRunId: string) {
+  function* (
+    repository: AgentsToolPolicyRepository,
+    context: AgentOrganizationContext,
+    agentRunId: string
+  ) {
     const snapshot = yield* repository.findAgentPermissionSnapshotByRunIdEffect({
       agentRunId,
       organizationId: context.organizationId,

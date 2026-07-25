@@ -1,4 +1,4 @@
-import { createAuditService, type AuditService } from "@repo/audit"
+import { createAuditService } from "@repo/audit"
 import type { DocumentsService } from "@repo/documents"
 import type { StorageService } from "@repo/storage"
 import { Effect } from "effect"
@@ -35,7 +35,6 @@ import type {
 } from "./types.js"
 
 export type ConnectorsServiceDependencies = {
-  readonly auditService: AuditService
   readonly createArtifactId: () => string
   readonly createConnectionId: () => string
   readonly createCursorId: () => string
@@ -67,8 +66,10 @@ const defaultConnectorMaxArtifactBytes = 25 * 1024 * 1024
 export function createConnectorsServiceDependencies(
   options: CreateConnectorsServiceOptions = {}
 ): ConnectorsServiceDependencies {
-  const getRepository = options.getRepository
-  const auditService = options.audit ?? createAuditService()
+  validateConnectorsPersistenceOptions(options)
+
+  const persistenceMode = options.persistenceMode ?? "database"
+  const getRepository = persistenceMode === "database" ? undefined : options.getRepository
   const providerRegistry = createConnectorProviderRegistry({
     providers: options.providers,
   })
@@ -83,7 +84,7 @@ export function createConnectorsServiceDependencies(
           const { createDocumentsService } = await import("@repo/documents")
 
           return createDocumentsService({
-            audit: auditService,
+            persistenceMode: "database",
             storage: options.storage,
           })
         },
@@ -129,9 +130,28 @@ export function createConnectorsServiceDependencies(
       })
     }
   )
+  const runLifecycleTransactionEffect = (() => {
+    switch (options.persistenceMode) {
+      case undefined:
+      case "database":
+        return createConnectorLifecycleTransactionRunner({
+          mode: "database",
+        })
+      case "direct":
+        return createConnectorLifecycleTransactionRunner({
+          auditService: options.audit ?? createAuditService(),
+          mode: "direct",
+          resolveRepositoryEffect,
+        })
+      case "custom-transaction":
+        return createConnectorLifecycleTransactionRunner({
+          mode: "custom-transaction",
+          runLifecycleTransactionEffect: options.runLifecycleTransactionEffect,
+        })
+    }
+  })()
 
   return {
-    auditService,
     createArtifactId: options.createArtifactId ?? createConnectorExternalArtifactId,
     createConnectionId: options.createConnectionId ?? createConnectorConnectionId,
     createCursorId: options.createCursorId ?? createConnectorSyncCursorId,
@@ -144,11 +164,57 @@ export function createConnectorsServiceDependencies(
     resolveProviderEffect: providerRegistry.getProviderEffect,
     resolveRepositoryEffect,
     resolveStorageServiceEffect,
-    runLifecycleTransactionEffect: createConnectorLifecycleTransactionRunner({
-      auditService,
-      resolveRepositoryEffect,
-      useDefaultTransaction: !options.audit && !getRepository,
-    }),
+    runLifecycleTransactionEffect,
+  }
+}
+
+function validateConnectorsPersistenceOptions(options: CreateConnectorsServiceOptions): void {
+  const persistenceMode = options.persistenceMode
+
+  switch (persistenceMode) {
+    case undefined:
+    case "database":
+      if (
+        options.audit !== undefined ||
+        options.getRepository !== undefined ||
+        options.runLifecycleTransactionEffect !== undefined
+      ) {
+        throw new TypeError(
+          "Connectors database persistence does not accept audit, repository, or lifecycle transaction runner overrides. Select direct or custom-transaction persistence explicitly."
+        )
+      }
+      return
+    case "direct":
+      if (options.runLifecycleTransactionEffect !== undefined) {
+        throw new TypeError(
+          "Connectors direct persistence does not accept a lifecycle transaction runner. Select custom-transaction persistence explicitly."
+        )
+      }
+      if (options.getRepository !== undefined && typeof options.getRepository !== "function") {
+        throw new TypeError(
+          "Connectors direct persistence getRepository must be a repository resolver function."
+        )
+      }
+      return
+    case "custom-transaction":
+      if (options.audit !== undefined) {
+        throw new TypeError(
+          "Connectors custom-transaction persistence does not accept an audit override. The lifecycle transaction runner must provide its transaction-scoped audit service."
+        )
+      }
+      if (typeof options.runLifecycleTransactionEffect !== "function") {
+        throw new TypeError(
+          "Connectors custom-transaction persistence requires runLifecycleTransactionEffect."
+        )
+      }
+      if (typeof options.getRepository !== "function") {
+        throw new TypeError(
+          "Connectors custom-transaction persistence requires getRepository for root reads outside lifecycle transactions."
+        )
+      }
+      return
+    default:
+      throw new TypeError(`Unsupported Connectors persistence mode: ${String(persistenceMode)}.`)
   }
 }
 

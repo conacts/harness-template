@@ -11,7 +11,7 @@
     "format:check": "oxfmt --check .",
     "test": "vitest run --passWithNoTests",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
-    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:unit": "pnpm typecheck && vitest run --config vitest.unit.config.ts --passWithNoTests",
     "test:watch": "vitest --watch --passWithNoTests",
     "typecheck": "tsc --noEmit"
   },

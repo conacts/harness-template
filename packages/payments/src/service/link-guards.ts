@@ -3,10 +3,13 @@ import { Effect } from "effect"
 import { PaymentsLinkMismatchError, PaymentsNotFoundError } from "../errors.js"
 import type { PaymentsRepository } from "../repository/index.js"
 
+type BillingCustomerReader = Pick<PaymentsRepository, "findBillingCustomerByIdEffect">
+type BillingSubscriptionReader = Pick<PaymentsRepository, "findBillingSubscriptionByProviderEffect">
+
 export const ensureBillingCustomerBelongsToOrganizationEffect = Effect.fn(
   "payments.service.ensureCustomerBelongsToOrganization"
 )(function* (
-  repository: PaymentsRepository,
+  repository: BillingCustomerReader,
   input: {
     readonly billingCustomerId: string
     readonly expectedOrganizationId: string
@@ -46,7 +49,7 @@ export const ensureBillingCustomerBelongsToOrganizationEffect = Effect.fn(
 export const ensureProviderSubscriptionBelongsToOrganizationEffect = Effect.fn(
   "payments.service.ensureProviderSubscriptionBelongsToOrganization"
 )(function* (
-  repository: PaymentsRepository,
+  repository: BillingSubscriptionReader,
   input: {
     readonly expectedOrganizationId: string
     readonly provider: "stripe"

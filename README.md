@@ -120,7 +120,10 @@ work.
   tooling. It documents expected tools and is not the app runtime.
 - `Dockerfile`: root-context multi-stage application build with independent
   `api`, `app`, and `web` runtime targets for self-hosted staging.
-- `.repos`: gitignored reference clone and experiment area.
+- `.repos`: gitignored external repository checkouts used for local source
+  inspection and comparison.
+- `.experiments`: gitignored one-off scripts, package API trials, temporary
+  reports, and lightweight learning applications.
 
 ## Commands
 
@@ -171,6 +174,8 @@ pnpm openapi:check
 pnpm gen
 pnpm format:staged
 pnpm format:check
+pnpm --silent change:plan --base origin/main
+pnpm change:check --base origin/main
 pnpm ci:pr
 pnpm signoff:setup
 pnpm signoff:setup --check

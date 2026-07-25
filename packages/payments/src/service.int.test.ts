@@ -51,6 +51,7 @@ describe("payments service transaction integration", () => {
     const customerId = `billing_customer_tx_${crypto.randomUUID().slice(0, 8)}`
     const service = createPaymentsService({
       createCustomerId: () => customerId,
+      persistenceMode: "database",
     })
 
     const customer = await Effect.runPromise(
@@ -74,6 +75,7 @@ describe("payments service transaction integration", () => {
     const customerId = `billing_customer_tx_${crypto.randomUUID().slice(0, 8)}`
     const service = createPaymentsService({
       createCustomerId: () => customerId,
+      persistenceMode: "database",
     })
 
     const error = await Effect.runPromise(

@@ -8,9 +8,12 @@ import type {
 export function createConnectorLifecycleTransactionRunner(
   input: ConnectorLifecycleTransactionRunnerInput
 ): RunConnectorLifecycleTransactionEffect {
-  if (input.useDefaultTransaction) {
-    return createDatabaseConnectorLifecycleTransactionRunner()
+  switch (input.mode) {
+    case "custom-transaction":
+      return input.runLifecycleTransactionEffect
+    case "database":
+      return createDatabaseConnectorLifecycleTransactionRunner()
+    case "direct":
+      return createDirectConnectorLifecycleTransactionRunner(input)
   }
-
-  return createDirectConnectorLifecycleTransactionRunner(input)
 }

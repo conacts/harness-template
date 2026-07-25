@@ -96,6 +96,10 @@ pnpm gen product-domain --args name=sec1,route=questionnaires,withTools=true,wit
 Optional arguments must never create non-compiling code. If a capability cannot
 be generated safely, generate documentation and TODO rails instead.
 
+Named arguments make the command non-interactive. Run `pnpm gen --help` for the
+complete generator surface and defaults. A successful exit means every
+generator action completed.
+
 ## Generated Shape
 
 For `name=sec1`, the starter shape should look like this:
@@ -589,6 +593,8 @@ pnpm generators:check:update
 pnpm generators:check
 pnpm workspace:check
 pnpm architecture:check
+pnpm openapi:generate
+pnpm openapi:check
 pnpm actions:check
 pnpm knip
 pnpm --filter @repo/sample-domain typecheck

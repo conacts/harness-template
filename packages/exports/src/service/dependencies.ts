@@ -1,4 +1,4 @@
-import { createAuditService, type AuditService } from "@repo/audit"
+import { createAuditService } from "@repo/audit"
 import { createStorageService, type StorageService } from "@repo/storage"
 import { Effect } from "effect"
 
@@ -18,7 +18,6 @@ import {
 } from "./source-resources.js"
 
 export type ExportsServiceDependencies = {
-  readonly auditService: AuditService
   readonly createId: () => string
   readonly createStorageCleanupRequestId: () => string
   readonly now: () => Date
@@ -32,8 +31,10 @@ export type ExportsServiceDependencies = {
 export function createExportsServiceDependencies(
   options: CreateExportsServiceOptions = {}
 ): ExportsServiceDependencies {
-  const getRepository = options.getRepository
-  const auditService = options.audit ?? createAuditService()
+  validateExportsPersistenceOptions(options)
+
+  const persistenceMode = options.persistenceMode ?? "database"
+  const getRepository = persistenceMode === "database" ? undefined : options.getRepository
   const resolveRepositoryEffect = Effect.fn("exports.service.resolveRepository")(function* () {
     if (!getRepository) {
       return yield* createDefaultExportsRepositoryEffect()
@@ -48,9 +49,28 @@ export function createExportsServiceDependencies(
         }),
     })
   })
+  const runLifecycleTransactionEffect = (() => {
+    switch (options.persistenceMode) {
+      case undefined:
+      case "database":
+        return createExportsLifecycleTransactionRunner({
+          mode: "database",
+        })
+      case "direct":
+        return createExportsLifecycleTransactionRunner({
+          auditService: options.audit ?? createAuditService(),
+          mode: "direct",
+          resolveRepositoryEffect,
+        })
+      case "custom-transaction":
+        return createExportsLifecycleTransactionRunner({
+          mode: "custom-transaction",
+          runLifecycleTransactionEffect: options.runLifecycleTransactionEffect,
+        })
+    }
+  })()
 
   return {
-    auditService,
     createId: options.createId ?? (() => "export_artifact_" + crypto.randomUUID()),
     createStorageCleanupRequestId:
       options.createStorageCleanupRequestId ??
@@ -58,13 +78,59 @@ export function createExportsServiceDependencies(
     now: options.now ?? (() => new Date()),
     packageName: options.packageName ?? "@repo/exports",
     resolveRepositoryEffect,
-    runLifecycleTransactionEffect: createExportsLifecycleTransactionRunner({
-      auditService,
-      resolveRepositoryEffect,
-      useDefaultTransaction: !options.audit && !getRepository,
-    }),
+    runLifecycleTransactionEffect,
     sourceResources: options.sourceResources ?? createExportSourceResourceValidator(),
     storageService: options.storage ?? createStorageService(),
+  }
+}
+
+function validateExportsPersistenceOptions(options: CreateExportsServiceOptions): void {
+  const persistenceMode = options.persistenceMode
+
+  switch (persistenceMode) {
+    case undefined:
+    case "database":
+      if (
+        options.audit !== undefined ||
+        options.getRepository !== undefined ||
+        options.runLifecycleTransactionEffect !== undefined
+      ) {
+        throw new TypeError(
+          "Exports database persistence does not accept audit, repository, or lifecycle transaction runner overrides. Select direct or custom-transaction persistence explicitly."
+        )
+      }
+      return
+    case "direct":
+      if (options.runLifecycleTransactionEffect !== undefined) {
+        throw new TypeError(
+          "Exports direct persistence does not accept a lifecycle transaction runner. Select custom-transaction persistence explicitly."
+        )
+      }
+      if (options.getRepository !== undefined && typeof options.getRepository !== "function") {
+        throw new TypeError(
+          "Exports direct persistence getRepository must be a repository resolver function."
+        )
+      }
+      return
+    case "custom-transaction":
+      if (options.audit !== undefined) {
+        throw new TypeError(
+          "Exports custom-transaction persistence does not accept an audit override. The lifecycle transaction runner must provide its transaction-scoped audit service."
+        )
+      }
+      if (typeof options.runLifecycleTransactionEffect !== "function") {
+        throw new TypeError(
+          "Exports custom-transaction persistence requires runLifecycleTransactionEffect."
+        )
+      }
+      if (typeof options.getRepository !== "function") {
+        throw new TypeError(
+          "Exports custom-transaction persistence requires getRepository for root reads and cleanup persistence outside lifecycle transactions."
+        )
+      }
+      return
+    default:
+      throw new TypeError(`Unsupported Exports persistence mode: ${String(persistenceMode)}.`)
   }
 }
 

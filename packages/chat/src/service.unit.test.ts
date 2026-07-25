@@ -374,6 +374,7 @@ describe("createChatService", () => {
                 { id: "workspace_2", organizationId: "org_1" },
               ],
             }),
+          persistenceMode: "direct",
         }),
       })
       const context = createTestContext({
@@ -646,6 +647,7 @@ describe("createChatService", () => {
         createChatId: () => "chat_test_1",
         getRepository: () => repository,
         now: () => chatTestDate,
+        persistenceMode: "direct",
       })
       const error = yield* Effect.flip(
         service.createChatEffect(createTestContext(), {
@@ -683,6 +685,7 @@ function createTestChatService() {
     getRepository: () => repository,
     linkedResources: createAllowAllLinkedResourceValidator(),
     now: () => chatTestDate,
+    persistenceMode: "direct",
   })
 
   return {
@@ -699,6 +702,7 @@ function createTestChatServiceWithOwnerResources(
 ) {
   const documents = createMemoryDocumentsRepository()
   const documentsService = createDocumentsService({
+    persistenceMode: "direct",
     getRepository: () => documents,
     now: () => chatTestDate,
   })
@@ -707,6 +711,7 @@ function createTestChatServiceWithOwnerResources(
     createEvidenceService({
       getRepository: () => createMemoryEvidenceRepository(),
       now: () => chatTestDate,
+      persistenceMode: "direct",
     })
   const { auditRepository, repository } = createTestChatService()
   const guardedService = createChatService({
@@ -727,6 +732,7 @@ function createTestChatServiceWithOwnerResources(
       evidence,
     }),
     now: () => chatTestDate,
+    persistenceMode: "direct",
   })
 
   return {

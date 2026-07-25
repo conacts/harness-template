@@ -1,6 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": [".repos/**"],
+  "ignore": [".experiments/**", ".repos/**"],
   "ignoreBinaries": ["harness", "lsof", "ps", "tsx", "vercel"],
   "ignoreWorkspaces": ["packages/typescript-config", "packages/ui"],
   "workspaces": {
@@ -19,7 +19,9 @@
         "scripts/sync-registry-manifests.ts",
         "scripts/fixtures/**/*.{js,mjs,ts}",
         "turbo/generators/config.ts",
-        "turbo/generators/check-snapshots.ts"
+        "turbo/generators/check-snapshots.ts",
+        "turbo/generators/check-command-boundary.ts",
+        "turbo/generators/run.ts"
       ],
       "project": ["*.{js,cjs,mjs,ts}", "scripts/**/*.{js,mjs,ts}", "turbo/generators/**/*.ts"]
     },
@@ -56,7 +58,7 @@
     "apps/app": {
       "entry": ["env.ts", "e2e/**/*.e2e.test.ts", "e2e/run-e2e.ts", "vitest.e2e.config.ts"],
       "project": ["**/*.{ts,tsx,mjs}", "!next-env.d.ts"],
-      "ignoreDependencies": ["@tailwindcss/postcss", "tsx"]
+      "ignoreDependencies": ["tsx"]
     },
     "packages/*": {
       "entry": ["src/**/index.ts"],
@@ -104,6 +106,7 @@
     },
     "packages/auth": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts", "src/**/*.int.test.ts"],
+      "ignoreDependencies": ["tsx"],
       "project": ["src/**/*.ts"]
     },
     "packages/cron": {

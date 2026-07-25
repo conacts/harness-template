@@ -43,6 +43,7 @@ const repositoryRequiredApiCoverageTags = [
   { owner: "@repo/exports", tag: "Exports" },
   { owner: "@repo/payments", tag: "Payments" },
   { owner: "@repo/workspaces", tag: "Workspaces" },
+  // Generator insertion point: required API coverage tags.
 ] as const
 
 export function createRepositoryActionCoverageCatalog(): ActionCoverageCatalog {

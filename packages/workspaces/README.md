@@ -43,12 +43,13 @@ the service unless they are testing repository behavior directly.
 Service methods return durable `WorkspaceRecord` values. HTTP adapters are
 responsible for serializing dates and shaping API responses.
 
-Workspace create, update, and delete operations record lifecycle audit events
-through `@repo/audit` inside the workspace lifecycle transaction. Create records
-`workspace.created` and a `workspace.created` outbox event before commit. The
-service then makes a post-commit dispatch attempt; publish failures leave the
-outbox event in a retryable state for a later dispatcher run instead of losing
-the event.
+Workspace create, update, and delete operations record required lifecycle audit
+events through `@repo/audit` inside the lifecycle runner. The default database
+runner constructs the workspace, audit, and outbox repositories from the same
+transaction executor, so every required write commits or rolls back together.
+Create then makes a post-commit dispatch attempt; a provider publish failure
+leaves the outbox event retryable for a later dispatcher run and still returns
+the committed workspace.
 
 Workspace-specific audit event construction lives in `src/audit/`. The service
 should call package-local audit recorders instead of building generic
@@ -59,13 +60,92 @@ service should publish through the workspace outbox dispatcher. API/runtime
 adapters decide whether the dispatcher uses the no-op local publisher or Vercel
 Queues.
 
+## First useful operation
+
+Use the direct Workspaces test harness to construct the real service over
+stable package-owned workspace, audit, and outbox state. Actor construction and
+the Effect runtime remain explicit at the Vitest boundary:
+
+```ts
+import { assert, it } from "@effect/vitest"
+import {
+  buildWorkspaceActorContext,
+  createDirectWorkspacesTestHarness,
+} from "@repo/workspaces/testing"
+import { Effect } from "effect"
+
+it.effect("creates a workspace and exposes its lifecycle evidence", () =>
+  Effect.gen(function* () {
+    const organizationId = "org_first_use"
+    const actor = buildWorkspaceActorContext({ organizationId })
+    const harness = createDirectWorkspacesTestHarness()
+
+    const workspace = yield* harness.service.createWorkspaceEffect(actor, {
+      name: "First Workspace",
+      organizationId,
+      slug: "first-workspace",
+    })
+    const auditEvents = yield* harness.audit.auditService.getResourceTimelineEffect({
+      organizationId,
+      resource: { id: workspace.id, type: "workspace" },
+    })
+
+    assert.strictEqual(harness.persistenceMode, "direct")
+    assert.strictEqual(harness.workspaces.records()[0]?.id, workspace.id)
+    assert.strictEqual(auditEvents[0]?.action, "workspace.created")
+    assert.strictEqual(harness.outbox.records()[0]?.status, "delivered")
+  })
+)
+```
+
+The harness reports `persistenceMode === "direct"` and uses a no-op queue
+publisher, so this path is provider-free and performs no network work. Direct
+mode is deliberately non-atomic: it does not reproduce database transaction
+rollback across the workspace, audit, and outbox stores. A successful
+post-write dispatch leaves the observable outbox event `delivered`.
+
+## Persistence Modes
+
+`createWorkspacesService` and `createWorkspacesDependenciesLayer` use one
+discriminated composition contract:
+
+| Mode | Construction contract | Guarantee |
+| --- | --- | --- |
+| `database` | Omit `persistenceMode` or pass `"database"`. Persistence overrides are forbidden; `queuePublisher` remains optional. | The package constructs workspace, audit, and outbox repositories from one database transaction executor. |
+| `direct` | Pass `"direct"`. `audit` is optional. Supply `getRepository` and `getOutboxRepository` together, or omit both. A custom runner is forbidden. | Calls remain typed and fail loudly, but earlier writes can remain after a later failure. |
+| `custom-transaction` | Pass `"custom-transaction"` with `runLifecycleTransactionEffect`, `getRepository`, and `getOutboxRepository`. The runner supplies its transaction-scoped audit service. | The caller owns and must prove atomicity. The root repository view used before a mutation and the outbox view used after commit must reflect the runner's stores. |
+
+Invalid combinations fail both the TypeScript contract and runtime validation,
+so adding one test dependency cannot silently downgrade the production
+transaction.
+
+Repository resolvers are stable-view ports, not fresh-store factories. The
+service may invoke either resolver repeatedly as lifecycle and post-commit work
+requires. Direct and custom callers must therefore return repository views
+backed by the same shared state on every resolution. This is invalid:
+
+```ts
+createWorkspacesService({
+  getOutboxRepository: () => createInMemoryWorkspaceOutboxRepository(),
+  getRepository: () => createInMemoryWorkspaceRepository().repository,
+  persistenceMode: "direct",
+})
+```
+
+Each resolver invocation above creates a different store, so a lifecycle write
+can disappear before later work reads it. Use
+`createDirectWorkspacesTestHarness` for ordinary direct-mode tests. When
+composing a service manually, construct each repository once and have its
+resolver return that stable instance; do not rely on an exact resolver call
+count.
+
 ## Transaction Matrix
 
-| Transition | Service Method | Mode | Atomic Writes | External Work |
+| Transition | Service Method | Mode | Local Transaction Writes | External Work |
 |---|---|---|---|---|
-| Create workspace | `createWorkspaceEffect` | transactional commit + durable post-commit fan-out | `workspace`, `audit_event`, `workspace_outbox_event` | outbox dispatch after commit |
-| Update workspace | `updateWorkspaceEffect` | transactional | `workspace`, `audit_event` | none |
-| Delete workspace | `deleteWorkspaceEffect` | transactional | `workspace`, `audit_event` | none |
+| Create workspace | `createWorkspaceEffect` | database transaction + durable post-commit fan-out | `workspace`, required `workspace.created` audit, `workspace_outbox_event` | outbox dispatch after commit |
+| Update workspace | `updateWorkspaceEffect` | database transaction | `workspace`, required `workspace.updated` audit | none |
+| Delete workspace | `deleteWorkspaceEffect` | database transaction | `workspace`, required `workspace.deleted` audit | none |
 | Get/list workspaces | `getWorkspaceEffect`, `getWorkspaceSummaryEffect`, `listWorkspacesEffect` | read-only | none | none |
 
 Queue provider calls are deliberately outside the create transaction. The
@@ -75,12 +155,8 @@ that are acceptable to lose or recompute. Use an outbox row when the product
 state transition must durably request async work, notifications, cleanup, or
 workflow starts.
 
-Injected audit services do not disable the default DB transaction path. If the
-audit write fails, workspace create/update/delete writes roll back before queue
-fan-out. Injecting a custom repository opts into custom persistence mode; callers
-that need a transaction-aware custom repository should provide
-`runLifecycleTransactionEffect` instead of relying on the direct repository
-resolver.
+A queue provider failure is captured as retryable outbox state; it does not
+reinterpret a committed workspace transition as failed.
 
 ## API Adapter
 

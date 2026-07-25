@@ -3,7 +3,7 @@ import { DatabaseTransactionError, runDatabaseTransactionEffect } from "@repo/db
 import { Effect } from "effect"
 
 import { PaymentsRepositoryError } from "../../errors.js"
-import { createDrizzlePaymentsRepository } from "../../repository/index.js"
+import { createDrizzlePaymentsRepository } from "../../repository/drizzle.js"
 import type { RunPaymentsLifecycleTransactionEffect } from "./types.js"
 
 export function createDatabasePaymentsLifecycleTransactionRunner(): RunPaymentsLifecycleTransactionEffect {

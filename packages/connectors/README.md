@@ -196,6 +196,90 @@ Use the mock provider for deterministic API smoke flows. Use the Google Drive
 provider with fake clients in normal tests and live credentials only through
 explicit opt-in diagnostics.
 
+## First useful operation
+
+Use the real Connector service through its package-owned memory fixture,
+explicitly inject the deterministic mock provider, and let the Vitest caller
+own the Effect runtime:
+
+```ts
+import { assert, it } from "@effect/vitest"
+import { createMockConnectorProviderDefinition } from "@repo/connectors"
+import {
+  createConnectorAuthorization,
+  createTestConnectorsService,
+} from "@repo/connectors/testing"
+import { Effect } from "effect"
+
+it.effect("activates a connector after a successful health check", () =>
+  Effect.gen(function* () {
+    const organizationId = "org_first_use"
+    const authorization = createConnectorAuthorization(organizationId)
+    const { persistenceMode, service } = createTestConnectorsService({
+      providers: [createMockConnectorProviderDefinition()],
+    })
+
+    const pending = yield* service.createConnectionEffect({
+      authorization,
+      credentialRef: {
+        id: "fixture_first_use",
+        type: "test_fixture",
+      },
+      displayName: "First-use fixture",
+      organizationId,
+      providerId: "mock",
+    })
+    const active = yield* service.checkConnectionHealthEffect({
+      authorization,
+      connectionId: pending.id,
+      organizationId,
+    })
+
+    assert.strictEqual(persistenceMode, "direct")
+    assert.strictEqual(pending.status, "pending")
+    assert.strictEqual(active.status, "active")
+  })
+)
+```
+
+The fixture still exercises the package's authorization, validation, provider
+registry, connection lifecycle, and required audit behavior. Creation stores a
+credential reference, not a provider secret, and records
+`connector.connection.created`. The health check calls only the configured
+in-process mock, performs no provider network or SDK work, records
+`connector.connection.health.checked`, and transitions the connection from
+`pending` to `active`. This path does not use a database, queue, storage object,
+or document.
+
+`createTestConnectorsService` deliberately selects `persistenceMode: "direct"`
+and captures one process-local Connector repository and one Audit repository
+for the fixture lifetime. Its resolvers reuse those stable stores, records
+disappear with the fixture, and it does not reproduce database transaction
+rollback. Direct mode still fails loudly when required audit fails, but a
+Connector write completed before that failure may remain. The provider health
+call stays outside the Connector lifecycle write boundary. With the default
+database-backed service, the resulting connection health update and its
+required audit event commit or roll back together after that provider call.
+`it.effect` is the boundary that executes these lazy Effects; the Connector
+package does not own a hidden runtime.
+
+## Connector Owner Persistence
+
+`createConnectorsService` makes the persistence semantics for Connector-owned
+rows and required Connector audit explicit:
+
+| Mode | Construction | Connector owner guarantee |
+| --- | --- | --- |
+| `database` | Omit `persistenceMode` or select `"database"` explicitly. Standalone `audit`, `getRepository`, and lifecycle-runner overrides are rejected. | The package constructs the Connector and Audit repositories from one database transaction executor, so the owner row changes and required audit commit or roll back together. |
+| `direct` | Select `"direct"` explicitly. The caller may supply a standalone Audit service or Connector repository resolver, but not a lifecycle runner. | Calls remain typed and fail loudly, but no lifecycle transaction is opened and an earlier Connector write may remain after a later audit failure. Repository resolvers must return one stable logical store for the service lifetime. |
+| `custom-transaction` | Select `"custom-transaction"` and supply both `runLifecycleTransactionEffect` and a stable root `getRepository` resolver. Do not supply a standalone Audit service. | The runner supplies its transaction-scoped Connector repository and Audit service. The root resolver must reflect the same logical store for reads around provider work. The caller owns, tests, and documents any atomicity claim. |
+
+Provider definitions, Documents, Storage, id factories, clocks, and size limits
+are orchestration or deterministic-behavior options; supplying them does not
+change Connector owner persistence. Provider health, sync, and fetch calls,
+Storage operations, and Documents operations always stay outside Connector
+lifecycle transactions.
+
 ## Hardening Contract
 
 - Sync resource upserts are idempotent by `(connectionId, providerResourceId)`.
@@ -228,13 +312,31 @@ explicit opt-in diagnostics.
 one cross-package transaction. Each phase keeps its authoritative state and
 failure semantics with the package that owns that resource:
 
+### Default Documents composition
+
+The `persistenceMode` passed to `createConnectorsService` controls only
+Connector-owned lifecycle rows and Connector audit. When Connectors lazily
+constructs its Documents dependency, it separately lets Documents select
+`persistenceMode: "database"` and create the audit service bound to that
+Documents transaction. It never forwards Connector audit as an implicit
+Documents persistence selector. Connector lifecycle audit and Documents
+lifecycle audit remain owned by their respective packages.
+
+An injected `documents` service keeps the persistence mode selected by its
+caller. A caller that intentionally shares a custom audit or repository must
+construct that service with `persistenceMode: "custom-transaction"` or
+`"direct"` before injecting it. This does not create a cross-package
+transaction: Connector and Documents lifecycle writes remain separate owner
+persistence boundaries. When both selected modes are transactional, each owner
+uses its own transaction.
+
 | Phase | Authoritative owner | Durable result |
 | --- | --- | --- |
 | Authorize | `@repo/connectors` | Connector access is checked before owner validation or provider work. |
 | Validate the target | `@repo/documents` | The caller-supplied document is read with the effective organization before the provider or Storage is resolved or invoked. Missing and foreign targets fail through the same Connector materialization error without a provider fetch, fetched-artifact row/audit, Storage, version, or version-audit side effect. |
 | Fetch | `@repo/connectors` | The provider fetch runs only after target validation. The fetched artifact row and required `connector.artifact.fetched` audit event commit or roll back together. |
 | Reserve and upload bytes | `@repo/storage` | An organization-owned storage object moves through the storage lifecycle. Provider bytes and storage metadata are deliberately non-atomic and follow the reconciliation contract in `docs/harness/storage.md`. |
-| Create the connector version | `@repo/documents` | An immutable `sourceType: "connector"` document version and required `document.version.created` audit event commit or roll back together after storage validation. |
+| Create the connector version | `@repo/documents` | After storage validation, an immutable `sourceType: "connector"` document version and required `document.version.created` audit event use the injected Documents service's persistence mode. The default database composition commits or rolls them back together. |
 | Compensate a version failure | `@repo/connectors` orchestrating `@repo/storage` | Connectors synchronously asks storage to delete the uploaded object. Success leaves a storage tombstone; failure returns both causes and the storage object id for repair. |
 | Parse and cite | `@repo/documents`, then `@repo/evidence` | Parsing, chunks, source spans, claims, and citations occur after materialization and are not part of this operation. |
 
@@ -276,13 +378,16 @@ error, and do not add a generic storage queue to hide product ownership.
 ### Audit and proof map
 
 The current audit guarantee follows authoritative writes rather than pretending
-the complete orchestration is atomic:
+the complete orchestration or every persistence mode is atomic:
 
 - artifact fetch success or failure records `connector.artifact.fetched` with
-  the connector artifact row in one connector lifecycle transaction;
+  the Connector artifact row through the selected Connector lifecycle runner.
+  The default database mode commits or rolls those writes back together,
+  direct mode is fail-loud/non-atomic, and a custom runner has only the
+  atomicity its caller proves;
 - successful connector-backed version creation records
   `document.version.created` with the immutable version in one documents
-  transaction;
+  transaction when the selected Documents service is transactional;
 - storage reservation, upload, delete, and reconciliation do not claim a
   standalone product audit event; and
 - a post-fetch materialization failure is returned as a typed
@@ -294,8 +399,10 @@ the complete orchestration is atomic:
 
 | Proof | Boundary covered |
 | --- | --- |
+| `service/persistence.unit.test.ts` | Explicit direct retained-write semantics, custom-runner selection with an aligned root repository, and invalid persistence combinations. |
+| `service/transactions/import-boundary.unit.test.ts` | Provider, Documents, Storage, and materialization dependencies stay out of Connector transaction runners. |
 | `service/materialization.unit.test.ts` | Successful storage/document linkage, `create_new_version`, agent action delegation, foreground cleanup success, and composed cleanup-failure evidence. |
-| `service.int.test.ts` | DB-backed action authorization and persisted connector document-version linkage. |
+| `service.int.test.ts` | Default database-mode Connector/audit commit and rollback, DB-backed action authorization, and independently persisted connector document-version linkage. |
 | `packages/journeys/src/journeys/connectors.e2e.test.ts` | API-live mock-provider flow through storage, parsing, evidence, and the connector/document audit events. |
 
 This proof intentionally does not claim exactly-once client retries, durable
@@ -320,22 +427,22 @@ citations, and support status.
 
 ## Transaction Matrix
 
-Fill this in before adding transaction runners. Keep each row focused on one
-authoritative connector state transition.
+Each row stays focused on one authoritative Connector state transition. “Writes
+passed to the lifecycle runner” describes ownership and co-location, not an
+atomicity guarantee for every selected mode: `database` is atomic by default,
+`direct` is fail-loud/non-atomic, and `custom-transaction` has only the
+guarantees established by its caller.
 
-| State Transition | Service Method | Mode | Atomic Writes | External Work Outside Transaction | Tests |
+| State Transition | Service Method | Owner boundary | Writes passed to the lifecycle runner | External Work Outside Boundary | Tests |
 | --- | --- | --- | --- | --- | --- |
-| Create connection | `createConnectionEffect` | transactional | connection row, audit event | credential resolution | `service/connections.unit.test.ts`, `service.int.test.ts` |
-| Record health check | `recordConnectionHealthCheckEffect` | transactional | connection health state, audit event | provider health call | `service/connections.unit.test.ts` |
-| Start sync job | `startSyncJobEffect` | transactional | sync job running row, audit event | none | `service/sync-jobs.unit.test.ts` |
-| Complete sync job | `completeSyncJobEffect` | transactional | sync job terminal state, cursor/resource rows, audit event | provider list/fetch calls | `service/sync-jobs.unit.test.ts`, `service.int.test.ts` |
-| Fail sync job | `failSyncJobEffect` | transactional | sync job failure state, audit event | provider list/fetch calls | `service/sync-jobs.unit.test.ts` |
-| Record fetched artifact | `recordFetchedArtifactEffect` | transactional after provider fetch | artifact row, audit event | provider fetch/export call | `service/artifacts.unit.test.ts` |
-| Materialize artifact | `materializeArtifactEffect` | split transaction | fetched artifact row, document version audit | provider fetch/export call, storage upload, document version creation | `service/materialization.unit.test.ts`, `connectors.e2e.test.ts` |
-| List resources/artifacts | `listExternalResourcesEffect`, `listExternalArtifactsEffect` | read-only | none | none | `service/artifacts.unit.test.ts`, `repository.int.test.ts` |
-
-Mode values: `transactional`, `fail-loud/non-atomic`,
-`external-work-only`, or `read-only`.
+| Create connection | `createConnectionEffect` | Connector lifecycle | connection row, required audit event | none; provider credentials are resolved only by provider workflows | `service/connections.unit.test.ts`, `service.int.test.ts` |
+| Record health check | `recordConnectionHealthCheckEffect` | Connector lifecycle after provider work | connection health state, required audit event | provider health call | `service/connections.unit.test.ts` |
+| Start sync job | `startSyncJobEffect` | Connector lifecycle before provider work | sync job running row, required audit event | provider sync call | `service/sync-jobs.unit.test.ts` |
+| Complete sync job | `completeSyncJobEffect` | Connector lifecycle after provider work | sync job terminal state, cursor/resource rows, required audit event | provider list/fetch calls | `service/sync-jobs.unit.test.ts`, `service.int.test.ts` |
+| Fail sync job | `failSyncJobEffect` | Connector lifecycle after provider work | sync job failure state, required audit event | provider list/fetch calls | `service/sync-jobs.unit.test.ts` |
+| Record fetched artifact | `recordFetchedArtifactEffect` | Connector lifecycle after provider work | artifact row, required audit event | provider fetch/export call | `service/artifacts.unit.test.ts` |
+| Materialize artifact | `materializeArtifactEffect` | Separate Connector, Storage, and Documents owner boundaries | Connector artifact + Connector audit through the selected Connector runner; document version + document audit through the selected Documents runner | provider fetch/export call, Storage upload/delete, Documents calls | `service/materialization.unit.test.ts`, `service.int.test.ts`, `connectors.e2e.test.ts` |
+| List resources/artifacts | `listExternalResourcesEffect`, `listExternalArtifactsEffect` | Read only | none | none | `service/artifacts.unit.test.ts`, `repository.int.test.ts` |
 
 Provider calls, storage byte operations, document parsing, evidence writes,
 queues, workflows, OAuth flows, and remote SDK calls must stay outside connector

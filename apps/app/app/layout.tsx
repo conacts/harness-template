@@ -1,7 +1,7 @@
 import { Geist, Geist_Mono } from "next/font/google"
 import { cookies, headers } from "next/headers"
 
-import "@repo/ui/globals.css"
+import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { appThemeCookieName, isAppThemePreference } from "@/lib/theme"
 import { AnalyticsProvider } from "@repo/analytics/provider"
@@ -10,7 +10,7 @@ import { createMetadata } from "@repo/seo/metadata"
 import { TooltipProvider } from "@repo/ui/components/tooltip"
 import { cn } from "@repo/ui/lib/utils"
 
-const geist = Geist({ subsets: ["latin"], variable: "--font-sans" })
+const geist = Geist({ subsets: ["latin"], variable: "--font-sans-override" })
 
 const fontMono = Geist_Mono({
   subsets: ["latin"],

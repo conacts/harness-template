@@ -74,6 +74,7 @@ describe("ai import boundaries", () => {
       createGenerationId: () => "ai_gen_import_boundary",
       getRepository: () => repository,
       now: () => testDate,
+      persistenceMode: "direct",
     })
     const result = await Effect.runPromise(
       service.generateTextEffect({

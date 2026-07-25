@@ -1,9 +1,11 @@
 import {
+  hasNamedGeneratorArguments,
   normalizeDashedName,
   readStringAnswer,
   toCamelCase,
   toPascalCase,
   toTitleCase,
+  writeGeneratorSuccessStatus,
 } from "../kernel.js"
 import type { GeneratorRegistry } from "../registry.js"
 
@@ -34,6 +36,7 @@ export function registerWorkflowModuleGenerator(plop: GeneratorRegistry): void {
         name: "name",
         message:
           "What is the workflow module name? You can omit the packages/workflows/src/modules/ prefix.",
+        when: () => !hasNamedGeneratorArguments(),
       },
     ],
     actions: [
@@ -86,33 +89,34 @@ export function registerWorkflowModuleGenerator(plop: GeneratorRegistry): void {
         templateFile: "templates/workflow-module/service.unit.test.ts.hbs",
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/workflows/src/index.ts",
         pattern: /\/\/ Generator insertion point: workflow module exports\./,
         template:
           'export * from "./modules/{{ name }}/index.js"\n// Generator insertion point: workflow module exports.',
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/workflows/src/service.ts",
         pattern: /\/\/ Generator insertion point: workflow module imports\./,
         template:
           'import { create{{ workflowPascalName }}WorkflowStarter } from "./modules/{{ name }}/index.js"\n// Generator insertion point: workflow module imports.',
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/workflows/src/service.ts",
         pattern: /\/\/ Generator insertion point: workflow starter factories\./,
         template:
           "...create{{ workflowPascalName }}WorkflowStarter(options),\n    // Generator insertion point: workflow starter factories.",
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/workflows/src/service.unit.test.ts",
         pattern: /\/\/ Generator insertion point: workflow starter expectations\./,
         template:
           "start{{ workflowPascalName }}: expect.any(Function),\n      start{{ workflowPascalName }}Effect: expect.any(Function),\n      // Generator insertion point: workflow starter expectations.",
       },
+      () => writeGeneratorSuccessStatus("workflow-module"),
     ],
   })
 }

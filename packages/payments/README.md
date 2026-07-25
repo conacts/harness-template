@@ -20,6 +20,16 @@ This package owns:
 This package does not own product plan policy, entitlements, pricing-page UI,
 invoice history, customer-portal behavior, or subscription mutation APIs.
 
+## Error Boundary
+
+Public Payments errors never retain foreign causes from Stripe, webhook
+verification, Audit, repositories, or database transactions. Their constructors
+accept those causes only to replace them with one fixed schema-safe redaction
+marker. Keep diagnostics to controlled operation names, provider names, and
+public codes from actual Stripe SDK errors. Never add raw causes, provider
+messages, request bodies, signatures, secrets, or card data back to an error
+that can reach JSON, structured logging, or Effect Cause rendering.
+
 ## Distribution And CLI Contract
 
 Payments is an optional source-distributed capability, not a kernel dependency.
@@ -44,7 +54,7 @@ removing that opt-out in the same change.
 | Transition | Service Method | Mode | Atomic Writes | External Work |
 |---|---|---|---|---|
 | Create billing customer | `createBillingCustomerRecordEffect` | transactional | `billing_customer`, `audit_event` | Stripe customer creation before local record, when used |
-| Create checkout session record | `createCheckoutSessionRecordEffect` | transactional | `billing_checkout_session`, `audit_event` | Stripe Checkout Session creation before local record, when used |
+| Create checkout session record | `createCheckoutSessionRecordEffect` | transactional | `billing_checkout_session`, `audit_event` | Hosted Checkout persists its providerless intent before Stripe, then attaches provider identity after the call |
 | Mark checkout completed | `markCheckoutSessionCompletedEffect` | transactional | `billing_checkout_session`, `audit_event` | webhook verification before local commit |
 | Upsert subscription snapshot | `upsertSubscriptionSnapshotEffect` | transactional | `billing_subscription`, `audit_event` | Stripe/webhook payload normalization before local commit |
 | Read billing status | `getBillingStatusEffect`, `findBillingCustomerByOrganizationEffect` | read-only | none | none |
@@ -52,6 +62,45 @@ removing that opt-out in the same change.
 Stripe SDK calls, webhook verification, and provider retries must stay outside
 `src/service/transactions/`. The transaction runner persists safe local billing
 state and required audit events only.
+
+## Persistence Composition
+
+`createPaymentsService` makes lifecycle persistence semantics explicit:
+
+| `persistenceMode` | Composition | Guarantee |
+|---|---|---|
+| omitted or `"database"` | Payments constructs billing and Audit repositories from the same database transaction executor | Billing state and required Audit commit or roll back together |
+| `"direct"` | The caller may provide `getRepository` and `audit`; otherwise the normal resolvers are used without a lifecycle transaction | Required Audit remains fail-loud, but an earlier billing write may remain |
+| `"custom-transaction"` | The caller provides `getRepository` plus `runLifecycleTransactionEffect`; the runner supplies callback-scoped billing and Audit dependencies | The caller owns and must prove the atomicity guarantee |
+
+Repository or Audit injection never silently selects direct mode. Invalid
+combinations fail synchronously when the service is constructed.
+
+Direct and custom composition must resolve one stable root Payments logical
+store. A custom runner may use a different transaction-scoped adapter object,
+but its view must remain aligned with that root store. Lifecycle callbacks
+receive only the billing reads and writes needed for audited transitions.
+Organization reads, Stripe calls, clocks, ID generation, provider-attempt
+claims, provider identity attachment, and recovery remain outside.
+
+## Smallest Provider-Free Check
+
+The zero-option service keeps database mode ready for lifecycle methods, while
+health itself performs no database or Stripe work:
+
+```ts
+import { createPaymentsService } from "@repo/payments"
+import { Effect } from "effect"
+
+const service = createPaymentsService()
+const health = await Effect.runPromise(service.checkHealthEffect())
+
+if (!health.ok) {
+  throw new Error("Payments health check failed.")
+}
+```
+
+Run Effects only at a test, process, framework, CLI, or compatibility edge.
 
 ## Service Access Classification
 

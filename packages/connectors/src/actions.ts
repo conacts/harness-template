@@ -176,13 +176,11 @@ export const connectorActionManifest = [
         outcomes: ["success"],
         proof: {
           auditRecorderPaths: ["packages/documents/src/audit/recorders.ts"],
-          exceptionReason:
-            "Connector materialization delegates document-version creation and its audit event to @repo/documents; the connector transaction cannot prove cross-package rollback for that delegated lifecycle.",
           servicePaths: [
             "packages/connectors/src/service/materialization.ts",
             "packages/documents/src/service/versions.ts",
           ],
-          tests: [],
+          tests: [{ kind: "rollback", path: connectorIntegrationTestPath }],
         },
       },
     ],

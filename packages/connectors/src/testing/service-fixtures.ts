@@ -45,6 +45,7 @@ export function createTestConnectorsService(options: CreateTestConnectorsService
 
   return {
     auditService,
+    persistenceMode: "direct" as const,
     repository,
     service: createConnectorsService({
       audit: auditService,
@@ -57,6 +58,7 @@ export function createTestConnectorsService(options: CreateTestConnectorsService
       getRepository: () => repository,
       maxArtifactBytes: options.maxArtifactBytes,
       now: () => connectorsTestDate,
+      persistenceMode: "direct",
       providers: options.providers,
       storage: options.storage,
     }),

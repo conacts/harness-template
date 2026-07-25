@@ -2,6 +2,10 @@ import { defineAction, type ActionDefinition } from "@repo/actions"
 
 import { workspaceAuditActions } from "./audit/actions.js"
 
+const workspaceAuditRecorderPath = "packages/workspaces/src/audit/recorders.ts"
+const workspaceIntegrationTestPath = "packages/workspaces/src/service.int.test.ts"
+const workspaceServicePath = "packages/workspaces/src/service.ts"
+
 export const workspaceActionManifest = [
   defineAction({
     id: "workspaces.list",
@@ -24,7 +28,17 @@ export const workspaceActionManifest = [
     ],
   }),
   defineAction({
-    auditExpectations: [{ action: workspaceAuditActions.created, outcomes: ["success"] }],
+    auditExpectations: [
+      {
+        action: workspaceAuditActions.created,
+        outcomes: ["success"],
+        proof: {
+          auditRecorderPaths: [workspaceAuditRecorderPath],
+          servicePaths: [workspaceServicePath],
+          tests: [{ kind: "rollback", path: workspaceIntegrationTestPath }],
+        },
+      },
+    ],
     id: "workspaces.create",
     kind: "mutation",
     owner: "@repo/workspaces",
@@ -35,7 +49,17 @@ export const workspaceActionManifest = [
     ],
   }),
   defineAction({
-    auditExpectations: [{ action: workspaceAuditActions.updated, outcomes: ["success"] }],
+    auditExpectations: [
+      {
+        action: workspaceAuditActions.updated,
+        outcomes: ["success"],
+        proof: {
+          auditRecorderPaths: [workspaceAuditRecorderPath],
+          servicePaths: [workspaceServicePath],
+          tests: [{ kind: "rollback", path: workspaceIntegrationTestPath }],
+        },
+      },
+    ],
     id: "workspaces.update",
     kind: "mutation",
     owner: "@repo/workspaces",
@@ -46,7 +70,17 @@ export const workspaceActionManifest = [
     ],
   }),
   defineAction({
-    auditExpectations: [{ action: workspaceAuditActions.deleted, outcomes: ["success"] }],
+    auditExpectations: [
+      {
+        action: workspaceAuditActions.deleted,
+        outcomes: ["success"],
+        proof: {
+          auditRecorderPaths: [workspaceAuditRecorderPath],
+          servicePaths: [workspaceServicePath],
+          tests: [{ kind: "rollback", path: workspaceIntegrationTestPath }],
+        },
+      },
+    ],
     id: "workspaces.delete",
     kind: "mutation",
     owner: "@repo/workspaces",

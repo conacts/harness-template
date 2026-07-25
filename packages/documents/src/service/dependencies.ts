@@ -1,4 +1,4 @@
-import { createAuditService, type AuditService } from "@repo/audit"
+import { createAuditService } from "@repo/audit"
 import { createStorageService, type StorageService } from "@repo/storage"
 import { Effect } from "effect"
 
@@ -23,7 +23,6 @@ export const defaultChunkListLimit = 100
 export const maxChunkListLimit = 1000
 
 export type DocumentsServiceDependencies = {
-  readonly auditService: AuditService
   readonly createChunkId: () => string
   readonly createDocumentId: () => string
   readonly createParseRunId: () => string
@@ -42,8 +41,10 @@ export type DocumentsServiceDependencies = {
 export function createDocumentsServiceDependencies(
   options: CreateDocumentsServiceOptions = {}
 ): DocumentsServiceDependencies {
-  const getRepository = options.getRepository
-  const auditService = options.audit ?? createAuditService()
+  validateDocumentsPersistenceOptions(options)
+
+  const persistenceMode = options.persistenceMode ?? "database"
+  const getRepository = persistenceMode === "database" ? undefined : options.getRepository
   const resolveRepositoryEffect = Effect.fn("documents.service.resolveRepository")(function* () {
     if (!getRepository) {
       return yield* createDefaultDocumentsRepositoryEffect()
@@ -58,9 +59,23 @@ export function createDocumentsServiceDependencies(
         }),
     })
   })
+  const runLifecycleTransactionEffect =
+    options.persistenceMode === "custom-transaction"
+      ? createDocumentsLifecycleTransactionRunner({
+          mode: options.persistenceMode,
+          runLifecycleTransactionEffect: options.runLifecycleTransactionEffect,
+        })
+      : options.persistenceMode === "direct"
+        ? createDocumentsLifecycleTransactionRunner({
+            auditService: options.audit ?? createAuditService(),
+            mode: options.persistenceMode,
+            resolveRepositoryEffect,
+          })
+        : createDocumentsLifecycleTransactionRunner({
+            mode: "database",
+          })
 
   return {
-    auditService,
     createChunkId: options.createChunkId ?? createDocumentChunkId,
     createDocumentId: options.createDocumentId ?? createDocumentId,
     createParseRunId: options.createParseRunId ?? createDocumentParseRunId,
@@ -69,12 +84,53 @@ export function createDocumentsServiceDependencies(
     now: options.now ?? (() => new Date()),
     packageName: options.packageName ?? "@repo/documents",
     resolveRepositoryEffect,
-    runLifecycleTransactionEffect: createDocumentsLifecycleTransactionRunner({
-      auditService,
-      resolveRepositoryEffect,
-      useDefaultTransaction: !getRepository && !options.audit,
-    }),
+    runLifecycleTransactionEffect,
     storageService: options.storage ?? createStorageService(),
+  }
+}
+
+function validateDocumentsPersistenceOptions(options: CreateDocumentsServiceOptions): void {
+  const persistenceMode = options.persistenceMode
+
+  switch (persistenceMode) {
+    case undefined:
+    case "database":
+      if (
+        options.audit !== undefined ||
+        options.getRepository !== undefined ||
+        options.runLifecycleTransactionEffect !== undefined
+      ) {
+        throw new TypeError(
+          "Documents database persistence does not accept audit, repository, or lifecycle transaction runner overrides. Select direct or custom-transaction persistence explicitly."
+        )
+      }
+      return
+    case "direct":
+      if (options.runLifecycleTransactionEffect !== undefined) {
+        throw new TypeError(
+          "Documents direct persistence does not accept a lifecycle transaction runner. Select custom-transaction persistence explicitly."
+        )
+      }
+      return
+    case "custom-transaction":
+      if (options.audit !== undefined) {
+        throw new TypeError(
+          "Documents custom-transaction persistence does not accept an audit override. The lifecycle transaction runner must provide its transaction-scoped audit service."
+        )
+      }
+      if (typeof options.runLifecycleTransactionEffect !== "function") {
+        throw new TypeError(
+          "Documents custom-transaction persistence requires runLifecycleTransactionEffect."
+        )
+      }
+      if (typeof options.getRepository !== "function") {
+        throw new TypeError(
+          "Documents custom-transaction persistence requires getRepository so root reads use the same repository as lifecycle writes."
+        )
+      }
+      return
+    default:
+      throw new TypeError(`Unsupported Documents persistence mode: ${String(persistenceMode)}.`)
   }
 }
 

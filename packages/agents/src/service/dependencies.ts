@@ -18,6 +18,7 @@ import {
   createAgentsLifecycleTransactionRunner,
   type RunAgentsLifecycleTransactionEffect,
 } from "./transactions/index.js"
+import type { AgentsLifecycleRepository } from "./transactions/types.js"
 import {
   createAgentArtifactLinkValidator,
   type AgentArtifactLinkValidator,
@@ -30,7 +31,6 @@ import type { AgentsHealth, AgentsService, CreateAgentsServiceOptions } from "./
 
 export type AgentsServiceDependencies = {
   readonly artifactLinks: AgentArtifactLinkValidator
-  readonly auditService: AuditService
   readonly createApprovalRequestId: () => string
   readonly createArtifactId: () => string
   readonly createPermissionSnapshotId: () => string
@@ -42,15 +42,33 @@ export type AgentsServiceDependencies = {
   readonly now: () => Date
   readonly packageName: string
   readonly resolveRepositoryEffect: () => Effect.Effect<AgentsRepository, AgentsRepositoryError>
-  readonly runLifecycleTransactionEffect: RunAgentsLifecycleTransactionEffect
+  readonly runLifecycleTransactionEffect: RunAgentsServiceLifecycleTransactionEffect
   readonly toolsService: ToolsService
 }
+
+type AgentApprovalRequestIdentity = {
+  readonly createdAt: Date
+  readonly id: string
+}
+
+type AgentsServiceLifecycleResources = {
+  readonly auditService: AuditService
+  readonly createApprovalRequestIdentity: () => AgentApprovalRequestIdentity
+  readonly createToolInvocationId: () => string
+  readonly repository: AgentsLifecycleRepository
+}
+
+type RunAgentsServiceLifecycleTransactionEffect = <A, E>(
+  run: (resources: AgentsServiceLifecycleResources) => Effect.Effect<A, E>
+) => Effect.Effect<A, E | AgentsRepositoryError>
 
 export function createAgentsServiceDependencies(
   options: CreateAgentsServiceOptions = {}
 ): AgentsServiceDependencies {
-  const getRepository = options.getRepository
-  const auditService = options.audit ?? createAuditService()
+  validateAgentsPersistenceOptions(options)
+
+  const persistenceMode = options.persistenceMode ?? "database"
+  const getRepository = persistenceMode === "database" ? undefined : options.getRepository
   const resolveRepositoryEffect = Effect.fn("agents.service.resolveRepository")(function* () {
     if (!getRepository) {
       return yield* createDefaultAgentsRepositoryEffect()
@@ -65,28 +83,108 @@ export function createAgentsServiceDependencies(
         }),
     })
   })
+  const createApprovalRequestId = options.createApprovalRequestId ?? createAgentApprovalRequestId
+  const createToolInvocationId = options.createToolInvocationId ?? createAgentToolInvocationId
+  const now = options.now ?? (() => new Date())
+  const persistenceLifecycleTransactionEffect: RunAgentsLifecycleTransactionEffect = (() => {
+    switch (options.persistenceMode) {
+      case undefined:
+      case "database":
+        return createAgentsLifecycleTransactionRunner({
+          mode: "database",
+        })
+      case "direct":
+        return createAgentsLifecycleTransactionRunner({
+          auditService: options.audit ?? createAuditService(),
+          mode: "direct",
+          resolveRepositoryEffect,
+        })
+      case "custom-transaction":
+        return createAgentsLifecycleTransactionRunner({
+          mode: "custom-transaction",
+          runLifecycleTransactionEffect: options.runLifecycleTransactionEffect,
+        })
+    }
+  })()
+  const runLifecycleTransactionEffect: RunAgentsServiceLifecycleTransactionEffect = (run) =>
+    persistenceLifecycleTransactionEffect(({ auditService, repository }) =>
+      run({
+        auditService,
+        createApprovalRequestIdentity: () => ({
+          createdAt: new Date(now().getTime()),
+          id: createApprovalRequestId(),
+        }),
+        createToolInvocationId,
+        repository,
+      })
+    )
 
   return {
     artifactLinks: options.artifactLinks ?? createAgentArtifactLinkValidator(),
-    auditService,
-    createApprovalRequestId: options.createApprovalRequestId ?? createAgentApprovalRequestId,
+    createApprovalRequestId,
     createArtifactId: options.createArtifactId ?? createAgentArtifactId,
     createPermissionSnapshotId:
       options.createPermissionSnapshotId ?? createAgentPermissionSnapshotId,
     createProfileId: options.createProfileId ?? createAgentProfileId,
     createRunId: options.createRunId ?? createAgentRunId,
     createStepId: options.createStepId ?? createAgentRunStepId,
-    createToolInvocationId: options.createToolInvocationId ?? createAgentToolInvocationId,
+    createToolInvocationId,
     executionLinks: options.executionLinks ?? createAgentExecutionLinkValidator(),
-    now: options.now ?? (() => new Date()),
+    now,
     packageName: options.packageName ?? "@repo/agents",
     resolveRepositoryEffect,
-    runLifecycleTransactionEffect: createAgentsLifecycleTransactionRunner({
-      auditService,
-      resolveRepositoryEffect,
-      useDefaultTransaction: !getRepository && !options.audit,
-    }),
+    runLifecycleTransactionEffect,
     toolsService: options.tools ?? createToolsService(),
+  }
+}
+
+function validateAgentsPersistenceOptions(options: CreateAgentsServiceOptions): void {
+  const persistenceMode = options.persistenceMode
+
+  switch (persistenceMode) {
+    case undefined:
+    case "database":
+      if (
+        options.audit !== undefined ||
+        options.getRepository !== undefined ||
+        options.runLifecycleTransactionEffect !== undefined
+      ) {
+        throw new TypeError(
+          "Agents database persistence does not accept audit, repository, or lifecycle transaction runner overrides. Select direct or custom-transaction persistence explicitly."
+        )
+      }
+      return
+    case "direct":
+      if (options.runLifecycleTransactionEffect !== undefined) {
+        throw new TypeError(
+          "Agents direct persistence does not accept a lifecycle transaction runner. Select custom-transaction persistence explicitly."
+        )
+      }
+      if (options.getRepository !== undefined && typeof options.getRepository !== "function") {
+        throw new TypeError(
+          "Agents direct persistence getRepository must be a repository resolver function."
+        )
+      }
+      return
+    case "custom-transaction":
+      if (options.audit !== undefined) {
+        throw new TypeError(
+          "Agents custom-transaction persistence does not accept an audit override. The lifecycle transaction runner must provide its transaction-scoped audit service."
+        )
+      }
+      if (typeof options.runLifecycleTransactionEffect !== "function") {
+        throw new TypeError(
+          "Agents custom-transaction persistence requires runLifecycleTransactionEffect."
+        )
+      }
+      if (typeof options.getRepository !== "function") {
+        throw new TypeError(
+          "Agents custom-transaction persistence requires getRepository for root reads and owner validation outside lifecycle transactions."
+        )
+      }
+      return
+    default:
+      throw new TypeError(`Unsupported Agents persistence mode: ${String(persistenceMode)}.`)
   }
 }
 

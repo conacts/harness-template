@@ -71,6 +71,7 @@ export const createPrivateChatTranscriptScenarioEffect = Effect.fn(
     },
     getRepository: () => repository,
     now: () => chatTestDate,
+    persistenceMode: "direct",
   })
   const context = {
     actor: {

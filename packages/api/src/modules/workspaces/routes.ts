@@ -1,4 +1,3 @@
-import type { AuditService } from "@repo/audit"
 import { type SessionActorResolver } from "@repo/auth"
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
 import {
@@ -34,7 +33,6 @@ import { runWorkspaceRouteEffect } from "./route-errors.js"
 import { createWorkspaceActorContext } from "./actor-context.js"
 
 type CreateWorkspaceRoutesOptions = {
-  audit?: AuditService
   queuePublisher?: WorkspaceQueuePublisher
   resolveSessionActor: SessionActorResolver
   service?: WorkspacesService
@@ -203,7 +201,6 @@ export function createWorkspaceRoutes(options: CreateWorkspaceRoutesOptions) {
   const service =
     options.service ??
     createWorkspacesService({
-      audit: options.audit,
       queuePublisher: options.queuePublisher,
     })
 

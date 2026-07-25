@@ -197,6 +197,7 @@ describe("AI SDK v7 agents adapter", () => {
       const service = createAgentsService({
         audit,
         getRepository: () => repository,
+        persistenceMode: "direct",
         tools: createToolsService({
           tools: [createRegisteredTool(allowedTool), createRegisteredTool(disallowedTool)],
         }),
@@ -543,6 +544,7 @@ describe("AI SDK v7 agents adapter", () => {
       const service = createAgentsService({
         audit,
         getRepository: () => repository,
+        persistenceMode: "direct",
         tools: createToolsService({
           tools: [createRegisteredTool(definition)],
         }),
@@ -814,6 +816,7 @@ function createStartedRunEffect<TInput, TOutput, TError>(
     const service = createAgentsService({
       audit,
       getRepository: () => repository,
+      persistenceMode: "direct",
       tools: createToolsService({
         tools: [createRegisteredTool(definition)],
       }),

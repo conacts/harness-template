@@ -91,7 +91,10 @@ export const exportActionManifest = [
         proof: {
           auditRecorderPaths: [exportAuditRecorderPath],
           servicePaths: [exportServicePath],
-          tests: [{ kind: "unit", path: exportUnitTestPath }],
+          tests: [
+            { kind: "rollback", path: exportIntegrationTestPath },
+            { kind: "unit", path: exportUnitTestPath },
+          ],
         },
       },
     ],

@@ -61,6 +61,13 @@ The default roles are:
 Comma-separated custom-role assignments combine their known grants. Unknown
 roles add no permissions and therefore fail closed.
 
+Tests that need a real owner, admin, member, and authenticated outsider should
+use the ephemeral `createReferenceOrganizationScenarioForTesting` boundary from
+`@repo/auth/testing`. Its scoped identity, lazy-session, credential-handling,
+and cleanup contract is documented in
+[`reference-organization.md`](./reference-organization.md). It is a test
+fixture, not a persistent development account or production auth path.
+
 ## API Middleware
 
 Use `requireSessionActor` for browser-only routes and `requireProductActor` for

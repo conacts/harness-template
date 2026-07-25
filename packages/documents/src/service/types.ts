@@ -15,6 +15,9 @@ import type {
   DocumentVersionRecord,
   DocumentsRepository,
 } from "../repository.js"
+import type { RunDocumentsLifecycleTransactionEffect } from "./transactions/types.js"
+
+export type { RunDocumentsLifecycleTransactionEffect } from "./transactions/types.js"
 
 export type DocumentsHealth = {
   readonly ok: true
@@ -28,7 +31,7 @@ export type DocumentsAccessAuthorizationInput = {
 }
 
 export type CreateDocumentInput = {
-  readonly authorization?: DocumentsAccessAuthorizationInput
+  readonly authorization: DocumentsAccessAuthorizationInput
   readonly createdByUserId?: string | null
   readonly description?: string | null
   readonly organizationId: string
@@ -37,7 +40,7 @@ export type CreateDocumentInput = {
 } & DocumentsAuditContext
 
 export type CreateDocumentVersionInput = {
-  readonly authorization?: DocumentsAccessAuthorizationInput
+  readonly authorization: DocumentsAccessAuthorizationInput
   readonly byteSize?: number
   readonly checksumSha256?: string | null
   readonly contentType: string
@@ -58,7 +61,7 @@ export type CreateStorageBackedDocumentVersionInput = {
     | "documents.version.create"
     | "documents.version.upload.text.create"
     | "documents.version.upload.text.finalize"
-  readonly authorization?: DocumentsAccessAuthorizationInput
+  readonly authorization: DocumentsAccessAuthorizationInput
   readonly documentId: string
   readonly organizationId: string
   readonly sourceType: StorageBackedDocumentVersionSourceType
@@ -69,7 +72,7 @@ export type CreateUploadDocumentVersionInput = {
   readonly actionId?:
     | "documents.version.upload.text.create"
     | "documents.version.upload.text.finalize"
-  readonly authorization?: DocumentsAccessAuthorizationInput
+  readonly authorization: DocumentsAccessAuthorizationInput
   readonly documentId: string
   readonly organizationId: string
   readonly storageObjectId: string
@@ -105,7 +108,7 @@ export type StartParseRunInput = {
     | "documents.version.parse"
     | "documents.version.storage.text.parse"
     | "documents.version.upload.text.parse"
-  readonly authorization?: DocumentsAccessAuthorizationInput
+  readonly authorization: DocumentsAccessAuthorizationInput
   readonly documentVersionId: string
   readonly organizationId: string
   readonly parserType: string
@@ -123,7 +126,7 @@ export type CompleteParseRunInput = {
     | "documents.version.parse"
     | "documents.version.storage.text.parse"
     | "documents.version.upload.text.parse"
-  readonly authorization?: DocumentsAccessAuthorizationInput
+  readonly authorization: DocumentsAccessAuthorizationInput
   readonly chunks: readonly CompleteParseRunChunkInput[]
   readonly organizationId: string
   readonly parseRunId: string
@@ -137,7 +140,7 @@ export type CompleteParseRunResult = {
 
 export type ParseUploadedTextDocumentVersionInput = {
   readonly actionId?: "documents.version.upload.text.parse"
-  readonly authorization?: DocumentsAccessAuthorizationInput
+  readonly authorization: DocumentsAccessAuthorizationInput
   readonly documentVersionId: string
   readonly maxChunkCharacters?: number
   readonly organizationId: string
@@ -145,7 +148,7 @@ export type ParseUploadedTextDocumentVersionInput = {
 
 export type ParseStorageBackedTextDocumentVersionInput = {
   readonly actionId?: "documents.version.storage.text.parse"
-  readonly authorization?: DocumentsAccessAuthorizationInput
+  readonly authorization: DocumentsAccessAuthorizationInput
   readonly documentVersionId: string
   readonly maxChunkCharacters?: number
   readonly organizationId: string
@@ -156,14 +159,14 @@ export type FailParseRunInput = {
     | "documents.version.parse"
     | "documents.version.storage.text.parse"
     | "documents.version.upload.text.parse"
-  readonly authorization?: DocumentsAccessAuthorizationInput
+  readonly authorization: DocumentsAccessAuthorizationInput
   readonly errorMessage: string
   readonly organizationId: string
   readonly parseRunId: string
 } & DocumentsAuditContext
 
 export type ListDocumentChunksInput = {
-  readonly authorization?: DocumentsAccessAuthorizationInput
+  readonly authorization: DocumentsAccessAuthorizationInput
   readonly documentVersionId?: string
   readonly limit?: number
   readonly organizationId: string
@@ -235,15 +238,45 @@ export type DocumentsService = {
   ) => DocumentsServiceEffect<DocumentParseRunRecord>
 }
 
-export type CreateDocumentsServiceOptions = {
+export type DocumentsPersistenceMode = "custom-transaction" | "database" | "direct"
+
+export type DocumentsRepositoryResolver = () => Promise<DocumentsRepository> | DocumentsRepository
+
+type CreateDocumentsServiceCommonOptions = {
   readonly createChunkId?: () => string
   readonly createDocumentId?: () => string
   readonly createParseRunId?: () => string
   readonly createSourceSpanId?: () => string
   readonly createVersionId?: () => string
-  readonly audit?: AuditService
-  readonly getRepository?: () => Promise<DocumentsRepository> | DocumentsRepository
   readonly now?: () => Date
   readonly packageName?: string
   readonly storage?: StorageService
 }
+
+type CreateDatabaseDocumentsServiceOptions = {
+  readonly audit?: never
+  readonly getRepository?: never
+  readonly persistenceMode?: "database"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateDirectDocumentsServiceOptions = {
+  readonly audit?: AuditService
+  readonly getRepository?: DocumentsRepositoryResolver
+  readonly persistenceMode: "direct"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateCustomTransactionDocumentsServiceOptions = {
+  readonly audit?: never
+  readonly getRepository: DocumentsRepositoryResolver
+  readonly persistenceMode: "custom-transaction"
+  readonly runLifecycleTransactionEffect: RunDocumentsLifecycleTransactionEffect
+}
+
+export type CreateDocumentsServiceOptions = CreateDocumentsServiceCommonOptions &
+  (
+    | CreateCustomTransactionDocumentsServiceOptions
+    | CreateDatabaseDocumentsServiceOptions
+    | CreateDirectDocumentsServiceOptions
+  )

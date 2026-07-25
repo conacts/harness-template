@@ -13,6 +13,7 @@ describe("evidence resource link reader", () => {
           createMemoryEvidenceRepository({
             claims: [buildEvidenceClaimRecord()],
           }),
+        persistenceMode: "direct",
       })
 
       const target = yield* service.getClaimLinkTargetEffect({

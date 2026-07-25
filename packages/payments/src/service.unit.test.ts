@@ -43,6 +43,7 @@ describe("PaymentsService", () => {
       audit,
       createCustomerId: () => "billing_customer_test",
       getRepository: () => repository,
+      persistenceMode: "direct",
     })
 
     const customer = await Effect.runPromise(
@@ -86,6 +87,7 @@ describe("PaymentsService", () => {
       createSubscriptionId: () => "billing_subscription_test",
       getRepository: () => repository,
       now: () => completedAt,
+      persistenceMode: "direct",
     })
 
     const customer = await Effect.runPromise(
@@ -175,6 +177,7 @@ describe("PaymentsService", () => {
       getRepository: () => repository,
       now: () => hostedCheckoutRequestedAt,
       stripe,
+      persistenceMode: "direct",
     })
 
     const result = await Effect.runPromise(
@@ -249,6 +252,7 @@ describe("PaymentsService", () => {
         createSubscriptionId: () => `billing_subscription_${status}`,
         getRepository: () => repository,
         stripe,
+        persistenceMode: "direct",
       })
       const subscription = await Effect.runPromise(
         service.upsertSubscriptionSnapshotEffect({
@@ -295,6 +299,7 @@ describe("PaymentsService", () => {
       createCustomerId: () => "billing_customer_pending",
       getRepository: () => repository,
       stripe,
+      persistenceMode: "direct",
     })
     const input = {
       authorization: createPaymentsAuthorization("org_123", [
@@ -356,6 +361,7 @@ describe("PaymentsService", () => {
       getRepository: () => repository,
       now: () => hostedCheckoutRequestedAt,
       stripe: createStripeBillingProviderStub({ createCheckoutSessionEffect }),
+      persistenceMode: "direct",
     })
     const input = {
       authorization: createPaymentsAuthorization("org_123", [
@@ -402,6 +408,7 @@ describe("PaymentsService", () => {
       getRepository: () => repository,
       now,
       stripe,
+      persistenceMode: "direct",
     })
 
     const result = await Effect.runPromise(
@@ -440,6 +447,7 @@ describe("PaymentsService", () => {
       createCustomerId: () => "billing_customer_ordered",
       getRepository: () => repository,
       stripe,
+      persistenceMode: "direct",
     })
 
     await Effect.runPromise(
@@ -519,6 +527,7 @@ describe("PaymentsService", () => {
       getRepository: () => repository,
       now: () => hostedCheckoutRequestedAt,
       stripe,
+      persistenceMode: "direct",
     })
 
     const result = await Effect.runPromise(
@@ -554,11 +563,12 @@ describe("PaymentsService", () => {
     const repository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()
     const claimCheckoutRecord = vi.spyOn(repository, "claimPendingCheckoutSessionRecordEffect")
+    const providerFailureSecret = "sk_test_har148_durable_summary_must_not_log"
     const stripe = createStripeBillingProviderStub({
       createCheckoutSessionEffect: vi.fn<StripeBillingProvider["createCheckoutSessionEffect"]>(() =>
         Effect.fail(
           new PaymentsProviderError({
-            cause: new Error("stripe unavailable"),
+            cause: new Error(providerFailureSecret),
             operation: "stripe.checkout.sessions.create",
           })
         )
@@ -571,6 +581,7 @@ describe("PaymentsService", () => {
       getRepository: () => repository,
       now: () => hostedCheckoutRequestedAt,
       stripe,
+      persistenceMode: "direct",
     })
 
     const exit = await Effect.runPromiseExit(
@@ -593,11 +604,13 @@ describe("PaymentsService", () => {
     expect(findFailedError(exit)).toBeInstanceOf(PaymentsProviderError)
     expect(claimCheckoutRecord).toHaveBeenCalledTimes(1)
     expect(persistedCheckout).toMatchObject({
+      errorSummary: "Hosted Checkout provider attempt requires idempotent retry.",
       id: "billing_checkout_provider_failed",
       expiresAt: hostedCheckoutExpiresAt,
       providerCheckoutSessionId: null,
       status: "pending",
     })
+    expect(JSON.stringify(persistedCheckout)).not.toContain(providerFailureSecret)
     expect(audit.events.map((event) => event.action)).toEqual([
       paymentsAuditActions.customerCreated,
       paymentsAuditActions.checkoutStarted,
@@ -626,6 +639,7 @@ describe("PaymentsService", () => {
       getRepository: () => repository,
       now: () => currentTime.value,
       stripe,
+      persistenceMode: "direct",
     })
     const authorization = createPaymentsAuthorization("org_123", [
       { permissions: ["create"], resource: "billing_checkout_session" },
@@ -757,6 +771,7 @@ describe("PaymentsService", () => {
       getRepository: () => repository,
       now: () => hostedCheckoutRequestedAt,
       stripe,
+      persistenceMode: "direct",
     })
     const input = {
       authorization: createPaymentsAuthorization("org_123", [
@@ -850,6 +865,7 @@ describe("PaymentsService", () => {
       getRepository: () => repository,
       now: () => currentTime.value,
       stripe,
+      persistenceMode: "direct",
     })
     const input = {
       authorization: createPaymentsAuthorization("org_123", [
@@ -972,6 +988,7 @@ describe("PaymentsService", () => {
       createSubscriptionId: () => "billing_subscription_reconciliation",
       getRepository: () => repository,
       stripe,
+      persistenceMode: "direct",
     })
     const customer = await Effect.runPromise(
       service.createBillingCustomerRecordEffect({
@@ -1103,6 +1120,7 @@ describe("PaymentsService", () => {
       createSubscriptionId: () => "billing_subscription_webhook",
       getRepository: () => repository,
       stripe,
+      persistenceMode: "direct",
     })
     const customer = await Effect.runPromise(
       service.createBillingCustomerRecordEffect({
@@ -1206,6 +1224,7 @@ describe("PaymentsService", () => {
       createSubscriptionId: () => "billing_subscription_replayed",
       getRepository: () => repository,
       stripe,
+      persistenceMode: "direct",
     })
 
     const firstSync = await Effect.runPromise(
@@ -1273,6 +1292,7 @@ describe("PaymentsService", () => {
       createSubscriptionId: () => "billing_subscription_ordered",
       getRepository: () => repository,
       stripe,
+      persistenceMode: "direct",
     })
 
     const firstSync = await Effect.runPromise(
@@ -1396,6 +1416,7 @@ describe("PaymentsService", () => {
       createSubscriptionId: () => "billing_subscription_checkout_ordered",
       getRepository: () => repository,
       stripe,
+      persistenceMode: "direct",
     })
     const customer = await Effect.runPromise(
       service.createBillingCustomerRecordEffect({
@@ -1475,6 +1496,7 @@ describe("PaymentsService", () => {
     const service = createPaymentsService({
       audit: createMemoryAuditService(),
       getRepository: () => repository,
+      persistenceMode: "direct",
     })
     const customer = await Effect.runPromise(
       service.createBillingCustomerRecordEffect({
@@ -1506,6 +1528,7 @@ describe("PaymentsService", () => {
       audit,
       createCheckoutSessionId: () => "billing_checkout_denied",
       getRepository: () => repository,
+      persistenceMode: "direct",
     })
     const customer = await Effect.runPromise(
       service.createBillingCustomerRecordEffect({
@@ -1549,6 +1572,7 @@ describe("PaymentsService", () => {
     const service = createPaymentsService({
       audit: createMemoryAuditService(),
       getRepository: () => repository,
+      persistenceMode: "direct",
     })
 
     const exit = await Effect.runPromiseExit(
@@ -1574,6 +1598,7 @@ describe("PaymentsService", () => {
       createCustomerId: () => "billing_customer_org_a",
       createSubscriptionId: () => "billing_subscription_org_a",
       getRepository: () => repository,
+      persistenceMode: "direct",
     })
     const customer = await Effect.runPromise(
       service.createBillingCustomerRecordEffect({
@@ -1620,6 +1645,7 @@ describe("PaymentsService", () => {
       createCheckoutSessionId: () => "billing_checkout_test",
       createCustomerId: () => "billing_customer_test",
       getRepository: () => repository,
+      persistenceMode: "direct",
     })
     const customer = await Effect.runPromise(
       service.createBillingCustomerRecordEffect({
@@ -1668,6 +1694,7 @@ describe("PaymentsService", () => {
       createCheckoutSessionId: () => "billing_checkout_test",
       createCustomerId: () => "billing_customer_test",
       getRepository: () => repository,
+      persistenceMode: "direct",
     })
     const customer = await Effect.runPromise(
       service.createBillingCustomerRecordEffect({
@@ -1706,6 +1733,7 @@ describe("PaymentsService", () => {
       createCustomerId: () => "billing_customer_test",
       createSubscriptionId: () => "billing_subscription_test",
       getRepository: () => repository,
+      persistenceMode: "direct",
     })
 
     const customer = await Effect.runPromise(
@@ -1749,6 +1777,7 @@ describe("PaymentsService", () => {
       audit: createFailingAuditService(),
       createCustomerId: () => "billing_customer_test",
       getRepository: () => repository,
+      persistenceMode: "direct",
     })
 
     const exit = await Effect.runPromiseExit(
@@ -1765,6 +1794,7 @@ describe("PaymentsService", () => {
     const repository = createMemoryPaymentsRepository()
     const service = createPaymentsService({
       getRepository: () => repository,
+      persistenceMode: "direct",
     })
     const invalidUrlExit = await Effect.runPromiseExit(
       service.createCheckoutSessionRecordEffect({

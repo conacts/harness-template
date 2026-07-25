@@ -229,6 +229,7 @@ describe("document parsers", () => {
         createGenerationId: () => "aigen_blank_output_1",
         audit: auditService,
         getRepository: () => aiRepository,
+        persistenceMode: "direct",
         now: () => documentsTestDate,
         provider: createFakeAiProvider({
           text: "   ",
@@ -279,6 +280,7 @@ describe("document parsers", () => {
         createGenerationId: () => "aigen_oversized_input_1",
         audit: auditService,
         getRepository: () => aiRepository,
+        persistenceMode: "direct",
         now: () => documentsTestDate,
         provider: createFakeAiProvider({
           text: () => {

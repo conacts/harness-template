@@ -27,6 +27,7 @@
     "apps/web/next-env.d.ts",
     ".repos/*",
     "!.repos/README.md",
+    ".experiments/*",
     "turbo/generators/templates/**/*.hbs"
   ]
 }

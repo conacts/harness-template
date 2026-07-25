@@ -70,6 +70,9 @@ uses it.
 - Keep HTTP transport in `packages/api/src/modules/{{ name }}`.
 - Keep cross-package e2e journeys in `packages/journeys`.
 - Keep package-specific audit action names and recorders in `src/audit/`.
+- Keep default audit durable and fail-loud. Use
+  `createAuditTestHarness().auditService` only in isolated tests that explicitly
+  inject it.
 - Keep product-owned tools under `src/tools/` only when this package owns the
   underlying product action.
 - Link agent-callable tools from `src/actions.ts` with a structured tool

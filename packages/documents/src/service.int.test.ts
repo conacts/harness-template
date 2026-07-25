@@ -591,7 +591,21 @@ describe("documents service transaction integration", () => {
   })
 })
 
-function createDocumentsService(options: CreateDocumentsServiceOptions = {}): DocumentsService {
+type DocumentsTestService = {
+  readonly [Key in keyof DocumentsService]: WithOptionalDocumentAuthorization<DocumentsService[Key]>
+}
+
+type WithOptionalDocumentAuthorization<Method> = Method extends (input: infer Input) => infer Output
+  ? Input extends { readonly authorization: DocumentsAccessAuthorizationInput }
+    ? (
+        input: Omit<Input, "authorization"> & {
+          readonly authorization?: DocumentsAccessAuthorizationInput
+        }
+      ) => Output
+    : Method
+  : Method
+
+function createDocumentsService(options: CreateDocumentsServiceOptions = {}): DocumentsTestService {
   const service = createDocumentsServiceBase(options)
 
   return {
@@ -624,7 +638,11 @@ function addDefaultDocumentAuthorization<
     readonly authorization?: DocumentsAccessAuthorizationInput
     readonly organizationId: string
   },
->(input: T): T {
+>(
+  input: T
+): Omit<T, "authorization"> & {
+  readonly authorization: DocumentsAccessAuthorizationInput
+} {
   return {
     ...input,
     authorization: input.authorization ?? createDocumentAuthorization(input.organizationId),
@@ -690,7 +708,7 @@ async function createAvailableStorageObject(input: {
 async function createDocumentVersionFixture(input: {
   readonly label: string
   readonly organizationId: string
-  readonly service: DocumentsService
+  readonly service: DocumentsTestService
 }) {
   const document = await Effect.runPromise(
     input.service.createDocumentEffect({

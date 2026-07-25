@@ -59,13 +59,39 @@ operation groups, record lookups, parse-run state checks, and normalization.
 both durable chunk records and citeable source-span records.
 
 Lifecycle methods emit audit events through `@repo/audit`. Inject `audit` in
-tests or specialized runtimes; the default service uses the standard audit
-package wiring.
+tests or specialized runtimes only through an explicit persistence
+composition. The default service uses the standard audit package wiring.
 
 On the default DB-backed path, required lifecycle audit writes are
 transactional with the owning document state transition.
 
+## Persistence Composition
+
+`createDocumentsService()` keeps the production default concise while making
+custom rollback semantics visible:
+
+| Mode | Use | Guarantee |
+| --- | --- | --- |
+| Default database transaction (`persistenceMode: "database"`) | Zero-option production composition; the property may be omitted. | Documents and required audit use repositories created from the same transaction executor. Repository, audit, and runner overrides are not accepted. |
+| Explicit custom transaction (`persistenceMode: "custom-transaction"`) | A caller supplies `runLifecycleTransactionEffect` and the stable root `getRepository` resolver used by reads. | The runner must provide its transaction-scoped Documents repository and audit service. The root resolver must reflect the same logical store, and the caller owns and tests its atomicity. |
+| Explicit direct/non-atomic composition (`persistenceMode: "direct"`) | Memory tests or deliberately non-atomic adapters may supply `getRepository` and `audit`. | No lifecycle transaction opens. Audit remains fail-loud, but a document write completed before a later failure may remain. |
+
+Repository or audit overrides do not implicitly choose a mode. A composing
+package must opt into custom-transaction or direct/non-atomic behavior rather
+than allowing dependency injection to silently downgrade rollback guarantees.
+
+Default Connector composition lets Documents own this boundary: it uses the
+`"database"` mode and Documents' transaction-bound audit service. Connector
+audit is not reused as a Documents persistence selector. Callers that need a
+deliberately shared custom sink must construct and inject a Documents service
+with `"custom-transaction"` or `"direct"` selected explicitly.
+
 ## Transaction Matrix
+
+The matrix describes the default `persistenceMode: "database"` composition
+unless a row is read-only. In `"custom-transaction"` mode, atomicity is only as
+strong as the caller-supplied runner; in `"direct"` mode, lifecycle writes and
+audit are fail-loud but non-atomic.
 
 | Transition | Service Method | Mode | Atomic Writes | External Work |
 |---|---|---|---|---|

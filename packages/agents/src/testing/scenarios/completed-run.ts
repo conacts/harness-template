@@ -127,6 +127,7 @@ export const createCompletedAgentRunScenarioEffect = Effect.fn(
     createToolInvocationId: () => "agent_tool_agents_scenario",
     getRepository: () => repository,
     now: () => agentsTestDate,
+    persistenceMode: "direct",
     tools: toolsService,
   })
   const context = {

@@ -1,7 +1,10 @@
 # {{ titleName }} Durability Upgrade Checklist
 
-The generated {{ titleName }} package is intentionally memory-backed. Complete
-this checklist before treating it as durable product storage.
+The generated {{ titleName }} product repository is intentionally
+memory-backed. Required audit is not: normal composition uses the durable,
+fail-loud `createAuditService()` default. Isolated tests should explicitly
+inject `createAuditTestHarness().auditService`. Complete this checklist before
+treating the product repository as durable storage.
 
 This document is an upgrade plan for product rails, not evidence that the
 generated domain already has final durable implementation. The generator

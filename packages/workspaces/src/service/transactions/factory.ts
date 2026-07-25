@@ -8,11 +8,12 @@ import type {
 export function createWorkspacesLifecycleTransactionRunner(
   input: WorkspacesLifecycleTransactionRunnerInput
 ): RunWorkspacesLifecycleTransactionEffect {
-  if (input.useDefaultTransaction) {
-    return createDatabaseWorkspacesLifecycleTransactionRunner({
-      auditService: input.auditService,
-    })
+  switch (input.mode) {
+    case "custom-transaction":
+      return input.runLifecycleTransactionEffect
+    case "database":
+      return createDatabaseWorkspacesLifecycleTransactionRunner()
+    case "direct":
+      return createDirectWorkspacesLifecycleTransactionRunner(input)
   }
-
-  return createDirectWorkspacesLifecycleTransactionRunner(input)
 }

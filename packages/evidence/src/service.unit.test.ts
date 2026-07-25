@@ -47,6 +47,7 @@ describe("createEvidenceService", () => {
         createClaimId: createIdSequence([" eclaim_1 ", "eclaim_2"]),
         getRepository: () => repository,
         now: () => evidenceTestDate,
+        persistenceMode: "direct",
       })
       const claim = yield* service.createClaimEffect({
         claimKey: " answer.1 ",
@@ -120,6 +121,7 @@ describe("createEvidenceService", () => {
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
         now: () => evidenceTestDate,
+        persistenceMode: "direct",
       })
       const claim = yield* service.createClaimEffect({
         claimText: "Vendor encrypts customer data at rest.",
@@ -188,6 +190,7 @@ describe("createEvidenceService", () => {
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
         now: () => evidenceTestDate,
+        persistenceMode: "direct",
       })
       const claim = yield* service.createClaimEffect({
         claimText: "Vendor encrypts customer data at rest.",
@@ -271,6 +274,7 @@ describe("createEvidenceService", () => {
           ]),
           getRepository: () => repository,
           now: () => evidenceTestDate,
+          persistenceMode: "direct",
         })
         const workspaceError = yield* Effect.flip(
           service.createClaimEffect({
@@ -395,6 +399,7 @@ describe("createEvidenceService", () => {
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
         now: () => evidenceTestDate,
+        persistenceMode: "direct",
       })
       const claim = yield* service.createClaimEffect({
         claimText: "Vendor encrypts customer data at rest.",
@@ -450,6 +455,7 @@ describe("createEvidenceService", () => {
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
         now: () => evidenceTestDate,
+        persistenceMode: "direct",
       })
       const claim = yield* service.createClaimEffect({
         claimText: "Vendor encrypts customer data at rest.",
@@ -557,6 +563,7 @@ describe("createEvidenceService", () => {
       })
       const service = createAuthorizedEvidenceService({
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       const workspaceClaim = yield* service.getClaimEffect({
@@ -632,6 +639,7 @@ describe("createEvidenceService", () => {
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
         now: () => evidenceTestDate,
+        persistenceMode: "direct",
       })
       const claim = yield* service.createClaimEffect({
         claimText: "Vendor encrypts customer data at rest.",
@@ -669,6 +677,7 @@ describe("createEvidenceService", () => {
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
         now: () => evidenceTestDate,
+        persistenceMode: "direct",
       })
       const claim = yield* service.createClaimEffect({
         claimText: "Vendor encrypts customer data at rest.",
@@ -722,6 +731,7 @@ describe("createEvidenceService", () => {
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
         now: () => evidenceTestDate,
+        persistenceMode: "direct",
       })
       const claim = yield* service.createClaimEffect({
         claimText: "Vendor encrypts customer data at rest.",
@@ -774,6 +784,7 @@ describe("createEvidenceService", () => {
         createClaimId: () => "eclaim_1",
         getRepository: () => repository,
         now: () => evidenceTestDate,
+        persistenceMode: "direct",
       })
       const claim = yield* service.createClaimEffect({
         claimText: "Vendor encrypts customer data at rest.",
@@ -801,6 +812,7 @@ describe("createEvidenceService", () => {
       const service = createAuthorizedEvidenceService({
         audit: createTestAuditService(),
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
       const invalidClaimError = yield* Effect.flip(
         service.createClaimEffect({
@@ -838,6 +850,7 @@ describe("createEvidenceService", () => {
         createClaimId: () => "eclaim_1",
         getRepository: () => createMemoryEvidenceRepository(),
         now: () => evidenceTestDate,
+        persistenceMode: "direct",
       })
       const error = yield* Effect.flip(
         service.createClaimEffect({

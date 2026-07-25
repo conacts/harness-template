@@ -61,6 +61,47 @@ Use `createAuditService` for package behavior:
 Repository calls are package-local implementation details. Consumers should use
 the service unless they are testing repository behavior directly.
 
+## Testing
+
+Use `createAuditTestHarness` from `@repo/audit/testing` for ordinary
+memory-backed service tests:
+
+```ts
+import { assert, it } from "@effect/vitest"
+import { buildRecordAuditEventInput, createAuditTestHarness } from "@repo/audit/testing"
+import { Effect } from "effect"
+
+it.effect("records lifecycle audit", () =>
+  Effect.gen(function* () {
+    const { auditService } = createAuditTestHarness()
+
+    const recorded = yield* auditService.recordAuditEventEffect(
+      buildRecordAuditEventInput()
+    )
+    const events = yield* auditService.listAuditEventsEffect({
+      limit: 10,
+      organizationId: recorded.organizationId,
+    })
+
+    assert.strictEqual(recorded.id, "audit_test_1")
+    assert.strictEqual(events.length, 1)
+  })
+)
+```
+
+Each harness gets its own monotonic `audit_test_<n>` id sequence and uses
+fresh `Date` instances initialized from `auditTestDate` for both service and
+repository clocks. Pass `createId`, `now`, or seeded `records` when a test needs
+explicit values. The harness returns both `auditService` for normal lifecycle
+tests and `auditRepository` for repository-specific inspection.
+
+Keep a custom `AuditService` when the behavior under test is audit failure,
+selective action failure, or another deliberately non-live service response.
+Use `createMemoryAuditEventRepository` directly only for repository-specific
+semantics. The shared harness intentionally does not swallow failures or add an
+assertion DSL, call capture, product action vocabulary, or generic service
+abstraction.
+
 ## Integration Contract
 
 Packages that need audit should inject `AuditService` through their dependency

@@ -14,6 +14,8 @@ export type {
   ConnectorCredentialRefInput,
   CompleteConnectorSyncJobInput,
   ConnectorsHealth,
+  ConnectorsPersistenceMode,
+  ConnectorsRepositoryResolver,
   ConnectorsService,
   ConnectorsServiceEffect,
   CreateConnectorConnectionInput,
@@ -36,3 +38,4 @@ export type {
   SyncConnectorConnectionInput,
   SyncConnectorExternalResourceInput,
 } from "./types.js"
+export type { RunConnectorLifecycleTransactionEffect } from "./transactions/index.js"

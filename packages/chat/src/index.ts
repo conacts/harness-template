@@ -15,6 +15,8 @@ export type {
   ChatExecutionLinkValidator,
   ChatLinkedResourceValidator,
   ChatOrganizationContext,
+  ChatPersistenceMode,
+  ChatRepositoryResolver,
   ChatService,
   ChatServiceEffect,
   CompleteChatStreamInput,
@@ -25,5 +27,6 @@ export type {
   ListChatChatsInput,
   PostChatMessageInput,
   RecordChatMessageCitationInput,
+  RunChatLifecycleTransactionEffect,
   StartChatStreamInput,
 } from "./service/index.js"

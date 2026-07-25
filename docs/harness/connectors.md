@@ -308,24 +308,57 @@ AI, payments, agents, and chat: keep one authoritative state transition inside
 one short transaction only when product rows and required audit must commit or
 roll back together.
 
-Provider calls, storage byte writes, storage reads, document parsing, evidence
-attachment, queue publishing, workflow starts, and OAuth flows must stay outside
-connector database transactions.
+`createConnectorsService` exposes three explicit Connector-owner persistence
+modes:
 
-Likely transaction phases:
+- omitting `persistenceMode` or selecting `"database"` constructs the Connector
+  and required Audit repositories from one database transaction executor;
+- selecting `"direct"` explicitly permits a standalone Audit service or
+  Connector repository resolver and remains fail-loud/non-atomic, so a
+  Connector write may remain after a later audit failure; and
+- selecting `"custom-transaction"` requires a caller-owned lifecycle runner
+  plus a stable root `getRepository` resolver. The runner supplies its
+  transaction-scoped Connector repository and Audit service; a standalone
+  `audit` override is rejected. The root resolver must reflect the same logical
+  store used by the runner because provider workflows read Connector ownership
+  state outside lifecycle callbacks. The caller owns, tests, and documents the
+  custom runner's atomicity.
+
+Repository or Audit overrides without an explicit non-default mode are rejected;
+their presence never infers a rollback downgrade. Provider definitions,
+Documents, Storage, id factories, clocks, and artifact limits remain common
+composition options and do not select Connector owner persistence.
+
+Provider health, sync, and fetch calls, storage byte writes and reads, Documents
+service calls, document parsing, evidence attachment, queue publishing,
+workflow starts, and OAuth flows must stay outside Connector lifecycle
+transactions in every mode.
+
+Implemented lifecycle phases:
 
 ```txt
 transaction: connection row -> audit connector.connection.created
 provider work: health/list/fetch outside transaction
 transaction: sync job terminal state + resource/artifact rows -> audit
 storage work: reserve/upload outside connector transaction
-documents transaction: connector-backed document version + document audit
+documents persistence: connector-backed document version + document audit
 transaction: materialization record/status -> connector audit, if owned here
 ```
 
+When the Connector service lazily constructs its default Documents dependency,
+it selects `persistenceMode: "database"` so Documents creates its own
+transaction-bound audit service. Connector audit is not forwarded as an
+implicit Documents persistence selector. A caller that intentionally needs a
+shared custom audit or repository must construct a Documents service with
+`persistenceMode: "custom-transaction"` or `"direct"` and inject that service
+into Connectors.
+
 If a later materialization method coordinates connector state and document
 state, decide explicitly which package owns the authoritative transition. Do
-not hide a cross-package transaction behind a provider adapter.
+not hide a cross-package transaction behind a provider adapter. Connector
+lifecycle writes and document lifecycle writes remain separate owner
+persistence boundaries. When both selected modes are transactional, each owner
+uses its own transaction.
 
 ## Storage And Documents
 
@@ -412,6 +445,9 @@ Use:
 - fake provider clients for provider adapter tests;
 - DB-backed integration tests once connector schema exists;
 - audit failure and transaction rollback tests for audited lifecycle writes;
+- persistence-composition tests for zero-option database behavior, explicit
+  direct retained-write behavior, custom-runner selection with an aligned root
+  repository, and invalid untyped combinations;
 - import-boundary tests that keep providers away from documents/evidence and
   transaction runners away from provider/storage/document code;
 - API route tests once routes exist;

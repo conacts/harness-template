@@ -125,14 +125,20 @@ The current reference implementations are:
   It writes document lifecycle rows, chunks/source spans when completing a
   parse, and records required document audit events in one transaction on the
   default DB-backed path.
+- `packages/exports/src/service/transactions/`, used by export creation,
+  completion, and failure transitions. It writes the Export lifecycle row and
+  required Audit event in one transaction on the default DB-backed path.
+  Rendering and Storage provider work stay between short transactions;
+  completion-failure cleanup stays on the root repository outside them.
 - `packages/ai/src/service/transactions/`, used by generation start,
   completion, and failure transitions. It creates or updates the
   `ai_generations` ledger row and records the required generation audit event in
   one transaction on the default DB-backed path.
 - `packages/workspaces/src/service/transactions/`, used by workspace create,
-  update, and delete transitions. It mutates the workspace row and records the
-  required workspace audit event in one transaction on the default DB-backed
-  path. Queue publishing stays after commit.
+  update, and delete transitions. Its default database runner constructs the
+  workspace, audit, and outbox repositories from one transaction executor.
+  Queue publishing stays after commit; provider failure leaves durable outbox
+  intent retryable.
 - `packages/payments/src/service/transactions/`, used by billing customer,
   checkout-session, and subscription-snapshot transitions. It mutates the
   billing row and records the required billing audit event in one transaction on
@@ -202,9 +208,11 @@ transaction 2: mark parse run completed/failed -> audit terminal event -> outbox
 That keeps state, audit, and fan-out aligned without holding locks across slow
 or unreliable external work.
 
-Outbox remains future work. Do not add a generic outbox table until a package
-owns reliable post-commit fan-out that cannot be expressed as a direct
-transactional audit history entry.
+A generic cross-package outbox remains future work. Workspaces owns its narrow
+`workspace.created` outbox because that lifecycle requires durable post-commit
+fan-out. Add another package-owned outbox only when its product transition has
+the same correctness requirement; do not centralize unrelated intent merely
+because the storage shape looks similar.
 
 ## Metadata Rules
 
@@ -238,16 +246,72 @@ non-JSON-compatible values such as `Date`, `Map`, `Set`, `undefined`,
 functions, symbols, and non-finite numbers. Callers should still avoid sending
 sensitive data to audit in the first place.
 
+## Testing Recipe
+
+Use the public `@repo/audit/testing` harness for normal unit tests that need the
+real audit service with memory persistence:
+
+```ts
+import { assert, it } from "@effect/vitest"
+import { buildRecordAuditEventInput, createAuditTestHarness } from "@repo/audit/testing"
+import { Effect } from "effect"
+
+it.effect("records redacted audit history", () =>
+  Effect.gen(function* () {
+    const { auditService } = createAuditTestHarness()
+    const recorded = yield* auditService.recordAuditEventEffect(
+      buildRecordAuditEventInput({
+        metadata: {
+          source: "unit-test",
+          token: "secret",
+        },
+      })
+    )
+    const events = yield* auditService.listAuditEventsEffect({
+      limit: 10,
+      organizationId: recorded.organizationId,
+    })
+
+    assert.strictEqual(recorded.id, "audit_test_1")
+    assert.deepStrictEqual(events[0]?.metadataJson, {
+      source: "unit-test",
+      token: "[REDACTED]",
+    })
+  })
+)
+```
+
+`createAuditTestHarness` returns `{ auditService, auditRepository }`. It builds
+the real `createAuditService` over `createMemoryAuditEventRepository`, so
+normalization, metadata redaction, limits, and typed repository failures stay on
+the production code path. Each harness owns a fresh monotonic
+`audit_test_<n>` id sequence. The default service and repository clocks both use
+fresh `Date` instances initialized from `auditTestDate`, so mutating a returned
+test record cannot change a later event's clock. Callers may override `createId`
+and `now` or seed repository `records`.
+
+Keep product-local custom or failing `AuditService` implementations when the
+test specifically proves required-audit failure, selective action failure, or
+downstream fan-out suppression. Those failures should remain obvious in the
+test. Use `createMemoryAuditEventRepository` directly when testing repository
+filtering, ordering, or duplicate-key behavior itself. Do not grow the shared
+harness into call capture, an assertion DSL, failure swallowing, product
+vocabulary, or a generic service abstraction.
+
 ## API Module Integration
 
-API modules should inject the audit service through their module dependency
-layer, not import a mutable singleton. The workspaces module is the reference:
+The package that owns a lifecycle should compose required audit inside its
+transaction boundary. A package-backed API adapter should not replace that
+transaction-scoped audit dependency. Workspaces is the reference:
 
 ```text
-createWorkspacesDependenciesLayer
-  -> WorkspacesRepositoryProvider
-  -> WorkspaceQueuePublisherService
-  -> WorkspaceAuditService
+createWorkspaceRoutes
+  -> createWorkspacesService
+    -> database lifecycle transaction
+      -> workspace repository
+      -> audit service
+      -> outbox repository
+  -> post-commit WorkspaceQueuePublisherService
 ```
 
 When an API module records audit events:
@@ -263,10 +327,12 @@ When an API module records audit events:
 ## Current Reference
 
 `packages/workspaces` records workspace lifecycle events through its
-package-local transaction runner. Workspace create, update, and delete row
-changes commit or roll back with their required audit events on the default
-DB-backed path. `workspace.created` queue publishing stays outside the
-transaction and runs only after the row and audit event commit.
+package-local lifecycle runner. The default database path commits or rolls back
+workspace state, required audit, and outbox intent together. A DB-backed
+regression test forces the outbox insert to fail after the audit insert and
+proves neither new workspace nor audit event remains. `workspace.created` queue
+publishing stays outside the transaction, runs only after commit, and leaves a
+failed provider delivery retryable.
 
 `packages/documents` records document lifecycle events directly from the
 package service:
@@ -307,7 +373,7 @@ execution, chat message commits, queues, workflows, storage, and provider SDK
 calls stay outside the transaction.
 
 `packages/chat` records durable AI chat lifecycle events through its
-package-local transaction runner on the default DB-backed path:
+package-local lifecycle runner:
 
 - `chat.created`
 - `chat.archived`
@@ -319,18 +385,61 @@ package-local transaction runner on the default DB-backed path:
 - `chat.stream.failed`
 - `chat.stream.canceled`
 
-Each transition commits or rolls back the chat ledger row change with the
-required audit event. Chat SDK adapters, platform webhooks, model providers, and
-agent runtime work stay outside the transaction. Message attachments remain a
-direct ledger write for now because they do not currently emit a required audit
-event.
+Chat uses the standard `database | direct | custom-transaction` composition
+contract. Omitting the option selects `database`: the package-owned runner
+constructs Chat and Audit repositories from one transaction executor, so each
+ledger transition and required audit event commit or roll back together.
+`direct` must be selected explicitly and remains fail-loud but non-atomic. If a
+Chat write succeeds and its later Audit write fails, the Chat write remains.
+`custom-transaction` requires a root Chat repository resolver and a lifecycle
+runner; the caller owns and must prove atomicity, while the runner supplies the
+transaction-scoped Chat repository and Audit service.
+
+Direct and custom composition must expose one stable root Chat logical store.
+The root and lifecycle repositories do not need to be the same adapter object,
+but their views must remain aligned. The callback repository surface is
+narrowed to the reads and writes needed by audited Chat transitions. General
+transcript reads and unaudited attachment writes use the root Chat repository
+in every mode.
+
+Citation recording deliberately has two phases. The service authorizes and
+uses the root Chat repository to preflight the Chat, message, and workspace,
+then validates the message part index before Documents, Evidence, or Storage
+validates the linked owner. The lifecycle callback repeats authoritative Chat,
+message, and workspace checks and message part-index validation before writing
+the citation and required Audit event. Execution link validation, Chat SDK
+adapters, AI and agent work, model or other provider calls, queues, workflows,
+and webhooks stay outside lifecycle callbacks.
 
 `packages/evidence` is the first reference for transaction-aware audit writes.
 Claim creation, citation attachment, and support-status updates each run the
 evidence row writes and required evidence audit event in one short transaction
-on the default DB-backed path. The custom repository/audit path remains direct
-for explicit test adapters. DB-backed integration tests prove evidence row
-changes roll back when required audit recording fails.
+on the default or explicit `database` path. Explicit `direct` composition is
+fail-loud/non-atomic, so an Evidence write completed before required Audit
+fails may remain. Explicit `custom-transaction` composition delegates atomicity
+to the caller's runner and requires an aligned root Evidence repository view.
+AI generation owner validation remains outside Evidence lifecycle callbacks;
+the Documents citation-source projection stays inside citation callbacks
+through the transaction-scoped Evidence repository. DB-backed integration tests
+prove Evidence row changes roll back when required audit recording fails.
+
+`packages/exports` records `export.created`, `export.completed`, and
+`export.failed` through its package-local lifecycle runner. The default or
+explicit `database` path commits or rolls back each Export transition with its
+required Audit event. Explicit `direct` composition remains fail-loud but
+non-atomic, so an Export row or completed Storage link written before Audit
+fails may remain. Explicit `custom-transaction` composition delegates atomicity
+to the caller's runner and requires a root Export repository view aligned with
+the same logical store for authorization, reads, and cleanup.
+
+Export lifecycle callbacks expose only required Audit plus the repository
+operations needed for create, read, complete, fail, and workspace ownership.
+Rendering and Storage provider operations never enter them. The Drizzle
+completion update may embed Storage's pure SQL eligibility predicate on the
+active transaction executor; that is a race-free database condition, not
+provider work. If completion fails after upload, cleanup-request persistence and
+Storage deletion run from the root repository outside the lifecycle callback
+and remain fail-loud/non-atomic.
 
 `packages/ai` applies the transaction runner shape to generation lifecycle
 state transitions. Model provider calls and output validation stay outside the

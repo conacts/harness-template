@@ -210,9 +210,11 @@ lifecycle state.
 
 The exported service is exhaustively described by
 `documentServiceAccessClassifications`. Public lifecycle methods name the
-document actions whose authorization they enforce. Raw document, version,
-chunk, source-span, list, and citation-validation reads are resource-reader
-ports rather than standalone product actions; their caller must authorize the
+document actions whose authorization they enforce. Their public input types
+require authorization at compile time, while the runtime guard still fails
+closed for malformed or untyped callers. Raw document, version, chunk,
+source-span, list, and citation-validation reads are resource-reader ports
+rather than standalone product actions; their caller must authorize the
 enclosing API, Chat, workflow, or example operation and preserve organization
 ownership. `checkHealthEffect` is an internal diagnostic port and must not
 expose organization product state.
@@ -269,8 +271,15 @@ If a required document audit write fails, the matching document row,
 document-version row, parse-run mutation, and chunk/source-span writes roll
 back. Parser execution, storage reads/writes, AI calls, provider calls, queue
 publishing, and workflow starts must stay outside these transactions. The
-direct runner is used when tests or adapters provide custom repositories or
-audit services.
+zero-option service factory selects `persistenceMode: "database"`. Custom
+composition must explicitly select either `"custom-transaction"` with a
+caller-owned `runLifecycleTransactionEffect` and stable root `getRepository`
+resolver, or `"direct"` for non-atomic composition. The custom root resolver
+must reflect the same logical Documents store as the callback repository so
+reads cannot diverge from lifecycle writes. Merely providing a repository or
+audit service must not silently change rollback semantics. Direct mode remains
+useful for memory tests and deliberately non-atomic adapters, but writes
+completed before a later failure may remain.
 
 The transaction runner is a short database-only lifecycle boundary. It should
 contain only:

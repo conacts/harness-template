@@ -158,9 +158,44 @@ transactions. Provider calls, output validation, recorded replay lookup, token
 estimation, storage reads, queues, workflows, and other external work must stay
 outside the transaction boundary.
 
-Custom repository or audit-service injection uses the direct transaction runner
-for memory tests and explicit adapters. That path still fails loudly on audit
-errors, but it does not open a database transaction.
+Persistence configuration has three explicit modes:
+
+- database mode is the default when `persistenceMode` is omitted and may also
+  be selected with `"database"`; it rejects repository, audit-service, and
+  lifecycle-runner overrides and makes each generation/audit transition atomic;
+- direct mode requires `persistenceMode: "direct"` and accepts optional
+  repository and audit-service injection; it performs ordered writes without
+  rollback, so a failed audit write can retain the preceding pending,
+  completed, or failed generation mutation;
+- custom transaction mode requires `persistenceMode: "custom-transaction"`, a
+  root repository resolver, and a lifecycle transaction runner. The runner
+  supplies its transaction-scoped repository and audit service and therefore
+  owns the atomicity guarantee.
+
+Custom mode uses the root repository for authorization-adjacent preflight reads
+and repeats workspace ownership authoritatively through the callback-scoped
+repository before the pending row is created. Root and callback adapters must
+address the same logical store and ownership policy; the service intentionally
+does not attempt to infer or reconcile mismatched adapters.
+
+Successful caller-supplied root repository resolution is service-lifetime
+memoized, including the in-flight promise. Concurrent operations therefore
+share one resolution rather than racing duplicate resolver calls.
+
+Lifecycle callbacks receive a narrowed repository surface containing only the
+workspace ownership recheck and generation create, complete, and fail writes.
+Provider resolution and calls, model selection, output validation, recorded
+replay lookup, provider identity snapshots, lifecycle clocks, generation-id
+creation, and root repository resolution stay outside callbacks. Provider name
+and mode, timestamps, ids, redacted metadata, and repository inputs are
+snapshotted before callback entry. Audit actor/context is captured before any
+injected provider, model, root-repository, clock, or id work. Lifecycle dates
+are cloned, and caller redacted-input plus provider metadata is recursively
+copied into JSON-safe records, so mutation of original references from a custom
+runner cannot alter persistence inputs. Invalid caller metadata fails with
+`AiInputError` before persistence; invalid provider metadata fails with
+`AiProviderError` outside the callback and follows the audited failure
+transition with null provider metadata.
 
 ## Audit Events
 

@@ -10,10 +10,11 @@
     "dev:email": "email dev --port \"${PORT:-3003}\" --dir ../../packages/email/src/templates",
     "dev:services": "pnpm --dir ../.. harness portless service email -- pnpm --filter email dev:email",
     "build": "pnpm typecheck",
-    "export": "email export --dir ../../packages/email/src/templates",
+    "export": "pnpm --dir ../.. --filter @repo/email verify:templates --output-dir ../../apps/email/out",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "verify": "pnpm --dir ../.. --filter @repo/email verify:templates"
   },
   "dependencies": {
     "@react-email/ui": "^6.9.0",

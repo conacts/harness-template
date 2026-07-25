@@ -83,9 +83,13 @@ This package should not own:
 
 ## Starter State
 
-The generated repository is intentionally memory-backed. It exists so the
-package, API adapter, and journey rails compile immediately. Replace it with a
-DB-backed repository after completing `docs/products/{{ name }}/durability.md`.
+The generated product repository is intentionally memory-backed. It exists so
+the package, API adapter, and journey rails compile immediately. Required audit
+is different: the default `createAuditService()` path remains durable and
+fail-loud. Isolated tests inject `createAuditTestHarness().auditService`; runtime
+composition must not silently replace durable audit with memory persistence.
+Replace the product repository with a DB-backed repository after completing
+`docs/products/{{ name }}/durability.md`.
 
 ## First Slice
 

@@ -12,8 +12,16 @@ import type { AgentsRepository, AgentToolInvocationRecord } from "../repository/
 import { assertContextEffect, assertRecordWorkspaceScopeEffect } from "./scope.js"
 import { isTerminalRunStatus } from "./status.js"
 
+type AgentsRecordRepository = Pick<
+  AgentsRepository,
+  | "findAgentApprovalRequestByIdEffect"
+  | "findAgentProfileByIdEffect"
+  | "findAgentRunByIdEffect"
+  | "findAgentToolInvocationByIdEffect"
+>
+
 export const getOptionalProfileEffect = Effect.fn("agents.service.getOptionalProfile")(function* (
-  repository: AgentsRepository,
+  repository: AgentsRecordRepository,
   context: AgentOrganizationContext,
   agentProfileId: string | null
 ) {
@@ -39,7 +47,7 @@ export const getOptionalProfileEffect = Effect.fn("agents.service.getOptionalPro
 })
 
 export const getRunRecordEffect = Effect.fn("agents.service.getRunRecord")(function* (
-  repository: AgentsRepository,
+  repository: AgentsRecordRepository,
   context: AgentOrganizationContext,
   agentRunId: string
 ) {
@@ -70,7 +78,7 @@ export const getRunRecordEffect = Effect.fn("agents.service.getRunRecord")(funct
 
 export const getNonTerminalRunRecordEffect = Effect.fn("agents.service.getNonTerminalRun")(
   function* (
-    repository: AgentsRepository,
+    repository: AgentsRecordRepository,
     context: AgentOrganizationContext,
     agentRunId: string,
     action: string
@@ -95,7 +103,7 @@ export const getNonTerminalRunRecordEffect = Effect.fn("agents.service.getNonTer
 export const getOptionalToolInvocationEffect = Effect.fn(
   "agents.service.getOptionalToolInvocation"
 )(function* (
-  repository: AgentsRepository,
+  repository: AgentsRecordRepository,
   context: AgentOrganizationContext,
   toolInvocationId: string | null
 ) {
@@ -127,7 +135,7 @@ export const getOptionalToolInvocationEffect = Effect.fn(
 })
 
 export const getApprovalRecordEffect = Effect.fn("agents.service.getApproval")(function* (
-  repository: AgentsRepository,
+  repository: AgentsRecordRepository,
   context: AgentOrganizationContext,
   approvalRequestId: string
 ) {
@@ -157,7 +165,7 @@ export const getApprovalRecordEffect = Effect.fn("agents.service.getApproval")(f
 export const assertToolInvocationBelongsToRunEffect = Effect.fn(
   "agents.service.assertToolInvocationBelongsToRun"
 )(function* (
-  repository: AgentsRepository,
+  repository: AgentsRecordRepository,
   context: AgentOrganizationContext,
   toolInvocationId: string | null,
   agentRunId: string
@@ -203,7 +211,7 @@ export const assertToolInvocationCanRequestApprovalEffect = Effect.fn(
 export const assertApprovalBelongsToRunEffect = Effect.fn(
   "agents.service.assertApprovalBelongsToRun"
 )(function* (
-  repository: AgentsRepository,
+  repository: AgentsRecordRepository,
   context: AgentOrganizationContext,
   approvalRequestId: string | null,
   agentRunId: string

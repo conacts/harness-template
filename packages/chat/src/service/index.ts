@@ -20,6 +20,8 @@ export type {
   AttachChatMessageResourceInput,
   CancelChatStreamInput,
   ChatHealth,
+  ChatPersistenceMode,
+  ChatRepositoryResolver,
   ChatOrganizationContext,
   ChatService,
   ChatServiceEffect,
@@ -31,5 +33,6 @@ export type {
   ListChatChatsInput,
   PostChatMessageInput,
   RecordChatMessageCitationInput,
+  RunChatLifecycleTransactionEffect,
   StartChatStreamInput,
 } from "./types.js"

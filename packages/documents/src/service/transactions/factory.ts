@@ -8,9 +8,12 @@ import type {
 export function createDocumentsLifecycleTransactionRunner(
   input: DocumentsLifecycleTransactionRunnerInput
 ): RunDocumentsLifecycleTransactionEffect {
-  if (input.useDefaultTransaction) {
-    return createDatabaseDocumentsLifecycleTransactionRunner()
+  switch (input.mode) {
+    case "custom-transaction":
+      return input.runLifecycleTransactionEffect
+    case "database":
+      return createDatabaseDocumentsLifecycleTransactionRunner()
+    case "direct":
+      return createDirectDocumentsLifecycleTransactionRunner(input)
   }
-
-  return createDirectDocumentsLifecycleTransactionRunner(input)
 }

@@ -329,6 +329,7 @@ function createTestService(
     executionLinks,
     getRepository: () => repository,
     now: () => testDate,
+    persistenceMode: "direct",
     tools: createToolsService({ tools: createTestTools() }),
   })
 

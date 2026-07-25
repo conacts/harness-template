@@ -1,4 +1,4 @@
-import { createAuditService, type AuditService } from "@repo/audit"
+import { createAuditService } from "@repo/audit"
 import { Effect } from "effect"
 
 import {
@@ -26,7 +26,6 @@ import {
 import type { ChatHealth, ChatService, CreateChatServiceOptions } from "./types.js"
 
 export type ChatServiceDependencies = {
-  readonly auditService: AuditService
   readonly createAttachmentId: () => string
   readonly createCitationId: () => string
   readonly createChatId: () => string
@@ -44,8 +43,10 @@ export type ChatServiceDependencies = {
 export function createChatServiceDependencies(
   options: CreateChatServiceOptions = {}
 ): ChatServiceDependencies {
-  const getRepository = options.getRepository
-  const auditService = options.audit ?? createAuditService()
+  validateChatPersistenceOptions(options)
+
+  const persistenceMode = options.persistenceMode ?? "database"
+  const getRepository = persistenceMode === "database" ? undefined : options.getRepository
   const resolveRepositoryEffect = Effect.fn("chat.service.resolveRepository")(function* () {
     if (!getRepository) {
       return yield* createDefaultChatRepositoryEffect()
@@ -60,9 +61,28 @@ export function createChatServiceDependencies(
         }),
     })
   })
+  const runLifecycleTransactionEffect = (() => {
+    switch (options.persistenceMode) {
+      case undefined:
+      case "database":
+        return createChatLifecycleTransactionRunner({
+          mode: "database",
+        })
+      case "direct":
+        return createChatLifecycleTransactionRunner({
+          auditService: options.audit ?? createAuditService(),
+          mode: "direct",
+          resolveRepositoryEffect,
+        })
+      case "custom-transaction":
+        return createChatLifecycleTransactionRunner({
+          mode: "custom-transaction",
+          runLifecycleTransactionEffect: options.runLifecycleTransactionEffect,
+        })
+    }
+  })()
 
   return {
-    auditService,
     createAttachmentId: options.createAttachmentId ?? createChatAttachmentId,
     createCitationId: options.createCitationId ?? createChatCitationId,
     createChatId: options.createChatId ?? createChatId,
@@ -74,11 +94,57 @@ export function createChatServiceDependencies(
     now: options.now ?? (() => new Date()),
     packageName: options.packageName ?? "@repo/chat",
     resolveRepositoryEffect,
-    runLifecycleTransactionEffect: createChatLifecycleTransactionRunner({
-      auditService,
-      resolveRepositoryEffect,
-      useDefaultTransaction: !getRepository && !options.audit,
-    }),
+    runLifecycleTransactionEffect,
+  }
+}
+
+function validateChatPersistenceOptions(options: CreateChatServiceOptions): void {
+  const persistenceMode = options.persistenceMode
+
+  switch (persistenceMode) {
+    case undefined:
+    case "database":
+      if (
+        options.audit !== undefined ||
+        options.getRepository !== undefined ||
+        options.runLifecycleTransactionEffect !== undefined
+      ) {
+        throw new TypeError(
+          "Chat database persistence does not accept audit, repository, or lifecycle transaction runner overrides. Select direct or custom-transaction persistence explicitly."
+        )
+      }
+      return
+    case "direct":
+      if (options.runLifecycleTransactionEffect !== undefined) {
+        throw new TypeError(
+          "Chat direct persistence does not accept a lifecycle transaction runner. Select custom-transaction persistence explicitly."
+        )
+      }
+      if (options.getRepository !== undefined && typeof options.getRepository !== "function") {
+        throw new TypeError(
+          "Chat direct persistence getRepository must be a repository resolver function."
+        )
+      }
+      return
+    case "custom-transaction":
+      if (options.audit !== undefined) {
+        throw new TypeError(
+          "Chat custom-transaction persistence does not accept an audit override. The lifecycle transaction runner must provide its transaction-scoped audit service."
+        )
+      }
+      if (typeof options.runLifecycleTransactionEffect !== "function") {
+        throw new TypeError(
+          "Chat custom-transaction persistence requires runLifecycleTransactionEffect."
+        )
+      }
+      if (typeof options.getRepository !== "function") {
+        throw new TypeError(
+          "Chat custom-transaction persistence requires getRepository for root reads and unaudited attachment persistence outside lifecycle transactions."
+        )
+      }
+      return
+    default:
+      throw new TypeError(`Unsupported Chat persistence mode: ${String(persistenceMode)}.`)
   }
 }
 

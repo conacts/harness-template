@@ -444,13 +444,13 @@ function createStripeProviderError(input: {
 }
 
 function getStripeProviderCode(cause: unknown): string | null {
-  if (typeof cause !== "object" || cause === null || !("code" in cause)) {
+  if (!(cause instanceof Stripe.errors.StripeError)) {
     return null
   }
 
   const code = cause.code
 
-  if (typeof code !== "string") {
+  if (typeof code !== "string" || code.length === 0) {
     return null
   }
 

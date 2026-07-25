@@ -13,16 +13,25 @@ export type RunDocumentsLifecycleTransactionEffect = <A, E>(
   run: (repositories: DocumentsLifecycleRepositories) => Effect.Effect<A, E>
 ) => Effect.Effect<A, E | DocumentsRepositoryError>
 
-export type DocumentsLifecycleTransactionRunnerInput = {
+type DatabaseDocumentsLifecycleTransactionRunnerInput = {
+  readonly mode: "database"
+}
+
+type CustomDocumentsLifecycleTransactionRunnerInput = {
+  readonly mode: "custom-transaction"
+  readonly runLifecycleTransactionEffect: RunDocumentsLifecycleTransactionEffect
+}
+
+export type DirectDocumentsLifecycleTransactionRunnerInput = {
   readonly auditService: AuditService
+  readonly mode: "direct"
   readonly resolveRepositoryEffect: () => Effect.Effect<
     DocumentsRepository,
     DocumentsRepositoryError
   >
-  readonly useDefaultTransaction: boolean
 }
 
-export type DirectDocumentsLifecycleTransactionRunnerInput = Pick<
-  DocumentsLifecycleTransactionRunnerInput,
-  "auditService" | "resolveRepositoryEffect"
->
+export type DocumentsLifecycleTransactionRunnerInput =
+  | CustomDocumentsLifecycleTransactionRunnerInput
+  | DatabaseDocumentsLifecycleTransactionRunnerInput
+  | DirectDocumentsLifecycleTransactionRunnerInput

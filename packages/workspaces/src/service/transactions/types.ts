@@ -15,8 +15,18 @@ export type RunWorkspacesLifecycleTransactionEffect = <A, E>(
   run: (repositories: WorkspacesLifecycleRepositories) => Effect.Effect<A, E>
 ) => Effect.Effect<A, E | WorkspaceOutboxRepositoryError | WorkspaceRepositoryError>
 
-export type WorkspacesLifecycleTransactionRunnerInput = {
+type DatabaseWorkspacesLifecycleTransactionRunnerInput = {
+  readonly mode: "database"
+}
+
+type CustomWorkspacesLifecycleTransactionRunnerInput = {
+  readonly mode: "custom-transaction"
+  readonly runLifecycleTransactionEffect: RunWorkspacesLifecycleTransactionEffect
+}
+
+export type DirectWorkspacesLifecycleTransactionRunnerInput = {
   readonly auditService: AuditService
+  readonly mode: "direct"
   readonly resolveOutboxRepositoryEffect: () => Effect.Effect<
     WorkspaceOutboxRepository,
     WorkspaceOutboxRepositoryError
@@ -25,10 +35,9 @@ export type WorkspacesLifecycleTransactionRunnerInput = {
     WorkspaceRepository,
     WorkspaceRepositoryError
   >
-  readonly useDefaultTransaction: boolean
 }
 
-export type DirectWorkspacesLifecycleTransactionRunnerInput = Pick<
-  WorkspacesLifecycleTransactionRunnerInput,
-  "auditService" | "resolveOutboxRepositoryEffect" | "resolveRepositoryEffect"
->
+export type WorkspacesLifecycleTransactionRunnerInput =
+  | CustomWorkspacesLifecycleTransactionRunnerInput
+  | DatabaseWorkspacesLifecycleTransactionRunnerInput
+  | DirectWorkspacesLifecycleTransactionRunnerInput

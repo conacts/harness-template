@@ -4,7 +4,6 @@ import { Context, Effect, Layer } from "effect"
 import { WorkspaceOutboxRepositoryError, WorkspaceRepositoryError } from "./errors.js"
 import {
   createDefaultWorkspaceOutboxRepositoryEffect,
-  createInMemoryWorkspaceOutboxRepository,
   createNoopWorkspaceQueuePublisher,
   type WorkspaceOutboxRepository,
   type WorkspaceQueuePublisher,
@@ -20,6 +19,7 @@ export type WorkspaceRepositoryResolver = () => Promise<WorkspaceRepository> | W
 export type WorkspaceOutboxRepositoryResolver = () =>
   | Promise<WorkspaceOutboxRepository>
   | WorkspaceOutboxRepository
+export type WorkspacesPersistenceMode = "custom-transaction" | "database" | "direct"
 
 export type CreateWorkspacesRepositoryProviderLayerOptions = {
   readonly getRepository?: WorkspaceRepositoryResolver
@@ -29,23 +29,47 @@ export type CreateWorkspacesOutboxRepositoryProviderLayerOptions = {
   readonly getOutboxRepository?: WorkspaceOutboxRepositoryResolver
 }
 
-export type CreateWorkspacesLifecycleTransactionRunnerLayerOptions = {
-  readonly runLifecycleTransactionEffect?: RunWorkspacesLifecycleTransactionEffect
-}
-
 export type CreateWorkspaceQueuePublisherLayerOptions = {
   readonly queuePublisher?: WorkspaceQueuePublisher
 }
 
-export type CreateWorkspaceAuditLayerOptions = {
+type CreateDatabaseWorkspacesDependenciesLayerOptions = {
+  readonly audit?: never
+  readonly getOutboxRepository?: never
+  readonly getRepository?: never
+  readonly persistenceMode?: "database"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateDirectWorkspacesDependenciesLayerOptions = {
   readonly audit?: AuditService
+  readonly persistenceMode: "direct"
+  readonly runLifecycleTransactionEffect?: never
+} & (
+  | {
+      readonly getOutboxRepository?: never
+      readonly getRepository?: never
+    }
+  | {
+      readonly getOutboxRepository: WorkspaceOutboxRepositoryResolver
+      readonly getRepository: WorkspaceRepositoryResolver
+    }
+)
+
+type CreateCustomTransactionWorkspacesDependenciesLayerOptions = {
+  readonly audit?: never
+  readonly getOutboxRepository: WorkspaceOutboxRepositoryResolver
+  readonly getRepository: WorkspaceRepositoryResolver
+  readonly persistenceMode: "custom-transaction"
+  readonly runLifecycleTransactionEffect: RunWorkspacesLifecycleTransactionEffect
 }
 
 export type CreateWorkspacesDependenciesLayerOptions = CreateWorkspaceQueuePublisherLayerOptions &
-  CreateWorkspaceAuditLayerOptions &
-  CreateWorkspacesLifecycleTransactionRunnerLayerOptions &
-  CreateWorkspacesRepositoryProviderLayerOptions &
-  CreateWorkspacesOutboxRepositoryProviderLayerOptions
+  (
+    | CreateCustomTransactionWorkspacesDependenciesLayerOptions
+    | CreateDatabaseWorkspacesDependenciesLayerOptions
+    | CreateDirectWorkspacesDependenciesLayerOptions
+  )
 
 export class WorkspacesRepositoryProvider extends Context.Service<
   WorkspacesRepositoryProvider,
@@ -69,10 +93,6 @@ export class WorkspaceQueuePublisherService extends Context.Service<
   WorkspaceQueuePublisher
 >()("workspaces.queuePublisher") {}
 
-export class WorkspaceAuditService extends Context.Service<WorkspaceAuditService, AuditService>()(
-  "workspaces.audit"
-) {}
-
 export class WorkspacesLifecycleTransactionRunnerService extends Context.Service<
   WorkspacesLifecycleTransactionRunnerService,
   RunWorkspacesLifecycleTransactionEffect
@@ -93,7 +113,7 @@ export function createWorkspacesRepositoryProviderLayer(
 }
 
 export function createWorkspacesOutboxRepositoryProviderLayer(
-  options: CreateWorkspacesDependenciesLayerOptions = {}
+  options: CreateWorkspacesOutboxRepositoryProviderLayerOptions = {}
 ) {
   const resolveOutboxRepositoryEffect = createResolveWorkspaceOutboxRepositoryEffect({
     getOutboxRepository: options.getOutboxRepository,
@@ -114,82 +134,118 @@ export function createWorkspaceQueuePublisherLayer(
   )
 }
 
-function createWorkspaceAuditLayer(options: CreateWorkspaceAuditLayerOptions = {}) {
-  return Layer.succeed(WorkspaceAuditService)(options.audit ?? createAuditService())
-}
-
 function createWorkspacesLifecycleTransactionRunnerLayer(
-  options: CreateWorkspacesDependenciesLayerOptions = {}
+  options: CreateWorkspacesDependenciesLayerOptions
 ) {
-  if (options.runLifecycleTransactionEffect) {
-    return Layer.succeed(WorkspacesLifecycleTransactionRunnerService)(
-      options.runLifecycleTransactionEffect
-    )
-  }
+  const runLifecycleTransactionEffect = (() => {
+    switch (options.persistenceMode) {
+      case undefined:
+      case "database":
+        return createWorkspacesLifecycleTransactionRunner({
+          mode: "database",
+        })
+      case "direct":
+        return createWorkspacesLifecycleTransactionRunner({
+          auditService: options.audit ?? createAuditService(),
+          mode: "direct",
+          resolveOutboxRepositoryEffect: createResolveWorkspaceOutboxRepositoryEffect({
+            getOutboxRepository: options.getOutboxRepository,
+            operation: "resolveWorkspaceTransactionOutboxRepository",
+            span: "workspaces.dependencies.resolveTransactionOutboxRepository",
+          }),
+          resolveRepositoryEffect: createResolveWorkspaceRepositoryEffect({
+            getRepository: options.getRepository,
+            operation: "resolveWorkspaceTransactionRepository",
+            span: "workspaces.dependencies.resolveTransactionRepository",
+          }),
+        })
+      case "custom-transaction":
+        return createWorkspacesLifecycleTransactionRunner({
+          mode: "custom-transaction",
+          runLifecycleTransactionEffect: options.runLifecycleTransactionEffect,
+        })
+    }
+  })()
 
-  const getRepository = options.getRepository
-  const auditService = options.audit ?? createAuditService()
-  const resolveOutboxRepositoryEffect = createResolveWorkspaceOutboxRepositoryEffect({
-    getOutboxRepository: options.getOutboxRepository,
-    operation: "resolveWorkspaceTransactionOutboxRepository",
-    span: "workspaces.dependencies.resolveTransactionOutboxRepository",
-  })
-  const resolveRepositoryEffect = createResolveWorkspaceRepositoryEffect({
-    getRepository,
-    operation: "resolveWorkspaceTransactionRepository",
-    span: "workspaces.dependencies.resolveTransactionRepository",
-  })
-
-  return Layer.succeed(WorkspacesLifecycleTransactionRunnerService)(
-    createWorkspacesLifecycleTransactionRunner({
-      auditService,
-      resolveOutboxRepositoryEffect,
-      resolveRepositoryEffect,
-      useDefaultTransaction: !getRepository,
-    })
-  )
+  return Layer.succeed(WorkspacesLifecycleTransactionRunnerService)(runLifecycleTransactionEffect)
 }
 
 export function createWorkspacesDependenciesLayer(
   options: CreateWorkspacesDependenciesLayerOptions = {}
 ) {
-  const outboxRepository =
-    !options.getOutboxRepository && (options.getRepository || options.runLifecycleTransactionEffect)
-      ? createInMemoryWorkspaceOutboxRepository()
-      : null
-  const resolvedOptions = outboxRepository
-    ? {
-        ...options,
-        getOutboxRepository: () => outboxRepository,
-        runLifecycleTransactionEffect: options.runLifecycleTransactionEffect
-          ? createSharedOutboxLifecycleTransactionRunner({
-              outboxRepository,
-              runLifecycleTransactionEffect: options.runLifecycleTransactionEffect,
-            })
-          : options.runLifecycleTransactionEffect,
-      }
-    : options
+  validateWorkspacesPersistenceOptions(options)
 
   return Layer.mergeAll(
-    createWorkspacesRepositoryProviderLayer(resolvedOptions),
-    createWorkspacesOutboxRepositoryProviderLayer(resolvedOptions),
-    createWorkspaceQueuePublisherLayer(resolvedOptions),
-    createWorkspaceAuditLayer(resolvedOptions),
-    createWorkspacesLifecycleTransactionRunnerLayer(resolvedOptions)
+    createWorkspacesRepositoryProviderLayer({
+      getRepository: options.getRepository,
+    }),
+    createWorkspacesOutboxRepositoryProviderLayer({
+      getOutboxRepository: options.getOutboxRepository,
+    }),
+    createWorkspaceQueuePublisherLayer(options),
+    createWorkspacesLifecycleTransactionRunnerLayer(options)
   )
 }
 
-function createSharedOutboxLifecycleTransactionRunner(args: {
-  readonly outboxRepository: WorkspaceOutboxRepository
-  readonly runLifecycleTransactionEffect: RunWorkspacesLifecycleTransactionEffect
-}): RunWorkspacesLifecycleTransactionEffect {
-  return (run) =>
-    args.runLifecycleTransactionEffect((repositories) =>
-      run({
-        ...repositories,
-        outboxRepository: args.outboxRepository,
-      })
-    )
+function validateWorkspacesPersistenceOptions(
+  options: CreateWorkspacesDependenciesLayerOptions
+): void {
+  const persistenceMode = options.persistenceMode
+
+  switch (persistenceMode) {
+    case undefined:
+    case "database":
+      if (
+        options.audit !== undefined ||
+        options.getOutboxRepository !== undefined ||
+        options.getRepository !== undefined ||
+        options.runLifecycleTransactionEffect !== undefined
+      ) {
+        throw new TypeError(
+          "Workspaces database persistence does not accept audit, repository, outbox repository, or lifecycle transaction runner overrides. Select direct or custom-transaction persistence explicitly."
+        )
+      }
+      return
+    case "direct": {
+      if (options.runLifecycleTransactionEffect !== undefined) {
+        throw new TypeError(
+          "Workspaces direct persistence does not accept a lifecycle transaction runner. Select custom-transaction persistence explicitly."
+        )
+      }
+
+      const hasRepository = typeof options.getRepository === "function"
+      const hasOutboxRepository = typeof options.getOutboxRepository === "function"
+
+      if (hasRepository !== hasOutboxRepository) {
+        throw new TypeError(
+          "Workspaces direct persistence requires getRepository and getOutboxRepository to be provided together."
+        )
+      }
+      return
+    }
+    case "custom-transaction":
+      if (options.audit !== undefined) {
+        throw new TypeError(
+          "Workspaces custom-transaction persistence does not accept an audit override. The lifecycle transaction runner must provide its transaction-scoped audit service."
+        )
+      }
+      if (typeof options.runLifecycleTransactionEffect !== "function") {
+        throw new TypeError(
+          "Workspaces custom-transaction persistence requires runLifecycleTransactionEffect."
+        )
+      }
+      if (
+        typeof options.getRepository !== "function" ||
+        typeof options.getOutboxRepository !== "function"
+      ) {
+        throw new TypeError(
+          "Workspaces custom-transaction persistence requires getRepository and getOutboxRepository for pre-transaction and post-commit reads."
+        )
+      }
+      return
+    default:
+      throw new TypeError(`Unsupported Workspaces persistence mode: ${String(persistenceMode)}.`)
+  }
 }
 
 function createResolveWorkspaceOutboxRepositoryEffect(args: {

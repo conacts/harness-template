@@ -19,6 +19,7 @@ import {
 } from "../audit/index.js"
 import { AgentsInputError, AgentsStateError } from "../errors.js"
 import type { AgentsServiceDependencies } from "./dependencies.js"
+import { snapshotAgentJsonObject } from "./json.js"
 import { resolveChatLinkScopeEffect } from "./links.js"
 import {
   getNonTerminalRunRecordEffect,
@@ -30,6 +31,7 @@ import {
   assertNonEmptyStringEffect,
   assertRecordWorkspaceScopeEffect,
   assertWorkspaceInputMatchesContextEffect,
+  snapshotAgentOrganizationContext,
 } from "./scope.js"
 import { normalizeLimit, updateRunStatusOrNotFoundEffect } from "./status.js"
 import { getToolDescriptorEffect } from "./tool-policy.js"
@@ -61,11 +63,38 @@ export function createAgentRunOperations(
     context: AgentOrganizationContext,
     input: StartAgentRunInput
   ) {
-    yield* assertContextEffect(context)
-    yield* assertNonEmptyStringEffect(input.objective, "objective")
+    const preparedContext = snapshotAgentOrganizationContext(context)
+    const preparedInput = snapshotStartAgentRunInput(input)
 
-    const startedAt = dependencies.now()
-    const allowedToolIds = input.allowedToolIds ?? []
+    yield* assertContextEffect(preparedContext)
+    yield* assertNonEmptyStringEffect(preparedInput.objective, "objective")
+
+    const rootRepository = yield* dependencies.resolveRepositoryEffect()
+    const linkScope = yield* resolveChatLinkScopeEffect(
+      rootRepository,
+      preparedContext,
+      preparedInput
+    )
+
+    yield* requireAgentActionAccessEffect({
+      actionId: "agents.run.start",
+      context: preparedContext,
+      repository: rootRepository,
+      resource: agentRunAccessResource({
+        organizationId: preparedContext.organizationId,
+        workspaceId: linkScope.workspaceId,
+      }),
+      workspaceId: linkScope.workspaceId,
+    })
+
+    const allowedToolIds = preparedInput.allowedToolIds ?? []
+    const delegatedPermissionRequirements = yield* permissionKeysToAccessRequirementsEffect(
+      preparedInput.permissions ?? []
+    )
+    const allowedToolDescriptors = yield* Effect.all(
+      allowedToolIds.map((toolId) => getToolDescriptorEffect(dependencies.toolsService, toolId))
+    )
+    const startedAt = new Date(dependencies.now().getTime())
     const runId = dependencies.createRunId()
     const permissionSnapshotId = dependencies.createPermissionSnapshotId()
 
@@ -73,8 +102,8 @@ export function createAgentRunOperations(
       Effect.gen(function* () {
         const profile = yield* getOptionalProfileEffect(
           repository,
-          context,
-          input.agentProfileId ?? null
+          preparedContext,
+          preparedInput.agentProfileId ?? null
         )
 
         if (profile && profile.status !== "active") {
@@ -88,29 +117,21 @@ export function createAgentRunOperations(
           )
         }
 
-        const linkScope = yield* resolveChatLinkScopeEffect(repository, context, input)
-        const modelProfile = input.modelProfile ?? profile?.defaultModelProfile ?? null
+        const modelProfile = preparedInput.modelProfile ?? profile?.defaultModelProfile ?? null
 
         yield* requireAgentActionAccessEffect({
           actionId: "agents.run.start",
-          context,
+          context: preparedContext,
           repository,
           resource: agentRunAccessResource({
-            organizationId: context.organizationId,
+            organizationId: preparedContext.organizationId,
             workspaceId: linkScope.workspaceId,
           }),
           workspaceId: linkScope.workspaceId,
         })
 
-        const delegatedPermissionRequirements = yield* permissionKeysToAccessRequirementsEffect(
-          input.permissions ?? []
-        )
-        const allowedToolDescriptors = yield* Effect.all(
-          allowedToolIds.map((toolId) => getToolDescriptorEffect(dependencies.toolsService, toolId))
-        )
-
         yield* requireAgentPermissionDelegationEffect({
-          context,
+          context: preparedContext,
           repository,
           requirements: [
             ...delegatedPermissionRequirements,
@@ -134,40 +155,40 @@ export function createAgentRunOperations(
         const run = yield* repository.createAgentRunEffect({
           agentProfileId: profile?.id ?? null,
           allowedToolIdsJson: allowedToolIds,
-          budgetJson: input.budgetJson ?? null,
+          budgetJson: preparedInput.budgetJson ?? null,
           chatId: linkScope.chatId,
-          chatStreamId: input.chatStreamId ?? null,
-          correlationId: input.correlationId ?? context.correlationId ?? null,
+          chatStreamId: preparedInput.chatStreamId ?? null,
+          correlationId: preparedInput.correlationId ?? preparedContext.correlationId ?? null,
           id: runId,
-          idempotencyKey: input.idempotencyKey ?? null,
-          initiatingActorId: context.actor.id ?? null,
-          initiatingActorType: context.actor.type,
+          idempotencyKey: preparedInput.idempotencyKey ?? null,
+          initiatingActorId: preparedContext.actor.id ?? null,
+          initiatingActorType: preparedContext.actor.type,
           modelProfile,
-          objective: input.objective,
-          organizationId: context.organizationId,
-          origin: input.origin,
-          policyJson: input.policyJson ?? null,
-          requestId: input.requestId ?? context.requestId ?? null,
+          objective: preparedInput.objective,
+          organizationId: preparedContext.organizationId,
+          origin: preparedInput.origin,
+          policyJson: preparedInput.policyJson ?? null,
+          requestId: preparedInput.requestId ?? preparedContext.requestId ?? null,
           startedAt,
-          triggerMessageId: input.triggerMessageId ?? null,
-          workflowRunId: input.workflowRunId ?? null,
+          triggerMessageId: preparedInput.triggerMessageId ?? null,
+          workflowRunId: preparedInput.workflowRunId ?? null,
           workspaceId: linkScope.workspaceId,
         })
         const permissionSnapshot = yield* repository.createAgentPermissionSnapshotEffect({
-          actorId: context.actor.id ?? null,
-          actorType: context.actor.type,
+          actorId: preparedContext.actor.id ?? null,
+          actorType: preparedContext.actor.type,
           agentRunId: run.id,
           allowedToolIdsJson: allowedToolIds,
-          approvalPolicyJson: input.approvalPolicyJson ?? null,
-          budgetJson: input.budgetJson ?? null,
+          approvalPolicyJson: preparedInput.approvalPolicyJson ?? null,
+          budgetJson: preparedInput.budgetJson ?? null,
           id: permissionSnapshotId,
-          organizationId: context.organizationId,
-          permissionsJson: input.permissions ?? [],
+          organizationId: preparedContext.organizationId,
+          permissionsJson: preparedInput.permissions ?? [],
           workspaceId: run.workspaceId,
         })
 
         yield* recordAgentRunStartedAuditEffect(auditService, {
-          actor: context.actor,
+          actor: preparedContext.actor,
           run,
         })
 
@@ -245,20 +266,22 @@ export function createAgentRunOperations(
     context: AgentOrganizationContext,
     input: CompleteAgentRunInput
   ) {
-    const completedAt = dependencies.now()
+    const preparedContext = snapshotAgentOrganizationContext(context)
+    const agentRunId = input.agentRunId
+    const completedAt = new Date(dependencies.now().getTime())
 
     return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {
         const run = yield* getNonTerminalRunRecordEffect(
           repository,
-          context,
-          input.agentRunId,
+          preparedContext,
+          agentRunId,
           "complete"
         )
 
         yield* requireAgentActionAccessEffect({
           actionId: "agents.run.complete",
-          context,
+          context: preparedContext,
           repository,
           resource: agentRunAccessResource({
             id: run.id,
@@ -268,7 +291,7 @@ export function createAgentRunOperations(
           workspaceId: run.workspaceId,
         })
 
-        const updated = yield* updateRunStatusOrNotFoundEffect(repository, context, {
+        const updated = yield* updateRunStatusOrNotFoundEffect(repository, preparedContext, {
           agentRunId: run.id,
           values: {
             completedAt,
@@ -280,7 +303,7 @@ export function createAgentRunOperations(
         })
 
         yield* recordAgentRunCompletedAuditEffect(auditService, {
-          actor: context.actor,
+          actor: preparedContext.actor,
           run: updated,
         })
 
@@ -293,22 +316,29 @@ export function createAgentRunOperations(
     context: AgentOrganizationContext,
     input: FailAgentRunInput
   ) {
-    yield* assertNonEmptyStringEffect(input.errorMessage, "errorMessage")
+    const preparedContext = snapshotAgentOrganizationContext(context)
+    const preparedInput = {
+      agentRunId: input.agentRunId,
+      errorCode: input.errorCode ?? null,
+      errorMessage: input.errorMessage,
+    } satisfies FailAgentRunInput
 
-    const failedAt = dependencies.now()
+    yield* assertNonEmptyStringEffect(preparedInput.errorMessage, "errorMessage")
+
+    const failedAt = new Date(dependencies.now().getTime())
 
     return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {
         const run = yield* getNonTerminalRunRecordEffect(
           repository,
-          context,
-          input.agentRunId,
+          preparedContext,
+          preparedInput.agentRunId,
           "fail"
         )
 
         yield* requireAgentActionAccessEffect({
           actionId: "agents.run.fail",
-          context,
+          context: preparedContext,
           repository,
           resource: agentRunAccessResource({
             id: run.id,
@@ -318,11 +348,11 @@ export function createAgentRunOperations(
           workspaceId: run.workspaceId,
         })
 
-        const updated = yield* updateRunStatusOrNotFoundEffect(repository, context, {
+        const updated = yield* updateRunStatusOrNotFoundEffect(repository, preparedContext, {
           agentRunId: run.id,
           values: {
-            errorCode: input.errorCode ?? null,
-            errorMessage: input.errorMessage,
+            errorCode: preparedInput.errorCode ?? null,
+            errorMessage: preparedInput.errorMessage,
             failedAt,
             startedAt: run.startedAt,
             status: "failed",
@@ -330,7 +360,7 @@ export function createAgentRunOperations(
         })
 
         yield* recordAgentRunFailedAuditEffect(auditService, {
-          actor: context.actor,
+          actor: preparedContext.actor,
           run: updated,
         })
 
@@ -343,20 +373,26 @@ export function createAgentRunOperations(
     context: AgentOrganizationContext,
     input: CancelAgentRunInput
   ) {
-    const canceledAt = dependencies.now()
+    const preparedContext = snapshotAgentOrganizationContext(context)
+    const preparedInput = {
+      agentRunId: input.agentRunId,
+      errorCode: input.errorCode ?? null,
+      errorMessage: input.errorMessage ?? null,
+    } satisfies CancelAgentRunInput
+    const canceledAt = new Date(dependencies.now().getTime())
 
     return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {
         const run = yield* getNonTerminalRunRecordEffect(
           repository,
-          context,
-          input.agentRunId,
+          preparedContext,
+          preparedInput.agentRunId,
           "cancel"
         )
 
         yield* requireAgentActionAccessEffect({
           actionId: "agents.run.cancel",
-          context,
+          context: preparedContext,
           repository,
           resource: agentRunAccessResource({
             id: run.id,
@@ -366,19 +402,19 @@ export function createAgentRunOperations(
           workspaceId: run.workspaceId,
         })
 
-        const updated = yield* updateRunStatusOrNotFoundEffect(repository, context, {
+        const updated = yield* updateRunStatusOrNotFoundEffect(repository, preparedContext, {
           agentRunId: run.id,
           values: {
             canceledAt,
-            errorCode: input.errorCode ?? null,
-            errorMessage: input.errorMessage ?? null,
+            errorCode: preparedInput.errorCode ?? null,
+            errorMessage: preparedInput.errorMessage ?? null,
             startedAt: run.startedAt,
             status: "canceled",
           },
         })
 
         yield* recordAgentRunCanceledAuditEffect(auditService, {
-          actor: context.actor,
+          actor: preparedContext.actor,
           run: updated,
         })
 
@@ -394,5 +430,27 @@ export function createAgentRunOperations(
     getAgentRunEffect,
     listAgentRunsEffect,
     startAgentRunEffect,
+  }
+}
+
+function snapshotStartAgentRunInput(input: StartAgentRunInput): StartAgentRunInput {
+  return {
+    agentProfileId: input.agentProfileId ?? null,
+    allowedToolIds: [...(input.allowedToolIds ?? [])],
+    approvalPolicyJson: snapshotAgentJsonObject(input.approvalPolicyJson ?? null),
+    budgetJson: snapshotAgentJsonObject(input.budgetJson ?? null),
+    chatId: input.chatId ?? null,
+    chatStreamId: input.chatStreamId ?? null,
+    correlationId: input.correlationId ?? null,
+    idempotencyKey: input.idempotencyKey ?? null,
+    modelProfile: input.modelProfile ?? null,
+    objective: input.objective,
+    origin: input.origin,
+    permissions: [...(input.permissions ?? [])],
+    policyJson: snapshotAgentJsonObject(input.policyJson ?? null),
+    requestId: input.requestId ?? null,
+    triggerMessageId: input.triggerMessageId ?? null,
+    workflowRunId: input.workflowRunId ?? null,
+    workspaceId: input.workspaceId ?? null,
   }
 }

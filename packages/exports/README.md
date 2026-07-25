@@ -86,11 +86,11 @@ workspace-mismatched targets return the same non-disclosing not-found error.
 Known types fail closed without a configured owner reader. Other types remain
 opaque descriptive lineage and are not dispatched.
 
-The default service uses the Drizzle repository and lifecycle transaction runner.
-Create, complete, and fail transitions commit the export row and required audit
-event together.
+The default service uses the Drizzle repository and lifecycle transaction
+runner. Create, complete, and fail transitions commit the export row and
+required audit event together.
 
-Completion uses the Storage-owned
+Database-mode completion uses the Storage-owned
 `createExportCompletionStorageObjectEligibilityPredicate` inside the guarded
 Export update. Storage owns organization, availability, export-purpose,
 byte-size, and checksum eligibility; Exports owns the single
@@ -98,22 +98,135 @@ byte-size, and checksum eligibility; Exports owns the single
 the active transaction executor and performs no provider IO, so validation does
 not create a check-then-write race.
 
+## First Use: Provider-Free Direct Mode
+
+```ts
+import { assert, it } from "@effect/vitest"
+import { createAuditTestHarness } from "@repo/audit/testing"
+import {
+  createExportsService,
+  createMarkdownExportRenderer,
+  createMemoryExportsRepository,
+  exportAuditActions,
+  type ExportAccessAuthorizationInput,
+} from "@repo/exports"
+import { createFakeExportStorageService } from "@repo/exports/testing"
+import { Effect } from "effect"
+
+it.effect("renders and stores an export without provider credentials", () =>
+  Effect.gen(function* () {
+    const organizationId = "org_exports_first_use"
+    const repository = createMemoryExportsRepository()
+    const { auditService } = createAuditTestHarness()
+    const authorization = {
+      actor: {
+        apiKeyId: "key_exports_first_use",
+        configId: "org_test",
+        environment: "test",
+        organizationId,
+        type: "api_key",
+      },
+      permissionGrants: [
+        {
+          permissions: ["create", "read", "update"],
+          resource: "export_artifact",
+        },
+      ],
+    } satisfies ExportAccessAuthorizationInput
+    const service = createExportsService({
+      audit: auditService,
+      createId: () => "export_artifact_first_use",
+      getRepository: () => repository,
+      persistenceMode: "direct",
+      storage: createFakeExportStorageService(),
+    })
+
+    const completed = yield* service.renderAndStoreExportEffect({
+      authorization,
+      organizationId,
+      renderer: createMarkdownExportRenderer(),
+      rendererInput: {
+        body: "Customer data is encrypted at rest.",
+        title: "Evidence Packet",
+      },
+      sourceResource: {
+        id: "source_first_use",
+        type: "example_source",
+      },
+      title: "Evidence Packet",
+    })
+    const persisted = yield* repository.getExportArtifactEffect({
+      exportArtifactId: completed.id,
+      organizationId,
+    })
+    const auditEvents = yield* auditService.listAuditEventsEffect({
+      organizationId,
+    })
+
+    assert.strictEqual(completed.status, "completed")
+    assert.strictEqual(persisted?.storageObjectId, completed.storageObjectId)
+    assert.deepStrictEqual(
+      auditEvents.map((event) => event.action).sort(),
+      [exportAuditActions.completed, exportAuditActions.created].sort()
+    )
+  })
+)
+```
+
+The calling test owns Effect execution at the `it.effect` edge. The captured
+Exports and Audit memory stores remain stable for the service lifetime, and
+the fake Export Storage service performs no provider or network work. This
+recipe needs no database or provider credentials. Direct mode is intentionally
+fail-loud/non-atomic; use database mode when Exports and required Audit must
+commit or roll back together. The `example_source` type is opaque descriptive
+lineage; recognized source types require their owner reader as described above.
+
+## Persistence Composition
+
+| Mode | Construction Contract | Lifecycle Guarantee | Root And External Work |
+| --- | --- | --- | --- |
+| `database` (default or explicit) | Use `createExportsService()` or select `"database"`. Do not supply `audit`, `getRepository`, or a lifecycle runner. Mode-neutral options such as Storage and source validation remain injectable. | The Drizzle Export repository and required Audit repository share one transaction executor. Each create, complete, or fail transition commits or rolls back its Export row and Audit event together. | Root reads use the default repository. Source validation, rendering, Storage provider work, and completion-failure cleanup remain outside lifecycle callbacks. |
+| `direct` | Select `"direct"` explicitly. A standalone Audit service and Export repository resolver are optional; a lifecycle runner is rejected. | No lifecycle transaction opens. Failures remain typed and loud, but an Export row or completed Storage link written before required Audit fails may remain. | Every repository resolution must observe one stable logical Export store. Rendering, Storage provider work, and cleanup remain outside the direct callback. |
+| `custom-transaction` | Select `"custom-transaction"` and supply both `getRepository` and `runLifecycleTransactionEffect`. Do not supply standalone Audit. | The runner supplies transaction-scoped Audit and the narrowed Export lifecycle repository. The caller owns, tests, and documents any atomicity claim. | The root resolver must reflect the same logical Export store as the runner for authorization, reads, and cleanup. Rendering and Storage provider work remain outside the runner. |
+
+Stable logical alignment does not require the resolver and runner to return the
+same JavaScript object. They may return different adapters over the same
+database or durable store. Do not create a fresh memory repository on each
+resolution: pre-callback authorization, lifecycle writes, later reads, and
+completion cleanup would observe disconnected state.
+
+The custom runner callback receives required Audit plus only the Export
+repository operations needed to create, read, complete, fail, and verify
+workspace ownership. Cleanup-request persistence, renderers, source validators,
+and the Storage service are not callback dependencies. After an uploaded
+artifact fails to complete, Exports resolves the full root repository outside
+the callback, checks whether completion actually committed, persists the
+idempotent cleanup request when needed, and dispatches Storage deletion.
+
+The Storage-owned SQL eligibility predicate is the narrow exception to the
+“Storage stays outside” rule. The Drizzle Export repository embeds that pure
+predicate in the guarded completion update using the active transaction
+executor. It performs no provider IO and prevents a check-then-write race;
+Storage reserve, upload, read, and delete effects never enter the lifecycle
+runner.
+
 ## Transaction Matrix
 
 Keep each row focused on one authoritative product state transition.
 
-| State Transition | Service Method | Mode | Atomic Writes | External Work Outside Transaction | Tests |
+| State Transition | Service Method | Persistence Guarantee | Lifecycle Callback | Work Outside Callback | Tests |
 | --- | --- | --- | --- | --- | --- |
-| Create export artifact | `createExportEffect` | transactional | `export_artifact`, `audit_event` | none | unit + integration |
-| Render and store export | `renderAndStoreExportEffect` | orchestration | create/complete/fail rows through lifecycle transactions | rendering, storage reserve, storage upload | unit |
-| Complete export artifact | `completeExportEffect` | transactional | owner-predicate-guarded `export_artifact`, `audit_event` | rendering and storage upload already completed; the Storage predicate performs no provider call | unit + integration |
-| Fail export artifact | `failExportEffect` | transactional | `export_artifact`, `audit_event` | failed render/storage/provider work already happened | unit |
-| Request uploaded storage cleanup | `renderAndStoreExportEffect` completion-failure compensation | fail-loud/non-atomic | `export_storage_cleanup_request` | storage byte delete dispatch happens after the cleanup request is persisted | unit + integration |
-| Read export artifact | `getExportEffect` | read-only | none | none | unit |
-| List export artifacts | `listExportsEffect` | read-only | none | none | unit + integration |
+| Create export artifact | `createExportEffect` | `database`: owner-atomic Export + Audit; `direct`: fail-loud/non-atomic; `custom-transaction`: caller-owned guarantee | Workspace ownership, Export insert, required `export.created` Audit | Access and source-resource validation | unit + integration |
+| Render and store export | `renderAndStoreExportEffect` | Orchestration across separate create and complete/fail callbacks; never one long transaction | Delegates to the selected mode for each lifecycle transition | Rendering, Storage reserve, Storage upload | unit |
+| Complete export artifact | `completeExportEffect` | `database`: owner-atomic Export + Audit; `direct`: fail-loud/non-atomic; `custom-transaction`: caller-owned guarantee | Transaction-scoped read/status check, Export update, required `export.completed` Audit; the Drizzle adapter embeds the pure Storage SQL predicate | Public-entry lookup and access; rendering and Storage upload already completed | unit + integration |
+| Fail export artifact | `failExportEffect` | `database`: owner-atomic Export + Audit; `direct`: fail-loud/non-atomic; `custom-transaction`: caller-owned guarantee | Transaction-scoped read/status check, Export update, required `export.failed` Audit | Public-entry lookup and access; failed render or Storage work already ended | unit + integration |
+| Request uploaded Storage cleanup | `renderAndStoreExportEffect` completion-failure compensation | Fail-loud/non-atomic root persistence in every mode | None | Root completion check, `export_storage_cleanup_request`, Storage delete, cleanup status update | unit + integration |
+| Read export artifact | `getExportEffect` | Read-only through the selected root repository | None | Access and root read | unit |
+| List export artifacts | `listExportsEffect` | Read-only through the selected root repository | None | Access and root list | unit + integration |
 
-Mode values: `transactional`, `orchestration`, `fail-loud/non-atomic`,
-`external-work-only`, or `read-only`.
+`database`, `direct`, and `custom-transaction` are constructor persistence
+modes. Orchestration, read-only behavior, and cleanup compensation are
+transition classifications, not additional constructor modes.
 
 ## Transaction Checklist
 
@@ -150,7 +263,7 @@ trailing newline. Renderer failures use `ExportRenderError`.
 
 Renderers must not call databases, storage, APIs, providers, queues, workflows,
 or AI. Rendering and storage upload happen before `completeExportEffect`; the
-completion transaction only commits the export row and audit event.
+completion lifecycle callback only commits the export row and Audit event.
 
 `renderAndStoreExportEffect` is the package-owned orchestration helper for this
 sequence:
@@ -160,14 +273,14 @@ create pending export
   -> render outside transaction
   -> reserve storage object
   -> upload bytes
-  -> complete export transactionally
+  -> complete export through the selected lifecycle mode
 ```
 
 If rendering or storage fails after creation, the helper marks the export failed
 and returns the original render/storage failure. The failed transition is also
-audited transactionally.
+audited through the selected lifecycle mode.
 
-If storage upload succeeds but the completion transaction fails, the helper
+If storage upload succeeds but the completion lifecycle callback fails, the helper
 persists an `export_storage_cleanup_request` with a deterministic idempotency
 key before attempting provider byte deletion. Successful cleanup marks the
 request completed; delete failures leave a retryable request for a later

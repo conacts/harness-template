@@ -3,7 +3,7 @@ import { DatabaseTransactionError, runDatabaseTransactionEffect } from "@repo/db
 import { Effect } from "effect"
 
 import { ChatRepositoryError } from "../../errors.js"
-import { createDrizzleChatRepository } from "../../repository/index.js"
+import { createDrizzleChatRepository } from "../../repository/drizzle.js"
 import type { RunChatLifecycleTransactionEffect } from "./types.js"
 
 export function createDatabaseChatLifecycleTransactionRunner(): RunChatLifecycleTransactionEffect {

@@ -64,6 +64,13 @@ Generated output should typecheck and run its starter tests immediately after
 dependencies are installed. A generator may emit TODO rails, but it must not
 emit intentionally broken TypeScript or empty import paths.
 
+Durable-package output also includes one **First useful operation** recipe that
+uses only declared root and testing exports. The rendered README fence must be
+the same source as its generated unit test. `pnpm generators:check` materializes
+that package, compiles it, builds production declarations, typechecks the
+production export condition, and runs the recipe. This is a focused generator
+contract, not a general Markdown-fence testing system.
+
 ### 2. Status
 
 Generated packages and modules must state their role in a local README or
@@ -119,6 +126,25 @@ The scaling rule is the most important part of the contract. It is what keeps
 the generated shape small without leaving the next move ambiguous.
 
 ## Current Generators
+
+The root command is the supported process boundary. `pnpm gen --help` prints
+the same named-argument surface:
+
+```sh
+pnpm gen package --args name=<package-name>
+pnpm gen product-domain --args name=<domain-name>
+pnpm gen api-module --args name=<plural-module-name>
+pnpm gen workflow-module --args name=<workflow-name>
+pnpm gen tool --args packageName=<owner>,toolId=<domain.tool-name>
+```
+
+Supplying named arguments makes the run non-interactive. Package `kind`
+defaults to `durable-primitive`; API `singular` is derived from `name`; tool
+`fileName` is derived from the final tool-id segment, `description` is a visible
+TODO, and `needsApproval` defaults to `false`. Optional overrides belong in the
+same comma-delimited `--args` value. Exit status `0` means every action
+completed; prompt, validation, collision, template, function-action, and
+modify-action failures return nonzero.
 
 ### `pnpm gen package`
 
@@ -332,6 +358,8 @@ Verification:
 pnpm generators:check
 pnpm workspace:check
 pnpm architecture:check
+pnpm openapi:generate
+pnpm openapi:check
 pnpm actions:check
 pnpm --filter @repo/<domain> test:unit
 pnpm --filter @repo/<domain> typecheck
@@ -572,6 +600,8 @@ should prove:
 - incubator packages stay minimal;
 - provider shells stay plain;
 - durable primitives get builders and factories but no empty scenarios;
+- durable primitives get one executable first-use recipe through public
+  package exports;
 - product domains get package, API, journey, action, audit, and docs rails;
 - product domains do not get DB schema, tools, scenarios, transactions,
   examples, or seed/materializer code by default;

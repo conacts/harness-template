@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { checkRenderedDurableFirstUseRecipe } from "./src/checks/first-use.js"
 import { registerGenerators } from "./src/register.js"
 import type { GeneratorRegistry } from "./src/registry.js"
 import {
@@ -100,9 +101,19 @@ if (expectedSnapshot !== serializedSnapshot) {
 }
 
 const outputContractCount = checkGeneratorOutputContracts()
+const durableFirstUseOutput = renderGeneratorOutput("package", {
+  kind: "durable-primitive",
+  name: "contract-durable",
+})
+checkRenderedDurableFirstUseRecipe({
+  files: durableFirstUseOutput.files,
+  generatorDirectory,
+  packageName: "contract-durable",
+})
 
 console.log(`Generator dry-run snapshot check passed for ${snapshot.generators.length} generators.`)
 console.log(`Generator output contract check passed for ${outputContractCount} scenarios.`)
+console.log("Generated durable-package first-use recipe compiled and passed.")
 
 function createGeneratorSnapshot(): Snapshot {
   return {
@@ -118,6 +129,7 @@ function createGeneratorSnapshot(): Snapshot {
 function collectGenerators(): RegisteredGenerator[] {
   const generators: RegisteredGenerator[] = []
   const registry: GeneratorRegistry = {
+    setActionType() {},
     setGenerator(name, config) {
       generators.push({
         name,
@@ -281,15 +293,28 @@ function checkGeneratorOutputContracts(): number {
           ],
           path: "packages/contract-durable/README.md",
           snippets: [
+            "## First useful operation",
             "builder -> factory -> scenario -> example -> future seed/materializer",
             "package-specific typed errors;",
             "Effect-backed service behavior;",
             "repository interfaces and adapters;",
+            "`pnpm generators:check` requires this fence to match",
             "Scaling rule: add each absent folder only in the same change",
+          ],
+        },
+        {
+          path: "packages/contract-durable/src/first-use.unit.test.ts",
+          snippets: [
+            'from "@repo/contract-durable"',
+            'from "@repo/contract-durable/testing"',
+            "it.effect",
+            "createMemoryContractDurableRepository",
+            "listContractDurableRecordsEffect",
           ],
         },
       ],
       requiredPaths: [
+        "packages/contract-durable/src/first-use.unit.test.ts",
         "packages/contract-durable/src/repository/index.ts",
         "packages/contract-durable/src/repository/memory.ts",
         "packages/contract-durable/src/service/factory.ts",
@@ -332,18 +357,27 @@ function checkGeneratorOutputContracts(): number {
           ],
         },
         {
+          forbiddenSnippets: ['from "@repo/audit/testing"'],
+          path: "packages/contract-product/src/dependencies.ts",
+          snippets: ["options.audit ?? createAuditService()"],
+        },
+        {
           path: "packages/contract-product/src/service.ts",
           snippets: [
             "contractProductActionIds.createRecord",
             "contractProductActionIds.listRecords",
             "replace or extend it with an @repo/access decision keyed to",
             "before repository, audit,",
+            "audit remains durable and fail-loud",
             "tool, agent, workflow, CLI, SDK, or cron surfaces",
           ],
         },
         {
           path: "packages/contract-product/src/service.unit.test.ts",
-          snippets: ["assert.strictEqual(error.actionId, contractProductActionIds.createRecord)"],
+          snippets: [
+            "createAuditTestHarness",
+            "assert.strictEqual(error.actionId, contractProductActionIds.createRecord)",
+          ],
         },
         {
           path: "docs/products/contract-product/blueprint.md",
@@ -440,6 +474,8 @@ function checkGeneratorOutputContracts(): number {
         {
           path: "packages/documents/src/tools/parse.unit.test.ts",
           snippets: [
+            "context: toolContext",
+            "describeTool as describeToolDefinition",
             "exposes a stable tool descriptor",
             "validates input and output during direct Effect execution",
             "adapts to an executable AI SDK tool",

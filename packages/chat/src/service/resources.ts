@@ -119,6 +119,38 @@ export function createResourceOperations(
       const resourceId = yield* normalizeRequiredTextEffect("resourceId", input.resourceId)
       const resourceType = yield* normalizeRequiredTextEffect("resourceType", input.resourceType)
 
+      const repository = yield* dependencies.resolveRepositoryEffect()
+      const chat = yield* getChatRecordEffect(repository, {
+        chatId: input.chatId,
+        organizationId: normalizedContext.organizationId,
+      })
+      yield* ensureChatInContextEffect(normalizedContext, chat)
+      yield* ensureChatActiveEffect(chat, "record citation on")
+      const message = yield* getChatMessageRecordEffect(repository, {
+        chatId: input.chatId,
+        chatMessageId: input.chatMessageId,
+        organizationId: normalizedContext.organizationId,
+      })
+      yield* validateMessagePartIndexEffect({
+        message,
+        partIndex,
+      })
+      const workspaceId = yield* resolveWorkspaceIdEffect(
+        normalizedContext,
+        input.workspaceId,
+        message
+      )
+      yield* dependencies.linkedResources.validateCitationEffect({
+        authorization: normalizedContext.authorization,
+        documentChunkId,
+        documentId,
+        documentSourceSpanId,
+        organizationId: message.organizationId,
+        resourceId,
+        resourceType,
+        workspaceId,
+      })
+
       const citation = yield* dependencies.runLifecycleTransactionEffect(
         ({ auditService, repository }) =>
           Effect.gen(function* () {
@@ -143,16 +175,6 @@ export function createResourceOperations(
               input.workspaceId,
               message
             )
-            yield* dependencies.linkedResources.validateCitationEffect({
-              authorization: normalizedContext.authorization,
-              documentChunkId,
-              documentId,
-              documentSourceSpanId,
-              organizationId: message.organizationId,
-              resourceId,
-              resourceType,
-              workspaceId,
-            })
 
             const record = yield* repository.recordChatMessageCitationEffect({
               chatId: message.chatId,

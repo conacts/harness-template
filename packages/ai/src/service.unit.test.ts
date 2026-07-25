@@ -2,8 +2,8 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { z } from "zod"
 
-import { AuditInputError, createAuditService, type AuditService } from "@repo/audit"
-import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import { AuditInputError, type AuditService } from "@repo/audit"
+import { createAuditTestHarness } from "@repo/audit/testing"
 import { AccessDeniedError } from "@repo/access"
 
 import { aiAuditActions } from "./audit/index.js"
@@ -59,13 +59,14 @@ describe("createAiService", () => {
 
   it.effect("generates deterministic fake text and records a completed generation", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => aiTestDate })
       const repository = createMemoryAiGenerationRepository()
       const service = createAiService({
         createGenerationId: () => "ai_gen_text_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => aiTestDate,
+        persistenceMode: "direct",
       })
       const result = yield* service.generateTextEffect({
         authorization: createAiAuthorization("org_1"),
@@ -75,7 +76,7 @@ describe("createAiService", () => {
       })
       const promptHash = createSha256Hash("Summarize the policy.")
       const generations = repository.listGenerations()
-      const auditEvents = yield* audit.service.listAuditEventsEffect({
+      const auditEvents = yield* audit.auditService.listAuditEventsEffect({
         limit: 10,
         organizationId: "org_1",
         resource: {
@@ -115,9 +116,10 @@ describe("createAiService", () => {
       const repository = createMemoryAiGenerationRepository()
       const service = createAiService({
         createGenerationId: () => "ai_gen_retention_1",
-        audit: createTestAuditHarness().service,
+        audit: createAuditTestHarness({ now: () => aiTestDate }).auditService,
         getRepository: () => repository,
         now: () => aiTestDate,
+        persistenceMode: "direct",
         provider: createFakeAiProvider({
           text: rawOutput,
         }),
@@ -164,9 +166,10 @@ describe("createAiService", () => {
         })
         const service = createAiService({
           createGenerationId: () => "ai_gen_workspace_1",
-          audit: createTestAuditHarness().service,
+          audit: createAuditTestHarness({ now: () => aiTestDate }).auditService,
           getRepository: () => repository,
           now: () => aiTestDate,
+          persistenceMode: "direct",
         })
         const result = yield* service.generateTextEffect({
           authorization: createAiAuthorization("org_1"),
@@ -194,9 +197,10 @@ describe("createAiService", () => {
       })
       const service = createAiService({
         createGenerationId: () => "ai_gen_cross_org_workspace_1",
-        audit: createTestAuditHarness().service,
+        audit: createAuditTestHarness({ now: () => aiTestDate }).auditService,
         getRepository: () => repository,
         now: () => aiTestDate,
+        persistenceMode: "direct",
         provider: createFakeAiProvider({
           text: () => {
             providerCalls += 1
@@ -227,7 +231,7 @@ describe("createAiService", () => {
       let repositoryReads = 0
       const baseRepository = createMemoryAiGenerationRepository()
       const service = createAiService({
-        audit: createTestAuditHarness().service,
+        audit: createAuditTestHarness({ now: () => aiTestDate }).auditService,
         getRepository: () => ({
           ...baseRepository,
           aiWorkspaceBelongsToOrganizationEffect: (input) =>
@@ -237,6 +241,7 @@ describe("createAiService", () => {
               return yield* baseRepository.aiWorkspaceBelongsToOrganizationEffect(input)
             }),
         }),
+        persistenceMode: "direct",
         provider: createFakeAiProvider({
           text: () => {
             providerCalls += 1
@@ -268,7 +273,7 @@ describe("createAiService", () => {
       const repositories: ReturnType<typeof createMemoryAiGenerationRepository>[] = []
       const service = createAiService({
         createGenerationId: () => "ai_gen_custom_repository_1",
-        audit: createTestAuditHarness().service,
+        audit: createAuditTestHarness({ now: () => aiTestDate }).auditService,
         getRepository: () => {
           const repository = createMemoryAiGenerationRepository()
 
@@ -276,6 +281,7 @@ describe("createAiService", () => {
 
           return repository
         },
+        persistenceMode: "direct",
         now: () => aiTestDate,
       })
       const result = yield* service.generateTextEffect({
@@ -292,13 +298,14 @@ describe("createAiService", () => {
 
   it.effect("generates deterministic fake objects and validates the result shape", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => aiTestDate })
       const repository = createMemoryAiGenerationRepository()
       const service = createAiService({
         createGenerationId: () => "ai_gen_object_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => aiTestDate,
+        persistenceMode: "direct",
       })
       const result = yield* service.generateObjectEffect({
         authorization: createAiAuthorization("org_1"),
@@ -329,13 +336,14 @@ describe("createAiService", () => {
 
   it.effect("fails the generation when fake object output does not match the schema", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => aiTestDate })
       const repository = createMemoryAiGenerationRepository()
       const service = createAiService({
         createGenerationId: () => "ai_gen_bad_object_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => aiTestDate,
+        persistenceMode: "direct",
         provider: createFakeAiProvider({
           object: {
             unsupported: true,
@@ -353,7 +361,7 @@ describe("createAiService", () => {
         })
       )
       const generation = repository.listGenerations()[0]
-      const auditEvents = yield* audit.service.listAuditEventsEffect({
+      const auditEvents = yield* audit.auditService.listAuditEventsEffect({
         limit: 10,
         organizationId: "org_1",
         resource: {
@@ -379,13 +387,14 @@ describe("createAiService", () => {
 
   it.effect("records provider failures without persisting raw provider causes", () =>
     Effect.gen(function* () {
-      const audit = createTestAuditHarness()
+      const audit = createAuditTestHarness({ now: () => aiTestDate })
       const repository = createMemoryAiGenerationRepository()
       const service = createAiService({
         createGenerationId: () => "ai_gen_provider_failure_1",
-        audit: audit.service,
+        audit: audit.auditService,
         getRepository: () => repository,
         now: () => aiTestDate,
+        persistenceMode: "direct",
         provider: createFakeAiProvider({
           text: () => {
             throw new Error("Provider leaked sk_test_secret")
@@ -400,7 +409,7 @@ describe("createAiService", () => {
         })
       )
       const generation = repository.listGenerations()[0]
-      const auditEvents = yield* audit.service.listAuditEventsEffect({
+      const auditEvents = yield* audit.auditService.listAuditEventsEffect({
         limit: 10,
         organizationId: "org_1",
         resource: {
@@ -431,8 +440,9 @@ describe("createAiService", () => {
         aiEnv: createAiEnv({
           AI_MODE: "live",
         }),
-        audit: createTestAuditHarness().service,
+        audit: createAuditTestHarness({ now: () => aiTestDate }).auditService,
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
       const error = yield* Effect.flip(
         service.generateTextEffect({
@@ -454,8 +464,9 @@ describe("createAiService", () => {
         aiEnv: createAiEnv({
           AI_MODE: "live",
         }),
-        audit: createTestAuditHarness().service,
+        audit: createAuditTestHarness({ now: () => aiTestDate }).auditService,
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
       const error = yield* Effect.flip(
         service.generateTextEffect({
@@ -472,85 +483,65 @@ describe("createAiService", () => {
     })
   )
 
-  it.effect("fails before provider work when started audit cannot be recorded", () =>
-    Effect.gen(function* () {
-      const repository = createMemoryAiGenerationRepository()
-      const service = createAiService({
-        createGenerationId: () => "ai_gen_audit_failure_1",
-        audit: createFailingAuditService(),
-        getRepository: () => repository,
-        now: () => aiTestDate,
-        provider: createFakeAiProvider({
-          text: () => {
-            throw new Error("provider should not run when started audit fails")
-          },
-        }),
-      })
-      const error = yield* Effect.flip(
-        service.generateTextEffect({
-          authorization: createAiAuthorization("org_1"),
-          organizationId: "org_1",
-          prompt: "Generate text",
+  it.effect(
+    "direct mode retains the pending generation when started audit cannot be recorded",
+    () =>
+      Effect.gen(function* () {
+        const repository = createMemoryAiGenerationRepository()
+        const service = createAiService({
+          createGenerationId: () => "ai_gen_audit_failure_1",
+          audit: createFailingAuditService(),
+          getRepository: () => repository,
+          now: () => aiTestDate,
+          persistenceMode: "direct",
+          provider: createFakeAiProvider({
+            text: () => {
+              throw new Error("provider should not run when started audit fails")
+            },
+          }),
         })
-      )
-      const generation = repository.listGenerations()[0]
+        const error = yield* Effect.flip(
+          service.generateTextEffect({
+            authorization: createAiAuthorization("org_1"),
+            organizationId: "org_1",
+            prompt: "Generate text",
+          })
+        )
+        const generation = repository.listGenerations()[0]
 
-      assert.instanceOf(error, AiAuditRecordError)
-      assert.strictEqual(generation?.status, "pending")
-      assert.strictEqual(generation?.outputHash, null)
-    })
+        assert.instanceOf(error, AiAuditRecordError)
+        assert.strictEqual(generation?.status, "pending")
+        assert.strictEqual(generation?.outputHash, null)
+      })
   )
 
-  it.effect("fails service success when completed audit cannot be recorded", () =>
-    Effect.gen(function* () {
-      const repository = createMemoryAiGenerationRepository()
-      const service = createAiService({
-        createGenerationId: () => "ai_gen_completed_audit_failure_1",
-        audit: createAuditServiceFailingOnAction(aiAuditActions.generationCompleted),
-        getRepository: () => repository,
-        now: () => aiTestDate,
-      })
-      const error = yield* Effect.flip(
-        service.generateTextEffect({
-          authorization: createAiAuthorization("org_1"),
-          organizationId: "org_1",
-          prompt: "Generate text",
+  it.effect(
+    "direct mode retains the completed generation when completed audit cannot be recorded",
+    () =>
+      Effect.gen(function* () {
+        const repository = createMemoryAiGenerationRepository()
+        const service = createAiService({
+          createGenerationId: () => "ai_gen_completed_audit_failure_1",
+          audit: createAuditServiceFailingOnAction(aiAuditActions.generationCompleted),
+          getRepository: () => repository,
+          now: () => aiTestDate,
+          persistenceMode: "direct",
         })
-      )
-      const generation = repository.listGenerations()[0]
+        const error = yield* Effect.flip(
+          service.generateTextEffect({
+            authorization: createAiAuthorization("org_1"),
+            organizationId: "org_1",
+            prompt: "Generate text",
+          })
+        )
+        const generation = repository.listGenerations()[0]
 
-      assert.instanceOf(error, AiAuditRecordError)
-      assert.strictEqual(generation?.status, "completed")
-      assert.notStrictEqual(generation?.outputHash, null)
-    })
+        assert.instanceOf(error, AiAuditRecordError)
+        assert.strictEqual(generation?.status, "completed")
+        assert.notStrictEqual(generation?.outputHash, null)
+      })
   )
 })
-
-function createTestAuditHarness() {
-  const repository = createMemoryAuditEventRepository({
-    now: () => aiTestDate,
-  })
-  const service = createAuditService({
-    createId: createAuditEventIdFactory(),
-    getRepository: () => repository,
-    now: () => aiTestDate,
-  })
-
-  return {
-    repository,
-    service,
-  }
-}
-
-function createAuditEventIdFactory(): () => string {
-  let index = 0
-
-  return () => {
-    index += 1
-
-    return `audit_ai_${index}`
-  }
-}
 
 function createFailingAuditService(): AuditService {
   const fail = () =>
@@ -574,7 +565,7 @@ function createFailingAuditService(): AuditService {
 }
 
 function createAuditServiceFailingOnAction(action: string): AuditService {
-  const audit = createTestAuditHarness().service
+  const audit = createAuditTestHarness({ now: () => aiTestDate }).auditService
   const fail = () =>
     Effect.fail(
       new AuditInputError({

@@ -60,6 +60,8 @@ export function create{{ pascalName }}RepositoryProviderLayer(
 }
 
 function create{{ pascalName }}AuditLayer(options: Create{{ pascalName }}AuditLayerOptions = {}) {
+  // Only the generated product repository defaults to memory. Audit remains
+  // durable and fail-loud unless isolated tests inject createAuditTestHarness().auditService.
   return Layer.succeed({{ pascalName }}AuditService)(options.audit ?? createAuditService())
 }
 

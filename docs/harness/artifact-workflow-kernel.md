@@ -62,10 +62,11 @@ Audit is not the product state store. Product tables store current state; audit
 stores append-only history.
 
 Current reference: `packages/audit` owns the audit service, repository,
-metadata redaction, and tests. `packages/workspaces` now commits workspace row
-changes and required workspace audit events in package-local lifecycle
-transactions, with queue publishing kept after commit. See
-`docs/harness/audit.md` for the durable audit contract and transaction boundary.
+metadata redaction, and tests. `packages/workspaces` transactionally commits
+workspace state, required audit, and outbox intent through repositories created
+from one transaction executor. Queue publishing stays after commit, and
+provider failure leaves the outbox event retryable. See `docs/harness/audit.md`
+for the durable audit contract and transaction boundary.
 
 ### Phase 2: Documents
 

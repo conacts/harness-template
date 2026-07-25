@@ -108,6 +108,7 @@ describe("evidence routes", () => {
       generationReader: createAiGenerationReader({ getRepository: () => aiRepository }),
       getRepository: () => evidenceRepository,
       now: () => evidenceTestDate,
+      persistenceMode: "direct",
     })
     const service = createEvidenceApiService({ evidence })
     const actor = {

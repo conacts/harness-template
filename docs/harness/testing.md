@@ -18,6 +18,13 @@ pnpm --filter <workspace> test:int
 pnpm --filter <workspace> test:e2e
 ```
 
+Before choosing test scope, run the affected-change workflow in
+[`development-velocity.md`](./development-velocity.md). Use
+`pnpm --silent change:plan --base <parent>` to inspect the changed workspaces
+and risk surfaces, then `pnpm change:check --base <parent>` for the fast affected
+typecheck and unit-test loop. These commands guide local iteration; the owning
+issue's risk-specific layers and exact-head signoff remain authoritative.
+
 Use `pnpm ci:pr` while iterating as the practical fast confidence path. It
 includes `pnpm lint`, so the exact-SHA `signoff/ci` handoff cannot succeed with
 a lint violation. The root script in `package.json` is the executable source of
@@ -33,10 +40,34 @@ Pair the signoff handoff with targeted DB or e2e checks when the change touches
 persistence, migrations, API runtime behavior, or cross-package journeys. Prefer
 package-scoped commands such as `pnpm --filter @repo/documents test:int` or
 `pnpm --filter @repo/journeys test:e2e` over running the whole repo by habit.
-The Connector integration suites call `assertTestDatabaseReady` from
-`@repo/db/testing` before fixtures or shared cleanup. The preflight reports
-missing current-schema tables and points agents to `pnpm db:setup`; it does not
-provision databases or suppress cleanup failures.
+Suites that use direct database builders, queries, or cleanup first call
+`assertCurrentWorktreeTestDatabaseTarget` from `@repo/harness/testing/env` in
+`beforeAll`, after loading resolved harness env and before any write. That
+test-only guard compares the active database URL with the nearest checkout's
+resolved harness target, so an inherited sibling-worktree `DATABASE_URL` fails
+instead of receiving test mutations. Worktree target selection stays in the
+harness testing boundary rather than being coupled to a particular fixture or
+generic database writer. The guard mirrors node-postgres target parsing: it
+rejects decoded exact lowercase `host` and `port` URL query keys in both the
+active and resolved connection strings, including percent-encoded and repeated
+forms, and preserves reserved database-path encoding when comparing database
+names. Case-distinct and unrelated query parameters remain allowed because
+node-postgres does not use them to override the host, port, or pathname-selected
+database in this connection path. The suite then calls `assertTestDatabaseReady`
+from `@repo/db/testing`; this separate schema preflight reports missing
+current-schema tables and points agents to `pnpm db:setup`. Neither guard
+provisions databases or suppresses cleanup failures.
+
+When cleanup must outlive one test hook, retain it with
+`createRetryableCleanupSlot` from `@repo/harness/testing/cleanup`. Registering a
+replacement while cleanup remains pending fails loudly. Pair the ordinary
+`afterEach` attempt with a `beforeEach` retry that must finish before another
+test body can acquire resources, plus one bounded final `afterAll` retry. A
+suite that owns both a scenario callback and directly inserted builder records
+should use separate retained slots and attempt both from every hook. Register
+the direct-resource slot before the first write and add each stable identifier
+immediately after its write succeeds; do not leave those identifiers only in a
+test-local `finally` that disappears when cleanup rejects.
 
 The app-owned e2e runner builds and starts the app and web workspaces with
 `next start` when their worktree targets are not already running. This keeps
@@ -67,6 +98,19 @@ artifact. When a browser flow is required for feature completion, encode the
 successful path and important denied or failed path in a repeatable suite.
 Record useful screenshot and log references in Linear or the PR without
 recording cookies, keys, tokens, or secrets.
+
+## Disposable Experiments
+
+Use `.experiments/` for PR-specific scripts, free-form package API trials,
+temporary diagnostics, and lightweight applications that help answer a
+development question. Keep these experiments outside `pnpm-workspace.yaml` and
+assume they can be deleted at any time.
+
+An ignored experiment is exploratory evidence, not a required verification
+layer. If a behavior matters to the product or harness contract, promote it
+into the smallest appropriate tracked unit, integration, journey, browser test,
+example, or operator command. Use `.repos/` only for external repository
+checkouts used as source references.
 
 Desktop-level computer-use control and browser automation are separate
 capabilities. Linux agents commonly lack desktop computer-use while still
@@ -215,6 +259,14 @@ The full ladder is:
 builder -> factory -> scenario -> example -> future seed/materializer
 ```
 
+The auth-owned reference organization is the canonical persisted scenario for
+tests that compare owner, admin, member, and authenticated non-member behavior.
+Use its public `@repo/auth/testing` boundary instead of hand-inserting a shared
+identity graph, and follow its scope, lazy-session, and cleanup contract in
+[`reference-organization.md`](./reference-organization.md). It remains an
+ephemeral scenario at the `scenario` rung of this ladder; do not treat it as a
+persistent seed or example materializer.
+
 `docs/harness/generator-contract.md` defines how generators express this ladder.
 Generated packages should create only the helper levels that are valid for the
 package status. Do not add empty scenario, example, or seed/materializer rails
@@ -298,6 +350,32 @@ Use these current examples as the standard:
 When a generated durable package does not yet have a meaningful scenario,
 document the intended first scenario in the README or product docs instead of
 adding an empty `src/testing/scenarios/` directory.
+
+### First-Use Documentation Contract
+
+Packages with executable behavior should make their smallest useful,
+provider-free operation reproducible from the package README. Keep the recipe
+small, but make these six facts explicit:
+
+1. import only from the declared package root and public testing subpaths;
+2. exercise the smallest useful operation through the real package service;
+3. keep Effect execution at the calling test, process, CLI, or framework edge;
+4. name the package-owned memory repository, fake provider, or other testing
+   substitution;
+5. state which persistence mode and external side effects the composition
+   selects; and
+6. assert one observable result that proves the package behavior ran.
+
+Use a checked test or focused outside consumer as the source of confidence for
+the recipe. Durable-package generator output keeps its canonical README recipe
+identical to a generated unit test and executes the rendered fixture through
+`pnpm generators:check`. Hand-written reference recipes should be exercised
+through source and production-condition exports when those modes materially
+affect the public package boundary.
+
+Do not turn this into a repository-wide Markdown-fence framework or
+mechanically rewrite every package README. Add the contract when a package
+first owns executable behavior or when its public API next changes.
 
 ## Where Test Helpers Belong
 

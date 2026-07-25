@@ -40,6 +40,14 @@
       },
       "types": "./src/testing/env.ts",
       "default": "./src/testing/env.ts"
+    },
+    "./testing/cleanup": {
+      "production": {
+        "types": "./dist/testing/cleanup.d.ts",
+        "default": "./dist/testing/cleanup.js"
+      },
+      "types": "./src/testing/cleanup.ts",
+      "default": "./src/testing/cleanup.ts"
     }
   },
   "devDependencies": {

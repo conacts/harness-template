@@ -1,4 +1,4 @@
-import { createAuditService, type AuditService } from "@repo/audit"
+import { createAuditService } from "@repo/audit"
 import { Effect } from "effect"
 
 import { EvidenceRepositoryError } from "../errors.js"
@@ -19,7 +19,6 @@ import type {
 } from "./types.js"
 
 export type EvidenceServiceDependencies = {
-  readonly auditService: AuditService
   readonly createCitationId: () => string
   readonly createClaimId: () => string
   readonly generationReader: EvidenceAiGenerationReader
@@ -32,9 +31,10 @@ export type EvidenceServiceDependencies = {
 export function createEvidenceServiceDependencies(
   options: CreateEvidenceServiceOptions = {}
 ): EvidenceServiceDependencies {
-  const getRepository = options.getRepository
+  validateEvidencePersistenceOptions(options)
 
-  const auditService = options.audit ?? createAuditService()
+  const persistenceMode = options.persistenceMode ?? "database"
+  const getRepository = persistenceMode === "database" ? undefined : options.getRepository
   const resolveRepositoryEffect = Effect.fn("evidence.service.resolveRepository")(function* () {
     if (!getRepository) {
       return yield* createDefaultEvidenceRepositoryEffect()
@@ -49,20 +49,85 @@ export function createEvidenceServiceDependencies(
         }),
     })
   })
+  const runLifecycleTransactionEffect = (() => {
+    switch (options.persistenceMode) {
+      case undefined:
+      case "database":
+        return createEvidenceLifecycleTransactionRunner({
+          mode: "database",
+        })
+      case "direct":
+        return createEvidenceLifecycleTransactionRunner({
+          auditService: options.audit ?? createAuditService(),
+          mode: "direct",
+          resolveRepositoryEffect,
+        })
+      case "custom-transaction":
+        return createEvidenceLifecycleTransactionRunner({
+          mode: "custom-transaction",
+          runLifecycleTransactionEffect: options.runLifecycleTransactionEffect,
+        })
+    }
+  })()
 
   return {
-    auditService,
     createCitationId: options.createCitationId ?? createEvidenceCitationId,
     createClaimId: options.createClaimId ?? createEvidenceClaimId,
     generationReader: options.generationReader ?? createMissingAiGenerationReader(),
     now: options.now ?? (() => new Date()),
     packageName: options.packageName ?? "@repo/evidence",
     resolveRepositoryEffect,
-    runLifecycleTransactionEffect: createEvidenceLifecycleTransactionRunner({
-      auditService,
-      resolveRepositoryEffect,
-      useDefaultTransaction: !options.audit && !getRepository,
-    }),
+    runLifecycleTransactionEffect,
+  }
+}
+
+function validateEvidencePersistenceOptions(options: CreateEvidenceServiceOptions): void {
+  const persistenceMode = options.persistenceMode
+
+  switch (persistenceMode) {
+    case undefined:
+    case "database":
+      if (
+        options.audit !== undefined ||
+        options.getRepository !== undefined ||
+        options.runLifecycleTransactionEffect !== undefined
+      ) {
+        throw new TypeError(
+          "Evidence database persistence does not accept audit, repository, or lifecycle transaction runner overrides. Select direct or custom-transaction persistence explicitly."
+        )
+      }
+      return
+    case "direct":
+      if (options.runLifecycleTransactionEffect !== undefined) {
+        throw new TypeError(
+          "Evidence direct persistence does not accept a lifecycle transaction runner. Select custom-transaction persistence explicitly."
+        )
+      }
+      if (options.getRepository !== undefined && typeof options.getRepository !== "function") {
+        throw new TypeError(
+          "Evidence direct persistence getRepository must be a repository resolver function."
+        )
+      }
+      return
+    case "custom-transaction":
+      if (options.audit !== undefined) {
+        throw new TypeError(
+          "Evidence custom-transaction persistence does not accept an audit override. The lifecycle transaction runner must provide its transaction-scoped audit service."
+        )
+      }
+      if (typeof options.runLifecycleTransactionEffect !== "function") {
+        throw new TypeError(
+          "Evidence custom-transaction persistence requires runLifecycleTransactionEffect."
+        )
+      }
+      if (typeof options.getRepository !== "function") {
+        throw new TypeError(
+          "Evidence custom-transaction persistence requires getRepository for root reads outside lifecycle transactions."
+        )
+      }
+      return
+    default:
+      throw new TypeError(`Unsupported Evidence persistence mode: ${String(persistenceMode)}.`)
   }
 }
 

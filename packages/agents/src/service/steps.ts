@@ -4,12 +4,17 @@ import { agentRunStepAccessResource, requireAgentActionAccessEffect } from "../a
 import { recordAgentRunStepRecordedAuditEffect } from "../audit/index.js"
 import { AgentsInputError } from "../errors.js"
 import type { AgentsServiceDependencies } from "./dependencies.js"
+import { snapshotAgentJsonObject } from "./json.js"
 import {
   assertApprovalBelongsToRunEffect,
   assertToolInvocationBelongsToRunEffect,
   getNonTerminalRunRecordEffect,
 } from "./records.js"
-import { assertContextEffect, assertNonEmptyStringEffect } from "./scope.js"
+import {
+  assertContextEffect,
+  assertNonEmptyStringEffect,
+  snapshotAgentOrganizationContext,
+} from "./scope.js"
 import { normalizeStepTimestampsEffect } from "./status.js"
 import type { AgentOrganizationContext } from "../agents.js"
 import type { AgentsService, RecordAgentStepInput } from "./types.js"
@@ -41,10 +46,29 @@ export function createAgentStepOperations(
     context: AgentOrganizationContext,
     input: RecordAgentStepInput
   ) {
-    yield* assertContextEffect(context)
-    yield* assertNonEmptyStringEffect(input.title, "title")
+    const preparedContext = snapshotAgentOrganizationContext(context)
+    const capturedInput = {
+      agentRunId: input.agentRunId,
+      aiGenerationId: input.aiGenerationId ?? null,
+      approvalRequestId: input.approvalRequestId ?? null,
+      completedAt: snapshotOptionalDate(input.completedAt),
+      errorCode: input.errorCode ?? null,
+      errorMessage: input.errorMessage ?? null,
+      failedAt: snapshotOptionalDate(input.failedAt),
+      kind: input.kind,
+      metadataJson: snapshotAgentJsonObject(input.metadataJson ?? null),
+      sequence: input.sequence,
+      startedAt: snapshotOptionalDate(input.startedAt),
+      status: input.status,
+      summary: input.summary ?? null,
+      title: input.title,
+      toolInvocationId: input.toolInvocationId ?? null,
+    } satisfies RecordAgentStepInput
 
-    if (input.sequence < 0) {
+    yield* assertContextEffect(preparedContext)
+    yield* assertNonEmptyStringEffect(capturedInput.title, "title")
+
+    if (capturedInput.sequence < 0) {
       return yield* Effect.fail(
         new AgentsInputError({
           field: "sequence",
@@ -53,20 +77,29 @@ export function createAgentStepOperations(
       )
     }
 
-    const timestamps = yield* normalizeStepTimestampsEffect(input, dependencies.now)
+    const timestamps = yield* normalizeStepTimestampsEffect(
+      capturedInput,
+      () => new Date(dependencies.now().getTime())
+    )
+    const preparedInput = {
+      ...capturedInput,
+      completedAt: timestamps.completedAt,
+      failedAt: timestamps.failedAt,
+      startedAt: timestamps.startedAt,
+    }
     const stepId = dependencies.createStepId()
 
-    if (input.aiGenerationId) {
+    if (preparedInput.aiGenerationId) {
       const repository = yield* dependencies.resolveRepositoryEffect()
       const run = yield* getNonTerminalRunRecordEffect(
         repository,
-        context,
-        input.agentRunId,
+        preparedContext,
+        preparedInput.agentRunId,
         "record step"
       )
       yield* requireAgentActionAccessEffect({
         actionId: "agents.run.step.record",
-        context,
+        context: preparedContext,
         repository,
         resource: agentRunStepAccessResource({
           organizationId: run.organizationId,
@@ -75,7 +108,7 @@ export function createAgentStepOperations(
         workspaceId: run.workspaceId,
       })
       yield* dependencies.executionLinks.validateAiGenerationEffect({
-        aiGenerationId: input.aiGenerationId,
+        aiGenerationId: preparedInput.aiGenerationId,
         organizationId: run.organizationId,
         workspaceId: run.workspaceId,
       })
@@ -85,14 +118,14 @@ export function createAgentStepOperations(
       Effect.gen(function* () {
         const run = yield* getNonTerminalRunRecordEffect(
           repository,
-          context,
-          input.agentRunId,
+          preparedContext,
+          preparedInput.agentRunId,
           "record step"
         )
 
         yield* requireAgentActionAccessEffect({
           actionId: "agents.run.step.record",
-          context,
+          context: preparedContext,
           repository,
           resource: agentRunStepAccessResource({
             organizationId: run.organizationId,
@@ -103,40 +136,40 @@ export function createAgentStepOperations(
 
         yield* assertToolInvocationBelongsToRunEffect(
           repository,
-          context,
-          input.toolInvocationId ?? null,
+          preparedContext,
+          preparedInput.toolInvocationId ?? null,
           run.id
         )
         yield* assertApprovalBelongsToRunEffect(
           repository,
-          context,
-          input.approvalRequestId ?? null,
+          preparedContext,
+          preparedInput.approvalRequestId ?? null,
           run.id
         )
 
         const record = yield* repository.createAgentRunStepEffect({
           agentRunId: run.id,
-          aiGenerationId: input.aiGenerationId ?? null,
-          approvalRequestId: input.approvalRequestId ?? null,
-          completedAt: timestamps.completedAt,
-          errorCode: input.errorCode ?? null,
-          errorMessage: input.errorMessage ?? null,
-          failedAt: timestamps.failedAt,
+          aiGenerationId: preparedInput.aiGenerationId ?? null,
+          approvalRequestId: preparedInput.approvalRequestId ?? null,
+          completedAt: preparedInput.completedAt,
+          errorCode: preparedInput.errorCode ?? null,
+          errorMessage: preparedInput.errorMessage ?? null,
+          failedAt: preparedInput.failedAt,
           id: stepId,
-          kind: input.kind,
-          metadataJson: input.metadataJson ?? null,
+          kind: preparedInput.kind,
+          metadataJson: preparedInput.metadataJson ?? null,
           organizationId: run.organizationId,
-          sequence: input.sequence,
-          startedAt: timestamps.startedAt,
-          status: input.status,
-          summary: input.summary ?? null,
-          title: input.title,
-          toolInvocationId: input.toolInvocationId ?? null,
+          sequence: preparedInput.sequence,
+          startedAt: preparedInput.startedAt,
+          status: preparedInput.status,
+          summary: preparedInput.summary ?? null,
+          title: preparedInput.title,
+          toolInvocationId: preparedInput.toolInvocationId ?? null,
           workspaceId: run.workspaceId,
         })
 
         yield* recordAgentRunStepRecordedAuditEffect(auditService, {
-          actor: context.actor,
+          actor: preparedContext.actor,
           step: record,
         })
 
@@ -151,4 +184,8 @@ export function createAgentStepOperations(
     getNextAgentRunStepSequenceEffect,
     recordAgentStepEffect,
   }
+}
+
+function snapshotOptionalDate(value: Date | null | undefined): Date | null | undefined {
+  return value instanceof Date ? new Date(value.getTime()) : value
 }

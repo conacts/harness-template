@@ -2,14 +2,17 @@ import { and, eq } from "drizzle-orm"
 import { Effect } from "effect"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { AuditInputError, type AuditService } from "@repo/audit"
 import { auditEvent, organization, workspace, workspaceOutboxEvent } from "@repo/db/schema"
 import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import type { WorkspaceAccessAuthorizationInput, WorkspaceActorContext } from "./actors.js"
 import { workspaceAuditActions } from "./audit/index.js"
-import { WorkspaceAuditRecordError, WorkspaceQueuePublishError } from "./errors.js"
+import {
+  WorkspaceAuditRecordError,
+  WorkspaceOutboxRepositoryError,
+  WorkspaceQueuePublishError,
+} from "./errors.js"
 import type { WorkspaceQueuePublisher } from "./queues/index.js"
 import { createDrizzleWorkspaceRepository } from "./repository.js"
 import { createWorkspacesService } from "./service.js"
@@ -28,6 +31,8 @@ beforeAll(async () => {
 })
 
 afterEach(async () => {
+  vi.restoreAllMocks()
+
   await cleanupTestDatabaseResources(dbClient.pool, {
     organizationIds: createdOrganizationIds,
   })
@@ -107,11 +112,32 @@ describe("workspaces service transaction integration", () => {
     expect(queuePublisher.publishWorkspaceCreatedEffect).not.toHaveBeenCalled()
   })
 
-  it("keeps injected audit failures inside the default DB transaction path", async () => {
-    const organizationRecord = await createTestOrganization("custom_audit_rollback")
+  it("rolls back workspace and audit writes when outbox persistence fails", async () => {
+    const organizationRecord = await createTestOrganization("outbox_rollback")
+    const sentinelWorkspace = await createWorkspaceFixture({
+      organizationId: organizationRecord.id,
+      slug: "sentinel",
+    })
+    const futureWorkspaceUuid = "11111111-1111-4111-8111-111111111111"
+    const futureWorkspaceId = `workspace_${futureWorkspaceUuid}`
+    const sentinelOutboxId = `workspace_outbox_sentinel_${crypto.randomUUID()}`
+    const conflictingIdempotencyKey = `workspace.created:${futureWorkspaceId}`
+
+    await dbClient.db.insert(workspaceOutboxEvent).values({
+      eventName: "workspace.created",
+      id: sentinelOutboxId,
+      idempotencyKey: conflictingIdempotencyKey,
+      organizationId: organizationRecord.id,
+      payloadJson: {
+        workspaceId: sentinelWorkspace.id,
+      },
+      workspaceId: sentinelWorkspace.id,
+    })
+
+    vi.spyOn(globalThis.crypto, "randomUUID").mockReturnValueOnce(futureWorkspaceUuid)
+
     const queuePublisher = createWorkspaceQueuePublisherStub()
     const service = createWorkspacesService({
-      audit: createFailingAuditService(),
       queuePublisher,
     })
 
@@ -120,16 +146,34 @@ describe("workspaces service transaction integration", () => {
         service.createWorkspaceEffect(createActor(organizationRecord.id), {
           name: "Control Plane",
           organizationId: organizationRecord.id,
-          slug: "control-plane",
+          slug: "future-workspace",
         })
       )
     )
-    const persistedWorkspace = await getWorkspaceBySlug("control-plane", organizationRecord.id)
-    const auditEvents = await listOrganizationAuditEvents(organizationRecord.id)
+    const persistedWorkspace = await getWorkspace(futureWorkspaceId, organizationRecord.id)
+    const auditEvents = await listWorkspaceAuditEvents(futureWorkspaceId, organizationRecord.id)
+    const outboxEvents = await listWorkspaceOutboxEvents(futureWorkspaceId, organizationRecord.id)
+    const sentinelOutboxEvents = await listWorkspaceOutboxEvents(
+      sentinelWorkspace.id,
+      organizationRecord.id
+    )
 
-    expect(error).toBeInstanceOf(WorkspaceAuditRecordError)
+    expect(error).toBeInstanceOf(WorkspaceOutboxRepositoryError)
+    expect(error).toMatchObject({
+      _tag: "WorkspaceOutboxRepositoryError",
+      operation: "createWorkspaceOutboxEvent",
+    })
     expect(persistedWorkspace).toBeNull()
     expect(auditEvents).toEqual([])
+    expect(outboxEvents).toEqual([])
+    expect(sentinelOutboxEvents).toMatchObject([
+      {
+        id: sentinelOutboxId,
+        idempotencyKey: conflictingIdempotencyKey,
+        status: "pending",
+        workspaceId: sentinelWorkspace.id,
+      },
+    ])
     expect(queuePublisher.publishWorkspaceCreatedEffect).not.toHaveBeenCalled()
   })
 
@@ -377,25 +421,4 @@ function createWorkspaceQueuePublisherStub(
       overrides.publishWorkspaceCreatedEffect ??
       vi.fn<WorkspaceQueuePublisher["publishWorkspaceCreatedEffect"]>(() => Effect.void),
   }
-}
-
-function createFailingAuditService(): AuditService {
-  const fail = () =>
-    Effect.fail(
-      new AuditInputError({
-        field: "organizationId",
-        message: "Audit organizationId must be a non-empty string.",
-      })
-    )
-
-  return {
-    checkHealthEffect: () =>
-      Effect.succeed({
-        ok: true,
-        packageName: "@repo/audit",
-      }),
-    getResourceTimelineEffect: fail,
-    listAuditEventsEffect: fail,
-    recordAuditEventEffect: fail,
-  } satisfies AuditService
 }

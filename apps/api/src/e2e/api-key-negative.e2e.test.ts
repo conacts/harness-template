@@ -62,8 +62,8 @@ describe("API key authorization e2e", () => {
 
     try {
       await expectWorkspaceCreateRejected(organizationOnlyApi, scenario.organizationId, {
-        code: "WORKSPACE_ACCESS_DENIED",
-        error: "API key is missing required permission workspace:create.",
+        code: "API_KEY_FORBIDDEN",
+        error: "API key is missing required permissions.",
         status: 403,
       })
     } finally {

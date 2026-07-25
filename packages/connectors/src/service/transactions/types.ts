@@ -13,16 +13,25 @@ export type RunConnectorLifecycleTransactionEffect = <A, E>(
   run: (repositories: ConnectorLifecycleRepositories) => Effect.Effect<A, E>
 ) => Effect.Effect<A, E | ConnectorsRepositoryError>
 
-export type ConnectorLifecycleTransactionRunnerInput = {
+type DatabaseConnectorLifecycleTransactionRunnerInput = {
+  readonly mode: "database"
+}
+
+type CustomConnectorLifecycleTransactionRunnerInput = {
+  readonly mode: "custom-transaction"
+  readonly runLifecycleTransactionEffect: RunConnectorLifecycleTransactionEffect
+}
+
+export type DirectConnectorLifecycleTransactionRunnerInput = {
   readonly auditService: AuditService
+  readonly mode: "direct"
   readonly resolveRepositoryEffect: () => Effect.Effect<
     ConnectorsRepository,
     ConnectorsRepositoryError
   >
-  readonly useDefaultTransaction: boolean
 }
 
-export type DirectConnectorLifecycleTransactionRunnerInput = Pick<
-  ConnectorLifecycleTransactionRunnerInput,
-  "auditService" | "resolveRepositoryEffect"
->
+export type ConnectorLifecycleTransactionRunnerInput =
+  | CustomConnectorLifecycleTransactionRunnerInput
+  | DatabaseConnectorLifecycleTransactionRunnerInput
+  | DirectConnectorLifecycleTransactionRunnerInput
