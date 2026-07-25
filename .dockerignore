@@ -5,6 +5,7 @@
 .evlog
 .harness
 .repos
+.experiments
 .turbo
 .vercel
 
