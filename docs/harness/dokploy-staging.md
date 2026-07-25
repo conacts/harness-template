@@ -67,6 +67,17 @@ wrappers preserve that explicit value, use their worktree-derived
 `HARNESS_*_PORT` as the local fallback, and use port `3000` only when neither
 value is available.
 
+Set these values on the API service:
+
+```txt
+HOST=0.0.0.0
+PORT=4101
+```
+
+The API intentionally defaults to `127.0.0.1` outside self-hosted deployments.
+Its self-hosted environment contract requires `HOST=0.0.0.0` so Dokploy and
+Traefik can reach the process through the container network.
+
 Prefer routing the stable app, API, and web origins through Dokploy's Traefik
 network. If direct host ports are temporarily used for IP-based staging, the
 firewall must allow them only from the trusted LAN and VPN networks. Never add

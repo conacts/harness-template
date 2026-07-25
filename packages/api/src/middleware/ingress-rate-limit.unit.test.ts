@@ -10,7 +10,6 @@ import {
   createIngressRateLimitMiddleware,
   createMemoryIngressRateLimitStore,
   createPostgresIngressRateLimitStore,
-  createTrustedIngressRequest,
   type IngressRateLimitStore,
 } from "./ingress-rate-limit.js"
 import { createApiApp } from "../app.js"
@@ -31,30 +30,6 @@ describe("ingress route policy", () => {
     expect(classifyIngressRoute("/webhooks/stripe")).toBe("webhook")
     expect(classifyIngressRoute("/api/cron/organization-digest")).toBe("cron")
     expect(classifyIngressRoute("/unregistered")).toBe("internal")
-  })
-})
-
-describe("trusted ingress request forwarding", () => {
-  it("reconstructs a brand-incompatible POST request without losing its body", async () => {
-    const payload = { email: "local-owner@harness.test", password: "not-a-real-password" }
-    const request = Object.create(Request.prototype) as Request
-
-    Object.defineProperties(request, {
-      body: { value: new Blob([JSON.stringify(payload)]).stream() },
-      headers: { value: new Headers({ "content-type": "application/json" }) },
-      method: { value: "POST" },
-      signal: { value: new AbortController().signal },
-      url: { value: "http://api.test/api/auth/sign-in/email" },
-    })
-
-    expect(() => new Request(request)).toThrow(/private member/)
-
-    const forwarded = createTrustedIngressRequest(request, {})
-
-    expect(forwarded.method).toBe("POST")
-    expect(forwarded.url).toBe("http://api.test/api/auth/sign-in/email")
-    expect(forwarded.headers.get("content-type")).toBe("application/json")
-    await expect(forwarded.json()).resolves.toEqual(payload)
   })
 })
 

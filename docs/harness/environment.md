@@ -140,6 +140,10 @@ related-project discovery, and other Vercel platform integrations stay off
 unless their own future self-hosted adapter is selected. See
 [`dokploy-staging.md`](./dokploy-staging.md).
 
+The self-hosted API must also set `HOST=0.0.0.0`. Local runs continue to bind
+to loopback by default; the explicit self-hosted binding makes the API reachable
+through its container network without weakening the local default.
+
 ## Service URL Variables
 
 The harness generates both canonical portless URLs and deterministic direct
