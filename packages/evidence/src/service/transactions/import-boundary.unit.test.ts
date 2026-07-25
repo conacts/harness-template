@@ -125,12 +125,22 @@ describe("evidence service transaction import boundary", () => {
     expect(collectImportSpecifiers(source)).toEqual([specifier])
   })
 
-  it.each(["generationReader", "validateGenerationScopeEffect"])(
-    "collects the forbidden %s accessor structurally",
-    (accessor) => {
-      expect(collectForbiddenAccessorUses(`void dependencies.${accessor}`)).toEqual([accessor])
-    }
-  )
+  it.each([
+    ["identifier property", "void dependencies.generationReader", "generationReader"],
+    [
+      "identifier binding",
+      "const { validateGenerationScopeEffect } = dependencies",
+      "validateGenerationScopeEffect",
+    ],
+    ["string-literal element access", 'void dependencies["generationReader"]', "generationReader"],
+    [
+      "template-literal element access",
+      "void dependencies[`validateGenerationScopeEffect`]",
+      "validateGenerationScopeEffect",
+    ],
+  ])("collects the forbidden accessor from %s structurally", (_name, source, accessor) => {
+    expect(collectForbiddenAccessorUses(source)).toEqual([accessor])
+  })
 
   it("recursively scans nested transaction sources while ignoring test files", () => {
     const temporaryTransactionDirectory = mkdtempSync(
@@ -214,6 +224,15 @@ function collectForbiddenAccessorUses(source: string): string[] {
   const visit = (node: ts.Node): void => {
     if (ts.isIdentifier(node) && forbiddenDependencyAccessors.has(node.text)) {
       accessors.add(node.text)
+    } else if (ts.isElementAccessExpression(node)) {
+      const argument = node.argumentExpression
+
+      if (
+        (ts.isStringLiteral(argument) || ts.isNoSubstitutionTemplateLiteral(argument)) &&
+        forbiddenDependencyAccessors.has(argument.text)
+      ) {
+        accessors.add(argument.text)
+      }
     }
 
     ts.forEachChild(node, visit)
