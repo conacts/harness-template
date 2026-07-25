@@ -73,12 +73,12 @@ import { Effect } from "effect"
 
 it.effect("records lifecycle audit", () =>
   Effect.gen(function* () {
-    const { auditRepository, auditService } = createAuditTestHarness()
+    const { auditService } = createAuditTestHarness()
 
     const recorded = yield* auditService.recordAuditEventEffect(
       buildRecordAuditEventInput()
     )
-    const events = yield* auditRepository.listAuditEventsEffect({
+    const events = yield* auditService.listAuditEventsEffect({
       limit: 10,
       organizationId: recorded.organizationId,
     })
@@ -91,7 +91,9 @@ it.effect("records lifecycle audit", () =>
 
 Each harness gets its own monotonic `audit_test_<n>` id sequence and uses
 `auditTestDate` for both service and repository clocks. Pass `createId`, `now`,
-or seeded `records` when a test needs explicit values.
+or seeded `records` when a test needs explicit values. The harness returns both
+`auditService` for normal lifecycle tests and `auditRepository` for
+repository-specific inspection.
 
 Keep a custom `AuditService` when the behavior under test is audit failure,
 selective action failure, or another deliberately non-live service response.

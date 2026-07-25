@@ -18,7 +18,7 @@ export function createAuditTestHarness(
   options: CreateAuditTestHarnessOptions = {}
 ): AuditTestHarness {
   const now = options.now ?? (() => auditTestDate)
-  const createId = options.createId ?? createAuditTestIdSequence()
+  const createId = options.createId ?? createAuditTestIdSequence(options.records)
   const auditRepository = createMemoryAuditEventRepository({
     now,
     records: options.records,
@@ -35,12 +35,29 @@ export function createAuditTestHarness(
   }
 }
 
-function createAuditTestIdSequence(): () => string {
-  let index = 0
+function createAuditTestIdSequence(records: readonly AuditEventRecord[] = []): () => string {
+  let index = records.reduce((greatestIndex, record) => {
+    const seededIndex = parseAuditTestIdIndex(record.id)
+
+    return seededIndex === null ? greatestIndex : Math.max(greatestIndex, seededIndex)
+  }, 0)
 
   return () => {
     index += 1
 
     return `audit_test_${index}`
   }
+}
+
+function parseAuditTestIdIndex(id: string): number | null {
+  const match = /^audit_test_([1-9]\d*)$/.exec(id)
+  const indexText = match?.[1]
+
+  if (indexText === undefined) {
+    return null
+  }
+
+  const index = Number(indexText)
+
+  return Number.isSafeInteger(index) && index < Number.MAX_SAFE_INTEGER ? index : null
 }

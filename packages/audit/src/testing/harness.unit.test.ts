@@ -62,6 +62,19 @@ describe("createAuditTestHarness", () => {
     })
   )
 
+  it.effect("continues the default id sequence after seeded harness ids", () =>
+    Effect.gen(function* () {
+      const { auditService } = createAuditTestHarness({
+        records: [createSeededRecord("audit_test_1"), createSeededRecord("audit_other")],
+      })
+      const recorded = yield* auditService.recordAuditEventEffect(
+        auditEventInputBuilder().action("workspace.updated").build()
+      )
+
+      assert.strictEqual(recorded.id, "audit_test_2")
+    })
+  )
+
   it.effect("redacts metadata through the real audit service", () =>
     Effect.gen(function* () {
       const { auditService } = createAuditTestHarness()
@@ -111,7 +124,7 @@ describe("createAuditTestHarness", () => {
   )
 })
 
-function createSeededRecord(): AuditEventRecord {
+function createSeededRecord(id = "audit_seeded_1"): AuditEventRecord {
   const seededDate = new Date("2026-07-24T12:00:00.000Z")
 
   return {
@@ -120,7 +133,7 @@ function createSeededRecord(): AuditEventRecord {
     actorType: "system",
     correlationId: null,
     createdAt: seededDate,
-    id: "audit_seeded_1",
+    id,
     idempotencyKey: null,
     message: null,
     metadataJson: null,

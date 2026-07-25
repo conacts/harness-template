@@ -250,7 +250,7 @@ import { Effect } from "effect"
 
 it.effect("records redacted audit history", () =>
   Effect.gen(function* () {
-    const { auditRepository, auditService } = createAuditTestHarness()
+    const { auditService } = createAuditTestHarness()
     const recorded = yield* auditService.recordAuditEventEffect(
       buildRecordAuditEventInput({
         metadata: {
@@ -259,7 +259,7 @@ it.effect("records redacted audit history", () =>
         },
       })
     )
-    const events = yield* auditRepository.listAuditEventsEffect({
+    const events = yield* auditService.listAuditEventsEffect({
       limit: 10,
       organizationId: recorded.organizationId,
     })
