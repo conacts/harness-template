@@ -7,31 +7,28 @@ import {
 } from "@repo/storage"
 import { createVercelWorkspaceQueuePublisher } from "@repo/workspaces"
 
-import { createApiAgentsService, shouldIncludeHarnessDevTools } from "./agent-service.js"
-import { resolveApiDeploymentCapabilities } from "./deployment-runtime.js"
+import { createApiAgentsService } from "./agent-service.js"
 import { createApiExportsService } from "./export-service.js"
 import { deploymentRuntime, env } from "./env.js"
 import { createApiIngressRateLimitOptions } from "./ingress-rate-limit.js"
+import { resolveApiRuntimePolicy } from "./runtime-policy.js"
 
-const workflows = await createApiWorkflowStarter()
-const deploymentCapabilities = resolveApiDeploymentCapabilities(deploymentRuntime)
-const { isDeploymentRuntime } = deploymentCapabilities
-const requireSharedIngressRateLimitStore = isDeploymentRuntime || env.NODE_ENV === "production"
+const runtimePolicy = resolveApiRuntimePolicy({
+  hasBlobStorage: Boolean(env.BLOB_READ_WRITE_TOKEN),
+  hasEnabledCronJobs: hasEnabledCronJobs(),
+  nodeEnv: env.NODE_ENV,
+  runtime: deploymentRuntime,
+  workflowRuntimeEnabled: env.WORKFLOW_RUNTIME_ENABLED === "1",
+})
+const workflows = await createApiWorkflowStarter(runtimePolicy.startWorkflows)
 const ingressRateLimit = await createApiIngressRateLimitOptions({
   identitySecret: env.INGRESS_RATE_LIMIT_IDENTITY_SECRET,
-  isDeploymentRuntime,
-  nodeEnv: env.NODE_ENV,
+  requireSharedStore: runtimePolicy.requireSharedIngressRateLimitStore,
 })
 const agentsService = await createApiAgentsService({
-  includeHarnessDevTools: shouldIncludeHarnessDevTools({
-    isDeploymentRuntime,
-    nodeEnv: env.NODE_ENV,
-  }),
+  includeHarnessDevTools: runtimePolicy.includeHarnessDevTools,
 })
-const localStorageService = createLocalStorageService({
-  blobReadWriteToken: env.BLOB_READ_WRITE_TOKEN,
-  isDeploymentRuntime,
-})
+const localStorageService = createInMemoryStorageService(runtimePolicy.useInMemoryStorage)
 
 const app = createApiApp({
   agentsService,
@@ -44,8 +41,8 @@ const app = createApiApp({
     : undefined,
   exportsService: createApiExportsService({ storage: localStorageService }),
   ingressRateLimit,
-  requireSharedIngressRateLimitStore,
-  workspaceQueuePublisher: deploymentCapabilities.useVercelWorkspaceQueue
+  requireSharedIngressRateLimitStore: runtimePolicy.requireSharedIngressRateLimitStore,
+  workspaceQueuePublisher: runtimePolicy.useVercelWorkspaceQueue
     ? createVercelWorkspaceQueuePublisher()
     : undefined,
   workflows,
@@ -53,11 +50,8 @@ const app = createApiApp({
 
 export default app
 
-async function createApiWorkflowStarter() {
-  if (
-    !hasEnabledCronJobs() ||
-    (process.env.VERCEL !== "1" && env.WORKFLOW_RUNTIME_ENABLED !== "1")
-  ) {
+async function createApiWorkflowStarter(enabled: boolean) {
+  if (!enabled) {
     return undefined
   }
 
@@ -66,11 +60,8 @@ async function createApiWorkflowStarter() {
   return createWorkflowStarter()
 }
 
-function createLocalStorageService(input: {
-  readonly blobReadWriteToken?: string
-  readonly isDeploymentRuntime: boolean
-}): StorageService | undefined {
-  if (input.isDeploymentRuntime || input.blobReadWriteToken) {
+function createInMemoryStorageService(enabled: boolean): StorageService | undefined {
+  if (!enabled) {
     return undefined
   }
 

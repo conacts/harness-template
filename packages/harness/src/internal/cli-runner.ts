@@ -94,6 +94,8 @@ export function mergeHarnessExecEnv(options: {
 }
 
 export function shouldUseHarnessRuntimeEnv(env: NodeJS.ProcessEnv): boolean {
+  // Keep this small classifier aligned with packages/deployment/src/runtime.ts.
+  // The harness kernel cannot depend on the optional deployment package.
   const configuredRuntime = env.DEPLOYMENT_RUNTIME?.trim()
 
   switch (configuredRuntime) {

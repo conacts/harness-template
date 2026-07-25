@@ -1,6 +1,10 @@
 import { createAnalyticsEnv } from "@repo/analytics/env"
 import { resolveRelatedProjectUrl, resolveVercelSelfUrl } from "@repo/deployment/vercel"
-import { getDeploymentRuntime } from "@repo/deployment/runtime"
+import {
+  deploymentRuntimeKinds,
+  getDeploymentRuntime,
+  getDeploymentRuntimeSetupHint,
+} from "@repo/deployment/runtime"
 import { createFeatureFlagsEnv } from "@repo/feature-flags/keys"
 import { createEnv } from "@t3-oss/env-nextjs"
 import { z } from "zod"
@@ -17,33 +21,30 @@ const portSchema = z.string().refine(
 )
 
 const deploymentRuntime = getDeploymentRuntime(process.env)
-const isDeploymentRuntime = deploymentRuntime.kind !== "local"
 const localOnly = <Schema extends z.ZodType>(schema: Schema) =>
-  isDeploymentRuntime ? schema.optional() : schema
-const setupHint =
-  deploymentRuntime.kind === "vercel"
-    ? "Check the harness-template-web Vercel project env vars and related project settings for this deployment target."
-    : deploymentRuntime.kind === "self-hosted"
-      ? "Check the harness-template-web Dokploy environment for this self-hosted deployment."
-      : "Run `pnpm runtime:setup` before web build or dev commands."
+  deploymentRuntime.kind === "local" ? schema : schema.optional()
+const setupHint = getDeploymentRuntimeSetupHint(deploymentRuntime, "harness-template-web")
 
 const apiUrl = resolveRelatedProjectUrl({
   fallbackUrl: process.env.NEXT_PUBLIC_API_URL,
   projectName: process.env.VERCEL_API_PROJECT_NAME ?? "harness-template-api",
+  runtime: deploymentRuntime,
 })
 const appUrl = resolveRelatedProjectUrl({
   fallbackUrl: process.env.NEXT_PUBLIC_APP_URL,
   projectName: process.env.VERCEL_APP_PROJECT_NAME ?? "harness-template-app",
+  runtime: deploymentRuntime,
 })
 const webUrl = resolveVercelSelfUrl({
   env: process.env,
   fallbackUrl: process.env.NEXT_PUBLIC_WEB_URL,
+  runtime: deploymentRuntime,
 })
 
 export const env = createEnv({
   extends: [createAnalyticsEnv(), createFeatureFlagsEnv()],
   server: {
-    DEPLOYMENT_RUNTIME: z.enum(["local", "self-hosted", "vercel"]).optional(),
+    DEPLOYMENT_RUNTIME: z.enum(deploymentRuntimeKinds).optional(),
     HARNESS_API_DIRECT_URL: localOnly(z.url()),
     HARNESS_API_HOST: localOnly(z.string().min(1)),
     HARNESS_API_PORT: localOnly(portSchema),

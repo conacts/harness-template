@@ -212,12 +212,14 @@ function checkWorkspacePackage(relativePackagePath) {
 
     if (["app", "web"].includes(deployableAppName)) {
       const harnessPortVariable = `HARNESS_${deployableAppName.toUpperCase()}_PORT`
-      const expectedPortFallback = `PORT="\${PORT:-$${harnessPortVariable}}"`
+      const expectedPortFallback = `PORT="\${PORT:-\${${harnessPortVariable}:-3000}}"`
 
-      if (!scripts.start?.includes(expectedPortFallback)) {
-        failures.push(
-          `${pkg.name} (${relativeDir}) start must preserve an explicit PORT and use ${harnessPortVariable} only as its local fallback.`
-        )
+      for (const scriptName of ["dev", "start"]) {
+        if (!scripts[scriptName]?.includes(expectedPortFallback)) {
+          failures.push(
+            `${pkg.name} (${relativeDir}) ${scriptName} must preserve an operator-supplied PORT and use ${harnessPortVariable} only as its local fallback.`
+          )
+        }
       }
     }
   }

@@ -12,42 +12,6 @@ describe("API agent service", () => {
     vi.resetModules()
   })
 
-  it("enables harness dev tools only outside deployments and production mode", async () => {
-    vi.doMock("@repo/agents", () => {
-      throw new Error("Agent service policy tests should not load @repo/agents.")
-    })
-    vi.doMock("@repo/api", () => {
-      throw new Error("Agent service policy tests should not load @repo/api.")
-    })
-
-    const { shouldIncludeHarnessDevTools } = await import("./agent-service.js")
-
-    expect(
-      shouldIncludeHarnessDevTools({
-        isDeploymentRuntime: false,
-        nodeEnv: "development",
-      })
-    ).toBe(true)
-    expect(
-      shouldIncludeHarnessDevTools({
-        isDeploymentRuntime: false,
-        nodeEnv: "test",
-      })
-    ).toBe(true)
-    expect(
-      shouldIncludeHarnessDevTools({
-        isDeploymentRuntime: false,
-        nodeEnv: "production",
-      })
-    ).toBe(false)
-    expect(
-      shouldIncludeHarnessDevTools({
-        isDeploymentRuntime: true,
-        nodeEnv: "development",
-      })
-    ).toBe(false)
-  })
-
   it("wires AI generation validation into the prebuilt agents service", async () => {
     vi.resetModules()
     const modules = mockAgentServiceModules()

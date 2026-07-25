@@ -63,8 +63,9 @@ Use these deterministic service ports as the initial allocation:
 | 4105 | reserved                      |
 
 Set each deployed app's `PORT` to its allocated value. The app and web
-production start wrappers preserve that explicit value and use their
-worktree-derived `HARNESS_*_PORT` only as a local fallback.
+wrappers preserve that explicit value, use their worktree-derived
+`HARNESS_*_PORT` as the local fallback, and use port `3000` only when neither
+value is available.
 
 Prefer routing the stable app, API, and web origins through Dokploy's Traefik
 network. If direct host ports are temporarily used for IP-based staging, the

@@ -1,6 +1,8 @@
 export type DeploymentEnv = Readonly<Record<string, string | undefined>>
 
-export type DeploymentRuntimeKind = "local" | "self-hosted" | "vercel"
+export const deploymentRuntimeKinds = ["local", "self-hosted", "vercel"] as const
+
+export type DeploymentRuntimeKind = (typeof deploymentRuntimeKinds)[number]
 
 export type DeploymentRuntime = {
   kind: DeploymentRuntimeKind
@@ -24,12 +26,18 @@ export function getDeploymentRuntime(env: DeploymentEnv): DeploymentRuntime {
   }
 }
 
-export function isDeploymentRuntime(env: DeploymentEnv) {
-  return getDeploymentRuntime(env).kind !== "local"
-}
-
-export function isVercelRuntime(env: DeploymentEnv) {
-  return getDeploymentRuntime(env).kind === "vercel"
+export function getDeploymentRuntimeSetupHint(
+  runtime: DeploymentRuntime,
+  serviceName: string
+): string {
+  switch (runtime.kind) {
+    case "local":
+      return `Run \`pnpm runtime:setup\` before ${serviceName} build or dev commands.`
+    case "self-hosted":
+      return `Check the ${serviceName} self-hosted environment.`
+    case "vercel":
+      return `Check the ${serviceName} Vercel project env vars and related project settings for this deployment target.`
+  }
 }
 
 function hasVercelRuntimeMarkers(env: DeploymentEnv) {

@@ -7,9 +7,9 @@ export {
   type ResolveVercelSelfUrlOptions,
 } from "./vercel.js"
 export {
+  deploymentRuntimeKinds,
   getDeploymentRuntime,
-  isDeploymentRuntime,
-  isVercelRuntime,
+  getDeploymentRuntimeSetupHint,
   type DeploymentEnv,
   type DeploymentRuntime,
   type DeploymentRuntimeKind,

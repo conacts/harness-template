@@ -162,7 +162,12 @@ describe("mergeHarnessExecEnv", () => {
 describe("shouldUseHarnessRuntimeEnv", () => {
   it("uses generated worktree env locally and preserves deployment env", () => {
     assert.strictEqual(shouldUseHarnessRuntimeEnv({}), true)
+    assert.strictEqual(
+      shouldUseHarnessRuntimeEnv({ DEPLOYMENT_RUNTIME: "local", VERCEL: "1" }),
+      true
+    )
     assert.strictEqual(shouldUseHarnessRuntimeEnv({ DEPLOYMENT_RUNTIME: "self-hosted" }), false)
+    assert.strictEqual(shouldUseHarnessRuntimeEnv({ DEPLOYMENT_RUNTIME: "vercel" }), false)
     assert.strictEqual(shouldUseHarnessRuntimeEnv({ VERCEL: "1" }), false)
     assert.strictEqual(shouldUseHarnessRuntimeEnv({ VERCEL_ENV: "preview" }), false)
     assert.strictEqual(shouldUseHarnessRuntimeEnv({ VERCEL_RELATED_PROJECTS: "[]" }), false)

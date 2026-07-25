@@ -39,13 +39,6 @@ async function createApiAgentArtifactLinkValidator() {
   return artifactLinks.createApiAgentArtifactLinkValidator()
 }
 
-export function shouldIncludeHarnessDevTools(input: {
-  readonly isDeploymentRuntime: boolean
-  readonly nodeEnv: "development" | "production" | "test"
-}): boolean {
-  return !input.isDeploymentRuntime && input.nodeEnv !== "production"
-}
-
 async function createApiToolsService(
   options: CreateApiAgentsServiceOptions
 ): Promise<ToolsService> {
