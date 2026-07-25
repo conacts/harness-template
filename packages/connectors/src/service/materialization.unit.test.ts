@@ -36,6 +36,7 @@ describe("connectors service materialization", () => {
       createVersionId: createSequenceIdFactory("docver_test"),
       getRepository: () => documentsRepository,
       now: () => connectorsTestDate,
+      persistenceMode: "direct",
       storage: storage.service,
     })
     const { service } = createTestConnectorsService({
@@ -129,6 +130,7 @@ describe("connectors service materialization", () => {
       createVersionId: createSequenceIdFactory("docver_test"),
       getRepository: () => documentsRepository,
       now: () => connectorsTestDate,
+      persistenceMode: "direct",
       storage: storage.service,
     })
     const { service } = createTestConnectorsService({
@@ -217,6 +219,7 @@ describe("connectors service materialization", () => {
       createVersionId: createSequenceIdFactory("docver_test"),
       getRepository: () => documentsRepository,
       now: () => connectorsTestDate,
+      persistenceMode: "direct",
       storage: storage.service,
     })
     const reserveStorageObjectEffect = vi.fn(storage.service.reserveStorageObjectEffect)
@@ -339,6 +342,7 @@ describe("connectors service materialization", () => {
       createVersionId: createSequenceIdFactory("docver_test"),
       getRepository: () => documentsRepository,
       now: () => connectorsTestDate,
+      persistenceMode: "direct",
       storage: storageWithAmbiguousUpload,
     })
     const { service } = createTestConnectorsService({
@@ -437,6 +441,7 @@ describe("connectors service materialization", () => {
       createVersionId: createSequenceIdFactory("docver_test"),
       getRepository: () => documentsRepository,
       now: () => connectorsTestDate,
+      persistenceMode: "direct",
       storage: storageWithFailedCleanup,
     })
     const documentsWithVersionFailure = {

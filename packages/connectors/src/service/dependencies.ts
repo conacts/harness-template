@@ -83,7 +83,7 @@ export function createConnectorsServiceDependencies(
           const { createDocumentsService } = await import("@repo/documents")
 
           return createDocumentsService({
-            audit: auditService,
+            persistenceMode: "database",
             storage: options.storage,
           })
         },

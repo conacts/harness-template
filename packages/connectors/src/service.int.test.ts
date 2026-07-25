@@ -1,5 +1,9 @@
 import { AccessDeniedError } from "@repo/access"
-import { createDocumentsService } from "@repo/documents"
+import {
+  createDocumentsService,
+  documentAuditActions,
+  type DocumentsService,
+} from "@repo/documents"
 import { and, eq } from "drizzle-orm"
 import { Effect } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
@@ -22,7 +26,7 @@ import { createStorageService, type StorageBlobService } from "@repo/storage"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { connectorAuditActions } from "./audit/index.js"
-import { ConnectorsAuditRecordError } from "./errors.js"
+import { ConnectorsAuditRecordError, ConnectorsMaterializationError } from "./errors.js"
 import {
   createConnectorsService,
   type ConnectorAccessAuthorizationInput,
@@ -172,6 +176,156 @@ describe("connectors service transaction integration", () => {
     expect(persistedResource).toBeNull()
   })
 
+  it("uses lazy default Documents database composition for materialization", async () => {
+    const organizationRecord = await createTestOrganization("lazy_documents")
+    const storage = createStorageService({
+      createId: createSequenceIdFactory("obj_lazy_documents"),
+      getBlobService: () => createIntegrationStorageBlobService(),
+    })
+    const documents = createDocumentsService({
+      createDocumentId: createSequenceIdFactory("doc_lazy_documents"),
+      persistenceMode: "database",
+      storage,
+    })
+    const service = createDeterministicConnectorsService("lazy_documents", {
+      storage,
+    })
+    const resource = await createActiveMockResource(service, organizationRecord.id)
+    const documentRecord = await Effect.runPromise(
+      documents.createDocumentEffect({
+        authorization: createDocumentAuthorization(organizationRecord.id),
+        organizationId: organizationRecord.id,
+        sourceType: "connector",
+        title: "Lazy default imported policy",
+      })
+    )
+
+    const result = await Effect.runPromise(
+      service.materializeArtifactEffect({
+        authorization: createConnectorAuthorization(organizationRecord.id),
+        documentAuthorization: createDocumentAuthorization(organizationRecord.id),
+        documentId: documentRecord.id,
+        externalResourceId: resource.id,
+        organizationId: organizationRecord.id,
+      })
+    )
+    const persistedVersion = await getDocumentVersion(
+      result.documentVersion.id,
+      organizationRecord.id
+    )
+    const versionAuditEvents = await listAuditEvents({
+      action: documentAuditActions.versionCreated,
+      organizationId: organizationRecord.id,
+      resourceId: result.documentVersion.id,
+    })
+
+    expect(result.storageObject).toMatchObject({
+      id: "obj_lazy_documents_1",
+      status: "available",
+    })
+    expect(persistedVersion).toMatchObject({
+      documentId: documentRecord.id,
+      id: result.documentVersion.id,
+      sourceType: "connector",
+      storageObjectId: result.storageObject.id,
+    })
+    expect(versionAuditEvents).toHaveLength(1)
+    expect(versionAuditEvents[0]).toMatchObject({
+      action: documentAuditActions.versionCreated,
+      organizationId: organizationRecord.id,
+      resourceId: result.documentVersion.id,
+      resourceType: "document_version",
+    })
+  })
+
+  it("rolls back connector-created document state when required Documents audit fails", async () => {
+    const organizationRecord = await createTestOrganization("document_version_rollback")
+    const storage = createStorageService({
+      createId: createSequenceIdFactory("obj_document_version_rollback"),
+      getBlobService: () => createIntegrationStorageBlobService(),
+    })
+    const documents = createDocumentsService({
+      createDocumentId: createSequenceIdFactory("doc_document_version_rollback"),
+      persistenceMode: "database",
+      storage,
+    })
+    const documentsWithFailingVersionAudit = {
+      ...documents,
+      createStorageBackedDocumentVersionEffect: (input) =>
+        documents.createStorageBackedDocumentVersionEffect({
+          ...input,
+          context: {
+            ...input.context,
+            requestId: " ",
+          },
+        }),
+    } satisfies DocumentsService
+    const service = createDeterministicConnectorsService("document_version_rollback", {
+      documents: documentsWithFailingVersionAudit,
+      storage,
+    })
+    const resource = await createActiveMockResource(service, organizationRecord.id)
+    const documentRecord = await Effect.runPromise(
+      documents.createDocumentEffect({
+        authorization: createDocumentAuthorization(organizationRecord.id),
+        organizationId: organizationRecord.id,
+        sourceType: "connector",
+        title: "Rollback imported policy",
+      })
+    )
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.materializeArtifactEffect({
+          authorization: createConnectorAuthorization(organizationRecord.id),
+          documentAuthorization: createDocumentAuthorization(organizationRecord.id),
+          documentId: documentRecord.id,
+          externalResourceId: resource.id,
+          organizationId: organizationRecord.id,
+        })
+      )
+    )
+    const persistedVersions = await listDocumentVersions(documentRecord.id, organizationRecord.id)
+    const versionAuditEvents = await listOrganizationAuditEventsByAction({
+      action: documentAuditActions.versionCreated,
+      organizationId: organizationRecord.id,
+    })
+    const artifacts = await listArtifacts(organizationRecord.id)
+    const artifactAuditEvents = artifacts[0]
+      ? await listAuditEvents({
+          action: connectorAuditActions.artifactFetched,
+          organizationId: organizationRecord.id,
+          resourceId: artifacts[0].id,
+        })
+      : []
+    const storageObjects = await Effect.runPromise(
+      storage.listStorageObjectsEffect({
+        owner: {
+          organizationId: organizationRecord.id,
+          type: "organization",
+        },
+      })
+    )
+
+    expect(error).toBeInstanceOf(ConnectorsMaterializationError)
+    expect(error).toMatchObject({
+      operation: "createDocumentVersion",
+    })
+    expect(persistedVersions).toEqual([])
+    expect(versionAuditEvents).toEqual([])
+    expect(artifacts).toHaveLength(1)
+    expect(artifacts[0]).toMatchObject({
+      externalResourceId: resource.id,
+      status: "available",
+    })
+    expect(artifactAuditEvents).toHaveLength(1)
+    expect(storageObjects).toHaveLength(1)
+    expect(storageObjects[0]).toMatchObject({
+      id: "obj_document_version_rollback_1",
+      status: "deleted",
+    })
+  })
+
   it("authorizes agent materialization through the integration service path", async () => {
     const organizationRecord = await createTestOrganization("agent_materialize")
     const storage = createStorageService({
@@ -181,6 +335,7 @@ describe("connectors service transaction integration", () => {
     const documents = createDocumentsService({
       createDocumentId: createSequenceIdFactory("doc_agent_materialize"),
       createVersionId: createSequenceIdFactory("docver_agent_materialize"),
+      persistenceMode: "database",
       storage,
     })
     const service = createDeterministicConnectorsService("agent_materialize", {
@@ -297,6 +452,48 @@ async function createTestOrganization(label: string) {
   return organizationRecord
 }
 
+async function createActiveMockResource(
+  service: ReturnType<typeof createConnectorsService>,
+  organizationId: string
+) {
+  const authorization = createConnectorAuthorization(organizationId)
+  const connection = await Effect.runPromise(
+    service.createConnectionEffect({
+      authorization,
+      credentialRef: {
+        id: "fixture_account_materialization",
+        type: "test_fixture",
+      },
+      displayName: "Materialization Drive",
+      organizationId,
+      providerId: "mock",
+      status: "active",
+    })
+  )
+
+  await Effect.runPromise(
+    service.syncConnectionEffect({
+      authorization,
+      connectionId: connection.id,
+      mode: "full",
+      organizationId,
+    })
+  )
+
+  const [resource] = await Effect.runPromise(
+    service.listExternalResourcesEffect({
+      authorization,
+      connectionId: connection.id,
+      organizationId,
+    })
+  )
+  if (!resource) {
+    throw new Error("Expected mock resource to be created.")
+  }
+
+  return resource
+}
+
 async function getConnection(connectionId: string, organizationId: string) {
   const rows = await dbClient.db
     .select()
@@ -351,6 +548,18 @@ async function getDocumentVersion(versionId: string, organizationId: string) {
   return rows[0] ?? null
 }
 
+async function listDocumentVersions(documentId: string, organizationId: string) {
+  return dbClient.db
+    .select()
+    .from(documentVersion)
+    .where(
+      and(
+        eq(documentVersion.documentId, documentId),
+        eq(documentVersion.organizationId, organizationId)
+      )
+    )
+}
+
 async function listArtifacts(organizationId: string) {
   return dbClient.db
     .select()
@@ -372,6 +581,18 @@ async function listAuditEvents(input: {
         eq(auditEvent.action, input.action),
         eq(auditEvent.resourceId, input.resourceId)
       )
+    )
+}
+
+async function listOrganizationAuditEventsByAction(input: {
+  readonly action: string
+  readonly organizationId: string
+}) {
+  return dbClient.db
+    .select()
+    .from(auditEvent)
+    .where(
+      and(eq(auditEvent.organizationId, input.organizationId), eq(auditEvent.action, input.action))
     )
 }
 
