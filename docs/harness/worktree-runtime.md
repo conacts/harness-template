@@ -89,15 +89,14 @@ Codex app local environment configuration lives in the tracked
 automatically when it creates a new worktree at the start of a worktree-backed
 thread.
 
-The tracked setup points to `.codex/setup-worktree.sh`. The script reads the
-exact Node.js version from the tracked `.nvmrc` (currently 24.18.0). When the
-ambient Codex process selected another Node version, it preserves an
-already-working pnpm executable matching the
+The tracked setup points to `.codex/setup-worktree.sh`. The script first
+requires Node.js 24.x. When the ambient Codex process selected another Node
+version, it preserves an already-working pnpm executable matching the
 `packageManager` version pinned in `package.json` before using an installed
-NVM runtime for that exact Node version, because NVM changes command resolution. An ambient pnpm
+NVM Node 24 runtime, because NVM changes command resolution. An ambient pnpm
 that cannot report the pinned version is not preserved; setup re-resolves and
-validates pnpm after selecting that runtime instead. If no matching pnpm exists
-before or after Node selection, or the pinned Node version is unavailable, setup fails with an
+validates pnpm after selecting Node 24 instead. If no matching pnpm exists
+before or after Node selection, or Node 24 is unavailable, setup fails with an
 actionable error before modifying the checkout. It then runs the
 worktree-creation path for this repository:
 
@@ -109,10 +108,6 @@ worktree-creation path for this repository:
 5. copy root `.env.example` to `.env.local` when the local file is missing
 6. `pnpm runtime:setup`
 7. `pnpm build`
-
-The root `engines.node` contract is enforced during pnpm installation. This
-keeps a prepared checkout aligned with the Codex setup runtime without requiring
-an online runtime download during offline installation workflows.
 
 The setup script records its total duration and the duration of each phase in
 `.harness/logs/worktree-setup.jsonl`. The record contains only timestamps, Git
