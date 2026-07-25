@@ -2,7 +2,7 @@ import type { AuditService } from "@repo/audit"
 import type { Effect } from "effect"
 
 import type { ChatRepositoryError } from "../../errors.js"
-import type { ChatRepository } from "../../repository/index.js"
+import type { ChatRepository } from "../../repository/types.js"
 
 type ChatLifecycleRepository = Pick<
   ChatRepository,
