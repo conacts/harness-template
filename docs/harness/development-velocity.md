@@ -43,7 +43,7 @@ handing off.
 Choose the pull request's real parent ref, then inspect the change:
 
 ```bash
-pnpm change:plan --base origin/main
+pnpm --silent change:plan --base origin/main
 pnpm change:check --base origin/main
 ```
 
@@ -51,13 +51,19 @@ For a stacked pull request, replace `origin/main` with the immediate parent
 branch:
 
 ```bash
-pnpm change:plan --base origin/codex/parent-branch
+pnpm --silent change:plan --base origin/codex/parent-branch
 pnpm change:check --base origin/codex/parent-branch
 ```
 
 `change:plan` emits a deterministic, secret-free JSON plan derived from the
 merge base, changed paths, directly changed workspaces, Turbo's affected graph,
-and repository risk surfaces. Read it before selecting focused checks.
+and repository risk surfaces. Keep `--silent` in machine-readable invocations;
+pnpm otherwise prints its lifecycle banner before the JSON document. Read the
+plan before selecting focused checks. Both commands require the selected
+`--head` to resolve to the checked-out `HEAD`; switch to another branch before
+planning or checking it so Turbo never selects one ref while executing another
+worktree's code.
+
 `change:check` runs the affected typecheck and unit-test loop. Both commands are
 development aids: they do not replace the verification layers named by the
 Linear issue and do not replace `ci:pr`.

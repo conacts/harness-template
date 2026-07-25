@@ -20,8 +20,8 @@ pnpm --filter <workspace> test:e2e
 
 Before choosing test scope, run the affected-change workflow in
 [`development-velocity.md`](./development-velocity.md). Use
-`pnpm change:plan --base <parent>` to inspect the changed workspaces and risk
-surfaces, then `pnpm change:check --base <parent>` for the fast affected
+`pnpm --silent change:plan --base <parent>` to inspect the changed workspaces
+and risk surfaces, then `pnpm change:check --base <parent>` for the fast affected
 typecheck and unit-test loop. These commands guide local iteration; the owning
 issue's risk-specific layers and exact-head signoff remain authoritative.
 
