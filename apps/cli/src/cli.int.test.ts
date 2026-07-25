@@ -333,7 +333,8 @@ async function assertDatabaseReady(): Promise<void> {
         "CLI integration database is not ready.",
         "Run `pnpm db:setup` before `pnpm --filter cli test:int`.",
         error instanceof Error ? error.message : String(error),
-      ].join("\n")
+      ].join("\n"),
+      { cause: error }
     )
   }
 }

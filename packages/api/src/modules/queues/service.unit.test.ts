@@ -94,7 +94,7 @@ describe("api queue event dispatcher", () => {
 
     const error = await dispatcher
       .dispatchQueueEvent(createDispatchInput())
-      .catch((caught) => caught)
+      .catch((caught: unknown) => caught)
 
     expect(error).toBeInstanceOf(QueueEventInvalidError)
 

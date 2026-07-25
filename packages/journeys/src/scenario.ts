@@ -76,6 +76,17 @@ type ScenarioStorageObjectResource = {
   readonly storageObjectId: string
 }
 
+function createJourneyCleanupAggregateError(
+  storageCleanupError: unknown,
+  databaseCleanupError: unknown
+): AggregateError {
+  return new AggregateError(
+    [storageCleanupError, databaseCleanupError],
+    "Journey scenario cleanup failed for storage and database resources.",
+    { cause: databaseCleanupError }
+  )
+}
+
 export async function createOrganizationAdminWorkspaceJourney(
   options: CreateOrganizationAdminWorkspaceJourneyOptions = {}
 ): Promise<OrganizationAdminWorkspaceJourney> {
@@ -248,10 +259,7 @@ function createScenarioCleanup(
       })
     } catch (databaseCleanupError) {
       if (storageCleanupError) {
-        throw new AggregateError(
-          [storageCleanupError, databaseCleanupError],
-          "Journey scenario cleanup failed for storage and database resources."
-        )
+        throw createJourneyCleanupAggregateError(storageCleanupError, databaseCleanupError)
       }
 
       throw databaseCleanupError

@@ -131,7 +131,12 @@ export function SettingsFormsView({
               This profile follows you across every organization you can access.
             </CardDescription>
           </CardHeader>
-          <form aria-busy={accountPending} onSubmit={submitAccount}>
+          <form
+            aria-busy={accountPending}
+            onSubmit={(event) => {
+              void submitAccount(event)
+            }}
+          >
             <CardContent className="grid gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="account-name">Display name</Label>
@@ -183,7 +188,12 @@ export function SettingsFormsView({
               Changes apply only to the active organization and appear in its audit history.
             </CardDescription>
           </CardHeader>
-          <form aria-busy={organizationPending} onSubmit={submitOrganization}>
+          <form
+            aria-busy={organizationPending}
+            onSubmit={(event) => {
+              void submitOrganization(event)
+            }}
+          >
             <CardContent className="grid gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="organization-name">Organization name</Label>

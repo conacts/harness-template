@@ -62,7 +62,9 @@ export function ApiKeyEditForm({
       aria-busy={disabled}
       aria-label={`Edit ${apiKey.name ?? "API key"}`}
       className="grid gap-4 rounded-lg border bg-muted/30 p-4"
-      onSubmit={submit}
+      onSubmit={(event) => {
+        void submit(event)
+      }}
     >
       <div>
         <h4 className="font-medium">Edit {apiKey.name ?? "API key"}</h4>

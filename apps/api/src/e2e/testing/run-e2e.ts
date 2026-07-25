@@ -226,7 +226,7 @@ function onceExit(child: ChildProcess): Promise<CommandResult> {
   })
 }
 
-void main().catch((error) => {
-  process.stderr.write(`${error instanceof Error ? error.message : error}\n`)
+void main().catch((error: unknown) => {
+  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
   process.exitCode = 1
 })

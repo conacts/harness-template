@@ -200,7 +200,13 @@ export function ApiKeySettings({
         ) : null}
 
         {canCreate ? (
-          <form aria-busy={pending} className="grid gap-4" onSubmit={submitCreate}>
+          <form
+            aria-busy={pending}
+            className="grid gap-4"
+            onSubmit={(event) => {
+              void submitCreate(event)
+            }}
+          >
             <div className="grid gap-4 md:grid-cols-3">
               <div className="grid gap-2 md:col-span-2">
                 <Label htmlFor="api-key-name">Key name</Label>
@@ -270,7 +276,14 @@ export function ApiKeySettings({
                 {oneTimeSecret}
               </code>
               <div className="flex flex-wrap items-center gap-3">
-                <Button onClick={copySecret} size="sm" type="button" variant="outline">
+                <Button
+                  onClick={() => {
+                    void copySecret()
+                  }}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
                   <Copy aria-hidden="true" /> Copy secret
                 </Button>
                 <div className="flex items-center gap-2">
@@ -352,7 +365,9 @@ export function ApiKeySettings({
                         <RevokeButton
                           apiKey={apiKey}
                           disabled={!canRevoke || pending}
-                          onRevoke={() => revoke(apiKey.id)}
+                          onRevoke={() => {
+                            void revoke(apiKey.id)
+                          }}
                         />
                       </div>
                     </TableCell>

@@ -362,10 +362,13 @@ TypeScript suppression comments require a meaningful description while
 `@ts-ignore` and `@ts-nocheck` remain forbidden. The type-aware pass also
 rejects awaiting non-thenables, array deletion and `for-in` iteration, unsafe
 unary negation, non-Error Promise rejections, and mismatched getter/setter
-types. When adopting additional type-aware rules, start with a documented
-warning baseline only when the backlog cannot be cleaned up in the same change,
-ratchet it downward as findings are fixed, and promote the rule to an error
-when its backlog reaches zero.
+types. Promise-returning functions cannot be passed to callbacks that discard
+their result, promise executors must settle through a single path, caught errors
+must remain attached when rethrown with new context, and Promise rejection
+callbacks receive `unknown`. When adopting additional type-aware rules, start
+with a documented warning baseline only when the backlog cannot be cleaned up
+in the same change, ratchet it downward as findings are fixed, and promote the
+rule to an error when its backlog reaches zero.
 
 `packages/ui` is regenerated from shadcn/ui and AI Elements sources. Oxlint
 excludes that package rather than asking agents to hand-edit generated
