@@ -252,14 +252,19 @@ describe("reference organization testing scenario", () => {
       .emailVerified()
       .insert(dbClient.db)
     const cleanupFailure = new Error("simulated cleanup failure")
+    let reconciliationComplete = false
 
     try {
       const failure = await captureFailure(() =>
         referenceOrganizationModule.createReferenceOrganizationScenarioWithRuntimeForTesting(
           { scopeId },
           {
-            cleanupResources: async () => {
-              throw cleanupFailure
+            cleanupResources: async (resources) => {
+              if (!reconciliationComplete) {
+                throw cleanupFailure
+              }
+
+              await cleanupTestDatabaseResources(dbClient.pool, resources)
             },
             ensureDatabaseReady: async () => undefined,
           }
@@ -275,6 +280,14 @@ describe("reference organization testing scenario", () => {
       expect(aggregate.errors[1]).toBe(cleanupFailure)
       expect(aggregate.cause).toBe(aggregate.errors[0])
       await expect(
+        dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
+          `authref_org_${scopeId}`,
+        ])
+      ).resolves.toMatchObject({ rows: [{ name: "Harness Reference Organization" }] })
+      await expect(
+        authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
+      ).rejects.toBe(cleanupFailure)
+      await expect(
         dbClient.pool.query<{ name: string }>(`select "name" from "user" where "id" = $1`, [
           collidingUser.id,
         ])
@@ -284,7 +297,12 @@ describe("reference organization testing scenario", () => {
         organizationIds: [`authref_org_${scopeId}`],
         userIds: [collidingUser.id],
       })
+      reconciliationComplete = true
     }
+
+    const retry = await authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
+    scenarioToCleanup = retry
+    expect(retry.owner.user.id).toBe(collidingUserId)
   })
 
   it("rejects unsafe or ambiguous scope identifiers before acquiring resources", async () => {

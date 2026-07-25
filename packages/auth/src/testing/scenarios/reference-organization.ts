@@ -15,6 +15,7 @@ import {
 
 const referenceOrganizationScopePattern = /^[a-z0-9](?:[a-z0-9-]{0,31})$/
 const activeReferenceOrganizationScopes = new Set<string>()
+const failedReferenceOrganizationScopeCleanups = new Map<string, () => Promise<void>>()
 
 export type ReferenceOrganizationRole = "admin" | "member" | "owner"
 
@@ -99,6 +100,7 @@ export async function createReferenceOrganizationScenarioWithRuntimeForTesting(
 ): Promise<ReferenceOrganizationScenario> {
   assertReferenceOrganizationScope(input.scopeId)
   await runtime.ensureDatabaseReady()
+  await retryFailedReferenceOrganizationScopeCleanup(input.scopeId)
   reserveReferenceOrganizationScope(input.scopeId)
 
   const resources: CreatedResourceIds = {
@@ -164,6 +166,7 @@ export async function createReferenceOrganizationScenarioWithRuntimeForTesting(
     const [cleanupResult] = await Promise.allSettled([cleanup()])
 
     if (cleanupResult?.status === "rejected") {
+      failedReferenceOrganizationScopeCleanups.set(input.scopeId, cleanup)
       throw new AggregateError(
         [cause, cleanupResult.reason],
         "Reference organization acquisition failed and cleanup could not complete.",
@@ -197,6 +200,20 @@ function reserveReferenceOrganizationScope(scopeId: string): void {
   }
 
   activeReferenceOrganizationScopes.add(scopeId)
+}
+
+async function retryFailedReferenceOrganizationScopeCleanup(scopeId: string): Promise<void> {
+  const cleanup = failedReferenceOrganizationScopeCleanups.get(scopeId)
+
+  if (!cleanup) {
+    return
+  }
+
+  await cleanup()
+
+  if (failedReferenceOrganizationScopeCleanups.get(scopeId) === cleanup) {
+    failedReferenceOrganizationScopeCleanups.delete(scopeId)
+  }
 }
 
 function createScenarioCleanup(
