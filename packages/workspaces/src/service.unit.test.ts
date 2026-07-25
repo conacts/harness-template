@@ -9,6 +9,7 @@ import {
   createInMemoryWorkspaceOutboxRepository,
   type WorkspaceQueuePublisher,
 } from "./queues/index.js"
+import type { RunWorkspacesLifecycleTransactionEffect } from "./index.js"
 import { createWorkspacesService, type WorkspaceServiceEffect } from "./service.js"
 import {
   buildWorkspaceActorContext,
@@ -29,11 +30,14 @@ describe("workspaces service", () => {
     Effect.gen(function* () {
       const audit = createWorkspaceAuditService()
       const { calls, repository } = createInMemoryWorkspaceRepository()
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
       const queuePublisher = createWorkspaceQueuePublisherStub()
       const service = createWorkspacesService({
         audit,
-        queuePublisher,
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
+        persistenceMode: "direct",
+        queuePublisher,
       })
 
       const workspace = yield* service.createWorkspaceEffect(organizationActor, {
@@ -99,13 +103,73 @@ describe("workspaces service", () => {
     })
   )
 
+  it.effect("uses the supplied runner in custom-transaction persistence mode", () =>
+    Effect.gen(function* () {
+      const audit = createWorkspaceAuditService()
+      const { repository, records } = createInMemoryWorkspaceRepository()
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
+      const queuePublisher = createWorkspaceQueuePublisherStub()
+      let runnerCallCount = 0
+      const runLifecycleTransactionEffect: RunWorkspacesLifecycleTransactionEffect = (run) =>
+        Effect.sync(() => {
+          runnerCallCount += 1
+        }).pipe(
+          Effect.flatMap(() =>
+            run({
+              auditService: audit,
+              outboxRepository,
+              repository,
+            })
+          )
+        )
+      const service = createWorkspacesService({
+        getOutboxRepository: () => outboxRepository,
+        getRepository: () => repository,
+        persistenceMode: "custom-transaction",
+        queuePublisher,
+        runLifecycleTransactionEffect,
+      })
+
+      const workspace = yield* service.createWorkspaceEffect(organizationActor, {
+        name: "Custom Transaction",
+        organizationId: "org_123",
+        slug: "custom-transaction",
+      })
+      const auditEvents = yield* audit.getResourceTimelineEffect({
+        organizationId: workspace.organizationId,
+        resource: {
+          id: workspace.id,
+          type: "workspace",
+        },
+      })
+
+      assert.strictEqual(runnerCallCount, 1)
+      assert.strictEqual(records()[0]?.id, workspace.id)
+      assert.strictEqual(auditEvents[0]?.action, "workspace.created")
+      expect(outboxRepository.records()).toEqual([
+        expect.objectContaining({
+          idempotencyKey: `workspace.created:${workspace.id}`,
+          status: "delivered",
+          workspaceId: workspace.id,
+        }),
+      ])
+      expect(queuePublisher.publishWorkspaceCreatedEffect).toHaveBeenCalledWith({
+        idempotencyKey: `workspace.created:${workspace.id}`,
+        workspaceId: workspace.id,
+      })
+    })
+  )
+
   it.effect("does not publish workspace.created when workspace creation is rejected", () =>
     Effect.gen(function* () {
       const { calls, repository } = createInMemoryWorkspaceRepository()
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
       const queuePublisher = createWorkspaceQueuePublisherStub()
       const service = createWorkspacesService({
-        queuePublisher,
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
+        persistenceMode: "direct",
+        queuePublisher,
       })
 
       yield* expectWorkspaceError(
@@ -135,10 +199,13 @@ describe("workspaces service", () => {
           slug: "operations",
         }),
       ])
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
       const queuePublisher = createWorkspaceQueuePublisherStub()
       const service = createWorkspacesService({
-        queuePublisher,
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
+        persistenceMode: "direct",
+        queuePublisher,
       })
 
       yield* expectWorkspaceError(
@@ -180,6 +247,7 @@ describe("workspaces service", () => {
         }),
         getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       const workspace = yield* service.createWorkspaceEffect(organizationActor, {
@@ -218,6 +286,7 @@ describe("workspaces service", () => {
         queuePublisher,
         getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       yield* expectWorkspaceError(
@@ -246,8 +315,11 @@ describe("workspaces service", () => {
           organizationId: "org_other",
         }),
       ])
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
       const service = createWorkspacesService({
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       const result = yield* service.listWorkspacesEffect(organizationActor, {})
@@ -292,8 +364,11 @@ describe("workspaces service", () => {
         ...primaryWorkspaces,
         buildWorkspaceRecord({ id: "workspace_other", organizationId: "org_other" }),
       ])
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
       const service = createWorkspacesService({
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       const result = yield* service.getWorkspaceSummaryEffect(organizationActor, {})
@@ -318,9 +393,12 @@ describe("workspaces service", () => {
           organizationId: "org_123",
         }),
       ])
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
       const service = createWorkspacesService({
         audit,
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       const updated = yield* service.updateWorkspaceEffect(organizationActor, {
@@ -396,6 +474,7 @@ describe("workspaces service", () => {
               organizationId: "org_123",
             }),
           ])
+        const updateOutboxRepository = createInMemoryWorkspaceOutboxRepository()
         const updateService = createWorkspacesService({
           audit: createAuditServiceStub({
             recordAuditEventEffect: vi.fn<AuditService["recordAuditEventEffect"]>(() =>
@@ -407,7 +486,9 @@ describe("workspaces service", () => {
               )
             ),
           }),
+          getOutboxRepository: () => updateOutboxRepository,
           getRepository: () => updateRepository,
+          persistenceMode: "direct",
         })
         const { repository: deleteRepository, records: listDeleteRecords } =
           createInMemoryWorkspaceRepository([
@@ -416,6 +497,7 @@ describe("workspaces service", () => {
               organizationId: "org_123",
             }),
           ])
+        const deleteOutboxRepository = createInMemoryWorkspaceOutboxRepository()
         const deleteService = createWorkspacesService({
           audit: createAuditServiceStub({
             recordAuditEventEffect: vi.fn<AuditService["recordAuditEventEffect"]>(() =>
@@ -427,7 +509,9 @@ describe("workspaces service", () => {
               )
             ),
           }),
+          getOutboxRepository: () => deleteOutboxRepository,
           getRepository: () => deleteRepository,
+          persistenceMode: "direct",
         })
 
         yield* expectWorkspaceError(
@@ -459,8 +543,11 @@ describe("workspaces service", () => {
           organizationId: "org_123",
         }),
       ])
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
       const service = createWorkspacesService({
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       yield* expectWorkspaceError(
@@ -477,8 +564,11 @@ describe("workspaces service", () => {
   it.effect("fails closed for cross-organization access", () =>
     Effect.gen(function* () {
       const { calls, repository } = createInMemoryWorkspaceRepository()
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
       const service = createWorkspacesService({
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       yield* expectWorkspaceError(
@@ -519,8 +609,11 @@ describe("workspaces service", () => {
           organizationId: "org_other",
         }),
       ])
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
       const service = createWorkspacesService({
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       yield* expectWorkspaceError(
@@ -560,8 +653,11 @@ describe("workspaces service", () => {
           organizationId: "org_123",
         }),
       ])
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
       const service = createWorkspacesService({
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       yield* expectWorkspaceError(
@@ -627,8 +723,11 @@ describe("workspaces service", () => {
           organizationId: "org_other",
         }),
       ])
+      const outboxRepository = createInMemoryWorkspaceOutboxRepository()
       const service = createWorkspacesService({
+        getOutboxRepository: () => outboxRepository,
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       const result = yield* service.listWorkspacesEffect(scopedActor, {})
