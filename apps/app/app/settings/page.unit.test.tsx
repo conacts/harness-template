@@ -10,10 +10,14 @@ const {
   loadOrganizationAccessSettings,
   loadOrganizationApiKeys,
 } = vi.hoisted(() => ({
-  loadApplicationContext: vi.fn(),
-  loadBillingSettings: vi.fn(),
-  loadOrganizationAccessSettings: vi.fn(),
-  loadOrganizationApiKeys: vi.fn(),
+  loadApplicationContext:
+    vi.fn<typeof import("@/lib/application-context").loadApplicationContext>(),
+  loadBillingSettings: vi.fn<typeof import("@/lib/billing-settings").loadBillingSettings>(),
+  loadOrganizationAccessSettings:
+    vi.fn<
+      typeof import("@/lib/organization-access-settings.server").loadOrganizationAccessSettings
+    >(),
+  loadOrganizationApiKeys: vi.fn<typeof import("@/lib/api-keys").loadOrganizationApiKeys>(),
 }))
 
 vi.mock("next/headers", () => ({

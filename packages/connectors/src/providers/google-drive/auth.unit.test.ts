@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import { afterEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, type Mock, vi } from "vitest"
 
 import { ConnectorsProviderError } from "../../errors.js"
 import { buildConnectorConnectionRecord } from "../../testing/index.js"
@@ -90,6 +90,20 @@ describe("google drive credential resolvers", () => {
   })
 
   it("scopes Better Auth account lookup through connection owner and organization membership", async () => {
+    type AccountRow = {
+      readonly account: {
+        readonly accessToken: string
+        readonly accessTokenExpiresAt: Date | null
+        readonly accountId: string
+        readonly scope: string
+      }
+    }
+    type QueryMock = {
+      readonly from: Mock<(table: unknown) => QueryMock>
+      readonly innerJoin: Mock<(table: unknown, condition: unknown) => QueryMock>
+      readonly limit: Mock<(count: number) => Promise<readonly AccountRow[]>>
+      readonly where: Mock<(condition: unknown) => QueryMock>
+    }
     const schema = {
       account: {
         id: "account.id",
@@ -101,10 +115,10 @@ describe("google drive credential resolvers", () => {
         userId: "member.userId",
       },
     }
-    const query = {
-      from: vi.fn(() => query),
-      innerJoin: vi.fn(() => query),
-      limit: vi.fn(async () => [
+    const query: QueryMock = {
+      from: vi.fn<(table: unknown) => QueryMock>(() => query),
+      innerJoin: vi.fn<(table: unknown, condition: unknown) => QueryMock>(() => query),
+      limit: vi.fn<(count: number) => Promise<readonly AccountRow[]>>(async () => [
         {
           account: {
             accessToken: "access_token_test",
@@ -114,10 +128,10 @@ describe("google drive credential resolvers", () => {
           },
         },
       ]),
-      where: vi.fn((_condition: unknown) => query),
+      where: vi.fn<(condition: unknown) => QueryMock>(() => query),
     }
     const db = {
-      select: vi.fn(() => query),
+      select: vi.fn<() => QueryMock>(() => query),
     }
 
     vi.doMock("@repo/db/client", () => ({ db }))

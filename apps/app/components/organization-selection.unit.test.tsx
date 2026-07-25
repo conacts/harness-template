@@ -5,10 +5,10 @@ import { describe, expect, it, vi } from "vitest"
 import { OrganizationSelection } from "./organization-selection"
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ refresh: vi.fn() }),
+  useRouter: () => ({ refresh: vi.fn<() => void>() }),
 }))
 vi.mock("@/lib/organization-switch", () => ({
-  setActiveOrganization: vi.fn(),
+  setActiveOrganization: vi.fn<typeof import("@/lib/organization-switch").setActiveOrganization>(),
 }))
 
 const selectionRequiredContext = {

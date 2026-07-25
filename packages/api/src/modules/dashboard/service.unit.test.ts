@@ -122,7 +122,7 @@ describe("dashboard service", () => {
   it.effect("denies a missing declared grant before reading dashboard dependencies", () =>
     Effect.gen(function* () {
       const auditRepository = createMemoryAuditEventRepository()
-      const getAuditRepository = vi.fn(() => auditRepository)
+      const getAuditRepository = vi.fn<() => typeof auditRepository>(() => auditRepository)
       const workspaces = createWorkspacesServiceStub()
       const actor = {
         ...sessionActor,

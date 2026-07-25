@@ -55,7 +55,28 @@
     "no-var": "error",
     "node/no-process-env": "error",
     "prefer-const": "error",
-    "typescript/no-explicit-any": "error"
+    "typescript/no-explicit-any": "error",
+    "vitest/expect-expect": [
+      "error",
+      {
+        "assertFunctionNames": [
+          "expect",
+          "expectTypeOf",
+          "assert",
+          "assertType",
+          "assertMaterializedArtifactWorkflow",
+          "runConnectorsRepositoryContract"
+        ]
+      }
+    ],
+    "vitest/no-standalone-expect": [
+      "error",
+      {
+        "additionalTestBlockFunctions": ["it.effect", "it.live"]
+      }
+    ],
+    "vitest/no-conditional-expect": "error",
+    "vitest/require-mock-type-parameters": "error"
   },
   "overrides": [
     {

@@ -23,7 +23,6 @@ import { exportAuditActions } from "../audit/index.js"
 import { createFakeExportStorageService, exportsTestDate } from "../testing/index.js"
 
 describe("exports service persistence", () => {
-  /* oxlint-disable vitest/no-standalone-expect -- @effect/vitest it.effect callbacks are test scopes. */
   it.effect(
     "keeps source validation, rendering, Storage work, and root reads outside a custom runner",
     () =>
@@ -393,7 +392,6 @@ describe("exports service persistence", () => {
       })
   )
 
-  /* oxlint-enable vitest/no-standalone-expect */
   it("rejects invalid untyped persistence combinations at construction", () => {
     const auditRepository = createMemoryAuditEventRepository()
     const auditService = createAuditService({
