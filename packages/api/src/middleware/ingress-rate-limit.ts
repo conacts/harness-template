@@ -250,7 +250,15 @@ export function createTrustedIngressRequest(
     headers.set("x-vercel-forwarded-for", clientIp)
   }
 
-  return new Request(request, { headers })
+  const body = request.method === "GET" || request.method === "HEAD" ? undefined : request.body
+
+  return new Request(request.url, {
+    body,
+    headers,
+    method: request.method,
+    signal: request.signal,
+    ...(body ? { duplex: "half" as const } : {}),
+  })
 }
 
 function getTrustedClientIp(forwardedFor: string | undefined): string {
