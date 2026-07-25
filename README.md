@@ -174,6 +174,8 @@ pnpm openapi:check
 pnpm gen
 pnpm format:staged
 pnpm format:check
+pnpm change:plan --base origin/main
+pnpm change:check --base origin/main
 pnpm ci:pr
 pnpm signoff:setup
 pnpm signoff:setup --check
