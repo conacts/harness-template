@@ -38,29 +38,42 @@ Use `createChatService` for durable ledger behavior. The service exposes health
 and chat ledger operations only:
 
 ```ts
-import { createChatService } from "@repo/chat"
+import { createChatService, type ChatOrganizationContext } from "@repo/chat"
 import { Effect } from "effect"
 
 const program = Effect.gen(function* () {
   const service = createChatService()
-  const chat = yield* service.createChatEffect({
+  const context = {
     actor: {
       id: "user_123",
       type: "user",
     },
+    authorization: {
+      actor: {
+        organizationId: "org_123",
+        type: "user",
+        userId: "user_123",
+      },
+      permissionGrants: [
+        {
+          permissions: ["create"],
+          resource: "chat",
+        },
+        {
+          permissions: ["create"],
+          resource: "chat_message",
+        },
+      ],
+    },
     organizationId: "org_123",
-  }, {
+  } satisfies ChatOrganizationContext
+
+  const chat = yield* service.createChatEffect(context, {
     ownerUserId: "user_123",
     title: "Evidence review",
   })
 
-  yield* service.postChatMessageEffect({
-    actor: {
-      id: "user_123",
-      type: "user",
-    },
-    organizationId: "org_123",
-  }, {
+  yield* service.postChatMessageEffect(context, {
     chatId: chat.id,
     parts: [{ type: "text", text: "Summarize this evidence." }],
     role: "user",
