@@ -130,6 +130,20 @@ the runner. The runner supplies transaction-scoped Audit; the caller owns and
 must prove any custom atomicity claim. Provider calls, Storage operations, and
 Documents operations remain outside the Connector transaction in every mode.
 
+Evidence uses the standard three modes. Its default database runner constructs
+Evidence and Audit repositories from one transaction executor. Its direct mode
+is explicit, fail-loud, and non-atomic, so an Evidence write may remain when a
+later required Audit write fails. Direct composition must return one stable
+logical Evidence store from every root repository resolution because the
+service can read before a mutation and resolve the repository again inside its
+callback. Its custom-transaction mode has the same stable-root requirement and
+additionally requires that view to reflect the logical store supplied by the
+runner. The runner supplies transaction-scoped Audit; the caller owns and must
+prove any custom atomicity claim. AI generation owner validation remains
+outside lifecycle callbacks. The Documents-owned citation-source projection
+stays inside citation callbacks through the transaction-scoped Evidence
+repository rather than a direct Documents service import.
+
 ## The Deciding Question
 
 Ask one question before adding transaction code:
@@ -341,10 +355,12 @@ transaction 2: attach citation -> audit evidence.citation.attached
 transaction 3: update support status -> audit evidence.claim.support_status.updated
 ```
 
-Evidence transaction runners should only read/write local evidence and cited
-document rows plus the required audit event. AI support scoring, document
-parsing, exports, evals, provider calls, and workflow starts stay outside these
-transactions.
+Evidence transaction runners should only read/write local evidence, query the
+Documents-owned citation-source projection through the transaction-scoped
+Evidence repository, and record the required audit event. AI generation owner
+validation happens before the lifecycle callback. AI support scoring, document
+parsing, exports, evals, provider calls, queues, and workflow starts stay
+outside these transactions.
 
 ## Example: AI
 

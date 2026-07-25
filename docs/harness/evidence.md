@@ -211,8 +211,10 @@ write while Documents retains ownership of the projection semantics.
 
 That reference is intentionally narrow:
 
-- custom repository or custom audit service wiring uses the direct in-process
-  path, which keeps memory tests and explicit adapters simple;
+- explicit direct composition keeps memory tests and deliberate adapters
+  simple while naming its fail-loud/non-atomic semantics;
+- explicit custom-transaction composition uses the caller's lifecycle runner
+  and aligned root repository view;
 - no provider calls, queue publishing, workflow starts, or other remote work
   happen inside the transaction;
 - DB-backed integration tests prove commit and audit-failure rollback for
@@ -220,6 +222,39 @@ That reference is intentionally narrow:
 
 Future evidence lifecycle transitions should use the transaction path only when
 the evidence write and audit write are one inseparable state change.
+
+Evidence names persistence semantics at service construction:
+
+- the zero-option path and explicit `persistenceMode: "database"` path are
+  owner-atomic. Evidence and required Audit repositories are constructed from
+  the same database transaction executor;
+- `persistenceMode: "direct"` is deliberate fail-loud/non-atomic composition.
+  Required Audit failure still fails the Effect, but an Evidence write
+  completed before that failure may remain; and
+- `persistenceMode: "custom-transaction"` delegates atomicity to the caller's
+  lifecycle runner. The caller must supply an aligned root `getRepository`
+  view because authorization and owner reads can occur before the lifecycle
+  callback. The runner supplies transaction-scoped Evidence and Audit
+  dependencies, and the caller must test and document any atomicity claim.
+
+Direct and custom composition must use a stable root repository resolver.
+Evidence can resolve that repository before a mutation and resolve it again
+inside a direct lifecycle callback. Capture one repository instance or another
+stable logical-store adapter and return it from every `getRepository` call. Do
+not construct a new memory repository per resolution: validation, writes, and
+later reads would observe disconnected stores. In custom-transaction mode, the
+stable root view must additionally reflect the same logical store supplied by
+the lifecycle runner.
+
+Repository or Audit overrides never infer direct mode. Database mode rejects
+those overrides, and a custom runner requires the explicit
+`custom-transaction` discriminator.
+
+AI generation owner validation remains outside Evidence lifecycle callbacks.
+For citation attachment, the Documents-owned citation-source projection stays
+inside the callback through the transaction-scoped `EvidenceRepository`.
+Evidence transaction runners must not import AI or Documents services
+directly.
 
 Audit metadata must not contain raw document chunks, raw prompts, raw model
 responses, or secrets. Prefer ids, counts, statuses, relation names, hashes, and

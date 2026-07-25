@@ -388,9 +388,14 @@ event.
 `packages/evidence` is the first reference for transaction-aware audit writes.
 Claim creation, citation attachment, and support-status updates each run the
 evidence row writes and required evidence audit event in one short transaction
-on the default DB-backed path. The custom repository/audit path remains direct
-for explicit test adapters. DB-backed integration tests prove evidence row
-changes roll back when required audit recording fails.
+on the default or explicit `database` path. Explicit `direct` composition is
+fail-loud/non-atomic, so an Evidence write completed before required Audit
+fails may remain. Explicit `custom-transaction` composition delegates atomicity
+to the caller's runner and requires an aligned root Evidence repository view.
+AI generation owner validation remains outside Evidence lifecycle callbacks;
+the Documents citation-source projection stays inside citation callbacks
+through the transaction-scoped Evidence repository. DB-backed integration tests
+prove Evidence row changes roll back when required audit recording fails.
 
 `packages/ai` applies the transaction runner shape to generation lifecycle
 state transitions. Model provider calls and output validation stay outside the
