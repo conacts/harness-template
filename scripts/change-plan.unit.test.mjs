@@ -25,7 +25,7 @@ import {
   runTurboPlanningPasses,
 } from "./change-plan-runtime.mjs"
 
-test("package-only changes use affected checks without escalating to the full PR gate", () => {
+void test("package-only changes use affected checks without escalating to the full PR gate", () => {
   const recommendations = createRecommendations(
     ["packages/auth/src/session.ts", "packages/auth/src/session.unit.test.ts"],
     { baseRef: "origin/main", headRef: "HEAD" }
@@ -47,7 +47,7 @@ test("package-only changes use affected checks without escalating to the full PR
   )
 })
 
-test("empty ranges preserve the selected non-default refs", () => {
+void test("empty ranges preserve the selected non-default refs", () => {
   const recommendations = createRecommendations([], {
     baseRef: "origin/stacked-parent",
     headRef: "feature/empty-range",
@@ -61,7 +61,7 @@ test("empty ranges preserve the selected non-default refs", () => {
   ])
 })
 
-test("database migrations require isolated setup and integration coverage", () => {
+void test("database migrations require isolated setup and integration coverage", () => {
   const recommendations = createRecommendations(
     ["packages/db/src/migrations/0042_add_reference_organization.sql"],
     { baseRef: "origin/main", headRef: "HEAD" }
@@ -72,7 +72,7 @@ test("database migrations require isolated setup and integration coverage", () =
   assert.ok(commands.includes("pnpm test:int"))
 })
 
-test("API changes include OpenAPI and action coverage validation", () => {
+void test("API changes include OpenAPI and action coverage validation", () => {
   const recommendations = createRecommendations(["packages/api/src/modules/widgets/routes.ts"], {
     baseRef: "origin/main",
     headRef: "HEAD",
@@ -83,7 +83,7 @@ test("API changes include OpenAPI and action coverage validation", () => {
   assert.ok(commands.includes("pnpm actions:check"))
 })
 
-test("catalog-backed action sources include action coverage validation", () => {
+void test("catalog-backed action sources include action coverage validation", () => {
   for (const file of [
     "packages/api-client/src/openapi.json",
     "apps/cli/src/commands.documents.ts",
@@ -104,7 +104,7 @@ test("catalog-backed action sources include action coverage validation", () => {
   }
 })
 
-test("documentation-only changes skip affected package checks", () => {
+void test("documentation-only changes skip affected package checks", () => {
   const recommendations = createRecommendations(
     ["docs/harness/development-velocity.md", "packages/auth/README.md"],
     { baseRef: "origin/main", headRef: "HEAD" }
@@ -119,7 +119,7 @@ test("documentation-only changes skip affected package checks", () => {
   assert.deepEqual(recommendations.escalations, [])
 })
 
-test("documentation-only changes retain risk-specific architecture and registry checks", () => {
+void test("documentation-only changes retain risk-specific architecture and registry checks", () => {
   for (const file of [
     "packages/example/src/audit/README.md",
     "packages/example/src/queues/README.md",
@@ -161,7 +161,7 @@ test("documentation-only changes retain risk-specific architecture and registry 
   ])
 })
 
-test("documentation-only behavior paths do not recommend behavior checks", () => {
+void test("documentation-only behavior paths do not recommend behavior checks", () => {
   for (const file of [
     "apps/app/README.md",
     "packages/journeys/README.md",
@@ -185,7 +185,7 @@ test("documentation-only behavior paths do not recommend behavior checks", () =>
   }
 })
 
-test("generator changes include the deterministic generator proof", () => {
+void test("generator changes include the deterministic generator proof", () => {
   const recommendations = createRecommendations(
     ["turbo/generators/templates/package/package.json.hbs"],
     { baseRef: "origin/main", headRef: "HEAD" }
@@ -196,7 +196,7 @@ test("generator changes include the deterministic generator proof", () => {
   )
 })
 
-test("workspace-producing generator templates include workspace contract validation", () => {
+void test("workspace-producing generator templates include workspace contract validation", () => {
   for (const file of [
     "turbo/generators/templates/package/package.json.hbs",
     "turbo/generators/templates/product-domain/package/package.json.hbs",
@@ -212,7 +212,7 @@ test("workspace-producing generator templates include workspace contract validat
   }
 })
 
-test("top-level workspace manifests include repository shape documentation validation", () => {
+void test("top-level workspace manifests include repository shape documentation validation", () => {
   for (const file of ["apps/example/package.json", "packages/example/package.json"]) {
     const recommendations = createRecommendations([file], {
       baseRef: "origin/main",
@@ -228,7 +228,7 @@ test("top-level workspace manifests include repository shape documentation valid
   }
 })
 
-test("distribution policy inputs include focused policy validation", () => {
+void test("distribution policy inputs include focused policy validation", () => {
   for (const file of [
     "distribution.json",
     "LICENSE",
@@ -249,7 +249,7 @@ test("distribution policy inputs include focused policy validation", () => {
   }
 })
 
-test("registry pilot changes recommend the ordered source-registry workflow", () => {
+void test("registry pilot changes recommend the ordered source-registry workflow", () => {
   for (const file of [
     "packages/actions/src/action.ts",
     "packages/logger/src/config.ts",
@@ -271,7 +271,7 @@ test("registry pilot changes recommend the ordered source-registry workflow", ()
   }
 })
 
-test("distribution and registry paths include the ordered strict invariant handoff proof", () => {
+void test("distribution and registry paths include the ordered strict invariant handoff proof", () => {
   /** @type {ReadonlyArray<readonly [string, readonly string[]]>} */
   const cases = [
     ["registry/packs/registry.json", ["pnpm registry:check", "pnpm invariants:check:strict"]],
@@ -315,7 +315,7 @@ test("distribution and registry paths include the ordered strict invariant hando
   }
 })
 
-test("source edits conservatively include the environment-access lint guardrail", () => {
+void test("source edits conservatively include the environment-access lint guardrail", () => {
   for (const file of [
     "apps/api/src/server.ts",
     "packages/auth/src/session.ts",
@@ -333,7 +333,7 @@ test("source edits conservatively include the environment-access lint guardrail"
   }
 })
 
-test("architecture-sensitive paths include every mechanically enforced surface", () => {
+void test("architecture-sensitive paths include every mechanically enforced surface", () => {
   for (const file of [
     "packages/example/package.json",
     "turbo/generators/templates/package/src/service.ts.hbs",
@@ -354,7 +354,7 @@ test("architecture-sensitive paths include every mechanically enforced surface",
   }
 })
 
-test("repository risk surfaces recommend their owning durable checks", () => {
+void test("repository risk surfaces recommend their owning durable checks", () => {
   const recommendations = createRecommendations(
     [
       "registry/packs/registry.json",
@@ -372,7 +372,7 @@ test("repository risk surfaces recommend their owning durable checks", () => {
   assert.ok(commands.includes("pnpm codex:worktree-setup:test"))
 })
 
-test("repository policy configs name their owning checks and conservatively run the PR gate", () => {
+void test("repository policy configs name their owning checks and conservatively run the PR gate", () => {
   const cases = [
     [".oxlintrc.json", "pnpm lint"],
     [".oxfmtrc.json", "pnpm format:check"],
@@ -392,7 +392,7 @@ test("repository policy configs name their owning checks and conservatively run 
   }
 })
 
-test("focused paths stay classified while unmatched repository config escalates", () => {
+void test("focused paths stay classified while unmatched repository config escalates", () => {
   const changeset = createRecommendations([".changeset/config.json"], {
     baseRef: "origin/main",
     headRef: "HEAD",
@@ -435,7 +435,7 @@ test("focused paths stay classified while unmatched repository config escalates"
   ])
 })
 
-test("unknown root paths conservatively escalate to the full PR gate", () => {
+void test("unknown root paths conservatively escalate to the full PR gate", () => {
   const recommendations = createRecommendations(["unexpected-root-config.json"], {
     baseRef: "origin/main",
     headRef: "HEAD",
@@ -450,7 +450,7 @@ test("unknown root paths conservatively escalate to the full PR gate", () => {
   ])
 })
 
-test("stacked bases exclude parent-branch commits while retaining dirty and untracked paths", () => {
+void test("stacked bases exclude parent-branch commits while retaining dirty and untracked paths", () => {
   const repositoryRoot = mkdtempSync(path.join(os.tmpdir(), "change-plan-git-"))
 
   try {
@@ -534,7 +534,7 @@ test("stacked bases exclude parent-branch commits while retaining dirty and untr
   }
 })
 
-test("NUL-separated Git name-status output preserves both sides of renames", () => {
+void test("NUL-separated Git name-status output preserves both sides of renames", () => {
   assert.deepEqual(
     parseNulSeparatedNameStatus(
       "M\0packages/current/src/edited.ts\0R100\0packages/old/src/moved.ts\0packages/new/src/moved.ts\0"
@@ -548,7 +548,7 @@ test("NUL-separated Git name-status output preserves both sides of renames", () 
   )
 })
 
-test("staged cross-workspace renames select both workspace owners", () => {
+void test("staged cross-workspace renames select both workspace owners", () => {
   const repositoryRoot = createWorkspaceRepository(["old", "new"])
 
   try {
@@ -576,7 +576,7 @@ test("staged cross-workspace renames select both workspace owners", () => {
   }
 })
 
-test("dirty root paths select every workspace for conservative checks", () => {
+void test("dirty root paths select every workspace for conservative checks", () => {
   const repositoryRoot = createWorkspaceRepository(["alpha", "beta"])
 
   try {
@@ -603,7 +603,7 @@ test("dirty root paths select every workspace for conservative checks", () => {
   }
 })
 
-test("deleted dirty workspaces conservatively select every remaining workspace", () => {
+void test("deleted dirty workspaces conservatively select every remaining workspace", () => {
   const repositoryRoot = createWorkspaceRepository(["removed", "consumer", "unrelated"])
 
   try {
@@ -634,7 +634,7 @@ test("deleted dirty workspaces conservatively select every remaining workspace",
   }
 })
 
-test("dirty workspace package renames conservatively select every current workspace", () => {
+void test("dirty workspace package renames conservatively select every current workspace", () => {
   const repositoryRoot = createWorkspaceRepository(["renamed", "consumer", "unrelated"])
 
   try {
@@ -681,7 +681,7 @@ test("dirty workspace package renames conservatively select every current worksp
   }
 })
 
-test("clean committed workspace deletions conservatively check every remaining workspace", () => {
+void test("clean committed workspace deletions conservatively check every remaining workspace", () => {
   const repositoryRoot = createWorkspaceRepository(["removed", "consumer", "unrelated"])
 
   try {
@@ -711,7 +711,7 @@ test("clean committed workspace deletions conservatively check every remaining w
   }
 })
 
-test("Turbo dry-run parsing is minimal, deduplicated, and deterministic", () => {
+void test("Turbo dry-run parsing is minimal, deduplicated, and deterministic", () => {
   const parsed = parseTurboDryRun(
     JSON.stringify({
       packages: ["@repo/ui", "@repo/auth", "@repo/ui"],
@@ -748,7 +748,7 @@ test("Turbo dry-run parsing is minimal, deduplicated, and deterministic", () => 
   assert.ok(!JSON.stringify(parsed).includes("vitest run"))
 })
 
-test("Turbo planning uses separate affected and dirty-workspace passes", () => {
+void test("Turbo planning uses separate affected and dirty-workspace passes", () => {
   const invocations = []
   const outputs = [
     JSON.stringify({
@@ -799,7 +799,7 @@ test("Turbo planning uses separate affected and dirty-workspace passes", () => {
   })
 })
 
-test("failed Turbo discovery does not expose stdout or environment metadata", () => {
+void test("failed Turbo discovery does not expose stdout or environment metadata", () => {
   const error = captureError(() =>
     runTurboPlanningPasses({
       repositoryRoot: "/repository",
@@ -822,7 +822,7 @@ test("failed Turbo discovery does not expose stdout or environment metadata", ()
   assert.ok(!error.message.includes("environmentVariables"))
 })
 
-test("pnpm silent change plan emits parseable JSON without command banners", () => {
+void test("pnpm silent change plan emits parseable JSON without command banners", () => {
   const repositoryRoot = fileURLToPath(new URL("..", import.meta.url))
   const output = execFileSync(
     "pnpm",
@@ -841,7 +841,7 @@ test("pnpm silent change plan emits parseable JSON without command banners", () 
   assert.equal(plan.headRef, "HEAD")
 })
 
-test("Turbo checks fail if either pass fails and skip the dirty pass when empty", () => {
+void test("Turbo checks fail if either pass fails and skip the dirty pass when empty", () => {
   const failedInvocations = []
   const statuses = [0, 7]
   const failedStatus = runTurboCheckPasses({
@@ -891,7 +891,7 @@ test("Turbo checks fail if either pass fails and skip the dirty pass when empty"
   assert.equal(emptyDirtyWorkspaceInvocations, 1)
 })
 
-test("plan arrays and conflict surfaces remain deterministically sorted", () => {
+void test("plan arrays and conflict surfaces remain deterministically sorted", () => {
   const plan = buildChangePlan({
     baseRef: "stack-base",
     headRef: "HEAD",
@@ -940,7 +940,7 @@ test("plan arrays and conflict surfaces remain deterministically sorted", () => 
   assert.equal(plan.exactHeadHandoff.expectedHead, "c".repeat(40))
 })
 
-test("dirty plans name dirty workspace owners and require commit before push and signoff", () => {
+void test("dirty plans name dirty workspace owners and require commit before push and signoff", () => {
   const gitChangeSet = {
     baseCommit: "a".repeat(40),
     headCommit: "b".repeat(40),

@@ -55,7 +55,7 @@
     "lint": "oxlint . --report-unused-disable-directives-severity=warn --max-warnings=0 && pnpm file-lines:check",
     "lint:all": "pnpm lint && pnpm lint:type-aware",
     "lint:fix": "oxlint --fix . --report-unused-disable-directives-severity=warn && pnpm file-lines:check",
-    "lint:type-aware": "oxlint --type-aware . --report-unused-disable-directives-severity=warn --max-warnings=39",
+    "lint:type-aware": "oxlint --type-aware . --report-unused-disable-directives-severity=warn --max-warnings=0",
     "lint-staged": "lint-staged",
     "logs": "node scripts/read-evlog-logs.mjs --limit 100",
     "logs:errors": "node scripts/read-evlog-logs.mjs --errors --limit 100",

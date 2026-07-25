@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url"
 
 const dockerignorePath = fileURLToPath(new URL("../.dockerignore", import.meta.url))
 
-test("root Docker contexts exclude disposable experiments", async () => {
+void test("root Docker contexts exclude disposable experiments", async () => {
   const patterns = (await readFile(dockerignorePath, "utf8"))
     .split(/\r?\n/u)
     .map((line) => line.trim())

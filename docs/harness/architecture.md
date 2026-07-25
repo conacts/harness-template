@@ -354,15 +354,13 @@ separate gives developers a fast inner loop even though type-aware mode is a
 rule superset.
 
 `pnpm lint:all` runs both warning ratchets and is part of `ci:pr`, `verify`, and
-exact-head signoff. The standard pass permits zero warnings. The type-aware
-superset currently permits at most 39 test-only floating-promise findings.
-Unsafe stringification, redundant unions, missing sort comparators, unsafe
-template expressions, and unbound methods are errors across production and test
-code. Any increase fails full verification. When a change removes warnings,
-lower the corresponding cap in `package.json` in the same change. Promote
-high-signal rules to errors as their backlogs reach zero, then replace the
-remaining type-aware cap with zero-warning enforcement once the repository is
-clean.
+exact-head signoff. The standard and type-aware passes both permit zero
+warnings. Floating promises, unsafe stringification, redundant unions, missing
+sort comparators, unsafe template expressions, and unbound methods are errors
+across production and test code. When adopting additional type-aware rules,
+start with a documented warning baseline only when the backlog cannot be
+cleaned up in the same change, ratchet it downward as findings are fixed, and
+promote the rule to an error when its backlog reaches zero.
 
 `packages/ui` is regenerated from shadcn/ui and AI Elements sources. Oxlint
 excludes that package rather than asking agents to hand-edit generated
