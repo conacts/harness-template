@@ -11,6 +11,7 @@ import { tmpdir } from "node:os"
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 
+import ts from "typescript"
 import { describe, expect, it } from "vitest"
 
 const transactionDirectory = dirname(fileURLToPath(import.meta.url))
@@ -46,6 +47,21 @@ describe("connectors service transaction import boundary", () => {
     }
   )
 
+  it.each([
+    ["static import", 'import { storage } from "@repo/storage"', "@repo/storage"],
+    ["side-effect import", 'import "@repo/storage"', "@repo/storage"],
+    ["re-export", 'export { storage } from "@repo/storage"', "@repo/storage"],
+    ["star re-export", 'export * from "@repo/storage"', "@repo/storage"],
+    ["dynamic import options", 'void import("@repo/storage", {})', "@repo/storage"],
+    [
+      "import type expression",
+      'type Storage = import("@repo/storage").StorageService',
+      "@repo/storage",
+    ],
+  ])("collects the %s module specifier structurally", (_name, source, specifier) => {
+    expect(collectImportSpecifiers(source)).toEqual([specifier])
+  })
+
   it("recursively scans nested transaction sources while ignoring test files", () => {
     const temporaryTransactionDirectory = mkdtempSync(
       join(tmpdir(), "connectors-transaction-boundary-")
@@ -75,19 +91,36 @@ describe("connectors service transaction import boundary", () => {
 
 function collectImportSpecifiers(source: string): string[] {
   const specifiers: string[] = []
-  const importPattern =
-    /(?:from\s+["']([^"']+)["']|import\s*\(\s*["']([^"']+)["']\s*\)|import\s+["']([^"']+)["'])/g
-  let match = importPattern.exec(source)
-
-  while (match) {
-    const specifier = match[1] ?? match[2] ?? match[3]
-
-    if (specifier) {
-      specifiers.push(specifier)
+  const sourceFile = ts.createSourceFile(
+    "transaction-source.ts",
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS
+  )
+  const addSpecifier = (node: ts.Node | undefined) => {
+    if (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) {
+      specifiers.push(node.text)
+    }
+  }
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      addSpecifier(node.moduleSpecifier)
+    } else if (
+      ts.isImportEqualsDeclaration(node) &&
+      ts.isExternalModuleReference(node.moduleReference)
+    ) {
+      addSpecifier(node.moduleReference.expression)
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      addSpecifier(node.arguments[0])
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      addSpecifier(node.argument.literal)
     }
 
-    match = importPattern.exec(source)
+    ts.forEachChild(node, visit)
   }
+
+  visit(sourceFile)
 
   return specifiers
 }
@@ -148,12 +181,16 @@ function collectTransactionSources(
 
     sources.push({
       filePath,
-      relativePath: relative(rootDirectory, filePath),
+      relativePath: normalizeRelativePath(relative(rootDirectory, filePath)),
       source: readFileSync(filePath, "utf8"),
     })
   }
 
   return sources
+}
+
+function normalizeRelativePath(value: string): string {
+  return value.replaceAll("\\", "/")
 }
 
 function isForbiddenTransactionImport(input: {
