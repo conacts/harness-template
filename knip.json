@@ -19,7 +19,9 @@
         "scripts/sync-registry-manifests.ts",
         "scripts/fixtures/**/*.{js,mjs,ts}",
         "turbo/generators/config.ts",
-        "turbo/generators/check-snapshots.ts"
+        "turbo/generators/check-snapshots.ts",
+        "turbo/generators/check-command-boundary.ts",
+        "turbo/generators/run.ts"
       ],
       "project": ["*.{js,cjs,mjs,ts}", "scripts/**/*.{js,mjs,ts}", "turbo/generators/**/*.ts"]
     },

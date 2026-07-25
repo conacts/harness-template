@@ -199,6 +199,9 @@
         },
         {
           "kind": "function"
+        },
+        {
+          "kind": "function"
         }
       ]
     },
@@ -245,6 +248,9 @@
           "type": "add",
           "path": "packages/{{ packageName }}/src/tools/{{ fileName }}.unit.test.ts",
           "templateFile": "templates/tool/tool.unit.test.ts.hbs"
+        },
+        {
+          "kind": "function"
         },
         {
           "kind": "function"
@@ -314,31 +320,34 @@
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/workflows/src/index.ts",
           "template": "export * from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: workflow module exports.",
           "pattern": "/\\/\\/ Generator insertion point: workflow module exports\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/workflows/src/service.ts",
           "template": "import { create{{ workflowPascalName }}WorkflowStarter } from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: workflow module imports.",
           "pattern": "/\\/\\/ Generator insertion point: workflow module imports\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/workflows/src/service.ts",
           "template": "...create{{ workflowPascalName }}WorkflowStarter(options),\n    // Generator insertion point: workflow starter factories.",
           "pattern": "/\\/\\/ Generator insertion point: workflow starter factories\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/workflows/src/service.unit.test.ts",
           "template": "start{{ workflowPascalName }}: expect.any(Function),\n      start{{ workflowPascalName }}Effect: expect.any(Function),\n      // Generator insertion point: workflow starter expectations.",
           "pattern": "/\\/\\/ Generator insertion point: workflow starter expectations\\./"
+        },
+        {
+          "kind": "function"
         }
       ]
     },
@@ -603,73 +612,83 @@
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/api/src/errors.ts",
           "template": "\"{{ constantName }}_AUDIT_RECORD_FAILED\",\n  \"{{ constantName }}_ORGANIZATION_FORBIDDEN\",\n  \"{{ constantName }}_ORGANIZATION_REQUIRED\",\n  \"{{ constantName }}_REPOSITORY_FAILED\",\n  // Generator insertion point: API error codes.",
           "pattern": "/\\/\\/ Generator insertion point: API error codes\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/api/src/app.ts",
           "template": "import {\n  create{{ pascalName }}Routes,\n  type {{ pascalName }}Service,\n} from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: API module imports.",
           "pattern": "/\\/\\/ Generator insertion point: API module imports\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/api/src/app.ts",
           "template": "{{ camelName }}Service?: {{ pascalName }}Service\n  // Generator insertion point: API module options.",
           "pattern": "/\\/\\/ Generator insertion point: API module options\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/api/src/app.ts",
           "template": "app.route(\n    \"/{{ name }}\",\n    create{{ pascalName }}Routes({\n      service: options.{{ camelName }}Service,\n      verifyApiKey,\n    })\n  )\n  // Generator insertion point: API module routes.",
           "pattern": "/\\/\\/ Generator insertion point: API module routes\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/api/src/index.ts",
           "template": "export { create{{ pascalName }}Routes } from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: API module exports.",
           "pattern": "/\\/\\/ Generator insertion point: API module exports\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/api/src/index.ts",
           "template": "export type {\n  Create{{ pascalName }}Request,\n  {{ pascalName }}ListQuery,\n  {{ pascalName }}ListResponse,\n  {{ pascalName }}Response,\n  {{ pascalName }}Service,\n} from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: API module type exports.",
           "pattern": "/\\/\\/ Generator insertion point: API module type exports\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/journeys/src/steps/index.ts",
           "template": "export * from \"./{{ name }}.js\"\n",
           "pattern": "/$/"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "actions.manifest.ts",
           "template": "import { {{ camelName }}ActionManifest } from \"./packages/{{ name }}/src/actions.js\"\n// Generator insertion point: action manifest imports.",
           "pattern": "/\\/\\/ Generator insertion point: action manifest imports\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "actions.manifest.ts",
           "template": "  ...{{ camelName }}ActionManifest,\n  // Generator insertion point: action manifest entries.",
           "pattern": "/  \\/\\/ Generator insertion point: action manifest entries\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "scripts/actions/coverage-catalog.ts",
-          "template": "  \"{{ name }}.starter-lifecycle\",\n  // Generator insertion point: action journey ids.",
+          "template": "  {\n    journeyIds: [\"{{ name }}.starter-lifecycle\"],\n    owner: \"@repo/{{ name }}\",\n  },\n  // Generator insertion point: action journey ids.",
           "pattern": "/  \\/\\/ Generator insertion point: action journey ids\\./"
+        },
+        {
+          "kind": "object",
+          "type": "required-modify",
+          "path": "scripts/actions/coverage-catalog.ts",
+          "template": "  { owner: \"@repo/{{ name }}\", tag: \"{{ titleName }}\" },\n  // Generator insertion point: required API coverage tags.",
+          "pattern": "/  \\/\\/ Generator insertion point: required API coverage tags\\./"
+        },
+        {
+          "kind": "function"
         }
       ]
     },
@@ -788,45 +807,48 @@
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/api/src/errors.ts",
           "template": "\"{{ singularConstantName }}_NOT_FOUND\",\n  \"{{ singularConstantName }}_ORGANIZATION_FORBIDDEN\",\n  \"{{ singularConstantName }}_ORGANIZATION_REQUIRED\",\n  \"{{ singularConstantName }}_REPOSITORY_FAILED\",\n  \"{{ singularConstantName }}_UPDATE_EMPTY\",\n  // Generator insertion point: API error codes.",
           "pattern": "/\\/\\/ Generator insertion point: API error codes\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/api/src/app.ts",
           "template": "import {\n  create{{ singularPascalName }}Routes,\n  type {{ pluralPascalName }}Service,\n} from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: API module imports.",
           "pattern": "/\\/\\/ Generator insertion point: API module imports\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/api/src/app.ts",
           "template": "{{ pluralCamelName }}Service?: {{ pluralPascalName }}Service\n  // Generator insertion point: API module options.",
           "pattern": "/\\/\\/ Generator insertion point: API module options\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/api/src/app.ts",
           "template": "app.route(\n    \"{{ routePath }}\",\n    create{{ singularPascalName }}Routes({\n      service: options.{{ pluralCamelName }}Service,\n      verifyApiKey,\n    })\n  )\n  // Generator insertion point: API module routes.",
           "pattern": "/\\/\\/ Generator insertion point: API module routes\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/api/src/index.ts",
           "template": "export {\n  createDefault{{ singularPascalName }}RepositoryEffect,\n  create{{ pluralPascalName }}DependenciesLayer,\n  create{{ pluralPascalName }}RepositoryProviderLayer,\n  create{{ singularPascalName }}Routes,\n  create{{ pluralPascalName }}Service,\n} from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: API module exports.",
           "pattern": "/\\/\\/ Generator insertion point: API module exports\\./"
         },
         {
           "kind": "object",
-          "type": "modify",
+          "type": "required-modify",
           "path": "packages/api/src/index.ts",
           "template": "export type {\n  Create{{ pluralPascalName }}DependenciesLayerOptions,\n  Create{{ pluralPascalName }}RepositoryProviderLayerOptions,\n  {{ singularPascalName }}Record,\n  {{ singularPascalName }}RepositoryResolver,\n  {{ singularPascalName }}Response,\n  {{ pluralPascalName }}Repository,\n  {{ singularPascalName }}ServiceEffect,\n  {{ pluralPascalName }}Service,\n} from \"./modules/{{ name }}/index.js\"\n// Generator insertion point: API module type exports.",
           "pattern": "/\\/\\/ Generator insertion point: API module type exports\\./"
+        },
+        {
+          "kind": "function"
         }
       ]
     }

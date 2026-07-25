@@ -1,4 +1,5 @@
 import {
+  hasNamedGeneratorArguments,
   normalizeDashedName,
   readStringAnswer,
   singularizeDashedName,
@@ -6,6 +7,7 @@ import {
   toConstantCase,
   toPascalCase,
   toTitleCase,
+  writeGeneratorSuccessStatus,
 } from "../kernel.js"
 import type { GeneratorRegistry } from "../registry.js"
 
@@ -18,11 +20,13 @@ export function registerApiModuleGenerator(plop: GeneratorRegistry): void {
         name: "name",
         message:
           "What is the API module name? Use the plural route folder, e.g. tasks or audit-logs.",
+        when: () => !hasNamedGeneratorArguments(),
       },
       {
         type: "input",
         name: "singular",
         message: "What is the singular resource name? Leave blank to derive from the module name.",
+        when: () => !hasNamedGeneratorArguments(),
       },
     ],
     actions: [
@@ -140,47 +144,48 @@ export function registerApiModuleGenerator(plop: GeneratorRegistry): void {
         templateFile: "templates/api-module/routes.unit.test.ts.hbs",
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/api/src/errors.ts",
         pattern: /\/\/ Generator insertion point: API error codes\./,
         template:
           '"{{ singularConstantName }}_NOT_FOUND",\n  "{{ singularConstantName }}_ORGANIZATION_FORBIDDEN",\n  "{{ singularConstantName }}_ORGANIZATION_REQUIRED",\n  "{{ singularConstantName }}_REPOSITORY_FAILED",\n  "{{ singularConstantName }}_UPDATE_EMPTY",\n  // Generator insertion point: API error codes.',
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/api/src/app.ts",
         pattern: /\/\/ Generator insertion point: API module imports\./,
         template:
           'import {\n  create{{ singularPascalName }}Routes,\n  type {{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module imports.',
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/api/src/app.ts",
         pattern: /\/\/ Generator insertion point: API module options\./,
         template:
           "{{ pluralCamelName }}Service?: {{ pluralPascalName }}Service\n  // Generator insertion point: API module options.",
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/api/src/app.ts",
         pattern: /\/\/ Generator insertion point: API module routes\./,
         template:
           'app.route(\n    "{{ routePath }}",\n    create{{ singularPascalName }}Routes({\n      service: options.{{ pluralCamelName }}Service,\n      verifyApiKey,\n    })\n  )\n  // Generator insertion point: API module routes.',
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/api/src/index.ts",
         pattern: /\/\/ Generator insertion point: API module exports\./,
         template:
           'export {\n  createDefault{{ singularPascalName }}RepositoryEffect,\n  create{{ pluralPascalName }}DependenciesLayer,\n  create{{ pluralPascalName }}RepositoryProviderLayer,\n  create{{ singularPascalName }}Routes,\n  create{{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module exports.',
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/api/src/index.ts",
         pattern: /\/\/ Generator insertion point: API module type exports\./,
         template:
           'export type {\n  Create{{ pluralPascalName }}DependenciesLayerOptions,\n  Create{{ pluralPascalName }}RepositoryProviderLayerOptions,\n  {{ singularPascalName }}Record,\n  {{ singularPascalName }}RepositoryResolver,\n  {{ singularPascalName }}Response,\n  {{ pluralPascalName }}Repository,\n  {{ singularPascalName }}ServiceEffect,\n  {{ pluralPascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module type exports.',
       },
+      () => writeGeneratorSuccessStatus("api-module"),
     ],
   })
 }

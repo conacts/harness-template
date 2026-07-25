@@ -129,6 +129,7 @@ function createGeneratorSnapshot(): Snapshot {
 function collectGenerators(): RegisteredGenerator[] {
   const generators: RegisteredGenerator[] = []
   const registry: GeneratorRegistry = {
+    setActionType() {},
     setGenerator(name, config) {
       generators.push({
         name,
@@ -356,18 +357,27 @@ function checkGeneratorOutputContracts(): number {
           ],
         },
         {
+          forbiddenSnippets: ['from "@repo/audit/testing"'],
+          path: "packages/contract-product/src/dependencies.ts",
+          snippets: ["options.audit ?? createAuditService()"],
+        },
+        {
           path: "packages/contract-product/src/service.ts",
           snippets: [
             "contractProductActionIds.createRecord",
             "contractProductActionIds.listRecords",
             "replace or extend it with an @repo/access decision keyed to",
             "before repository, audit,",
+            "audit remains durable and fail-loud",
             "tool, agent, workflow, CLI, SDK, or cron surfaces",
           ],
         },
         {
           path: "packages/contract-product/src/service.unit.test.ts",
-          snippets: ["assert.strictEqual(error.actionId, contractProductActionIds.createRecord)"],
+          snippets: [
+            "createAuditTestHarness",
+            "assert.strictEqual(error.actionId, contractProductActionIds.createRecord)",
+          ],
         },
         {
           path: "docs/products/contract-product/blueprint.md",
@@ -464,6 +474,8 @@ function checkGeneratorOutputContracts(): number {
         {
           path: "packages/documents/src/tools/parse.unit.test.ts",
           snippets: [
+            "context: toolContext",
+            "describeTool as describeToolDefinition",
             "exposes a stable tool descriptor",
             "validates input and output during direct Effect execution",
             "adapts to an executable AI SDK tool",

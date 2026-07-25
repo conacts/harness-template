@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs"
 import {
   addDependency,
   assertPathDoesNotExist,
+  hasNamedGeneratorArguments,
   normalizeDashedName,
   readStringAnswer,
   readWorkspacePackageJson,
@@ -11,6 +12,7 @@ import {
   toPascalCase,
   toTitleCase,
   upsertKnipPackageWorkspace,
+  writeGeneratorSuccessStatus,
 } from "../kernel.js"
 import type { GeneratorRegistry } from "../registry.js"
 
@@ -23,6 +25,7 @@ export function registerProductDomainGenerator(plop: GeneratorRegistry): void {
         name: "name",
         message:
           "What is the product domain name? You can omit the @repo/, packages/, or docs/products/ prefix.",
+        when: () => !hasNamedGeneratorArguments(),
       },
     ],
     actions: [
@@ -284,74 +287,82 @@ export function registerProductDomainGenerator(plop: GeneratorRegistry): void {
         return `Updated @repo/api dependency on @repo/${answers.name}`
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/api/src/errors.ts",
         pattern: /\/\/ Generator insertion point: API error codes\./,
         template:
           '"{{ constantName }}_AUDIT_RECORD_FAILED",\n  "{{ constantName }}_ORGANIZATION_FORBIDDEN",\n  "{{ constantName }}_ORGANIZATION_REQUIRED",\n  "{{ constantName }}_REPOSITORY_FAILED",\n  // Generator insertion point: API error codes.',
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/api/src/app.ts",
         pattern: /\/\/ Generator insertion point: API module imports\./,
         template:
           'import {\n  create{{ pascalName }}Routes,\n  type {{ pascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module imports.',
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/api/src/app.ts",
         pattern: /\/\/ Generator insertion point: API module options\./,
         template:
           "{{ camelName }}Service?: {{ pascalName }}Service\n  // Generator insertion point: API module options.",
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/api/src/app.ts",
         pattern: /\/\/ Generator insertion point: API module routes\./,
         template:
           'app.route(\n    "/{{ name }}",\n    create{{ pascalName }}Routes({\n      service: options.{{ camelName }}Service,\n      verifyApiKey,\n    })\n  )\n  // Generator insertion point: API module routes.',
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/api/src/index.ts",
         pattern: /\/\/ Generator insertion point: API module exports\./,
         template:
           'export { create{{ pascalName }}Routes } from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module exports.',
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/api/src/index.ts",
         pattern: /\/\/ Generator insertion point: API module type exports\./,
         template:
           'export type {\n  Create{{ pascalName }}Request,\n  {{ pascalName }}ListQuery,\n  {{ pascalName }}ListResponse,\n  {{ pascalName }}Response,\n  {{ pascalName }}Service,\n} from "./modules/{{ name }}/index.js"\n// Generator insertion point: API module type exports.',
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "packages/journeys/src/steps/index.ts",
         pattern: /$/,
         template: 'export * from "./{{ name }}.js"\n',
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "actions.manifest.ts",
         pattern: /\/\/ Generator insertion point: action manifest imports\./,
         template:
           'import { {{ camelName }}ActionManifest } from "./packages/{{ name }}/src/actions.js"\n// Generator insertion point: action manifest imports.',
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "actions.manifest.ts",
         pattern: /  \/\/ Generator insertion point: action manifest entries\./,
         template:
           "  ...{{ camelName }}ActionManifest,\n  // Generator insertion point: action manifest entries.",
       },
       {
-        type: "modify",
+        type: "required-modify",
         path: "scripts/actions/coverage-catalog.ts",
         pattern: /  \/\/ Generator insertion point: action journey ids\./,
         template:
-          '  "{{ name }}.starter-lifecycle",\n  // Generator insertion point: action journey ids.',
+          '  {\n    journeyIds: ["{{ name }}.starter-lifecycle"],\n    owner: "@repo/{{ name }}",\n  },\n  // Generator insertion point: action journey ids.',
       },
+      {
+        type: "required-modify",
+        path: "scripts/actions/coverage-catalog.ts",
+        pattern: /  \/\/ Generator insertion point: required API coverage tags\./,
+        template:
+          '  { owner: "@repo/{{ name }}", tag: "{{ titleName }}" },\n  // Generator insertion point: required API coverage tags.',
+      },
+      () => writeGeneratorSuccessStatus("product-domain"),
     ],
   })
 }

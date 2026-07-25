@@ -1,5 +1,8 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs"
 
+import { splitNamedArgumentList } from "./arguments.js"
+import { readGeneratorNamedArguments, readGeneratorStatusFile } from "./env.js"
+
 export function toPascalCase(value: string): string {
   return value
     .split("-")
@@ -103,10 +106,24 @@ export function parseBooleanAnswer(value: unknown): boolean {
   }
 
   if (typeof value === "string") {
-    return ["1", "true", "yes", "y"].includes(stripArgPrefix(value).toLowerCase())
+    const normalized = stripArgPrefix(value).trim().toLowerCase()
+
+    if (normalized === "" || normalized === "false") {
+      return false
+    }
+
+    if (normalized === "true") {
+      return true
+    }
+
+    throw new Error('Boolean answers must be "true" or "false".')
   }
 
-  return false
+  if (value === undefined) {
+    return false
+  }
+
+  throw new Error('Boolean answers must be "true" or "false".')
 }
 
 export function toTypeScriptStringLiteral(value: string): string {
@@ -132,17 +149,21 @@ export const packageKindDescriptions = {
     "Owns provider constants, env contracts, SDK client factories, or templates before real provider operations exist.",
 } satisfies Record<PackageKind, string>
 
-function readGeneratorArg(name: string): string | undefined {
-  const segments: string[] = []
+function readGeneratorArgSegments(): string[] {
+  const segments: string[] = [...readGeneratorNamedArguments()]
 
   for (let index = 0; index < process.argv.length; index += 1) {
     const arg = process.argv[index]
+
+    if (arg === undefined) {
+      continue
+    }
 
     if (arg === "--args") {
       const value = process.argv[index + 1]
 
       if (value) {
-        segments.push(...value.split(","))
+        segments.push(...splitNamedArgumentList(value))
       }
 
       index += 1
@@ -150,12 +171,18 @@ function readGeneratorArg(name: string): string | undefined {
     }
 
     if (arg.startsWith("--args=")) {
-      segments.push(...arg.slice("--args=".length).split(","))
+      segments.push(...splitNamedArgumentList(arg.slice("--args=".length)))
       continue
     }
 
     segments.push(arg)
   }
+
+  return segments
+}
+
+function readGeneratorArg(name: string): string | undefined {
+  const segments = readGeneratorArgSegments()
 
   for (const segment of segments) {
     const [key, ...rest] = segment.split("=")
@@ -164,6 +191,29 @@ function readGeneratorArg(name: string): string | undefined {
       return rest.join("=")
     }
   }
+}
+
+export function hasNamedGeneratorArguments(): boolean {
+  return readGeneratorArgSegments().some((segment) => /^[A-Za-z][A-Za-z0-9_-]*=/.test(segment))
+}
+
+export function writeGeneratorSuccessStatus(generator: string): string {
+  const statusFile = readGeneratorStatusFile()
+
+  if (statusFile) {
+    writeFileSync(
+      statusFile,
+      `${JSON.stringify({
+        generator,
+        ok: true,
+      })}\n`,
+      {
+        flag: "wx",
+      }
+    )
+  }
+
+  return `Completed ${generator} generator`
 }
 
 function readNamedArgSegment(value: string, name: string): string | undefined {

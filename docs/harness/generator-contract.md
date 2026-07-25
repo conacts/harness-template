@@ -127,6 +127,25 @@ the generated shape small without leaving the next move ambiguous.
 
 ## Current Generators
 
+The root command is the supported process boundary. `pnpm gen --help` prints
+the same named-argument surface:
+
+```sh
+pnpm gen package --args name=<package-name>
+pnpm gen product-domain --args name=<domain-name>
+pnpm gen api-module --args name=<plural-module-name>
+pnpm gen workflow-module --args name=<workflow-name>
+pnpm gen tool --args packageName=<owner>,toolId=<domain.tool-name>
+```
+
+Supplying named arguments makes the run non-interactive. Package `kind`
+defaults to `durable-primitive`; API `singular` is derived from `name`; tool
+`fileName` is derived from the final tool-id segment, `description` is a visible
+TODO, and `needsApproval` defaults to `false`. Optional overrides belong in the
+same comma-delimited `--args` value. Exit status `0` means every action
+completed; prompt, validation, collision, template, function-action, and
+modify-action failures return nonzero.
+
 ### `pnpm gen package`
 
 Use this for reusable packages that need an explicit package boundary.
@@ -339,6 +358,8 @@ Verification:
 pnpm generators:check
 pnpm workspace:check
 pnpm architecture:check
+pnpm openapi:generate
+pnpm openapi:check
 pnpm actions:check
 pnpm --filter @repo/<domain> test:unit
 pnpm --filter @repo/<domain> typecheck

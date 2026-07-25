@@ -1,4 +1,5 @@
 import {
+  hasNamedGeneratorArguments,
   normalizeDashedName,
   normalizePackageKind,
   packageKindDescriptions,
@@ -11,6 +12,7 @@ import {
   toPascalCase,
   toTitleCase,
   upsertKnipPackageWorkspace,
+  writeGeneratorSuccessStatus,
 } from "../kernel.js"
 import type { GeneratorRegistry } from "../registry.js"
 
@@ -22,6 +24,7 @@ export function registerPackageGenerator(plop: GeneratorRegistry): void {
         type: "input",
         name: "name",
         message: "What is the package name? You can omit the @repo/ or packages/ prefix.",
+        when: () => !hasNamedGeneratorArguments(),
       },
       {
         type: "list",
@@ -32,7 +35,7 @@ export function registerPackageGenerator(plop: GeneratorRegistry): void {
           value: kind,
         })),
         default: "durable-primitive",
-        when: (answers: Record<string, unknown>) => readStringAnswer(answers, "kind") === undefined,
+        when: () => !hasNamedGeneratorArguments(),
       },
     ],
     actions: [
@@ -221,6 +224,7 @@ export function registerPackageGenerator(plop: GeneratorRegistry): void {
 
         return `Registered @repo/${answers.name} in Knip`
       },
+      () => writeGeneratorSuccessStatus("package"),
     ],
   })
 }

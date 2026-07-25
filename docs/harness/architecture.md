@@ -256,7 +256,7 @@ prefer pairing that adapter with an owning package like `packages/workspaces`
 instead of leaving repositories and services inside `packages/api`.
 
 Use `pnpm gen tool` for interactive product-tool creation or
-`pnpm gen tool --args packageName=<package-name> toolId=<domain.tool-name>` for
+`pnpm gen tool --args packageName=<package-name>,toolId=<domain.tool-name>` for
 non-interactive agent work. Pass `fileName=<file-name>` when the file name
 should not be derived from the final tool-id segment. The tool generator creates
 `packages/<owner>/src/tools/<file>.ts`, a unit test proving the descriptor,

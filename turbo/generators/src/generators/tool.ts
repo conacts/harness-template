@@ -5,6 +5,7 @@ import {
   appendExport,
   deriveToolFileName,
   deriveToolName,
+  hasNamedGeneratorArguments,
   normalizeDashedName,
   normalizeOptionalDashedName,
   normalizeToolId,
@@ -18,6 +19,7 @@ import {
   toTitleCase,
   toTypeScriptStringLiteral,
   upsertKnipPackageWorkspace,
+  writeGeneratorSuccessStatus,
 } from "../kernel.js"
 import type { GeneratorRegistry } from "../registry.js"
 
@@ -64,27 +66,32 @@ export function registerToolGenerator(plop: GeneratorRegistry): void {
         type: "input",
         name: "packageName",
         message: "What package owns this tool? You can omit the @repo/ or packages/ prefix.",
+        when: () => !hasNamedGeneratorArguments(),
       },
       {
         type: "input",
         name: "toolId",
         message: "What is the durable tool id? Use dot notation, e.g. documents.parse.",
+        when: () => !hasNamedGeneratorArguments(),
       },
       {
         type: "input",
         name: "fileName",
         message: "What file name should be used? Leave blank to derive from the tool id.",
+        when: () => !hasNamedGeneratorArguments(),
       },
       {
         type: "input",
         name: "description",
         message: "What should the AI SDK tool description say?",
+        when: () => !hasNamedGeneratorArguments(),
       },
       {
         type: "input",
         name: "needsApproval",
         message: "Should this tool require approval by default? Use true or false.",
         default: "false",
+        when: () => !hasNamedGeneratorArguments(),
       },
     ],
     actions: [
@@ -202,6 +209,7 @@ export function registerToolGenerator(plop: GeneratorRegistry): void {
 
         return `Registered @repo/${answers.packageName} tool tests in Knip`
       },
+      () => writeGeneratorSuccessStatus("tool"),
     ],
   })
 }

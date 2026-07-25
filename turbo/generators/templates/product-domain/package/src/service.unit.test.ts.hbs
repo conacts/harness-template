@@ -1,5 +1,5 @@
 import { AuditRepositoryError, createAuditService } from "@repo/audit"
-import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import { createAuditTestHarness } from "@repo/audit/testing"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
@@ -18,16 +18,12 @@ const testDate = new Date("2026-01-01T00:00:00.000Z")
 describe("{{ name }} service", () => {
   it.effect("creates a record and emits an audit event", () =>
     Effect.gen(function* () {
-      const auditRepository = createMemoryAuditEventRepository({
-        now: () => testDate,
-      })
-      const audit = createAuditService({
+      const { auditRepository, auditService } = createAuditTestHarness({
         createId: () => "audit_1",
-        getRepository: () => auditRepository,
         now: () => testDate,
       })
       const service = create{{ pascalName }}Service({
-        audit,
+        audit: auditService,
       })
       const actor = createTest{{ pascalName }}Actor()
       const record = yield* service.create{{ pascalName }}Effect(actor, {
@@ -35,7 +31,7 @@ describe("{{ name }} service", () => {
         organizationId: actor.organizationId ?? "",
         slug: "{{ name }}",
       })
-      const auditEvents = yield* audit.listAuditEventsEffect({
+      const auditEvents = yield* auditRepository.listAuditEventsEffect({
         limit: 10,
         organizationId: actor.organizationId ?? "",
       })
@@ -51,19 +47,15 @@ describe("{{ name }} service", () => {
 
   it.effect("denies cross-organization create before persistence or audit", () =>
     Effect.gen(function* () {
-      const auditRepository = createMemoryAuditEventRepository({
-        now: () => testDate,
-      })
-      const audit = createAuditService({
+      const { auditRepository, auditService } = createAuditTestHarness({
         createId: () => "audit_1",
-        getRepository: () => auditRepository,
         now: () => testDate,
       })
       const repository = createMemory{{ pascalName }}Repository({
         now: () => testDate,
       })
       const service = create{{ pascalName }}Service({
-        audit,
+        audit: auditService,
         getRepository: () => repository,
       })
       const actor = createTest{{ pascalName }}Actor({
@@ -79,7 +71,7 @@ describe("{{ name }} service", () => {
       const records = yield* repository.list{{ pascalName }}Effect({
         organizationId: "org_denied",
       })
-      const auditEvents = yield* audit.listAuditEventsEffect({
+      const auditEvents = yield* auditRepository.listAuditEventsEffect({
         limit: 10,
         organizationId: "org_denied",
       })
