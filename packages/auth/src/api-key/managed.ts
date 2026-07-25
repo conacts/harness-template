@@ -331,7 +331,9 @@ export const getManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.get")(funct
       catch: (cause) => createApiKeyOperationFailedError("getApiKey", cause),
     })
 
-    if (!apiKey) continue
+    if (!apiKey) {
+      continue
+    }
 
     const serialized = yield* serializeManagedApiKeyEffect(apiKey)
 
@@ -543,7 +545,9 @@ const assertListOwnerFiltersEffect = Effect.fn("auth.managedApiKeys.assertListOw
       return yield* Effect.fail(createApiKeyOwnerFilterConflictError())
     }
 
-    if (!configId) return
+    if (!configId) {
+      return
+    }
 
     const referenceType = yield* readApiKeyReferenceTypeEffect(configId)
 

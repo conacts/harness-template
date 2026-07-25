@@ -52,7 +52,9 @@ export function ApiKeyEditForm({
       ...(permissionsDirty ? { permissions: composeApiKeyPermissionSet(selectedPermissions) } : {}),
     })
 
-    if (updated) onCancel()
+    if (updated) {
+      onCancel()
+    }
   }
 
   return (

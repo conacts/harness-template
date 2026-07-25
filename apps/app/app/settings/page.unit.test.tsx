@@ -104,6 +104,8 @@ function getApiKeySettings(page: ReactElement<{ readonly children: ReactNode }>)
   const grid = page.props.children as ReactElement<{ readonly children: ReactNode }>
   const children = grid.props.children as readonly ReactElement[]
   const apiKeySettings = children[3]
-  if (!apiKeySettings) throw new Error("Expected API key settings in the settings page")
+  if (!apiKeySettings) {
+    throw new Error("Expected API key settings in the settings page")
+  }
   return apiKeySettings
 }

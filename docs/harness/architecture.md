@@ -357,10 +357,15 @@ rule superset.
 exact-head signoff. The standard and type-aware passes both permit zero
 warnings. Floating promises, unsafe stringification, redundant unions, missing
 sort comparators, unsafe template expressions, and unbound methods are errors
-across production and test code. When adopting additional type-aware rules,
-start with a documented warning baseline only when the backlog cannot be
-cleaned up in the same change, ratchet it downward as findings are fixed, and
-promote the rule to an error when its backlog reaches zero.
+across production and test code. Control-flow statements require braces, and
+TypeScript suppression comments require a meaningful description while
+`@ts-ignore` and `@ts-nocheck` remain forbidden. The type-aware pass also
+rejects awaiting non-thenables, array deletion and `for-in` iteration, unsafe
+unary negation, non-Error Promise rejections, and mismatched getter/setter
+types. When adopting additional type-aware rules, start with a documented
+warning baseline only when the backlog cannot be cleaned up in the same change,
+ratchet it downward as findings are fixed, and promote the rule to an error
+when its backlog reaches zero.
 
 `packages/ui` is regenerated from shadcn/ui and AI Elements sources. Oxlint
 excludes that package rather than asking agents to hand-edit generated

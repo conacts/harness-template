@@ -110,7 +110,9 @@ export function ApiKeySettings({
   }
 
   async function copySecret() {
-    if (!oneTimeSecret) return
+    if (!oneTimeSecret) {
+      return
+    }
 
     try {
       await navigator.clipboard.writeText(oneTimeSecret)
@@ -137,7 +139,9 @@ export function ApiKeySettings({
       }
 
       setApiKeys((current) => current.map((key) => (key.id === keyId ? result.value : key)))
-      if (editingKeyId === keyId) setEditingKeyId(null)
+      if (editingKeyId === keyId) {
+        setEditingKeyId(null)
+      }
       setNotice({ message: result.message, success: true })
     } finally {
       setPending(false)
@@ -383,7 +387,9 @@ function RevokeButton({
 }) {
   const [confirming, setConfirming] = useState(false)
 
-  if (!apiKey.enabled || isExpired(apiKey)) return <span className="text-muted-foreground">—</span>
+  if (!apiKey.enabled || isExpired(apiKey)) {
+    return <span className="text-muted-foreground">—</span>
+  }
 
   if (!confirming) {
     return (
@@ -423,8 +429,12 @@ function RevokeButton({
 }
 
 function KeyStatus({ apiKey }: { readonly apiKey: OrganizationApiKey }) {
-  if (!apiKey.enabled) return <Badge variant="secondary">Revoked</Badge>
-  if (isExpired(apiKey)) return <Badge variant="secondary">Expired</Badge>
+  if (!apiKey.enabled) {
+    return <Badge variant="secondary">Revoked</Badge>
+  }
+  if (isExpired(apiKey)) {
+    return <Badge variant="secondary">Expired</Badge>
+  }
   return <Badge>Active</Badge>
 }
 
@@ -433,12 +443,16 @@ function isExpired(apiKey: OrganizationApiKey) {
 }
 
 function formatDate(value: string | null) {
-  if (!value) return "Never"
+  if (!value) {
+    return "Never"
+  }
   return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(
     new Date(value)
   )
 }
 
 function updateConfigId(value: string, update: (configId: "org_live" | "org_test") => void): void {
-  if (value === "org_live" || value === "org_test") update(value)
+  if (value === "org_live" || value === "org_test") {
+    update(value)
+  }
 }
