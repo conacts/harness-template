@@ -74,10 +74,12 @@ export function OrganizationInvitationEmail({
   )
 }
 
-OrganizationInvitationEmail.PreviewProps = {
+export const organizationInvitationEmailFixture = {
   acceptUrl: "https://app.example.com/accept-invitation?id=invitation_preview",
   expiresAt: "2030-01-02T12:00:00.000Z",
   inviterName: "Jane Smith",
   organizationName: "Acme",
   role: "member",
-} satisfies OrganizationInvitationEmailProps
+} as const satisfies OrganizationInvitationEmailProps
+
+OrganizationInvitationEmail.PreviewProps = organizationInvitationEmailFixture

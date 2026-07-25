@@ -5,20 +5,40 @@ React Email preview surface lives in `apps/email`.
 
 ## Commands
 
-`pnpm dev` starts the email preview with the rest of the local service set. The
-canonical preview URL is `HARNESS_EMAIL_URL`, derived per worktree by the
-harness.
+`pnpm dev:all` starts the email preview with the complete local service set.
+The focused commands below start only the preview. Its canonical URL is
+`HARNESS_EMAIL_URL`, derived per worktree by the harness.
 
 Use package-level commands when working only on email templates:
 
 ```bash
 pnpm --filter email dev
 pnpm --filter email dev:services
+pnpm --filter email verify
+pnpm --filter email export
 pnpm --filter @repo/email typecheck
 ```
 
 `apps/email` intentionally has a typecheck-only build. It is a local preview
 surface, not a production service.
+
+`pnpm --filter email verify` is the credential-free correctness gate. It
+renders every public template's typed representative fixture to both HTML and
+plain text, verifies required content, rejects literal `undefined`, and fails
+if a public template has no fixture.
+
+Public template components must use the `*Email` naming convention and be
+exported from `packages/email/src/templates/index.ts`; the verifier compares
+those runtime exports with the fixture registry.
+
+`pnpm --filter email export` runs that same verification and then writes
+inspectable `.html` and `.txt` files to the ignored `apps/email/out` directory.
+Those generated files are disposable diagnostics, not canonical source or
+snapshot fixtures. A command-owned manifest removes only stale artifacts from
+earlier verified exports and preserves unrelated files. Export rejects
+symbolic-link output directories and owned artifact paths instead of following
+them. The React Email preview remains the visual iteration surface; neither
+verification nor preview sends provider email.
 
 ## Package Boundary
 
@@ -26,6 +46,8 @@ surface, not a production service.
 - `packages/email/src/env.ts`: delivery mode and optional Resend sender
   configuration through T3 Env. This is the typed package contract, not the
   place to store values.
+- `packages/email/src/template-verification`: the provider-free fixture
+  registry, HTML/plain-text verifier, and operator command.
 - `packages/email/src/service.ts`: Effect-backed `EmailService` behavior.
 - `packages/email/src/providers`: deterministic capture and Resend transports.
 - `packages/email/src/index.ts`: compatibility delivery boundary and public exports.
@@ -91,6 +113,7 @@ or raw invitation id.
 Run:
 
 ```bash
+pnpm --filter email verify
 pnpm --filter @repo/email test:unit
 pnpm --filter @repo/auth test:unit
 pnpm --filter @repo/auth test:int
@@ -98,5 +121,6 @@ pnpm --filter email export
 ```
 
 The auth integration suite creates a real Better Auth invitation and inspects
-the captured rendered email. `pnpm --filter email export` is the credential-free
-template preview/export smoke.
+the captured rendered email. Template verification and export use only
+source-owned representative fixtures, while provider delivery remains covered
+by the Email service and auth integration suites.

@@ -24,9 +24,11 @@ export function WelcomeEmail({ name, productName = "Harness Template" }: Welcome
   )
 }
 
-WelcomeEmail.PreviewProps = {
+export const welcomeEmailFixture = {
   name: "Jane Smith",
   productName: "Harness Template",
-} satisfies WelcomeEmailProps
+} as const satisfies WelcomeEmailProps
+
+WelcomeEmail.PreviewProps = welcomeEmailFixture
 
 export default WelcomeEmail
