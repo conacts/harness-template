@@ -102,7 +102,8 @@ work.
 - `packages/workspaces`: organization-scoped workspace service, repository,
   audit, queue, and test helpers.
 - `knip.json`: unused-file, unused-export, and dependency hygiene checks.
-- `.oxlintrc.json`: root Oxlint configuration.
+- `.oxlintrc.json`: root Oxlint configuration. `pnpm lint:type-aware` adds the
+  optional, non-gating oxlint-tsgolint advisory.
 - `package.json`: Sherif workspace-manifest consistency and the canonical
   `pnpm dedupe --check` wiring through `pnpm workspace:check`.
 - `lefthook.yml`: local git hook configuration.
@@ -165,6 +166,7 @@ pnpm db:generate
 pnpm db:migrate
 pnpm db:studio
 pnpm lint
+pnpm lint:type-aware
 pnpm knip
 pnpm manifests:check
 pnpm actions:check

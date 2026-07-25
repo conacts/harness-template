@@ -313,6 +313,24 @@ function checkRootDevScripts() {
     )
   }
 
+  const typeAwareLintScript = scripts["lint:type-aware"]
+  if (
+    typeAwareLintScript !== "oxlint --type-aware . --report-unused-disable-directives-severity=warn"
+  ) {
+    failures.push(
+      'root package script "lint:type-aware" must run the optional Oxlint type-aware advisory.'
+    )
+  }
+
+  for (const gatingScriptName of ["ci:pr", "verify"]) {
+    const gatingScript = scripts[gatingScriptName]
+    if (typeof gatingScript === "string" && gatingScript.includes("lint:type-aware")) {
+      failures.push(
+        `root package script "${gatingScriptName}" must keep lint:type-aware non-gating until its advisory baseline is accepted.`
+      )
+    }
+  }
+
   const workspaceCheckScript = scripts["workspace:check"]
   for (const requiredFragment of [
     "node scripts/check-workspace-contract.mjs",

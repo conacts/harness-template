@@ -346,6 +346,16 @@ snapshots, local build output, archived thread docs, and tests are excluded from
 the default advisory; run `pnpm file-lines:check:tests` when test size is the
 specific question.
 
+`pnpm lint:type-aware` runs Oxlint with the separately installed
+`oxlint-tsgolint` backend. It exposes type-aware findings such as floating
+promises and unsafe stringification as an optional advisory while the baseline
+is evaluated. The command stays outside `ci:pr`, `verify`, and exact-head
+signoff, and it does not pass `--type-check`; the existing TypeScript 5.9
+compiler commands remain authoritative until a deliberate TypeScript 7
+migration. Type-aware discovery uses each file's nearest `tsconfig.json`, so
+those configs must avoid TypeScript 7-removed compatibility options such as
+`baseUrl`.
+
 ## Architecture Review Habit
 
 Use the `improve-codebase-architecture` skill at merge seams, not after every

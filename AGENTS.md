@@ -267,7 +267,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   line-count advisory for non-test files above 800 lines; use
   `pnpm file-lines:check:tests` when you explicitly want to include tests in
   that advisory. Keep `import/no-cycle` enabled so runtime dependency cycles
-  fail the lint gate while type-only imports remain exempt.
+  fail the lint gate while type-only imports remain exempt. Run
+  `pnpm lint:type-aware` for the optional Oxlint/tsgolint advisory. Keep it out
+  of `ci:pr` and `verify`, and do not enable `--type-check`, until the reported
+  backlog and TypeScript 7 compatibility are deliberately accepted.
 - Use Knip through `pnpm knip` when doing dependency, export, or dead-file
   cleanup. Keep `knip.json` focused on intentional workspace entrypoints and
   documented false positives.
