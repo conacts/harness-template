@@ -47,8 +47,9 @@ provisions databases or suppresses cleanup failures.
 
 When cleanup must outlive one test hook, retain it with
 `createRetryableCleanupSlot` from `@repo/harness/testing/cleanup`. Registering a
-replacement while cleanup remains pending fails loudly, and a failed
-`afterEach` callback remains available for one bounded `afterAll` retry.
+replacement while cleanup remains pending fails loudly. Pair the ordinary
+`afterEach` attempt with a `beforeEach` retry that must finish before another
+test body can acquire resources, plus one bounded final `afterAll` retry.
 
 The app-owned e2e runner builds and starts the app and web workspaces with
 `next start` when their worktree targets are not already running. This keeps

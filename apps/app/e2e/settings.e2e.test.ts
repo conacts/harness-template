@@ -13,7 +13,7 @@ import {
   loadResolvedHarnessEnv,
 } from "@repo/harness/testing/env"
 import { createProxyServer } from "next/experimental/testmode/proxy"
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 import { z } from "zod"
 
 import { env as appEnv } from "../env"
@@ -51,6 +51,7 @@ beforeAll(async () => {
   settingsE2eSetupComplete = true
 })
 
+beforeEach(cleanupSettingsE2eResources)
 afterEach(cleanupSettingsE2eResources)
 afterAll(cleanupSettingsE2eResources)
 

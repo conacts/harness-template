@@ -11,7 +11,7 @@ import {
   organizationBuilder,
   userBuilder,
 } from "@repo/db/testing"
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
 
 type AuthTestingModule = typeof import("../index.js")
 type DbClientModule = typeof import("@repo/db/client")
@@ -41,6 +41,7 @@ beforeAll(async () => {
   await assertTestDatabaseReady(dbClient.pool)
 })
 
+beforeEach(() => referenceOrganizationCleanup.run())
 afterEach(() => referenceOrganizationCleanup.run())
 afterAll(() => referenceOrganizationCleanup.run())
 

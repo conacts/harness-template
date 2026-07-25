@@ -166,8 +166,9 @@ When an e2e suite retains `cleanup` outside the test body, clear that callback
 only after cleanup succeeds. Keep a failed callback for a bounded final
 `afterAll` attempt so Vitest continuing after a failed `afterEach` cannot turn a
 retryable teardown into stranded state. Use `createRetryableCleanupSlot` from
-`@repo/harness/testing/cleanup` so a later test cannot replace cleanup that is
-still pending.
+`@repo/harness/testing/cleanup`, and retry the slot in `beforeEach` before a
+later test body can acquire resources. A later test cannot replace cleanup that
+is still pending.
 
 Do not retain a scenario as a reusable module-global fixture, share it across
 independently scheduled tests, or depend on another test to clean it. Do not use
