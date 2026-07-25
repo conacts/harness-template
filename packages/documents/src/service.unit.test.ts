@@ -32,6 +32,7 @@ import {
 } from "./parsers/ai-extraction.js"
 import {
   createDocumentsService as createDocumentsServiceBase,
+  requireDocumentAccessEffect,
   type CreateDocumentsServiceOptions,
   type DocumentsAccessAuthorizationInput,
   type DocumentsService,
@@ -1008,17 +1009,14 @@ describe("createDocumentsService", () => {
     })
   )
 
-  it.effect("fails closed when document action authorization is omitted", () =>
+  it.effect("retains the runtime guard for untyped missing authorization", () =>
     Effect.gen(function* () {
-      const repository = createMemoryDocumentsRepository()
-      const service = createDocumentsServiceBase({
-        getRepository: () => repository,
-      })
       const error = yield* Effect.flip(
-        service.createDocumentEffect({
+        requireDocumentAccessEffect({
+          actionId: "documents.create",
+          authorization: undefined,
           organizationId: "org_1",
-          sourceType: "fixture",
-          title: "Security Policy",
+          resourceType: "document",
         })
       )
 
@@ -1403,7 +1401,21 @@ describe("createDocumentsService", () => {
   )
 })
 
-function createDocumentsService(options: CreateDocumentsServiceOptions = {}): DocumentsService {
+type DocumentsTestService = {
+  readonly [Key in keyof DocumentsService]: WithOptionalDocumentAuthorization<DocumentsService[Key]>
+}
+
+type WithOptionalDocumentAuthorization<Method> = Method extends (input: infer Input) => infer Output
+  ? Input extends { readonly authorization: DocumentsAccessAuthorizationInput }
+    ? (
+        input: Omit<Input, "authorization"> & {
+          readonly authorization?: DocumentsAccessAuthorizationInput
+        }
+      ) => Output
+    : Method
+  : Method
+
+function createDocumentsService(options: CreateDocumentsServiceOptions = {}): DocumentsTestService {
   const service = createDocumentsServiceBase(options)
 
   return {
@@ -1433,7 +1445,11 @@ function createDocumentsService(options: CreateDocumentsServiceOptions = {}): Do
 
 function addDefaultDocumentAuthorization<
   T extends { readonly authorization?: DocumentsAccessAuthorizationInput },
->(input: T): T {
+>(
+  input: T
+): Omit<T, "authorization"> & {
+  readonly authorization: DocumentsAccessAuthorizationInput
+} {
   return {
     ...input,
     authorization:
