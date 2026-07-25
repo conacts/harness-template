@@ -41,6 +41,8 @@ const forbiddenDependencyAccessors = new Set([
 ])
 const forbiddenLocalPathSegment =
   /(?:^|\/)(?:cleanup|materialization|providers?|renderers?|source-resources?|storage)(?:\/|\.|$)/
+const typescriptSourceExtension = /\.(?:cts|mts|ts|tsx)$/
+const typescriptTestSource = /(?:^|\.)(?:spec|test)(?:\.d)?\.(?:cts|mts|ts|tsx)$/
 
 describe("exports service transaction import boundary", () => {
   it("keeps source validation, rendering, Storage, and cleanup outside transaction runners", () => {
@@ -128,6 +130,7 @@ describe("exports service transaction import boundary", () => {
     ["re-export", 'export { storage } from "@repo/storage"', "@repo/storage"],
     ["star re-export", 'export * from "@repo/storage"', "@repo/storage"],
     ["dynamic import options", 'void import("@repo/storage", {})', "@repo/storage"],
+    ["dynamic no-substitution template", "void import(`@repo/storage`)", "@repo/storage"],
     [
       "import type expression",
       'type Storage = import("@repo/storage").StorageService',
@@ -155,7 +158,7 @@ describe("exports service transaction import boundary", () => {
     expect(collectForbiddenAccessorUses(source)).toEqual([accessor])
   })
 
-  it("recursively scans nested transaction sources while ignoring test files", () => {
+  it("recursively scans TypeScript source extensions while ignoring test and spec files", () => {
     const temporaryTransactionDirectory = mkdtempSync(
       join(tmpdir(), "exports-transaction-boundary-")
     )
@@ -166,18 +169,87 @@ describe("exports service transaction import boundary", () => {
       mkdirSync(nestedDirectory)
       writeFileSync(join(temporaryTransactionDirectory, "root.ts"), 'import "./nested/runner.js"\n')
       writeFileSync(
-        join(nestedDirectory, "runner.ts"),
-        'import "@repo/storage"\nvoid dependencies.storageService\n'
+        join(nestedDirectory, "runner.tsx"),
+        'import "@repo/storage"\nconst view = <div />\nvoid dependencies.storageService\n'
+      )
+      writeFileSync(join(nestedDirectory, "runner.mts"), 'import "@repo/storage"\n')
+      writeFileSync(join(nestedDirectory, "runner.cts"), "void dependencies.renderer\n")
+      writeFileSync(
+        join(nestedDirectory, "contracts.d.mts"),
+        'import type { StorageService as ManagedStorage } from "@repo/storage"\ndeclare const managedStorage: ManagedStorage\n'
       )
       writeFileSync(
         join(nestedDirectory, "ignored.unit.test.ts"),
         'import "@repo/storage"\nvoid dependencies.renderer\n'
       )
+      writeFileSync(
+        join(nestedDirectory, "ignored.spec.tsx"),
+        'import "@repo/storage"\nvoid dependencies.renderer\n'
+      )
+      writeFileSync(
+        join(nestedDirectory, "ignored.test.mts"),
+        'import "@repo/storage"\nvoid dependencies.renderer\n'
+      )
+      writeFileSync(
+        join(nestedDirectory, "ignored.spec.cts"),
+        'import "@repo/storage"\nvoid dependencies.renderer\n'
+      )
+      writeFileSync(
+        join(nestedDirectory, "ignored.unit.test.d.mts"),
+        'import type { StorageService } from "@repo/storage"\n'
+      )
 
       const violations = collectTransactionBoundaryViolations(temporaryTransactionDirectory)
 
-      expect(violations.forbiddenImports).toEqual(["nested/runner.ts: @repo/storage"])
-      expect(violations.forbiddenAccessorUses).toEqual(["nested/runner.ts: storageService"])
+      expect(violations.forbiddenImports).toEqual([
+        "nested/contracts.d.mts: @repo/storage",
+        "nested/runner.mts: @repo/storage",
+        "nested/runner.tsx: @repo/storage",
+      ])
+      expect(violations.forbiddenAccessorUses).toEqual([
+        "nested/runner.cts: renderer",
+        "nested/runner.tsx: storageService",
+      ])
+    } finally {
+      rmSync(temporaryTransactionDirectory, {
+        force: true,
+        recursive: true,
+      })
+    }
+  })
+
+  it("rejects unresolved dynamic import specifiers with fail-closed diagnostics", () => {
+    const temporaryTransactionDirectory = mkdtempSync(
+      join(tmpdir(), "exports-transaction-boundary-")
+    )
+
+    try {
+      const nestedDirectory = join(temporaryTransactionDirectory, "nested")
+
+      mkdirSync(nestedDirectory)
+      writeFileSync(
+        join(nestedDirectory, "call.cts"),
+        "declare function resolveTarget(): string\nvoid import(resolveTarget())\n"
+      )
+      writeFileSync(
+        join(nestedDirectory, "identifier.ts"),
+        'const target = "./runtime.js"\nvoid import(target)\n'
+      )
+      writeFileSync(join(nestedDirectory, "missing.mts"), "void import()\n")
+      writeFileSync(
+        join(nestedDirectory, "template.tsx"),
+        'const target = "runtime"\nvoid import(`./${target}.js`)\n'
+      )
+
+      const violations = collectTransactionBoundaryViolations(temporaryTransactionDirectory)
+
+      expect(violations.forbiddenImports).toEqual([
+        "nested/call.cts: <unresolved dynamic import: call expression>",
+        "nested/identifier.ts: <unresolved dynamic import: identifier expression>",
+        "nested/missing.mts: <unresolved dynamic import: missing specifier>",
+        "nested/template.tsx: <unresolved dynamic import: template expression>",
+      ])
+      expect(violations.forbiddenAccessorUses).toEqual([])
     } finally {
       rmSync(temporaryTransactionDirectory, {
         force: true,
@@ -191,23 +263,31 @@ describe("exports service transaction import boundary", () => {
   })
 })
 
-function createSourceFile(source: string): ts.SourceFile {
+function createSourceFile(source: string, fileName = "transaction-source.ts"): ts.SourceFile {
   return ts.createSourceFile(
-    "transaction-source.ts",
+    fileName,
     source,
     ts.ScriptTarget.Latest,
     true,
-    ts.ScriptKind.TS
+    fileName.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS
   )
 }
 
-function collectImportSpecifiers(source: string): string[] {
+function collectImportSpecifiers(source: string, fileName = "transaction-source.ts"): string[] {
   const specifiers: string[] = []
-  const sourceFile = createSourceFile(source)
+  const sourceFile = createSourceFile(source, fileName)
   const addSpecifier = (node: ts.Node | undefined) => {
     if (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) {
       specifiers.push(node.text)
     }
+  }
+  const addDynamicImportSpecifier = (node: ts.Expression | undefined) => {
+    if (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) {
+      specifiers.push(node.text)
+      return
+    }
+
+    specifiers.push(describeUnresolvedDynamicImport(node))
   }
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
@@ -218,7 +298,7 @@ function collectImportSpecifiers(source: string): string[] {
     ) {
       addSpecifier(node.moduleReference.expression)
     } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      addSpecifier(node.arguments[0])
+      addDynamicImportSpecifier(node.arguments[0])
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
       addSpecifier(node.argument.literal)
     }
@@ -231,9 +311,29 @@ function collectImportSpecifiers(source: string): string[] {
   return specifiers
 }
 
-function collectForbiddenAccessorUses(source: string): string[] {
+function describeUnresolvedDynamicImport(node: ts.Expression | undefined): string {
+  if (!node) {
+    return "<unresolved dynamic import: missing specifier>"
+  }
+  if (ts.isIdentifier(node)) {
+    return "<unresolved dynamic import: identifier expression>"
+  }
+  if (ts.isTemplateExpression(node)) {
+    return "<unresolved dynamic import: template expression>"
+  }
+  if (ts.isCallExpression(node)) {
+    return "<unresolved dynamic import: call expression>"
+  }
+
+  return "<unresolved dynamic import: non-literal expression>"
+}
+
+function collectForbiddenAccessorUses(
+  source: string,
+  fileName = "transaction-source.ts"
+): string[] {
   const accessors = new Set<string>()
-  const sourceFile = createSourceFile(source)
+  const sourceFile = createSourceFile(source, fileName)
   const visit = (node: ts.Node): void => {
     if (ts.isIdentifier(node) && forbiddenDependencyAccessors.has(node.text)) {
       accessors.add(node.text)
@@ -262,7 +362,7 @@ function collectTransactionBoundaryViolations(rootDirectory: string): {
 } {
   const transactionSources = collectTransactionSources(rootDirectory)
   const forbiddenImports = transactionSources.flatMap(({ filePath, relativePath, source }) =>
-    collectImportSpecifiers(source)
+    collectImportSpecifiers(source, filePath)
       .filter((specifier) =>
         isForbiddenTransactionImport({
           filePath,
@@ -272,8 +372,8 @@ function collectTransactionBoundaryViolations(rootDirectory: string): {
       )
       .map((specifier) => `${relativePath}: ${specifier}`)
   )
-  const forbiddenAccessorUses = transactionSources.flatMap(({ relativePath, source }) =>
-    collectForbiddenAccessorUses(source).map((accessor) => `${relativePath}: ${accessor}`)
+  const forbiddenAccessorUses = transactionSources.flatMap(({ filePath, relativePath, source }) =>
+    collectForbiddenAccessorUses(source, filePath).map((accessor) => `${relativePath}: ${accessor}`)
   )
 
   return {
@@ -304,7 +404,7 @@ function collectTransactionSources(
       sources.push(...collectTransactionSources(rootDirectory, filePath))
       continue
     }
-    if (!entry.endsWith(".ts") || entry.endsWith(".test.ts")) {
+    if (!typescriptSourceExtension.test(entry) || typescriptTestSource.test(entry)) {
       continue
     }
 
