@@ -17,7 +17,7 @@ export type CreateMemoryAuditEventRepositoryOptions = {
 export function createMemoryAuditEventRepository(
   options: CreateMemoryAuditEventRepositoryOptions = {}
 ): AuditEventRepository {
-  const now = options.now ?? (() => auditTestDate)
+  const now = options.now ?? (() => new Date(auditTestDate.getTime()))
   const records = new Map<string, AuditEventRecord>(
     (options.records ?? []).map((record) => [record.id, record])
   )

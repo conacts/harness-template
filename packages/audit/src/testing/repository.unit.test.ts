@@ -6,6 +6,33 @@ import { createMemoryAuditEventRepository } from "./repository.js"
 import { auditTestDate } from "./types.js"
 
 describe("memory audit event repository", () => {
+  it.effect("returns an isolated default clock value for each record", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryAuditEventRepository()
+      const input = {
+        action: "workspace.created",
+        actorType: "api_key" as const,
+        organizationId: "org_1",
+        outcome: "success" as const,
+        resourceId: "workspace_1",
+        resourceType: "workspace",
+      }
+
+      const first = yield* repository.createAuditEventEffect({
+        ...input,
+        id: "audit_event_1",
+      })
+      first.createdAt.setUTCFullYear(2030)
+      const second = yield* repository.createAuditEventEffect({
+        ...input,
+        id: "audit_event_2",
+      })
+
+      assert.strictEqual(second.createdAt.getTime(), auditTestDate.getTime())
+      assert.notStrictEqual(second.createdAt, auditTestDate)
+    })
+  )
+
   it.effect("rejects duplicate audit event ids like the database primary key", () =>
     Effect.gen(function* () {
       const repository = createMemoryAuditEventRepository({

@@ -90,10 +90,10 @@ it.effect("records lifecycle audit", () =>
 ```
 
 Each harness gets its own monotonic `audit_test_<n>` id sequence and uses
-`auditTestDate` for both service and repository clocks. Pass `createId`, `now`,
-or seeded `records` when a test needs explicit values. The harness returns both
-`auditService` for normal lifecycle tests and `auditRepository` for
-repository-specific inspection.
+fresh `Date` instances initialized from `auditTestDate` for both service and
+repository clocks. Pass `createId`, `now`, or seeded `records` when a test needs
+explicit values. The harness returns both `auditService` for normal lifecycle
+tests and `auditRepository` for repository-specific inspection.
 
 Keep a custom `AuditService` when the behavior under test is audit failure,
 selective action failure, or another deliberately non-live service response.

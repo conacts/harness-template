@@ -286,8 +286,9 @@ the real `createAuditService` over `createMemoryAuditEventRepository`, so
 normalization, metadata redaction, limits, and typed repository failures stay on
 the production code path. Each harness owns a fresh monotonic
 `audit_test_<n>` id sequence. The default service and repository clocks both use
-`auditTestDate`; callers may override `createId` and `now` or seed repository
-`records`.
+fresh `Date` instances initialized from `auditTestDate`, so mutating a returned
+test record cannot change a later event's clock. Callers may override `createId`
+and `now` or seed repository `records`.
 
 Keep product-local custom or failing `AuditService` implementations when the
 test specifically proves required-audit failure, selective action failure, or

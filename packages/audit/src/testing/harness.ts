@@ -17,7 +17,7 @@ export type AuditTestHarness = {
 export function createAuditTestHarness(
   options: CreateAuditTestHarnessOptions = {}
 ): AuditTestHarness {
-  const now = options.now ?? (() => auditTestDate)
+  const now = options.now ?? (() => new Date(auditTestDate.getTime()))
   const createId = options.createId ?? createAuditTestIdSequence(options.records)
   const auditRepository = createMemoryAuditEventRepository({
     now,

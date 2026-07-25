@@ -8,12 +8,16 @@ import { createAuditTestHarness } from "./harness.js"
 import { auditTestDate } from "./types.js"
 
 describe("createAuditTestHarness", () => {
-  it.effect("uses deterministic ids and aligned service and repository clocks", () =>
+  it.effect("uses deterministic ids and isolated service and repository clocks", () =>
     Effect.gen(function* () {
       const { auditService } = createAuditTestHarness()
       const first = yield* auditService.recordAuditEventEffect(
         auditEventInputBuilder().action("workspace.created").build()
       )
+
+      first.occurredAt.setUTCFullYear(2030)
+      first.createdAt.setUTCFullYear(2030)
+
       const second = yield* auditService.recordAuditEventEffect(
         auditEventInputBuilder().action("workspace.updated").build()
       )
@@ -25,10 +29,13 @@ describe("createAuditTestHarness", () => {
       assert.strictEqual(first.id, "audit_test_1")
       assert.strictEqual(second.id, "audit_test_2")
       assert.strictEqual(independent.id, "audit_test_1")
-      assert.strictEqual(first.occurredAt, auditTestDate)
-      assert.strictEqual(first.createdAt, auditTestDate)
-      assert.strictEqual(second.occurredAt, auditTestDate)
-      assert.strictEqual(second.createdAt, auditTestDate)
+      assert.strictEqual(second.occurredAt.getTime(), auditTestDate.getTime())
+      assert.strictEqual(second.createdAt.getTime(), auditTestDate.getTime())
+      assert.strictEqual(independent.occurredAt.getTime(), auditTestDate.getTime())
+      assert.strictEqual(independent.createdAt.getTime(), auditTestDate.getTime())
+      assert.notStrictEqual(second.occurredAt, auditTestDate)
+      assert.notStrictEqual(second.createdAt, auditTestDate)
+      assert.notStrictEqual(second.occurredAt, second.createdAt)
     })
   )
 
