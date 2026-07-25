@@ -425,7 +425,7 @@ Google Drive file
 creation. `@repo/documents` owns parsing. `@repo/evidence` owns claims,
 citations, and support status.
 
-## Lifecycle Boundary Matrix
+## Transaction Matrix
 
 Each row stays focused on one authoritative Connector state transition. “Writes
 passed to the lifecycle runner” describes ownership and co-location, not an
