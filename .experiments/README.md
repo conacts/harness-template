@@ -35,6 +35,11 @@ current investigation needs.
   them.
 - Root formatting, linting, line-count, workspace, and test commands exclude
   this area. Run an experiment's own checks from its directory when useful.
+- When an experiment creates its own pnpm workspace, copy the repository's
+  `packageManager` value into its local `package.json` before running `pnpm`.
+  This keeps nested scripts on the pinned toolchain instead of letting an
+  ambient pnpm rewrite lockfile or dependency-build policy during a consumer
+  comparison.
 - When evaluating consumer ergonomics, import declared package names and export
   subpaths instead of private `packages/*/src/*` paths.
 - Keep Effects inside the experiment until the script, CLI, app, or test edge
