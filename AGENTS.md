@@ -263,14 +263,18 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   only the API and web app on deterministic direct ports without portless or
   Drizzle Studio.
 - Use Oxlint for linting through the root `pnpm lint` command and root
-  `.oxlintrc.json` configuration. `pnpm lint` also runs the non-failing file
-  line-count advisory for non-test files above 800 lines; use
-  `pnpm file-lines:check:tests` when you explicitly want to include tests in
-  that advisory. Keep `import/no-cycle` enabled so runtime dependency cycles
-  fail the lint gate while type-only imports remain exempt. Run
-  `pnpm lint:type-aware` for the optional Oxlint/tsgolint advisory. Keep it out
-  of `ci:pr` and `verify`, and do not enable `--type-check`, until the reported
-  backlog and TypeScript 7 compatibility are deliberately accepted.
+  `.oxlintrc.json` configuration. `pnpm lint` is the fast standard-rule loop
+  and also runs the non-failing file line-count advisory for non-test files
+  above 800 lines; use `pnpm file-lines:check:tests` when you explicitly want
+  to include tests in that advisory. Keep `import/no-cycle` enabled so runtime
+  dependency cycles fail the lint gate while type-only imports remain exempt.
+  Use `pnpm lint:type-aware` for the slower Oxlint/tsgolint project-graph pass
+  and `pnpm lint:all` for the full lint contract. `ci:pr`, `verify`, and
+  exact-head signoff run `lint:all`. Both lint modes cap their current warning
+  baselines so new warnings fail; lower those caps as findings are fixed and
+  finish at zero. Do not enable `--type-check` until its TypeScript 7
+  compatibility and compiler-ownership implications are deliberately
+  accepted.
 - Use Knip through `pnpm knip` when doing dependency, export, or dead-file
   cleanup. Keep `knip.json` focused on intentional workspace entrypoints and
   documented false positives.

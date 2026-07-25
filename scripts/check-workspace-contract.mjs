@@ -313,20 +313,38 @@ function checkRootDevScripts() {
     )
   }
 
-  const typeAwareLintScript = scripts["lint:type-aware"]
+  const lintScript = scripts.lint
   if (
-    typeAwareLintScript !== "oxlint --type-aware . --report-unused-disable-directives-severity=warn"
+    lintScript !==
+    "oxlint . --report-unused-disable-directives-severity=warn --max-warnings=161 && pnpm file-lines:check"
   ) {
     failures.push(
-      'root package script "lint:type-aware" must run the optional Oxlint type-aware advisory.'
+      'root package script "lint" must enforce the standard Oxlint warning ratchet before the file-line advisory.'
+    )
+  }
+
+  const typeAwareLintScript = scripts["lint:type-aware"]
+  if (
+    typeAwareLintScript !==
+    "oxlint --type-aware . --report-unused-disable-directives-severity=warn --max-warnings=397"
+  ) {
+    failures.push(
+      'root package script "lint:type-aware" must enforce the combined standard and type-aware Oxlint warning ratchet.'
+    )
+  }
+
+  const allLintScript = scripts["lint:all"]
+  if (allLintScript !== "pnpm lint && pnpm lint:type-aware") {
+    failures.push(
+      'root package script "lint:all" must run both the standard and type-aware Oxlint warning ratchets.'
     )
   }
 
   for (const gatingScriptName of ["ci:pr", "verify"]) {
     const gatingScript = scripts[gatingScriptName]
-    if (typeof gatingScript === "string" && gatingScript.includes("lint:type-aware")) {
+    if (typeof gatingScript !== "string" || !gatingScript.includes("pnpm lint:all")) {
       failures.push(
-        `root package script "${gatingScriptName}" must keep lint:type-aware non-gating until its advisory baseline is accepted.`
+        `root package script "${gatingScriptName}" must include "pnpm lint:all" so both Oxlint warning ratchets run during full verification.`
       )
     }
   }
