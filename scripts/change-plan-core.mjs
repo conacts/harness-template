@@ -25,6 +25,16 @@ const isWorkspaceContractPath = pathMatcher({
   exact: ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json"],
   suffixes: ["/package.json", "/tsconfig.json"],
 })
+const isTopLevelWorkspaceManifestPath = (file) =>
+  /^(?:apps|packages)\/[^/]+\/package\.json$/u.test(file)
+const isWorkspaceProducingGeneratorPath = pathMatcher({
+  prefixes: [
+    "turbo/generators/templates/package/",
+    "turbo/generators/templates/product-domain/package/",
+  ],
+})
+const isWorkspaceVerificationPath = (file) =>
+  isWorkspaceContractPath(file) || isWorkspaceProducingGeneratorPath(file)
 const isGeneratorPath = pathMatcher({ prefixes: ["turbo/generators/", "scripts/fixtures/"] })
 const isApiContractPath = pathMatcher({
   exact: ["actions.manifest.ts"],
@@ -70,6 +80,9 @@ const isRegistryDistributionPath = pathMatcher({
   prefixes: [".changeset/", "registry/", "packages/harness/src/distribution-policy/"],
   suffixes: ["/registry.json"],
 })
+const isRegistryPilotPath = pathMatcher({
+  prefixes: ["packages/actions/", "packages/logger/", "packages/queues/"],
+})
 const isDeploymentContainerPath = pathMatcher({
   exact: [
     ".dockerignore",
@@ -94,9 +107,10 @@ const isRepositoryAutomationPath = pathMatcher({
 
 const FOCUSED_CHECK_RULES = [
   {
-    matches: isWorkspaceContractPath,
+    matches: isWorkspaceVerificationPath,
     command: "pnpm workspace:check",
-    reason: "A workspace manifest, shared dependency graph, or Turbo contract changed.",
+    reason:
+      "A workspace manifest, shared dependency graph, Turbo contract, or workspace-producing generator template changed.",
   },
   {
     matches: isGeneratorPath,
@@ -136,9 +150,21 @@ const FOCUSED_CHECK_RULES = [
       "Browser-facing behavior changed and needs committed end-to-end proof when load-bearing.",
   },
   {
-    matches: isRegistryDistributionPath,
+    matches: isRegistryPilotPath,
+    command: "pnpm registry:sync",
+    reason: "A registry pilot package changed; regenerate its source-derived file inventory first.",
+  },
+  {
+    matches: isRegistryPilotPath,
+    command: "pnpm registry:validate",
+    reason:
+      "A registry pilot package changed; validate its regenerated manifest and distribution policy.",
+  },
+  {
+    matches: (file) => isRegistryDistributionPath(file) || isRegistryPilotPath(file),
     command: "pnpm registry:check",
-    reason: "Registry inventory, distribution policy, or source-package metadata changed.",
+    reason:
+      "Registry inventory, distribution policy, or pilot source changed and needs the disposable consumer proof.",
   },
   {
     matches: isDeploymentContainerPath,
@@ -318,7 +344,7 @@ export function createRecommendations(changedFiles, { baseRef, headRef }) {
     )
   }
 
-  if (docsOnly || files.some(isDocumentationPath)) {
+  if (docsOnly || files.some(isDocumentationPath) || files.some(isTopLevelWorkspaceManifestPath)) {
     addRecommendation(
       focusedChecks,
       "pnpm docs:check",
@@ -326,11 +352,9 @@ export function createRecommendations(changedFiles, { baseRef, headRef }) {
     )
   }
 
-  if (!docsOnly) {
-    for (const rule of FOCUSED_CHECK_RULES) {
-      if (files.some(rule.matches)) {
-        addRecommendation(focusedChecks, rule.command, rule.reason)
-      }
+  for (const rule of FOCUSED_CHECK_RULES) {
+    if (files.some(rule.matches)) {
+      addRecommendation(focusedChecks, rule.command, rule.reason)
     }
   }
 
@@ -472,8 +496,22 @@ function addRecommendation(recommendations, command, reason) {
 function sortRecommendations(recommendations) {
   return recommendations.sort(
     (left, right) =>
-      compareStrings(left.command, right.command) || compareStrings(left.reason, right.reason)
+      compareStrings(recommendationSortKey(left.command), recommendationSortKey(right.command)) ||
+      compareStrings(left.reason, right.reason)
   )
+}
+
+function recommendationSortKey(command) {
+  if (command === "pnpm registry:sync") {
+    return "pnpm registry:0-sync"
+  }
+  if (command === "pnpm registry:validate") {
+    return "pnpm registry:1-validate"
+  }
+  if (command === "pnpm registry:check") {
+    return "pnpm registry:2-check"
+  }
+  return command
 }
 
 function pathMatcher({ exact = [], prefixes = [], suffixes = [], includes = [] }) {

@@ -76,6 +76,15 @@ transaction layouts, and package-local `src/audit/` or `src/queues/` capability
 folders. These conservative recommendations keep content-sensitive mechanical
 rules visible without putting source-code parsing inside the planner.
 
+Documentation-only changes skip the affected package check, but they retain
+owning risk checks; for example, Markdown inside a capability folder still
+recommends architecture validation and a changeset still recommends registry
+validation. Top-level app/package manifests also recommend `pnpm docs:check`,
+and package-producing generator templates recommend `pnpm workspace:check`.
+Changes under the `actions`, `logger`, or `queues` registry pilots preserve the
+required `pnpm registry:sync` → `pnpm registry:validate` →
+`pnpm registry:check` sequence.
+
 The working-tree overlay preserves both the source and destination of detected
 renames. When a dirty path has no current workspace owner, including root
 configuration and a removed workspace, the dirty pass conservatively selects

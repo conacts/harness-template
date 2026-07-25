@@ -94,6 +94,33 @@ test("documentation-only changes skip affected package checks", () => {
   assert.deepEqual(recommendations.escalations, [])
 })
 
+test("documentation-only changes retain risk-specific architecture and registry checks", () => {
+  for (const file of [
+    "packages/example/src/audit/README.md",
+    "packages/example/src/queues/README.md",
+  ]) {
+    const recommendations = createRecommendations([file], {
+      baseRef: "origin/main",
+      headRef: "HEAD",
+    })
+    const commands = recommendations.focusedChecks.map((check) => check.command)
+
+    assert.ok(commands.includes("pnpm docs:check"))
+    assert.ok(commands.includes("pnpm architecture:check"))
+    assert.ok(!commands.some((command) => command.startsWith("pnpm change:check")))
+  }
+
+  const changeset = createRecommendations([".changeset/registry-notes.md"], {
+    baseRef: "origin/main",
+    headRef: "HEAD",
+  })
+  const changesetCommands = changeset.focusedChecks.map((check) => check.command)
+
+  assert.ok(changesetCommands.includes("pnpm docs:check"))
+  assert.ok(changesetCommands.includes("pnpm registry:check"))
+  assert.ok(!changesetCommands.some((command) => command.startsWith("pnpm change:check")))
+})
+
 test("generator changes include the deterministic generator proof", () => {
   const recommendations = createRecommendations(
     ["turbo/generators/templates/package/package.json.hbs"],
@@ -103,6 +130,58 @@ test("generator changes include the deterministic generator proof", () => {
   assert.ok(
     recommendations.focusedChecks.some((check) => check.command === "pnpm generators:check")
   )
+})
+
+test("workspace-producing generator templates include workspace contract validation", () => {
+  for (const file of [
+    "turbo/generators/templates/package/package.json.hbs",
+    "turbo/generators/templates/product-domain/package/package.json.hbs",
+  ]) {
+    const recommendations = createRecommendations([file], {
+      baseRef: "origin/main",
+      headRef: "HEAD",
+    })
+    const commands = recommendations.focusedChecks.map((check) => check.command)
+
+    assert.ok(commands.includes("pnpm generators:check"))
+    assert.ok(commands.includes("pnpm workspace:check"))
+  }
+})
+
+test("top-level workspace manifests include repository shape documentation validation", () => {
+  for (const file of ["apps/example/package.json", "packages/example/package.json"]) {
+    const recommendations = createRecommendations([file], {
+      baseRef: "origin/main",
+      headRef: "HEAD",
+    })
+
+    assert.ok(
+      recommendations.focusedChecks.some((check) => check.command === "pnpm docs:check"),
+      `${file} should recommend pnpm docs:check`
+    )
+  }
+})
+
+test("registry pilot changes recommend the ordered source-registry workflow", () => {
+  for (const file of [
+    "packages/actions/src/action.ts",
+    "packages/logger/src/config.ts",
+    "packages/queues/package.json",
+  ]) {
+    const recommendations = createRecommendations([file], {
+      baseRef: "origin/main",
+      headRef: "HEAD",
+    })
+    const registryCommands = recommendations.focusedChecks
+      .map((check) => check.command)
+      .filter((command) => command.startsWith("pnpm registry:"))
+
+    assert.deepEqual(
+      registryCommands,
+      ["pnpm registry:sync", "pnpm registry:validate", "pnpm registry:check"],
+      `${file} should preserve the registry workflow order`
+    )
+  }
 })
 
 test("source edits conservatively include the environment-access lint guardrail", () => {
