@@ -46,6 +46,7 @@ describe("createDocumentsApiService", () => {
         now: () => documentsTestDate,
       })
       const documents = createDocumentsService({
+        persistenceMode: "direct",
         createChunkId: createIdSequence(["docchunk_1", "docchunk_2"]),
         createDocumentId: () => "doc_1",
         createParseRunId: () => "docparse_1",
@@ -130,6 +131,7 @@ describe("createDocumentsApiService", () => {
         createId: createIdSequence(["obj_1"]),
       })
       const documents = createDocumentsService({
+        persistenceMode: "direct",
         createChunkId: createIdSequence(["docchunk_1", "docchunk_2"]),
         createDocumentId: () => "doc_1",
         createParseRunId: () => "docparse_1",
@@ -210,6 +212,7 @@ describe("createDocumentsApiService", () => {
         createId: createIdSequence(["obj_1"]),
       })
       const documents = createDocumentsService({
+        persistenceMode: "direct",
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
         audit,
@@ -263,6 +266,7 @@ describe("createDocumentsApiService", () => {
         now: () => documentsTestDate,
       })
       const documents = createDocumentsService({
+        persistenceMode: "direct",
         createDocumentId: () => "doc_1",
         audit,
         getRepository: () => repository,
@@ -300,6 +304,7 @@ describe("createDocumentsApiService", () => {
         createId: createIdSequence(["obj_pdf"]),
       })
       const documents = createDocumentsService({
+        persistenceMode: "direct",
         createDocumentId: () => "doc_1",
         audit,
         getRepository: () => repository,
@@ -348,6 +353,7 @@ describe("createDocumentsApiService", () => {
   it.effect("rejects uploaded text work outside the actor organization", () =>
     Effect.gen(function* () {
       const documents = createDocumentsService({
+        persistenceMode: "direct",
         getRepository: () => createMemoryDocumentsRepository(),
       })
       const service = createDocumentsApiService({
@@ -376,6 +382,7 @@ describe("createDocumentsApiService", () => {
         now: () => documentsTestDate,
       })
       const documents = createDocumentsService({
+        persistenceMode: "direct",
         createDocumentId: () => "doc_1",
         createParseRunId: () => "docparse_1",
         createVersionId: () => "docver_1",
@@ -478,6 +485,7 @@ describe("createDocumentsApiService", () => {
         now: () => documentsTestDate,
       })
       const documents = createDocumentsService({
+        persistenceMode: "direct",
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
         audit,
@@ -515,6 +523,7 @@ describe("createDocumentsApiService", () => {
   it.effect("fails chunk listing when the version does not exist", () =>
     Effect.gen(function* () {
       const documents = createDocumentsService({
+        persistenceMode: "direct",
         getRepository: () => createMemoryDocumentsRepository(),
       })
       const service = createDocumentsApiService({
@@ -546,6 +555,7 @@ describe("createDocumentsApiService", () => {
         now: () => documentsTestDate,
       })
       const documents = createDocumentsService({
+        persistenceMode: "direct",
         createDocumentId: () => "doc_1",
         createParseRunId: () => "docparse_1",
         createVersionId: () => "docver_1",

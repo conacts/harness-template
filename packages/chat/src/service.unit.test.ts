@@ -699,6 +699,7 @@ function createTestChatServiceWithOwnerResources(
 ) {
   const documents = createMemoryDocumentsRepository()
   const documentsService = createDocumentsService({
+    persistenceMode: "direct",
     getRepository: () => documents,
     now: () => chatTestDate,
   })
