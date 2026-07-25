@@ -1,0 +1,351 @@
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { fileURLToPath } from "node:url"
+
+import ts from "typescript"
+import { describe, expect, it } from "vitest"
+
+const transactionDirectory = dirname(fileURLToPath(import.meta.url))
+const allowedExternalTransactionImports = new Set([
+  resolve(transactionDirectory, "../../errors.js"),
+  resolve(transactionDirectory, "../../repository/index.js"),
+])
+const allowedRuntimeTransactionImports = new Set(["@repo/audit", "@repo/db/transaction", "effect"])
+const forbiddenDependencyAccessors = new Set([
+  "createExportCompletionStorageObjectEligibilityPredicate",
+  "createExportStorageCleanupRequestEffect",
+  "deleteStorageObjectEffect",
+  "dispatchExportStorageCleanupRequestEffect",
+  "getExportStorageCleanupRequestEffect",
+  "listReadyExportStorageCleanupRequestsEffect",
+  "markExportStorageCleanupRequestCompletedEffect",
+  "markExportStorageCleanupRequestRetryableEffect",
+  "renderer",
+  "renderEffect",
+  "requestUploadedExportStorageCleanupEffect",
+  "reserveStorageObjectEffect",
+  "sourceResourceValidator",
+  "sourceResources",
+  "storage",
+  "storageService",
+  "uploadReservedStorageObjectEffect",
+])
+const forbiddenLocalPathSegment =
+  /(?:^|\/)(?:cleanup|materialization|providers?|renderers?|source-resources?|storage)(?:\/|\.|$)/
+
+describe("exports service transaction import boundary", () => {
+  it("keeps source validation, rendering, Storage, and cleanup outside transaction runners", () => {
+    const { forbiddenAccessorUses, forbiddenImports } =
+      collectTransactionBoundaryViolations(transactionDirectory)
+
+    expect(forbiddenImports).toEqual([])
+    expect(forbiddenAccessorUses).toEqual([])
+  })
+
+  it.each(["../../errors.js", "../../repository/index.js"])(
+    "allows the transaction-owned seam %s",
+    (specifier) => {
+      expect(
+        isForbiddenTransactionImport({
+          filePath: join(transactionDirectory, "factory.ts"),
+          rootDirectory: transactionDirectory,
+          specifier,
+        })
+      ).toBe(false)
+    }
+  )
+
+  it.each(["@repo/audit", "@repo/db/transaction", "effect"])(
+    "allows the transaction runtime import %s",
+    (specifier) => {
+      expect(
+        isForbiddenTransactionImport({
+          filePath: join(transactionDirectory, "factory.ts"),
+          rootDirectory: transactionDirectory,
+          specifier,
+        })
+      ).toBe(false)
+    }
+  )
+
+  it.each([
+    "../../index.js",
+    "../../renderers/index.js",
+    "../../testing/storage.js",
+    "../dependencies.js",
+    "../factory.js",
+    "../source-resources.js",
+    "./cleanup.js",
+    "./providers/mock.js",
+  ])("rejects the upward or local orchestration import %s", (specifier) => {
+    expect(
+      isForbiddenTransactionImport({
+        filePath: join(transactionDirectory, "factory.ts"),
+        rootDirectory: transactionDirectory,
+        specifier,
+      })
+    ).toBe(true)
+  })
+
+  it.each([
+    "@repo/audit/testing",
+    "@repo/db",
+    "@repo/db/client",
+    "@repo/db/schema",
+    "@repo/exports",
+    "@repo/exports/testing",
+    "@repo/storage",
+    "@repo/storage/providers",
+    "@repo/api",
+    "@repo/ai",
+    "@repo/queues",
+    "@repo/workflows",
+    "@vercel/blob",
+    "unknown-runtime",
+  ])("rejects the package or runtime import %s", (specifier) => {
+    expect(
+      isForbiddenTransactionImport({
+        filePath: join(transactionDirectory, "factory.ts"),
+        rootDirectory: transactionDirectory,
+        specifier,
+      })
+    ).toBe(true)
+  })
+
+  it.each([
+    ["static import", 'import { storage } from "@repo/storage"', "@repo/storage"],
+    ["side-effect import", 'import "@repo/storage"', "@repo/storage"],
+    ["import equals", 'import storage = require("@repo/storage")', "@repo/storage"],
+    ["re-export", 'export { storage } from "@repo/storage"', "@repo/storage"],
+    ["star re-export", 'export * from "@repo/storage"', "@repo/storage"],
+    ["dynamic import options", 'void import("@repo/storage", {})', "@repo/storage"],
+    [
+      "import type expression",
+      'type Storage = import("@repo/storage").StorageService',
+      "@repo/storage",
+    ],
+  ])("collects the %s module specifier structurally", (_name, source, specifier) => {
+    expect(collectImportSpecifiers(source)).toEqual([specifier])
+  })
+
+  it.each([
+    ["identifier property", "void dependencies.storageService", "storageService"],
+    ["identifier binding", "const { sourceResources } = dependencies", "sourceResources"],
+    ["string-literal element access", 'void dependencies["renderer"]', "renderer"],
+    [
+      "template-literal element access",
+      "void dependencies[`dispatchExportStorageCleanupRequestEffect`]",
+      "dispatchExportStorageCleanupRequestEffect",
+    ],
+    [
+      "Storage eligibility accessor",
+      "void dependencies.createExportCompletionStorageObjectEligibilityPredicate",
+      "createExportCompletionStorageObjectEligibilityPredicate",
+    ],
+  ])("collects the forbidden accessor from %s structurally", (_name, source, accessor) => {
+    expect(collectForbiddenAccessorUses(source)).toEqual([accessor])
+  })
+
+  it("recursively scans nested transaction sources while ignoring test files", () => {
+    const temporaryTransactionDirectory = mkdtempSync(
+      join(tmpdir(), "exports-transaction-boundary-")
+    )
+
+    try {
+      const nestedDirectory = join(temporaryTransactionDirectory, "nested")
+
+      mkdirSync(nestedDirectory)
+      writeFileSync(join(temporaryTransactionDirectory, "root.ts"), 'import "./nested/runner.js"\n')
+      writeFileSync(
+        join(nestedDirectory, "runner.ts"),
+        'import "@repo/storage"\nvoid dependencies.storageService\n'
+      )
+      writeFileSync(
+        join(nestedDirectory, "ignored.unit.test.ts"),
+        'import "@repo/storage"\nvoid dependencies.renderer\n'
+      )
+
+      const violations = collectTransactionBoundaryViolations(temporaryTransactionDirectory)
+
+      expect(violations.forbiddenImports).toEqual(["nested/runner.ts: @repo/storage"])
+      expect(violations.forbiddenAccessorUses).toEqual(["nested/runner.ts: storageService"])
+    } finally {
+      rmSync(temporaryTransactionDirectory, {
+        force: true,
+        recursive: true,
+      })
+    }
+  })
+
+  it("normalizes Windows path separators in diagnostics", () => {
+    expect(normalizeRelativePath("nested\\runner.ts")).toBe("nested/runner.ts")
+  })
+})
+
+function createSourceFile(source: string): ts.SourceFile {
+  return ts.createSourceFile(
+    "transaction-source.ts",
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS
+  )
+}
+
+function collectImportSpecifiers(source: string): string[] {
+  const specifiers: string[] = []
+  const sourceFile = createSourceFile(source)
+  const addSpecifier = (node: ts.Node | undefined) => {
+    if (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) {
+      specifiers.push(node.text)
+    }
+  }
+  const visit = (node: ts.Node): void => {
+    if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
+      addSpecifier(node.moduleSpecifier)
+    } else if (
+      ts.isImportEqualsDeclaration(node) &&
+      ts.isExternalModuleReference(node.moduleReference)
+    ) {
+      addSpecifier(node.moduleReference.expression)
+    } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      addSpecifier(node.arguments[0])
+    } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
+      addSpecifier(node.argument.literal)
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(sourceFile)
+
+  return specifiers
+}
+
+function collectForbiddenAccessorUses(source: string): string[] {
+  const accessors = new Set<string>()
+  const sourceFile = createSourceFile(source)
+  const visit = (node: ts.Node): void => {
+    if (ts.isIdentifier(node) && forbiddenDependencyAccessors.has(node.text)) {
+      accessors.add(node.text)
+    } else if (ts.isElementAccessExpression(node)) {
+      const argument = node.argumentExpression
+
+      if (
+        (ts.isStringLiteral(argument) || ts.isNoSubstitutionTemplateLiteral(argument)) &&
+        forbiddenDependencyAccessors.has(argument.text)
+      ) {
+        accessors.add(argument.text)
+      }
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(sourceFile)
+
+  return [...accessors].sort()
+}
+
+function collectTransactionBoundaryViolations(rootDirectory: string): {
+  readonly forbiddenAccessorUses: string[]
+  readonly forbiddenImports: string[]
+} {
+  const transactionSources = collectTransactionSources(rootDirectory)
+  const forbiddenImports = transactionSources.flatMap(({ filePath, relativePath, source }) =>
+    collectImportSpecifiers(source)
+      .filter((specifier) =>
+        isForbiddenTransactionImport({
+          filePath,
+          rootDirectory,
+          specifier,
+        })
+      )
+      .map((specifier) => `${relativePath}: ${specifier}`)
+  )
+  const forbiddenAccessorUses = transactionSources.flatMap(({ relativePath, source }) =>
+    collectForbiddenAccessorUses(source).map((accessor) => `${relativePath}: ${accessor}`)
+  )
+
+  return {
+    forbiddenAccessorUses,
+    forbiddenImports,
+  }
+}
+
+function collectTransactionSources(
+  rootDirectory: string,
+  directory = rootDirectory
+): Array<{
+  readonly filePath: string
+  readonly relativePath: string
+  readonly source: string
+}> {
+  const sources: Array<{
+    readonly filePath: string
+    readonly relativePath: string
+    readonly source: string
+  }> = []
+
+  for (const entry of readdirSync(directory).sort()) {
+    const filePath = join(directory, entry)
+    const stat = statSync(filePath)
+
+    if (stat.isDirectory()) {
+      sources.push(...collectTransactionSources(rootDirectory, filePath))
+      continue
+    }
+    if (!entry.endsWith(".ts") || entry.endsWith(".test.ts")) {
+      continue
+    }
+
+    sources.push({
+      filePath,
+      relativePath: normalizeRelativePath(relative(rootDirectory, filePath)),
+      source: readFileSync(filePath, "utf8"),
+    })
+  }
+
+  return sources
+}
+
+function normalizeRelativePath(value: string): string {
+  return value.replaceAll("\\", "/")
+}
+
+function isForbiddenTransactionImport(input: {
+  readonly filePath: string
+  readonly rootDirectory: string
+  readonly specifier: string
+}): boolean {
+  if (!input.specifier.startsWith(".")) {
+    return !allowedRuntimeTransactionImports.has(input.specifier)
+  }
+
+  const importedPath = resolve(dirname(input.filePath), input.specifier)
+
+  if (allowedExternalTransactionImports.has(importedPath)) {
+    return false
+  }
+
+  const importedRelativePath = relative(input.rootDirectory, importedPath)
+
+  if (
+    importedRelativePath === ".." ||
+    importedRelativePath.startsWith(`..${sep}`) ||
+    isAbsolute(importedRelativePath)
+  ) {
+    return true
+  }
+
+  return forbiddenLocalPathSegment.test(normalizeRelativePath(importedRelativePath))
+}

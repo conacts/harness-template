@@ -334,6 +334,113 @@ describe("Exports service transactions", () => {
     expect(rows[0]?.completedAt).toBeNull()
   })
 
+  it("commits export failure and required audit together", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const setup = await createExportTestScope(runId)
+    const exportArtifactId = `export_artifact_service_fail_${runId}`
+    const failedAt = new Date("2026-01-01T00:02:00.000Z")
+    const service = createExportsService({
+      createId: () => exportArtifactId,
+      now: () => new Date("2026-01-01T00:00:00.000Z"),
+    })
+
+    createdExportArtifactIds.push(exportArtifactId)
+
+    await Effect.runPromise(
+      service.createExportEffect({
+        authorization: createExportAuthorization(setup.organizationId),
+        format: "markdown",
+        organizationId: setup.organizationId,
+        sourceResource: {
+          id: "claim_service_1",
+          type: "evidence.claim",
+        },
+        title: "Evidence Packet",
+        workspaceId: setup.workspaceId,
+      })
+    )
+
+    const failed = await Effect.runPromise(
+      service.failExportEffect({
+        authorization: createExportAuthorization(setup.organizationId),
+        errorCode: "render_failed",
+        errorMessage: "Renderer rejected the export input.",
+        exportArtifactId,
+        failedAt,
+        organizationId: setup.organizationId,
+      })
+    )
+    const auditRows = await listAuditEvents({
+      action: exportAuditActions.failed,
+      organizationId: setup.organizationId,
+      resourceId: exportArtifactId,
+    })
+
+    expect(failed.status).toBe("failed")
+    expect(failed.errorCode).toBe("render_failed")
+    expect(failed.errorMessage).toBe("Renderer rejected the export input.")
+    expect(failed.failedAt).toEqual(failedAt)
+    expect(auditRows).toHaveLength(1)
+    expect(auditRows[0]?.outcome).toBe("failure")
+  })
+
+  it("rolls back export failure when required audit fails", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const setup = await createExportTestScope(runId)
+    const exportArtifactId = `export_artifact_service_fail_rollback_${runId}`
+    const service = createExportsService({
+      createId: () => exportArtifactId,
+      now: () => new Date("2026-01-01T00:00:00.000Z"),
+    })
+
+    createdExportArtifactIds.push(exportArtifactId)
+
+    await Effect.runPromise(
+      service.createExportEffect({
+        authorization: createExportAuthorization(setup.organizationId),
+        format: "markdown",
+        organizationId: setup.organizationId,
+        sourceResource: {
+          id: "claim_service_1",
+          type: "evidence.claim",
+        },
+        title: "Evidence Packet",
+        workspaceId: setup.workspaceId,
+      })
+    )
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.failExportEffect({
+          authorization: createExportAuthorization(setup.organizationId),
+          context: {
+            requestId: "",
+          },
+          errorCode: "render_failed",
+          errorMessage: "Renderer rejected the export input.",
+          exportArtifactId,
+          organizationId: setup.organizationId,
+        })
+      )
+    )
+    const rows = await dbClient.db
+      .select()
+      .from(exportArtifact)
+      .where(eq(exportArtifact.id, exportArtifactId))
+    const auditRows = await listAuditEvents({
+      action: exportAuditActions.failed,
+      organizationId: setup.organizationId,
+      resourceId: exportArtifactId,
+    })
+
+    expect(error).toBeInstanceOf(ExportAuditRecordError)
+    expect(rows[0]?.status).toBe("pending")
+    expect(rows[0]?.errorCode).toBeNull()
+    expect(rows[0]?.errorMessage).toBeNull()
+    expect(rows[0]?.failedAt).toBeNull()
+    expect(auditRows).toHaveLength(0)
+  })
+
   it("rejects completion with storage objects from another organization", async () => {
     const runId = crypto.randomUUID().slice(0, 8)
     const setup = await createExportTestScope(runId)

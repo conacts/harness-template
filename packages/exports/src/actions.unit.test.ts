@@ -63,7 +63,7 @@ describe("export action manifest", () => {
       {
         actionId: "exports.fail",
         auditAction: "export.failed",
-        status: "unit-only",
+        status: "rollback-proven",
       },
     ])
   })
