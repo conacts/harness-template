@@ -8,12 +8,13 @@ import { createAgentsService } from "./factory.js"
 describe("agent resource link reader", () => {
   it.effect("returns narrow run and artifact scope without exposing foreign records", () =>
     Effect.gen(function* () {
+      const repository = createMemoryAgentsRepository({
+        artifacts: [buildAgentArtifactRecord()],
+        runs: [buildAgentRunRecord()],
+      })
       const service = createAgentsService({
-        getRepository: () =>
-          createMemoryAgentsRepository({
-            artifacts: [buildAgentArtifactRecord()],
-            runs: [buildAgentRunRecord()],
-          }),
+        getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       const run = yield* service.getAgentResourceLinkTargetEffect({

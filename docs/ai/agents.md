@@ -262,17 +262,32 @@ agent.run.canceled
 
 Run lifecycle audit failures should fail loudly.
 
-On the default DB-backed path, required agent ledger audit writes are
-transactional with the owning ledger transition. Profile creation, run start and
-terminal status changes, step recording, tool invocation recording, approval
-request/resolution, and artifact recording use the package-local
-`src/service/transactions/` runner. If required audit recording fails, the
-matching agent row changes roll back.
+Agent lifecycle persistence has three explicit modes. Omitting
+`persistenceMode` selects `database`: the package constructs Agents and Audit
+repositories from the same transaction executor, so profile creation, run start
+and terminal status changes, step recording, tool invocation recording, approval
+request/resolution, and artifact recording commit or roll back with required
+Audit. `direct` is explicit, fail-loud, and non-atomic; an Agents write can
+remain after a later Audit failure. `custom-transaction` requires a root
+`getRepository` resolver and a caller-supplied lifecycle runner. The runner
+supplies callback-scoped Agents and Audit dependencies, and the caller owns and
+must prove any atomicity claim.
 
-Keep external execution outside this boundary. AI SDK `WorkflowAgent` loops,
-model calls, tool execution, chat message commits, storage operations, workflow
-starts, queues, and provider SDK calls should not run inside an agent lifecycle
-transaction.
+Direct and custom root resolvers must expose one stable logical Agents store.
+The root and callback repositories need not be the same adapter object, but
+their views must remain aligned because linked-input and owner preflight can
+read Agents state before the callback repeats authoritative checks.
+
+Keep owner and external execution outside every lifecycle callback. Resolve
+registered-Tool descriptors; validate caller-supplied AI generation, Chat, and
+artifact links through their owner boundaries; and finish AI SDK
+`WorkflowAgent` loops, model calls, product-tool execution, chat message commits,
+Storage operations, workflow starts, queues, and provider calls before or after
+the callback. Inside the callback, repeat authoritative Agents scope, access,
+status, permission, and relationship checks; mutate only the owning Agents
+ledger rows; and record required Audit. Already-resolved descriptor and
+link metadata may be captured for local policy checks, but Tools services, owner
+readers, runtime adapters, and providers must not run there.
 
 ## AI SDK Relationship
 

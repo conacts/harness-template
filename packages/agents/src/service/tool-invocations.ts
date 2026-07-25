@@ -7,15 +7,21 @@ import { agentToolAccessResource, requireAgentActionAccessEffect } from "../acce
 import {
   agentToolInvocationResourceType,
   type AgentJsonObject,
-  type AgentJsonValue,
   type AgentOrganizationContext,
+  type AgentToolInvocationStatus,
 } from "../agents.js"
 import { recordAgentToolInvokedAuditEffect } from "../audit/index.js"
 import { AgentsInputError, AgentsNotFoundError, AgentsStateError } from "../errors.js"
-import type { AgentsRepository, AgentToolInvocationRecord } from "../repository/index.js"
+import type { AgentToolInvocationRecord } from "../repository/index.js"
 import type { AgentsServiceDependencies } from "./dependencies.js"
+import { snapshotAgentJsonObject } from "./json.js"
 import { getNonTerminalRunRecordEffect } from "./records.js"
-import { assertContextEffect, assertNonEmptyStringEffect } from "./scope.js"
+import {
+  assertContextEffect,
+  assertNonEmptyStringEffect,
+  snapshotAgentOrganizationContext,
+} from "./scope.js"
+import type { AgentsLifecycleRepository } from "./transactions/types.js"
 import {
   isTerminalToolInvocationStatus,
   normalizeToolInvocationTimestampsEffect,
@@ -37,21 +43,70 @@ import type {
   RecordAgentToolInvocationInput,
 } from "./types.js"
 
+export type PreparedAgentToolInvocationInput = {
+  readonly agentRunId: string
+  readonly aiGenerationId: string | null | undefined
+  readonly approvalRequired: boolean | undefined
+  readonly canceledAt: Date | null | undefined
+  readonly completedAt: Date | null | undefined
+  readonly deniedAt: Date | null | undefined
+  readonly errorCode: string | null | undefined
+  readonly errorFallback: string | null
+  readonly errorMessage: string | null
+  readonly failedAt: Date | null | undefined
+  readonly hasPatch: boolean
+  readonly inputHash: string | null
+  readonly outputHash: string | null
+  readonly redactedInputJson: AgentJsonObject | null | undefined
+  readonly redactedOutputJson: AgentJsonObject | null | undefined
+  readonly startedAt: Date | null | undefined
+  readonly status: AgentToolInvocationStatus | undefined
+  readonly timestamp: Date
+  readonly toolCallId: string | null | undefined
+  readonly toolId: string
+  readonly toolInvocationId: string
+  readonly toolName: string | null | undefined
+}
+
+type AgentToolInvocationPolicyInput = {
+  readonly agentRunId: string
+  readonly aiGenerationId?: string | null
+  readonly status?: AgentToolInvocationStatus
+  readonly toolCallId?: string | null
+  readonly toolName?: string | null
+}
+
 export function createAgentToolInvocationOperations(
   dependencies: AgentsServiceDependencies
 ): Pick<AgentsService, "preflightAgentToolInvocationEffect" | "recordAgentToolInvocationEffect"> {
   const preflightAgentToolInvocationEffect = Effect.fn("agents.service.preflightToolInvocation")(
     function* (context: AgentOrganizationContext, input: PreflightAgentToolInvocationInput) {
-      yield* assertContextEffect(context)
-      yield* assertNonEmptyStringEffect(input.toolId, "toolId")
+      const preparedContext = snapshotAgentOrganizationContext(context)
+      const preparedInput: AgentToolInvocationPolicyInput & { readonly toolId: string } = {
+        agentRunId: input.agentRunId,
+        toolCallId: input.toolCallId,
+        toolId: input.toolId,
+        toolName: input.toolName,
+      }
 
-      const descriptor = yield* getToolDescriptorEffect(dependencies.toolsService, input.toolId)
+      yield* assertContextEffect(preparedContext)
+      yield* assertNonEmptyStringEffect(preparedInput.toolId, "toolId")
+
       const repository = yield* dependencies.resolveRepositoryEffect()
+      yield* preflightAgentToolInvocationAccessEffect(
+        repository,
+        preparedContext,
+        preparedInput.agentRunId
+      )
+      const descriptor = yield* getToolDescriptorEffect(
+        dependencies.toolsService,
+        preparedInput.toolId
+      )
 
       yield* resolveToolInvocationPolicyEffect({
-        context,
+        context: preparedContext,
         descriptor,
-        input,
+        input: preparedInput,
         repository,
       })
     }
@@ -59,22 +114,60 @@ export function createAgentToolInvocationOperations(
 
   const recordAgentToolInvocationEffect = Effect.fn("agents.service.recordToolInvocation")(
     function* (context: AgentOrganizationContext, input: RecordAgentToolInvocationInput) {
-      yield* assertContextEffect(context)
-      yield* assertNonEmptyStringEffect(input.toolId, "toolId")
+      const preparedContext = snapshotAgentOrganizationContext(context)
+      const preparedIdentity = snapshotAgentToolInvocationIdentity(input)
 
-      const descriptor = yield* getToolDescriptorEffect(dependencies.toolsService, input.toolId)
-      yield* validateToolInvocationExecutionLinkEffect(dependencies, {
-        context,
+      yield* assertContextEffect(preparedContext)
+      yield* assertNonEmptyStringEffect(preparedIdentity.toolId, "toolId")
+
+      const rootRepository = yield* dependencies.resolveRepositoryEffect()
+      yield* preflightAgentToolInvocationAccessEffect(
+        rootRepository,
+        preparedContext,
+        preparedIdentity.agentRunId
+      )
+      const descriptor = yield* getToolDescriptorEffect(
+        dependencies.toolsService,
+        preparedIdentity.toolId
+      )
+      const rootPolicy = yield* resolveToolInvocationPolicyEffect({
+        context: preparedContext,
         descriptor,
-        input,
+        input: preparedIdentity,
+        repository: rootRepository,
       })
+      if (preparedIdentity.aiGenerationId) {
+        yield* dependencies.executionLinks.validateAiGenerationEffect({
+          aiGenerationId: preparedIdentity.aiGenerationId,
+          organizationId: rootPolicy.run.organizationId,
+          workspaceId: rootPolicy.run.workspaceId,
+        })
+      }
+      if (rootPolicy.existing && isTerminalToolInvocationStatus(rootPolicy.existing.status)) {
+        const requestedStatus = preparedIdentity.status ?? rootPolicy.existing.status
+
+        if (requestedStatus !== rootPolicy.existing.status) {
+          return yield* Effect.fail(
+            new AgentsStateError({
+              action: "update",
+              resourceId: rootPolicy.existing.id,
+              resourceType: agentToolInvocationResourceType,
+              status: rootPolicy.existing.status,
+            })
+          )
+        }
+
+        return rootPolicy.existing
+      }
+
+      const preparedInput = prepareAgentToolInvocationInput(dependencies, input, preparedIdentity)
 
       return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
-        recordAgentToolInvocationWithRepositoriesEffect(dependencies, {
+        recordAgentToolInvocationWithRepositoriesEffect({
           auditService,
-          context,
+          context: preparedContext,
           descriptor,
-          input,
+          input: preparedInput,
           repository,
         })
       )
@@ -94,10 +187,7 @@ export const validateToolInvocationExecutionLinkEffect = Effect.fn(
   input: {
     readonly context: AgentOrganizationContext
     readonly descriptor: ToolDescriptor
-    readonly input: Pick<
-      RecordAgentToolInvocationInput,
-      "agentRunId" | "aiGenerationId" | "toolCallId" | "toolName"
-    >
+    readonly input: AgentToolInvocationPolicyInput
   }
 ) {
   if (!input.input.aiGenerationId) {
@@ -120,16 +210,13 @@ export const validateToolInvocationExecutionLinkEffect = Effect.fn(
 
 export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
   "agents.service.recordToolInvocationWithRepositories"
-)(function* (
-  dependencies: AgentsServiceDependencies,
-  input: {
-    readonly auditService: AuditService
-    readonly context: AgentOrganizationContext
-    readonly descriptor: ToolDescriptor
-    readonly input: RecordAgentToolInvocationInput
-    readonly repository: AgentsRepository
-  }
-) {
+)(function* (input: {
+  readonly auditService: AuditService
+  readonly context: AgentOrganizationContext
+  readonly descriptor: ToolDescriptor
+  readonly input: PreparedAgentToolInvocationInput
+  readonly repository: AgentsLifecycleRepository
+}) {
   const policy = yield* resolveToolInvocationPolicyEffect({
     context: input.context,
     descriptor: input.descriptor,
@@ -138,7 +225,7 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
   })
 
   if (policy.existing) {
-    return yield* updateExistingAgentToolInvocationEffect(dependencies, {
+    return yield* updateExistingAgentToolInvocationEffect({
       auditService: input.auditService,
       context: input.context,
       existing: policy.existing,
@@ -157,10 +244,7 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
     input.input.status,
     approvalRequired
   )
-  const errorMessage = createSanitizedToolErrorSummary(
-    input.input.errorMessage ?? null,
-    input.input.error
-  )
+  const errorMessage = input.input.errorMessage ?? input.input.errorFallback
   const timestamps = yield* normalizeToolInvocationTimestampsEffect(
     {
       canceledAt: input.input.canceledAt ?? null,
@@ -171,7 +255,7 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
       startedAt: input.input.startedAt ?? null,
       status,
     },
-    dependencies.now
+    () => input.input.timestamp
   )
 
   const toolInvocation = yield* input.repository.createAgentToolInvocationEffect({
@@ -184,14 +268,10 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
     errorCode: input.input.errorCode ?? null,
     errorMessage,
     failedAt: timestamps.failedAt,
-    id: dependencies.createToolInvocationId(),
-    inputHash:
-      input.input.inputHash ??
-      createInvocationHash(input.input, "input", input.input.redactedInputJson),
+    id: input.input.toolInvocationId,
+    inputHash: input.input.inputHash,
     organizationId: policy.run.organizationId,
-    outputHash:
-      input.input.outputHash ??
-      createInvocationHash(input.input, "output", input.input.redactedOutputJson),
+    outputHash: input.input.outputHash,
     redactedInputJson: input.input.redactedInputJson ?? null,
     redactedOutputJson: input.input.redactedOutputJson ?? null,
     startedAt: timestamps.startedAt,
@@ -210,35 +290,110 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
   return toolInvocation
 })
 
+export function prepareAgentToolInvocationInput(
+  dependencies: Pick<AgentsServiceDependencies, "createToolInvocationId" | "now">,
+  input: RecordAgentToolInvocationInput,
+  identity: AgentToolInvocationPolicyInput & {
+    readonly toolId: string
+  } = snapshotAgentToolInvocationIdentity(input)
+): PreparedAgentToolInvocationInput {
+  const agentRunId = identity.agentRunId
+  const aiGenerationId = identity.aiGenerationId
+  const approvalRequired = input.approvalRequired
+  const canceledAt = snapshotOptionalDate(input.canceledAt)
+  const completedAt = snapshotOptionalDate(input.completedAt)
+  const deniedAt = snapshotOptionalDate(input.deniedAt)
+  const error = input.error
+  const errorCode = input.errorCode
+  const errorMessage = input.errorMessage
+  const failedAt = snapshotOptionalDate(input.failedAt)
+  const hasInput = Object.prototype.hasOwnProperty.call(input, "input")
+  const inputValue = hasInput ? Reflect.get(input, "input") : undefined
+  const inputHash = input.inputHash
+  const hasOutput = Object.prototype.hasOwnProperty.call(input, "output")
+  const outputValue = hasOutput ? Reflect.get(input, "output") : undefined
+  const outputHash = input.outputHash
+  const rawRedactedInputJson = input.redactedInputJson
+  const rawRedactedOutputJson = input.redactedOutputJson
+  const startedAt = snapshotOptionalDate(input.startedAt)
+  const status = input.status
+  const toolCallId = identity.toolCallId
+  const toolId = identity.toolId
+  const toolName = identity.toolName
+  const redactedInputJson =
+    rawRedactedInputJson === undefined ? undefined : snapshotAgentJsonObject(rawRedactedInputJson)
+  const redactedOutputJson =
+    rawRedactedOutputJson === undefined ? undefined : snapshotAgentJsonObject(rawRedactedOutputJson)
+  const hashInput: RecordAgentToolInvocationInput = {
+    agentRunId,
+    ...(hasInput ? { input: inputValue } : {}),
+    ...(hasOutput ? { output: outputValue } : {}),
+    toolId,
+  }
+
+  return {
+    agentRunId,
+    aiGenerationId,
+    approvalRequired,
+    canceledAt,
+    completedAt,
+    deniedAt,
+    errorCode,
+    errorFallback:
+      errorMessage === undefined || errorMessage === null
+        ? createSanitizedToolErrorSummary(null, error)
+        : null,
+    errorMessage: createSanitizedToolErrorSummary(errorMessage ?? null, undefined),
+    failedAt,
+    hasPatch:
+      aiGenerationId !== undefined ||
+      approvalRequired !== undefined ||
+      canceledAt !== undefined ||
+      completedAt !== undefined ||
+      deniedAt !== undefined ||
+      error !== undefined ||
+      errorCode !== undefined ||
+      errorMessage !== undefined ||
+      failedAt !== undefined ||
+      inputValue !== undefined ||
+      inputHash !== undefined ||
+      outputValue !== undefined ||
+      outputHash !== undefined ||
+      redactedInputJson !== undefined ||
+      redactedOutputJson !== undefined ||
+      startedAt !== undefined ||
+      status !== undefined,
+    inputHash: inputHash ?? createInvocationHash(hashInput, "input", redactedInputJson),
+    outputHash: outputHash ?? createInvocationHash(hashInput, "output", redactedOutputJson),
+    redactedInputJson,
+    redactedOutputJson,
+    startedAt,
+    status,
+    timestamp: new Date(dependencies.now().getTime()),
+    toolCallId,
+    toolId,
+    toolInvocationId: dependencies.createToolInvocationId(),
+    toolName: toolName ?? null,
+  }
+}
+
 const resolveToolInvocationPolicyEffect = Effect.fn("agents.service.resolveToolInvocationPolicy")(
   function* (input: {
     readonly context: AgentOrganizationContext
     readonly descriptor: ToolDescriptor
-    readonly input: Pick<RecordAgentToolInvocationInput, "agentRunId" | "toolCallId" | "toolName">
-    readonly repository: AgentsRepository
+    readonly input: AgentToolInvocationPolicyInput
+    readonly repository: AgentsLifecycleRepository
   }) {
-    const run = yield* getNonTerminalRunRecordEffect(
+    const run = yield* preflightAgentToolInvocationAccessEffect(
       input.repository,
       input.context,
-      input.input.agentRunId,
-      "record tool invocation"
+      input.input.agentRunId
     )
     const permissionSnapshot = yield* getRunPermissionSnapshotEffect(
       input.repository,
       input.context,
       run.id
     )
-
-    yield* requireAgentActionAccessEffect({
-      actionId: "agents.tool.invoke",
-      context: input.context,
-      repository: input.repository,
-      resource: agentToolAccessResource({
-        organizationId: run.organizationId,
-        workspaceId: run.workspaceId,
-      }),
-      workspaceId: run.workspaceId,
-    })
 
     yield* assertToolNameMatchesDescriptorEffect(input.descriptor, input.input.toolName ?? null)
     yield* assertToolAllowedEffect(run, input.descriptor.id)
@@ -278,18 +433,43 @@ const resolveToolInvocationPolicyEffect = Effect.fn("agents.service.resolveToolI
   }
 )
 
+export const preflightAgentToolInvocationAccessEffect = Effect.fn(
+  "agents.service.preflightToolInvocationAccess"
+)(function* (
+  repository: AgentsLifecycleRepository,
+  context: AgentOrganizationContext,
+  agentRunId: string
+) {
+  const run = yield* getNonTerminalRunRecordEffect(
+    repository,
+    context,
+    agentRunId,
+    "record tool invocation"
+  )
+
+  yield* requireAgentActionAccessEffect({
+    actionId: "agents.tool.invoke",
+    context,
+    repository,
+    resource: agentToolAccessResource({
+      organizationId: run.organizationId,
+      workspaceId: run.workspaceId,
+    }),
+    workspaceId: run.workspaceId,
+  })
+
+  return run
+})
+
 const updateExistingAgentToolInvocationEffect = Effect.fn(
   "agents.service.updateExistingToolInvocation"
-)(function* (
-  dependencies: AgentsServiceDependencies,
-  input: {
-    readonly context: AgentOrganizationContext
-    readonly existing: AgentToolInvocationRecord
-    readonly input: RecordAgentToolInvocationInput
-    readonly auditService: AuditService
-    readonly repository: AgentsRepository
-  }
-) {
+)(function* (input: {
+  readonly context: AgentOrganizationContext
+  readonly existing: AgentToolInvocationRecord
+  readonly input: PreparedAgentToolInvocationInput
+  readonly auditService: AuditService
+  readonly repository: AgentsLifecycleRepository
+}) {
   const nextStatus = input.input.status ?? input.existing.status
 
   if (
@@ -330,14 +510,12 @@ const updateExistingAgentToolInvocationEffect = Effect.fn(
     )
   }
 
-  if (nextStatus === input.existing.status && !hasToolInvocationPatch(input.input)) {
+  if (nextStatus === input.existing.status && !input.input.hasPatch) {
     return input.existing
   }
 
-  const errorMessage = createSanitizedToolErrorSummary(
-    input.input.errorMessage ?? input.existing.errorMessage,
-    input.input.error
-  )
+  const errorMessage =
+    input.input.errorMessage ?? input.existing.errorMessage ?? input.input.errorFallback
   const timestamps = yield* normalizeToolInvocationTimestampsEffect(
     {
       canceledAt: input.input.canceledAt ?? input.existing.canceledAt,
@@ -348,7 +526,7 @@ const updateExistingAgentToolInvocationEffect = Effect.fn(
       startedAt: input.input.startedAt ?? input.existing.startedAt,
       status: nextStatus,
     },
-    dependencies.now
+    () => input.input.timestamp
   )
 
   const updated = yield* input.repository.updateAgentToolInvocationStatusEffect({
@@ -363,19 +541,13 @@ const updateExistingAgentToolInvocationEffect = Effect.fn(
       errorCode: input.input.errorCode ?? input.existing.errorCode,
       errorMessage,
       failedAt: timestamps.failedAt,
-      inputHash:
-        input.input.inputHash ??
-        createInvocationHash(input.input, "input", input.input.redactedInputJson) ??
-        input.existing.inputHash,
-      outputHash:
-        input.input.outputHash ??
-        createInvocationHash(input.input, "output", input.input.redactedOutputJson) ??
-        input.existing.outputHash,
+      inputHash: input.input.inputHash ?? input.existing.inputHash,
+      outputHash: input.input.outputHash ?? input.existing.outputHash,
       redactedInputJson:
-        input.input.redactedInputJson ?? normalizeAgentJsonObject(input.existing.redactedInputJson),
+        input.input.redactedInputJson ?? snapshotAgentJsonObject(input.existing.redactedInputJson),
       redactedOutputJson:
         input.input.redactedOutputJson ??
-        normalizeAgentJsonObject(input.existing.redactedOutputJson),
+        snapshotAgentJsonObject(input.existing.redactedOutputJson),
       startedAt: timestamps.startedAt,
       status: nextStatus,
     },
@@ -398,73 +570,22 @@ const updateExistingAgentToolInvocationEffect = Effect.fn(
   return updated
 })
 
-function hasToolInvocationPatch(input: RecordAgentToolInvocationInput): boolean {
-  return (
-    input.aiGenerationId !== undefined ||
-    input.approvalRequired !== undefined ||
-    input.canceledAt !== undefined ||
-    input.completedAt !== undefined ||
-    input.deniedAt !== undefined ||
-    input.error !== undefined ||
-    input.errorCode !== undefined ||
-    input.errorMessage !== undefined ||
-    input.failedAt !== undefined ||
-    input.input !== undefined ||
-    input.inputHash !== undefined ||
-    input.output !== undefined ||
-    input.outputHash !== undefined ||
-    input.redactedInputJson !== undefined ||
-    input.redactedOutputJson !== undefined ||
-    input.startedAt !== undefined ||
-    input.status !== undefined
-  )
+function snapshotOptionalDate(value: Date | null | undefined): Date | null | undefined {
+  return value instanceof Date ? new Date(value.getTime()) : value
 }
 
-function normalizeAgentJsonObject(
-  value: Readonly<Record<string, unknown>> | null
-): AgentJsonObject | null {
-  if (!value) {
-    return null
+function snapshotAgentToolInvocationIdentity(
+  input: Pick<
+    RecordAgentToolInvocationInput,
+    "agentRunId" | "aiGenerationId" | "status" | "toolCallId" | "toolId" | "toolName"
+  >
+): AgentToolInvocationPolicyInput & { readonly toolId: string } {
+  return {
+    agentRunId: input.agentRunId,
+    aiGenerationId: input.aiGenerationId,
+    status: input.status,
+    toolCallId: input.toolCallId ?? null,
+    toolId: input.toolId,
+    toolName: input.toolName ?? null,
   }
-
-  const normalized: Record<string, AgentJsonValue> = {}
-
-  for (const [key, entry] of Object.entries(value)) {
-    const jsonValue = normalizeAgentJsonValue(entry)
-
-    if (jsonValue !== undefined) {
-      normalized[key] = jsonValue
-    }
-  }
-
-  return normalized
-}
-
-function normalizeAgentJsonValue(value: unknown): AgentJsonValue | undefined {
-  if (
-    value === null ||
-    typeof value === "boolean" ||
-    typeof value === "number" ||
-    typeof value === "string"
-  ) {
-    return value
-  }
-
-  if (Array.isArray(value)) {
-    const normalized = value
-      .map((entry) => normalizeAgentJsonValue(entry))
-      .filter((entry): entry is AgentJsonValue => entry !== undefined)
-
-    return normalized
-  }
-
-  if (isReadonlyRecord(value)) {
-    return normalizeAgentJsonObject(value) ?? {}
-  }
-
-  return undefined
-}
-
-function isReadonlyRecord(value: unknown): value is Readonly<Record<string, unknown>> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
 }

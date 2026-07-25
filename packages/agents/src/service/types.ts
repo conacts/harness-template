@@ -24,6 +24,9 @@ import type {
 } from "../repository/index.js"
 import type { AgentArtifactLinkValidator } from "./artifact-links.js"
 import type { AgentExecutionLinkValidator } from "./execution-links.js"
+import type { RunAgentsLifecycleTransactionEffect } from "./transactions/types.js"
+
+export type { RunAgentsLifecycleTransactionEffect } from "./transactions/types.js"
 
 export type AgentsHealth = {
   readonly ok: true
@@ -260,9 +263,12 @@ export type AgentsService = {
   ) => AgentsServiceEffect<StartAgentRunResult>
 }
 
-export type CreateAgentsServiceOptions = {
+export type AgentsPersistenceMode = "custom-transaction" | "database" | "direct"
+
+export type AgentsRepositoryResolver = () => AgentsRepository | Promise<AgentsRepository>
+
+type CreateAgentsServiceCommonOptions = {
   readonly artifactLinks?: AgentArtifactLinkValidator
-  readonly audit?: AuditService
   readonly createApprovalRequestId?: () => string
   readonly createArtifactId?: () => string
   readonly createPermissionSnapshotId?: () => string
@@ -271,8 +277,35 @@ export type CreateAgentsServiceOptions = {
   readonly createStepId?: () => string
   readonly createToolInvocationId?: () => string
   readonly executionLinks?: AgentExecutionLinkValidator
-  readonly getRepository?: () => Promise<AgentsRepository> | AgentsRepository
   readonly now?: () => Date
   readonly packageName?: string
   readonly tools?: ToolsService
 }
+
+type CreateDatabaseAgentsServiceOptions = {
+  readonly audit?: never
+  readonly getRepository?: never
+  readonly persistenceMode?: "database"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateDirectAgentsServiceOptions = {
+  readonly audit?: AuditService
+  readonly getRepository?: AgentsRepositoryResolver
+  readonly persistenceMode: "direct"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateCustomTransactionAgentsServiceOptions = {
+  readonly audit?: never
+  readonly getRepository: AgentsRepositoryResolver
+  readonly persistenceMode: "custom-transaction"
+  readonly runLifecycleTransactionEffect: RunAgentsLifecycleTransactionEffect
+}
+
+export type CreateAgentsServiceOptions = CreateAgentsServiceCommonOptions &
+  (
+    | CreateCustomTransactionAgentsServiceOptions
+    | CreateDatabaseAgentsServiceOptions
+    | CreateDirectAgentsServiceOptions
+  )

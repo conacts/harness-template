@@ -8,9 +8,12 @@ import type {
 export function createAgentsLifecycleTransactionRunner(
   input: AgentsLifecycleTransactionRunnerInput
 ): RunAgentsLifecycleTransactionEffect {
-  if (input.useDefaultTransaction) {
-    return createDatabaseAgentsLifecycleTransactionRunner()
+  switch (input.mode) {
+    case "custom-transaction":
+      return input.runLifecycleTransactionEffect
+    case "database":
+      return createDatabaseAgentsLifecycleTransactionRunner()
+    case "direct":
+      return createDirectAgentsLifecycleTransactionRunner(input)
   }
-
-  return createDirectAgentsLifecycleTransactionRunner(input)
 }

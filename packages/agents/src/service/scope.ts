@@ -3,6 +3,46 @@ import { Effect } from "effect"
 import type { AgentOrganizationContext } from "../agents.js"
 import { AgentsInputError, AgentsScopeMismatchError } from "../errors.js"
 
+export function snapshotAgentOrganizationContext(
+  context: AgentOrganizationContext
+): AgentOrganizationContext {
+  const authorizationActor = context.authorization.actor
+
+  return {
+    actor: {
+      id: context.actor.id,
+      type: context.actor.type,
+    },
+    authorization: {
+      actor: {
+        agentProfileId: authorizationActor.agentProfileId,
+        agentRunId: authorizationActor.agentRunId,
+        apiKeyId: authorizationActor.apiKeyId,
+        configId: authorizationActor.configId,
+        environment: authorizationActor.environment,
+        organizationId: authorizationActor.organizationId,
+        systemId: authorizationActor.systemId,
+        type: authorizationActor.type,
+        userId: authorizationActor.userId,
+        workflowId: authorizationActor.workflowId,
+        workflowRunId: authorizationActor.workflowRunId,
+        workspaceId: authorizationActor.workspaceId,
+      },
+      allowedActionIds: context.authorization.allowedActionIds
+        ? [...context.authorization.allowedActionIds]
+        : undefined,
+      permissionGrants: context.authorization.permissionGrants?.map((grant) => ({
+        permissions: [...grant.permissions],
+        resource: grant.resource,
+      })),
+    },
+    correlationId: context.correlationId,
+    organizationId: context.organizationId,
+    requestId: context.requestId,
+    workspaceId: context.workspaceId,
+  }
+}
+
 export const assertContextEffect = Effect.fn("agents.service.assertContext")(function* (
   context: AgentOrganizationContext
 ) {

@@ -310,6 +310,7 @@ function createLifecycleHarness(executionLinks?: AgentExecutionLinkValidator) {
     executionLinks,
     getRepository: () => agentsRepository,
     now: () => testDate,
+    persistenceMode: "direct",
     tools: createWeatherToolsService(),
   })
 

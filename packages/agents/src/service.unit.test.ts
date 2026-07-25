@@ -136,7 +136,7 @@ describe("createAgentsService", () => {
     })
   )
 
-  it.effect("fails loudly when required audit writes fail", () =>
+  it.effect("keeps the Agents write when required Audit fails in direct mode", () =>
     Effect.gen(function* () {
       const { repository, service } = createTestService({}, createFailingAuditService())
       const error = yield* Effect.flip(
@@ -174,6 +174,31 @@ describe("createAgentsService", () => {
       assert.strictEqual(error.reasonCode, "permission_missing")
       assert.strictEqual(repository.listRuns().length, 0)
       assert.strictEqual(repository.listPermissionSnapshots().length, 0)
+    })
+  )
+
+  it.effect("authorizes run starts before exposing Tool registry results", () =>
+    Effect.gen(function* () {
+      const { repository, service } = createTestService()
+      const error = yield* Effect.flip(
+        service.startAgentRunEffect(
+          createTestContext({
+            permissionGrants: createTestPermissionGrants().filter(
+              (grant) => grant.resource !== "agent_run"
+            ),
+          }),
+          {
+            allowedToolIds: ["private.missing"],
+            modelProfile: "fast",
+            objective: "Probe a Tool without run-create access.",
+            origin: "api",
+          }
+        )
+      )
+
+      assert.instanceOf(error, AccessDeniedError)
+      assert.strictEqual(error.reasonCode, "permission_missing")
+      assert.strictEqual(repository.listRuns().length, 0)
     })
   )
 
@@ -920,6 +945,7 @@ function createTestService(
     audit,
     getRepository: () => repository,
     now: () => testDate,
+    persistenceMode: "direct",
     tools: createToolsService({ tools: createTestTools() }),
   })
 

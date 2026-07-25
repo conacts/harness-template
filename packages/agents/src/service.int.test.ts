@@ -448,7 +448,12 @@ function createTestPermissionGrants(): readonly AccessPermissionGrant[] {
   ]
 }
 
-function createDbBackedTestService(options: CreateAgentsServiceOptions = {}) {
+type CreateDbBackedTestServiceOptions = Extract<
+  CreateAgentsServiceOptions,
+  { readonly persistenceMode?: "database" }
+>
+
+function createDbBackedTestService(options: CreateDbBackedTestServiceOptions = {}) {
   return createAgentsService({
     now: () => testDate,
     tools: createToolsService({ tools: createTestTools() }),

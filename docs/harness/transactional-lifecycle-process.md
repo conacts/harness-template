@@ -190,6 +190,29 @@ required Audit event. Execution-link validation, Chat SDK work, AI and agent
 execution, provider calls, queues, workflows, and webhooks remain outside the
 callback.
 
+Agents uses the standard three modes. Omitting `persistenceMode` selects
+`database`, whose runner constructs Agents and Audit repositories from the same
+transaction executor. Explicit `direct` mode is fail-loud but non-atomic, so an
+Agents ledger write can remain when a later required Audit write fails. Explicit
+`custom-transaction` mode requires `getRepository` and
+`runLifecycleTransactionEffect`; the runner supplies callback-scoped Agents and
+Audit dependencies, and the caller owns and must prove any atomicity claim.
+
+Direct and custom composition must return one stable root Agents logical store.
+The root and callback repositories may be different adapter objects, but their
+views must stay aligned because owner/link preflight can read a run before the
+lifecycle callback repeats the authoritative Agents checks.
+
+Agents lifecycle callbacks are limited to authoritative Agents organization,
+workspace, access, status, permission-snapshot, and relationship checks; the
+owning profile, run, snapshot, step, invocation, approval, or artifact writes;
+and required Audit. Tool descriptor resolution, AI generation
+owner validation, Chat and artifact link-owner validation, AI SDK/runtime work,
+model calls, product-tool execution, Chat commits, Storage work, providers,
+queues, workflows, and webhooks remain outside the callback in every mode.
+Captured, already-validated descriptor and link scope may be used for local
+policy and row construction without calling those external boundaries.
+
 ## The Deciding Question
 
 Ask one question before adding transaction code:

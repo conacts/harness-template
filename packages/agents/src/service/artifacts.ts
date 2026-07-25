@@ -3,9 +3,14 @@ import { Effect } from "effect"
 import { agentArtifactAccessResource, requireAgentActionAccessEffect } from "../access.js"
 import { recordAgentArtifactRecordedAuditEffect } from "../audit/index.js"
 import type { AgentsServiceDependencies } from "./dependencies.js"
+import { snapshotAgentJsonObject } from "./json.js"
 import { assertChatMessageLinkEffect } from "./links.js"
 import { getNonTerminalRunRecordEffect } from "./records.js"
-import { assertContextEffect, assertNonEmptyStringEffect } from "./scope.js"
+import {
+  assertContextEffect,
+  assertNonEmptyStringEffect,
+  snapshotAgentOrganizationContext,
+} from "./scope.js"
 import type { AgentOrganizationContext } from "../agents.js"
 import type { AgentsService, RecordAgentArtifactInput } from "./types.js"
 
@@ -16,22 +21,35 @@ export function createAgentArtifactOperations(
     context: AgentOrganizationContext,
     input: RecordAgentArtifactInput
   ) {
-    yield* assertContextEffect(context)
-    yield* assertNonEmptyStringEffect(input.artifactType, "artifactType")
-    yield* assertNonEmptyStringEffect(input.resourceType, "resourceType")
-    yield* assertNonEmptyStringEffect(input.resourceId, "resourceId")
+    const preparedContext = snapshotAgentOrganizationContext(context)
+    const preparedInput = {
+      agentRunId: input.agentRunId,
+      artifactType: input.artifactType,
+      chatMessageId: input.chatMessageId ?? null,
+      documentId: input.documentId ?? null,
+      label: input.label ?? null,
+      metadataJson: snapshotAgentJsonObject(input.metadataJson ?? null),
+      resourceId: input.resourceId,
+      resourceType: input.resourceType,
+      storageObjectId: input.storageObjectId ?? null,
+    } satisfies RecordAgentArtifactInput
+
+    yield* assertContextEffect(preparedContext)
+    yield* assertNonEmptyStringEffect(preparedInput.artifactType, "artifactType")
+    yield* assertNonEmptyStringEffect(preparedInput.resourceType, "resourceType")
+    yield* assertNonEmptyStringEffect(preparedInput.resourceId, "resourceId")
 
     const repository = yield* dependencies.resolveRepositoryEffect()
     const run = yield* getNonTerminalRunRecordEffect(
       repository,
-      context,
-      input.agentRunId,
+      preparedContext,
+      preparedInput.agentRunId,
       "record artifact"
     )
 
     yield* requireAgentActionAccessEffect({
       actionId: "agents.artifact.record",
-      context,
+      context: preparedContext,
       repository,
       resource: agentArtifactAccessResource({
         organizationId: run.organizationId,
@@ -40,15 +58,20 @@ export function createAgentArtifactOperations(
       workspaceId: run.workspaceId,
     })
 
-    yield* assertChatMessageLinkEffect(repository, context, input.chatMessageId ?? null, run.chatId)
+    yield* assertChatMessageLinkEffect(
+      repository,
+      preparedContext,
+      preparedInput.chatMessageId ?? null,
+      run.chatId
+    )
 
     yield* dependencies.artifactLinks.validateEffect({
-      authorization: context.authorization,
-      documentId: input.documentId,
+      authorization: preparedContext.authorization,
+      documentId: preparedInput.documentId,
       organizationId: run.organizationId,
-      resourceId: input.resourceId,
-      resourceType: input.resourceType,
-      storageObjectId: input.storageObjectId,
+      resourceId: preparedInput.resourceId,
+      resourceType: preparedInput.resourceType,
+      storageObjectId: preparedInput.storageObjectId,
       workspaceId: run.workspaceId,
     })
 
@@ -59,14 +82,14 @@ export function createAgentArtifactOperations(
         Effect.gen(function* () {
           const run = yield* getNonTerminalRunRecordEffect(
             repository,
-            context,
-            input.agentRunId,
+            preparedContext,
+            preparedInput.agentRunId,
             "record artifact"
           )
 
           yield* requireAgentActionAccessEffect({
             actionId: "agents.artifact.record",
-            context,
+            context: preparedContext,
             repository,
             resource: agentArtifactAccessResource({
               organizationId: run.organizationId,
@@ -75,30 +98,23 @@ export function createAgentArtifactOperations(
             workspaceId: run.workspaceId,
           })
 
-          yield* assertChatMessageLinkEffect(
-            repository,
-            context,
-            input.chatMessageId ?? null,
-            run.chatId
-          )
-
           const record = yield* repository.createAgentArtifactEffect({
             agentRunId: run.id,
-            artifactType: input.artifactType,
-            chatMessageId: input.chatMessageId ?? null,
-            documentId: input.documentId ?? null,
+            artifactType: preparedInput.artifactType,
+            chatMessageId: preparedInput.chatMessageId ?? null,
+            documentId: preparedInput.documentId ?? null,
             id: artifactId,
-            label: input.label ?? null,
-            metadataJson: input.metadataJson ?? null,
+            label: preparedInput.label ?? null,
+            metadataJson: preparedInput.metadataJson ?? null,
             organizationId: run.organizationId,
-            resourceId: input.resourceId,
-            resourceType: input.resourceType,
-            storageObjectId: input.storageObjectId ?? null,
+            resourceId: preparedInput.resourceId,
+            resourceType: preparedInput.resourceType,
+            storageObjectId: preparedInput.storageObjectId ?? null,
             workspaceId: run.workspaceId,
           })
 
           yield* recordAgentArtifactRecordedAuditEffect(auditService, {
-            actor: context.actor,
+            actor: preparedContext.actor,
             artifact: record,
           })
 

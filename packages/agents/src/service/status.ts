@@ -14,6 +14,8 @@ import type {
 } from "../repository/index.js"
 import type { RecordAgentStepInput } from "./types.js"
 
+type AgentsRunStatusRepository = Pick<AgentsRepository, "updateAgentRunStatusEffect">
+
 export const normalizeStepTimestampsEffect = Effect.fn("agents.service.normalizeStepTimestamps")(
   function* (
     input: Pick<
@@ -171,7 +173,7 @@ export function approvalResolutionToolStatusValues(
 
 export const updateRunStatusOrNotFoundEffect = Effect.fn("agents.service.updateRunStatus")(
   function* (
-    repository: AgentsRepository,
+    repository: AgentsRunStatusRepository,
     context: AgentOrganizationContext,
     input: {
       readonly agentRunId: string

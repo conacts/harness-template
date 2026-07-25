@@ -24,6 +24,14 @@ import {
 import { AgentsInputError } from "./errors.js"
 import type { AgentsRepository } from "./repository.js"
 
+type AgentsAccessRepository = Pick<
+  AgentsRepository,
+  | "findAgentApprovalRequestByIdEffect"
+  | "findAgentProfileByIdEffect"
+  | "findAgentRunByIdEffect"
+  | "findAgentToolInvocationByIdEffect"
+>
+
 export type AgentActionId =
   | "agents.approval.request"
   | "agents.approval.resolve"
@@ -58,14 +66,14 @@ export type AgentAccessResourceInput = {
 type RequireAgentActionAccessInput = {
   readonly actionId: AgentActionId
   readonly context: AgentOrganizationContext
-  readonly repository: AgentsRepository
+  readonly repository: AgentsAccessRepository
   readonly resource: AgentAccessResourceInput
   readonly workspaceId?: string | null
 }
 
 type RequireAgentPermissionDelegationInput = {
   readonly context: AgentOrganizationContext
-  readonly repository: AgentsRepository
+  readonly repository: AgentsAccessRepository
   readonly requirements: readonly AccessPermissionRequirement[]
   readonly workspaceId?: string | null
 }
@@ -234,7 +242,7 @@ export const permissionKeysToAccessRequirementsEffect = Effect.fn(
 function createAgentsAccessReaders(input: {
   readonly authorization: AgentAccessAuthorizationInput
   readonly organizationId: string
-  readonly repository: AgentsRepository
+  readonly repository: AgentsAccessRepository
 }): AccessReaders {
   return createAuthorizationAccessReaders({
     actionMetadata: {
@@ -273,7 +281,7 @@ function findAgentActionMetadata(actionId: string): AccessActionMetadataRecord |
 }
 
 const findAgentResourceEffect = Effect.fn("agents.service.findAccessResource")(function* (
-  repository: AgentsRepository,
+  repository: AgentsAccessRepository,
   query: {
     readonly organizationId: string
     readonly resourceId: string

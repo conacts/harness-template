@@ -3,6 +3,8 @@ export * from "./execution-links.js"
 export { createAgentsService } from "./factory.js"
 export type {
   AgentsHealth,
+  AgentsPersistenceMode,
+  AgentsRepositoryResolver,
   AgentResourceLinkTarget,
   AgentResourceLinkTargetInput,
   AgentsService,
@@ -19,6 +21,7 @@ export type {
   RequestAgentApprovalInput,
   RequestAgentToolApprovalInput,
   ResolveAgentApprovalInput,
+  RunAgentsLifecycleTransactionEffect,
   StartAgentRunInput,
   StartAgentRunResult,
 } from "./types.js"

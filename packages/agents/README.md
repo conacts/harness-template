@@ -79,8 +79,8 @@ approval/tool transitions are recorded as durable state changes.
 - `src/service/status.ts` owns status transitions, timestamp normalization, and
   run update helpers.
 - `src/service/scope.ts` owns organization/workspace context checks.
-- `src/service/transactions/` owns short database transaction runners for
-  lifecycle writes that must commit or roll back with required audit events.
+- `src/service/transactions/` owns the database, direct, and caller-supplied
+  transaction runners for audited lifecycle writes.
 - `src/sdk/ai-sdk/` owns the AI SDK v7 `WorkflowAgent` adapter, serializable
   runtime context helpers, tool context helpers, transcript-to-model-message
   conversion, and append-only model-step callbacks.
@@ -103,9 +103,7 @@ as `agent.run.started`, `agent.tool.invoked`, `agent.approval.requested`,
 `agent.approval.resolved`, `agent.run.completed`, `agent.run.failed`, and
 `agent.run.canceled` after the corresponding authoritative ledger write.
 
-On the default DB-backed service path, audited ledger transitions use
-`src/service/transactions/` so the product rows and required audit event commit
-or roll back together:
+Audited ledger transitions use the lifecycle runner:
 
 - profile creation;
 - run start, completion, failure, and cancellation;
@@ -122,28 +120,64 @@ sibling-workspace targets share the non-disclosing
 `AGENT_ARTIFACT_LINK_NOT_FOUND` and
 `AGENT_ARTIFACT_LINK_VALIDATION_FAILED` codes without returning owner details.
 
-The direct runner is used only for injected repositories or custom audit
-services in tests. Runtime work stays outside these transactions: AI SDK agent
-loops, model calls, tool execution, chat message commits, storage operations,
-queue publishing, and provider SDK calls must finish before or after a short
-ledger transaction.
+## Persistence Composition
+
+`createAgentsService` uses the standard three persistence modes:
+
+| `persistenceMode` | Construction | Guarantee |
+|---|---|---|
+| omitted or `database` | Agents and Audit repositories are created from the same database transaction executor. Repository, Audit, and custom-runner overrides are rejected. | An Agents lifecycle change and its required Audit event commit or roll back together. |
+| `direct` | The caller deliberately composes a root Agents repository and/or Audit service without opening a lifecycle transaction. | Fail-loud but non-atomic. An Agents write can remain when a later required Audit write fails. |
+| `custom-transaction` | The caller supplies `getRepository` plus `runLifecycleTransactionEffect`; the runner supplies its callback-scoped Agents repository and Audit service. | Caller-owned. It is atomic only when the supplied runner makes every participating write join the same transaction or equivalent unit. |
+
+Common options such as clocks, id factories, Tools, and link validators do not
+change the persistence mode. Invalid untyped combinations fail during service
+construction instead of silently downgrading rollback behavior.
+
+Direct and custom composition must expose one stable logical Agents store from
+the root `getRepository` resolver. The root and lifecycle callback repositories
+may be different adapter objects, but their views must stay aligned. This is
+required because linked-input preflight and other root reads can happen before a
+lifecycle callback repeats the authoritative Agents checks and writes.
+
+## Lifecycle Boundary
+
+Every mode uses the same short lifecycle callback boundary. Before entering the
+callback, the service must complete input normalization, root Agents preflight
+needed to scope an owner check, registered-Tool descriptor lookup, AI generation
+owner validation, Chat and artifact link-owner validation, and any AI SDK,
+model, product-tool, Chat, Storage, queue, workflow, or provider work.
+
+Inside the callback, code may repeat authoritative Agents organization,
+workspace, access, status, permission-snapshot, and relationship checks; create
+or update the owning Agents ledger rows; and record the required Audit event.
+The callback must not call Tools services, owner readers, AI SDK
+runtimes, product tools, or provider services. Captured, already-validated
+descriptors and link scope may be used for local policy and row construction.
+
+Only `database` guarantees atomicity here. A custom runner has the guarantee its
+caller proves, while `direct` deliberately retains ordered, non-atomic
+state-then-Audit behavior.
 
 ## Transaction Matrix
 
-| Transition | Service Method | Mode | Atomic Writes | External Work |
-|---|---|---|---|---|
-| Create profile | `createAgentProfileEffect` | transactional | `agent_profile`, `audit_event` | none |
-| Start run | `startAgentRunEffect` | transactional | `agent_run`, `agent_permission_snapshot`, `audit_event` | none |
-| Record step | `recordAgentStepEffect` | transactional | `agent_run_step`, `audit_event` | model/tool work before step commit |
-| Record tool invocation | `recordAgentToolInvocationEffect` | transactional | `agent_tool_invocation`, `audit_event` | product tool execution before result commit |
-| Request tool approval | `requestAgentToolApprovalEffect` | transactional | `agent_tool_invocation`, `agent_approval_request`, `audit_event` | AI SDK approval interruption before commit |
-| Request approval | `requestAgentApprovalEffect` | transactional | `agent_approval_request`, `audit_event` | none |
-| Resolve approval | `resolveAgentApprovalEffect` | transactional | `agent_approval_request`, `audit_event` | human decision before resolution commit |
-| Record artifact | `recordAgentArtifactEffect` | transactional | `agent_artifact`, `audit_event` | storage/provider work before artifact commit |
-| Complete run | `completeAgentRunEffect` | transactional | `agent_run`, `audit_event` | agent loop before terminal commit |
-| Fail run | `failAgentRunEffect` | transactional | `agent_run`, `audit_event` | failure captured before terminal commit |
-| Cancel run | `cancelAgentRunEffect` | transactional | `agent_run`, `audit_event` | cancellation request before terminal commit |
-| Read runs | `getAgentRunEffect`, `listAgentRunsEffect` | read-only | none | none |
+The callback contents are invariant across modes; the guarantee comes from the
+selected runner as described above.
+
+| Transition | Service Method | Lifecycle Callback | Work Before/After the Callback |
+|---|---|---|---|
+| Create profile | `createAgentProfileEffect` | Agents access check, `agent_profile`, required profile Audit event | input normalization |
+| Start run | `startAgentRunEffect` | authoritative profile/access/permission checks, `agent_run`, `agent_permission_snapshot`, required run Audit event | registered-Tool descriptor and Chat link-owner preflight |
+| Record step | `recordAgentStepEffect` | authoritative run/access/child-link checks, `agent_run_step`, required step Audit event | model/tool execution and AI generation owner validation |
+| Record tool invocation | `recordAgentToolInvocationEffect` | authoritative run/snapshot/invocation checks, `agent_tool_invocation`, required tool Audit event | Tool descriptor lookup, AI generation owner validation, and product-tool execution |
+| Request tool approval | `requestAgentToolApprovalEffect` | authoritative run/snapshot/invocation/approval checks, changed invocation/approval/run rows, required tool and approval Audit events | Tool descriptor lookup, AI generation owner validation, and AI SDK interruption |
+| Request approval | `requestAgentApprovalEffect` | authoritative run/invocation/access checks, `agent_approval_request`, related invocation/run status, required approval Audit event | input normalization |
+| Resolve approval | `resolveAgentApprovalEffect` | authoritative approval/run/access checks, approval/invocation/run status, required approval Audit event | human decision |
+| Record artifact | `recordAgentArtifactEffect` | authoritative run/access checks, `agent_artifact`, required artifact Audit event | Chat/artifact owner validation and Storage/provider work |
+| Complete run | `completeAgentRunEffect` | authoritative run/access check, terminal `agent_run` update, required completion Audit event | agent loop |
+| Fail run | `failAgentRunEffect` | authoritative run/access check, terminal `agent_run` update, required failure Audit event | failure capture |
+| Cancel run | `cancelAgentRunEffect` | authoritative run/access check, terminal `agent_run` update, required cancellation Audit event | cancellation request |
+| Root reads and preflight | read, resource-link, sequence, and tool-preflight methods | none | root Agents repository and owner/Tool readers |
 
 ## Runtime Direction
 
