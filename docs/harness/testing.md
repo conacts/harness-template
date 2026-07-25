@@ -40,8 +40,14 @@ test-only guard compares the active database URL with the nearest checkout's
 resolved harness target, so an inherited sibling-worktree `DATABASE_URL` fails
 instead of receiving test mutations. Worktree target selection stays in the
 harness testing boundary rather than being coupled to a particular fixture or
-generic database writer. The suite then calls `assertTestDatabaseReady` from
-`@repo/db/testing`; this separate schema preflight reports missing
+generic database writer. The guard mirrors node-postgres target parsing: it
+rejects decoded exact lowercase `host` and `port` URL query keys in both the
+active and resolved connection strings, including percent-encoded and repeated
+forms, and preserves reserved database-path encoding when comparing database
+names. Case-distinct and unrelated query parameters remain allowed because
+node-postgres does not use them to override the host, port, or pathname-selected
+database in this connection path. The suite then calls `assertTestDatabaseReady`
+from `@repo/db/testing`; this separate schema preflight reports missing
 current-schema tables and points agents to `pnpm db:setup`. Neither guard
 provisions databases or suppresses cleanup failures.
 

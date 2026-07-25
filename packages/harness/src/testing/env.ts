@@ -95,7 +95,14 @@ export function findResolvedHarnessEnvPath(start = process.cwd()): string | null
 
 function readLocalDatabaseTarget(databaseUrl: string): LocalDatabaseTarget {
   const url = new URL(databaseUrl)
-  const databaseName = decodeURIComponent(url.pathname.replace(/^\//, ""))
+
+  for (const queryParameter of url.searchParams.keys()) {
+    if (queryParameter === "host" || queryParameter === "port") {
+      throw new Error("Postgres target overrides are not allowed.")
+    }
+  }
+
+  const databaseName = decodeURI(url.pathname.slice(1))
 
   if (
     (url.protocol !== "postgres:" && url.protocol !== "postgresql:") ||
