@@ -73,7 +73,7 @@ custom rollback semantics visible:
 | Mode | Use | Guarantee |
 | --- | --- | --- |
 | Default database transaction (`persistenceMode: "database"`) | Zero-option production composition; the property may be omitted. | Documents and required audit use repositories created from the same transaction executor. Repository, audit, and runner overrides are not accepted. |
-| Explicit custom transaction (`persistenceMode: "custom-transaction"`) | A caller supplies `runLifecycleTransactionEffect`; it may also supply the repository resolver used by reads. | The runner must provide its transaction-scoped Documents repository and audit service. The caller owns and tests its atomicity. |
+| Explicit custom transaction (`persistenceMode: "custom-transaction"`) | A caller supplies `runLifecycleTransactionEffect` and the stable root `getRepository` resolver used by reads. | The runner must provide its transaction-scoped Documents repository and audit service. The root resolver must reflect the same logical store, and the caller owns and tests its atomicity. |
 | Explicit direct/non-atomic composition (`persistenceMode: "direct"`) | Memory tests or deliberately non-atomic adapters may supply `getRepository` and `audit`. | No lifecycle transaction opens. Audit remains fail-loud, but a document write completed before a later failure may remain. |
 
 Repository or audit overrides do not implicitly choose a mode. A composing

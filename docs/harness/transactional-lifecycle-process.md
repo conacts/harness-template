@@ -115,6 +115,10 @@ tests and deliberately non-atomic adapters may use direct mode, but the call
 site must opt into that tradeoff. The Documents service uses
 `persistenceMode` with the canonical discriminator values shown above; another
 package may choose a package-local shape while preserving the same meanings.
+Documents custom-transaction composition requires both its lifecycle runner and
+a stable root repository resolver because read methods remain outside the
+runner. That root view must reflect the same logical Documents store supplied
+to lifecycle callbacks.
 
 Workspaces uses the standard three modes. Its default database runner constructs
 workspace, audit, and outbox repositories from the same transaction executor.
@@ -243,6 +247,10 @@ model calls, product-tool execution, Chat commits, Storage work, providers,
 queues, workflows, and webhooks remain outside the callback in every mode.
 Captured, already-validated descriptor and link scope may be used for local
 policy and row construction without calling those external boundaries.
+The service injects only its configured approval-identity and tool-invocation
+ID factories alongside the transaction resources. Those local factories run
+after authoritative checks confirm that a new ledger row is required, so
+rejected requests and idempotent replays do not consume identities.
 
 ## The Deciding Question
 

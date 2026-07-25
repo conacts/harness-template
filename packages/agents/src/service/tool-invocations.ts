@@ -64,7 +64,6 @@ export type PreparedAgentToolInvocationInput = {
   readonly timestamp: Date
   readonly toolCallId: string | null | undefined
   readonly toolId: string
-  readonly toolInvocationId: string
   readonly toolName: string | null | undefined
 }
 
@@ -162,14 +161,16 @@ export function createAgentToolInvocationOperations(
 
       const preparedInput = prepareAgentToolInvocationInput(dependencies, input, preparedIdentity)
 
-      return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
-        recordAgentToolInvocationWithRepositoriesEffect({
-          auditService,
-          context: preparedContext,
-          descriptor,
-          input: preparedInput,
-          repository,
-        })
+      return yield* dependencies.runLifecycleTransactionEffect(
+        ({ auditService, createToolInvocationId, repository }) =>
+          recordAgentToolInvocationWithRepositoriesEffect({
+            auditService,
+            context: preparedContext,
+            createToolInvocationId,
+            descriptor,
+            input: preparedInput,
+            repository,
+          })
       )
     }
   )
@@ -213,6 +214,7 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
 )(function* (input: {
   readonly auditService: AuditService
   readonly context: AgentOrganizationContext
+  readonly createToolInvocationId: () => string
   readonly descriptor: ToolDescriptor
   readonly input: PreparedAgentToolInvocationInput
   readonly repository: AgentsLifecycleRepository
@@ -258,6 +260,7 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
     () => input.input.timestamp
   )
 
+  const toolInvocationId = input.createToolInvocationId()
   const toolInvocation = yield* input.repository.createAgentToolInvocationEffect({
     agentRunId: policy.run.id,
     aiGenerationId: input.input.aiGenerationId ?? null,
@@ -268,7 +271,7 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
     errorCode: input.input.errorCode ?? null,
     errorMessage,
     failedAt: timestamps.failedAt,
-    id: input.input.toolInvocationId,
+    id: toolInvocationId,
     inputHash: input.input.inputHash,
     organizationId: policy.run.organizationId,
     outputHash: input.input.outputHash,
@@ -372,7 +375,6 @@ export function prepareAgentToolInvocationInput(
     timestamp: new Date(dependencies.now().getTime()),
     toolCallId,
     toolId,
-    toolInvocationId: dependencies.createToolInvocationId(),
     toolName: toolName ?? null,
   }
 }

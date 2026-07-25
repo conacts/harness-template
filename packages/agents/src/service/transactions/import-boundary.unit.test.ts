@@ -11,6 +11,7 @@ const agentsSourceDirectory = dirname(serviceDirectory)
 const lifecycleAccessor = "runLifecycleTransactionEffect"
 
 type LifecycleHostContract = {
+  readonly allowedAdditionalLifecycleBindings?: readonly string[]
   readonly allowedImportSignatures: readonly string[]
   readonly expectedFactoryName: string
   readonly expectedLifecycleCalls: number
@@ -203,6 +204,7 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
         ],
       }),
     ],
+    allowedAdditionalLifecycleBindings: ["createToolInvocationId"],
     expectedFactoryName: "createAgentToolInvocationOperations",
     expectedLifecycleCalls: 1,
     relativePath: "tool-invocations.ts",
@@ -273,6 +275,7 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
         ],
       }),
     ],
+    allowedAdditionalLifecycleBindings: ["createApprovalRequestIdentity", "createToolInvocationId"],
     expectedFactoryName: "createAgentApprovalOperations",
     expectedLifecycleCalls: 3,
     relativePath: "approvals.ts",
@@ -676,6 +679,23 @@ describe("agents service transaction import boundary", () => {
     ).toBe(true)
   })
 
+  it("rejects lifecycle callback bindings that are not explicitly allowed", () => {
+    const violations = inspectFixture(`
+      yield* dependencies.runLifecycleTransactionEffect(
+        ({ auditService, createUnexpectedId, repository }) =>
+          repository.createAgentRunEffect({
+            id: createUnexpectedId(),
+          })
+      )
+    `)
+
+    expect(
+      violations.some((violation) =>
+        violation.includes("only explicitly allowed local lifecycle factories")
+      )
+    ).toBe(true)
+  })
+
   it("rejects dynamic imports from a lifecycle callback", () => {
     const violations = inspectFixture(`
       yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
@@ -882,6 +902,7 @@ function inspectLifecycleHostSource(source: string, contract: LifecycleHostContr
   for (const call of lifecycleCalls) {
     inspectLifecycleCallback({
       addViolation,
+      allowedAdditionalLifecycleBindings: contract.allowedAdditionalLifecycleBindings ?? [],
       capabilityAliasBindings,
       call,
       checker,
@@ -1273,6 +1294,7 @@ function isInside(node: ts.Node, ancestor: ts.Node): boolean {
 
 function inspectLifecycleCallback(input: {
   readonly addViolation: (message: string) => void
+  readonly allowedAdditionalLifecycleBindings: readonly string[]
   readonly capabilityAliasBindings: ReadonlySet<ts.Symbol>
   readonly call: ts.CallExpression
   readonly checker: ts.TypeChecker
@@ -1289,9 +1311,11 @@ function inspectLifecycleCallback(input: {
     input.call.arguments.length !== 1 ||
     !callback ||
     !ts.isArrowFunction(callback) ||
-    !hasExactLifecycleBindings(callback)
+    !hasAllowedLifecycleBindings(callback, input.allowedAdditionalLifecycleBindings)
   ) {
-    input.addViolation("lifecycle callback must receive exactly ({ auditService, repository })")
+    input.addViolation(
+      "lifecycle callback must receive auditService and repository plus only explicitly allowed local lifecycle factories"
+    )
     return
   }
 
@@ -1347,7 +1371,10 @@ function inspectLifecycleCallback(input: {
   })
 }
 
-function hasExactLifecycleBindings(callback: ts.ArrowFunction): boolean {
+function hasAllowedLifecycleBindings(
+  callback: ts.ArrowFunction,
+  allowedAdditionalBindings: readonly string[]
+): boolean {
   const parameter = callback.parameters[0]
 
   if (
@@ -1355,8 +1382,7 @@ function hasExactLifecycleBindings(callback: ts.ArrowFunction): boolean {
     !parameter ||
     parameter.dotDotDotToken ||
     parameter.initializer ||
-    !ts.isObjectBindingPattern(parameter.name) ||
-    parameter.name.elements.length !== 2
+    !ts.isObjectBindingPattern(parameter.name)
   ) {
     return false
   }
@@ -1373,8 +1399,14 @@ function hasExactLifecycleBindings(callback: ts.ArrowFunction): boolean {
 
     return element.name.text
   })
+  const allowedBindings = new Set(["auditService", "repository", ...allowedAdditionalBindings])
 
-  return names[0] === "auditService" && names[1] === "repository"
+  return (
+    names.every((name) => name !== undefined && allowedBindings.has(name)) &&
+    new Set(names).size === names.length &&
+    names.includes("auditService") &&
+    names.includes("repository")
+  )
 }
 
 function inspectBoundaryBody(body: ts.ConciseBody, context: BoundaryInspectionContext): void {

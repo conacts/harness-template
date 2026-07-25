@@ -1,4 +1,4 @@
-import { createAuditService, type AuditContext } from "@repo/audit"
+import { createAuditService, type AuditContext, type AuditService } from "@repo/audit"
 import { createToolsService, type ToolsService } from "@repo/tools"
 import { Effect } from "effect"
 
@@ -18,6 +18,7 @@ import {
   createAgentsLifecycleTransactionRunner,
   type RunAgentsLifecycleTransactionEffect,
 } from "./transactions/index.js"
+import type { AgentsLifecycleRepository } from "./transactions/types.js"
 import {
   createAgentArtifactLinkValidator,
   type AgentArtifactLinkValidator,
@@ -41,9 +42,25 @@ export type AgentsServiceDependencies = {
   readonly now: () => Date
   readonly packageName: string
   readonly resolveRepositoryEffect: () => Effect.Effect<AgentsRepository, AgentsRepositoryError>
-  readonly runLifecycleTransactionEffect: RunAgentsLifecycleTransactionEffect
+  readonly runLifecycleTransactionEffect: RunAgentsServiceLifecycleTransactionEffect
   readonly toolsService: ToolsService
 }
+
+type AgentApprovalRequestIdentity = {
+  readonly createdAt: Date
+  readonly id: string
+}
+
+type AgentsServiceLifecycleResources = {
+  readonly auditService: AuditService
+  readonly createApprovalRequestIdentity: () => AgentApprovalRequestIdentity
+  readonly createToolInvocationId: () => string
+  readonly repository: AgentsLifecycleRepository
+}
+
+type RunAgentsServiceLifecycleTransactionEffect = <A, E>(
+  run: (resources: AgentsServiceLifecycleResources) => Effect.Effect<A, E>
+) => Effect.Effect<A, E | AgentsRepositoryError>
 
 export function createAgentsServiceDependencies(
   options: CreateAgentsServiceOptions = {}
@@ -66,7 +83,10 @@ export function createAgentsServiceDependencies(
         }),
     })
   })
-  const runLifecycleTransactionEffect = (() => {
+  const createApprovalRequestId = options.createApprovalRequestId ?? createAgentApprovalRequestId
+  const createToolInvocationId = options.createToolInvocationId ?? createAgentToolInvocationId
+  const now = options.now ?? (() => new Date())
+  const persistenceLifecycleTransactionEffect: RunAgentsLifecycleTransactionEffect = (() => {
     switch (options.persistenceMode) {
       case undefined:
       case "database":
@@ -86,19 +106,31 @@ export function createAgentsServiceDependencies(
         })
     }
   })()
+  const runLifecycleTransactionEffect: RunAgentsServiceLifecycleTransactionEffect = (run) =>
+    persistenceLifecycleTransactionEffect(({ auditService, repository }) =>
+      run({
+        auditService,
+        createApprovalRequestIdentity: () => ({
+          createdAt: new Date(now().getTime()),
+          id: createApprovalRequestId(),
+        }),
+        createToolInvocationId,
+        repository,
+      })
+    )
 
   return {
     artifactLinks: options.artifactLinks ?? createAgentArtifactLinkValidator(),
-    createApprovalRequestId: options.createApprovalRequestId ?? createAgentApprovalRequestId,
+    createApprovalRequestId,
     createArtifactId: options.createArtifactId ?? createAgentArtifactId,
     createPermissionSnapshotId:
       options.createPermissionSnapshotId ?? createAgentPermissionSnapshotId,
     createProfileId: options.createProfileId ?? createAgentProfileId,
     createRunId: options.createRunId ?? createAgentRunId,
     createStepId: options.createStepId ?? createAgentRunStepId,
-    createToolInvocationId: options.createToolInvocationId ?? createAgentToolInvocationId,
+    createToolInvocationId,
     executionLinks: options.executionLinks ?? createAgentExecutionLinkValidator(),
-    now: options.now ?? (() => new Date()),
+    now,
     packageName: options.packageName ?? "@repo/agents",
     resolveRepositoryEffect,
     runLifecycleTransactionEffect,

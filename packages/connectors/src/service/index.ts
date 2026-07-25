@@ -34,8 +34,8 @@ export type {
   MaterializeConnectorArtifactResult,
   RecordConnectorConnectionHealthCheckInput,
   RecordFetchedConnectorArtifactInput,
-  RunConnectorLifecycleTransactionEffect,
   StartConnectorSyncJobInput,
   SyncConnectorConnectionInput,
   SyncConnectorExternalResourceInput,
 } from "./types.js"
+export type { RunConnectorLifecycleTransactionEffect } from "./transactions/index.js"

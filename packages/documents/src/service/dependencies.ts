@@ -123,6 +123,11 @@ function validateDocumentsPersistenceOptions(options: CreateDocumentsServiceOpti
           "Documents custom-transaction persistence requires runLifecycleTransactionEffect."
         )
       }
+      if (typeof options.getRepository !== "function") {
+        throw new TypeError(
+          "Documents custom-transaction persistence requires getRepository so root reads use the same repository as lifecycle writes."
+        )
+      }
       return
     default:
       throw new TypeError(`Unsupported Documents persistence mode: ${String(persistenceMode)}.`)

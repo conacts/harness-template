@@ -58,19 +58,21 @@ export function createAgentApprovalOperations(
     input: RequestAgentApprovalInput
   ) {
     const preparedContext = snapshotAgentOrganizationContext(context)
-    const preparedApprovalInput = prepareAgentApprovalRequestInput(dependencies, input)
+    const preparedApprovalInput = prepareAgentApprovalRequestInput(input)
 
     yield* assertContextEffect(preparedContext)
     yield* assertNonEmptyStringEffect(preparedApprovalInput.reason, "reason")
 
-    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
-      createAgentApprovalRequestWithRepositoriesEffect({
-        auditService,
-        actionId: "agents.approval.request",
-        context: preparedContext,
-        input: preparedApprovalInput,
-        repository,
-      })
+    return yield* dependencies.runLifecycleTransactionEffect(
+      ({ auditService, createApprovalRequestIdentity, repository }) =>
+        createAgentApprovalRequestWithRepositoriesEffect({
+          auditService,
+          actionId: "agents.approval.request",
+          context: preparedContext,
+          createApprovalRequestIdentity,
+          input: preparedApprovalInput,
+          repository,
+        })
     )
   })
 
@@ -113,7 +115,7 @@ export function createAgentApprovalOperations(
       descriptor,
       input: preparedInput,
     })
-    const preparedApprovalInput = prepareAgentApprovalRequestInput(dependencies, {
+    const preparedApprovalInput = prepareAgentApprovalRequestInput({
       agentRunId: preparedInput.agentRunId,
       expiresAt: preparedInput.expiresAt,
       metadataJson: preparedInput.metadataJson,
@@ -132,55 +134,58 @@ export function createAgentApprovalOperations(
       toolName: preparedInput.toolName,
     })
 
-    return yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
-      Effect.gen(function* () {
-        const toolInvocation = yield* recordAgentToolInvocationWithRepositoriesEffect({
-          auditService,
-          context: preparedContext,
-          descriptor,
-          input: preparedToolInvocationInput,
-          repository,
-        })
-        const existingApproval =
-          yield* repository.findLatestAgentApprovalRequestByToolInvocationIdEffect({
-            organizationId: preparedContext.organizationId,
-            toolInvocationId: toolInvocation.id,
+    return yield* dependencies.runLifecycleTransactionEffect(
+      ({ auditService, createApprovalRequestIdentity, createToolInvocationId, repository }) =>
+        Effect.gen(function* () {
+          const toolInvocation = yield* recordAgentToolInvocationWithRepositoriesEffect({
+            auditService,
+            context: preparedContext,
+            createToolInvocationId,
+            descriptor,
+            input: preparedToolInvocationInput,
+            repository,
           })
+          const existingApproval =
+            yield* repository.findLatestAgentApprovalRequestByToolInvocationIdEffect({
+              organizationId: preparedContext.organizationId,
+              toolInvocationId: toolInvocation.id,
+            })
 
-        if (existingApproval) {
-          if (existingApproval.status === "pending") {
-            return {
-              approval: existingApproval,
-              toolInvocation,
+          if (existingApproval) {
+            if (existingApproval.status === "pending") {
+              return {
+                approval: existingApproval,
+                toolInvocation,
+              }
             }
+
+            return yield* Effect.fail(
+              new AgentsStateError({
+                action: "request approval for",
+                resourceId: existingApproval.id,
+                resourceType: agentApprovalRequestResourceType,
+                status: existingApproval.status,
+              })
+            )
           }
 
-          return yield* Effect.fail(
-            new AgentsStateError({
-              action: "request approval for",
-              resourceId: existingApproval.id,
-              resourceType: agentApprovalRequestResourceType,
-              status: existingApproval.status,
-            })
-          )
-        }
+          const approval = yield* createAgentApprovalRequestWithRepositoriesEffect({
+            auditService,
+            actionId: "agents.tool.approval.request",
+            context: preparedContext,
+            createApprovalRequestIdentity,
+            input: {
+              ...preparedApprovalInput,
+              toolInvocationId: toolInvocation.id,
+            },
+            repository,
+          })
 
-        const approval = yield* createAgentApprovalRequestWithRepositoriesEffect({
-          auditService,
-          actionId: "agents.tool.approval.request",
-          context: preparedContext,
-          input: {
-            ...preparedApprovalInput,
-            toolInvocationId: toolInvocation.id,
-          },
-          repository,
+          return {
+            approval,
+            toolInvocation,
+          }
         })
-
-        return {
-          approval,
-          toolInvocation,
-        }
-      })
     )
   })
 
@@ -311,6 +316,10 @@ const createAgentApprovalRequestWithRepositoriesEffect = Effect.fn(
   readonly auditService: AuditService
   readonly actionId: AgentActionId
   readonly context: AgentOrganizationContext
+  readonly createApprovalRequestIdentity: () => {
+    readonly createdAt: Date
+    readonly id: string
+  }
   readonly input: PreparedAgentApprovalRequestInput
   readonly repository: AgentsLifecycleRepository
 }) {
@@ -352,11 +361,12 @@ const createAgentApprovalRequestWithRepositoriesEffect = Effect.fn(
     workspaceId: run.workspaceId,
   })
 
+  const identity = input.createApprovalRequestIdentity()
   const approval = yield* input.repository.createAgentApprovalRequestEffect({
     agentRunId: run.id,
-    createdAt: input.input.createdAt,
+    createdAt: identity.createdAt,
     expiresAt: input.input.expiresAt,
-    id: input.input.id,
+    id: identity.id,
     metadataJson: input.input.metadataJson,
     organizationId: run.organizationId,
     reason: input.input.reason,
@@ -396,9 +406,7 @@ const createAgentApprovalRequestWithRepositoriesEffect = Effect.fn(
 
 type PreparedAgentApprovalRequestInput = {
   readonly agentRunId: string
-  readonly createdAt: Date
   readonly expiresAt: Date | null
-  readonly id: string
   readonly metadataJson: AgentJsonObject | null
   readonly reason: string
   readonly toolInvocationId: string | null
@@ -412,7 +420,6 @@ type PreparedAgentApprovalResolutionInput = {
 }
 
 function prepareAgentApprovalRequestInput(
-  dependencies: Pick<AgentsServiceDependencies, "createApprovalRequestId" | "now">,
   input: RequestAgentApprovalInput
 ): PreparedAgentApprovalRequestInput {
   const expiresAt = snapshotOptionalDate(input.expiresAt)
@@ -420,9 +427,7 @@ function prepareAgentApprovalRequestInput(
 
   return {
     agentRunId: input.agentRunId,
-    createdAt: new Date(dependencies.now().getTime()),
     expiresAt: expiresAt ?? null,
-    id: dependencies.createApprovalRequestId(),
     metadataJson,
     reason: input.reason,
     toolInvocationId: input.toolInvocationId ?? null,

@@ -273,11 +273,13 @@ back. Parser execution, storage reads/writes, AI calls, provider calls, queue
 publishing, and workflow starts must stay outside these transactions. The
 zero-option service factory selects `persistenceMode: "database"`. Custom
 composition must explicitly select either `"custom-transaction"` with a
-caller-owned `runLifecycleTransactionEffect` or `"direct"` for non-atomic
-composition; merely providing a repository or audit service must not silently
-change rollback semantics. Direct mode remains useful for memory tests and
-deliberately non-atomic adapters, but writes completed before a later failure
-may remain.
+caller-owned `runLifecycleTransactionEffect` and stable root `getRepository`
+resolver, or `"direct"` for non-atomic composition. The custom root resolver
+must reflect the same logical Documents store as the callback repository so
+reads cannot diverge from lifecycle writes. Merely providing a repository or
+audit service must not silently change rollback semantics. Direct mode remains
+useful for memory tests and deliberately non-atomic adapters, but writes
+completed before a later failure may remain.
 
 The transaction runner is a short database-only lifecycle boundary. It should
 contain only:

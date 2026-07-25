@@ -12,6 +12,7 @@ import {
   AgentsAuditRecordError,
   AgentsInputError,
   AgentsLinkMismatchError,
+  AgentsNotFoundError,
   AgentsScopeMismatchError,
   AgentsStateError,
   AgentsToolApprovalRequiredError,
@@ -529,6 +530,87 @@ describe("createAgentsService", () => {
     })
   )
 
+  it.effect("allocates approval identity and time only for accepted requests", () =>
+    Effect.gen(function* () {
+      let approvalIdSequence = 0
+      let nowCallCount = 0
+      const { service } = createTestService(
+        {},
+        createTestAuditService(),
+        createAllowAllArtifactLinkValidator(),
+        {
+          createApprovalRequestId: () => {
+            approvalIdSequence += 1
+            return `agent_approval_lazy_${String(approvalIdSequence)}`
+          },
+          now: () => {
+            nowCallCount += 1
+            return testDate
+          },
+        }
+      )
+      const result = yield* startBasicRunEffect(service)
+      nowCallCount = 0
+
+      const invalidReasonError = yield* Effect.flip(
+        service.requestAgentApprovalEffect(testContext, {
+          agentRunId: result.run.id,
+          reason: "",
+        })
+      )
+      const missingRunError = yield* Effect.flip(
+        service.requestAgentApprovalEffect(testContext, {
+          agentRunId: "agent_run_missing",
+          reason: "The run does not exist.",
+        })
+      )
+      const terminalTool = yield* service.recordAgentToolInvocationEffect(testContext, {
+        agentRunId: result.run.id,
+        status: "completed",
+        toolId: "weather.lookup",
+        toolName: "weather_lookup",
+      })
+      nowCallCount = 0
+      const terminalToolError = yield* Effect.flip(
+        service.requestAgentApprovalEffect(testContext, {
+          agentRunId: result.run.id,
+          reason: "Completed tools cannot request approval.",
+          toolInvocationId: terminalTool.id,
+        })
+      )
+      const deniedError = yield* Effect.flip(
+        service.requestAgentApprovalEffect(
+          createTestContext({
+            permissionGrants: createTestPermissionGrants().filter(
+              (grant) => grant.resource !== "agent_approval"
+            ),
+          }),
+          {
+            agentRunId: result.run.id,
+            reason: "This actor cannot request approval.",
+          }
+        )
+      )
+
+      assert.instanceOf(invalidReasonError, AgentsInputError)
+      assert.instanceOf(missingRunError, AgentsNotFoundError)
+      assert.instanceOf(terminalToolError, AgentsStateError)
+      assert.instanceOf(deniedError, AccessDeniedError)
+      assert.strictEqual(approvalIdSequence, 0)
+      assert.strictEqual(nowCallCount, 0)
+
+      const approval = yield* service.requestAgentApprovalEffect(testContext, {
+        agentRunId: result.run.id,
+        reason: "This request is valid.",
+      })
+
+      assert.strictEqual(approval.id, "agent_approval_lazy_1")
+      assert.strictEqual(approval.createdAt.toISOString(), testDate.toISOString())
+      assert.strictEqual(approvalIdSequence, 1)
+      assert.strictEqual(nowCallCount, 1)
+    })
+  )
+
   it.effect("keeps runs waiting until all pending approvals resolve", () =>
     Effect.gen(function* () {
       const { repository, service } = createTestService()
@@ -610,13 +692,54 @@ describe("createAgentsService", () => {
         toolId: "billing.charge",
         toolName: "billing_charge",
       })
+      const third = yield* service.requestAgentToolApprovalEffect(testContext, {
+        agentRunId: result.run.id,
+        input: { amount: 200 },
+        reason: "A second billing change requires approval.",
+        toolCallId: "tool_call_approval_2",
+        toolId: "billing.charge",
+        toolName: "billing_charge",
+      })
 
       assert.strictEqual(first.toolInvocation.id, second.toolInvocation.id)
       assert.strictEqual(first.approval.id, second.approval.id)
-      assert.strictEqual(repository.listToolInvocations().length, 1)
-      assert.strictEqual(repository.listApprovalRequests().length, 1)
+      assert.strictEqual(third.toolInvocation.id, "agent_tool_2")
+      assert.strictEqual(third.approval.id, "agent_approval_2")
+      assert.strictEqual(repository.listToolInvocations().length, 2)
+      assert.strictEqual(repository.listApprovalRequests().length, 2)
       assert.strictEqual(first.toolInvocation.toolCallId, "tool_call_approval_1")
       assert.strictEqual(first.toolInvocation.status, "waiting_for_approval")
+    })
+  )
+
+  it.effect("does not consume tool invocation ids when updating by tool call id", () =>
+    Effect.gen(function* () {
+      const { repository, service } = createTestService()
+      const result = yield* startBasicRunEffect(service)
+      const first = yield* service.recordAgentToolInvocationEffect(testContext, {
+        agentRunId: result.run.id,
+        status: "pending",
+        toolCallId: "tool_call_existing",
+        toolId: "weather.lookup",
+        toolName: "weather_lookup",
+      })
+      const replayed = yield* service.recordAgentToolInvocationEffect(testContext, {
+        agentRunId: result.run.id,
+        toolCallId: "tool_call_existing",
+        toolId: "weather.lookup",
+        toolName: "weather_lookup",
+      })
+      const second = yield* service.recordAgentToolInvocationEffect(testContext, {
+        agentRunId: result.run.id,
+        status: "pending",
+        toolCallId: "tool_call_new",
+        toolId: "weather.lookup",
+        toolName: "weather_lookup",
+      })
+
+      assert.strictEqual(replayed.id, first.id)
+      assert.strictEqual(second.id, "agent_tool_2")
+      assert.strictEqual(repository.listToolInvocations().length, 2)
     })
   )
 
@@ -886,6 +1009,12 @@ describe("createAgentsService", () => {
 
 type TestServiceOptions = Parameters<typeof createMemoryAgentsRepository>[0]
 
+type TestServiceFactoryOptions = {
+  readonly createApprovalRequestId?: () => string
+  readonly createToolInvocationId?: () => string
+  readonly now?: () => Date
+}
+
 function createTestContext(
   input: {
     readonly permissionGrants?: readonly AccessPermissionGrant[]
@@ -927,7 +1056,8 @@ function createTestPermissionGrants(): readonly AccessPermissionGrant[] {
 function createTestService(
   options: TestServiceOptions = {},
   audit: AuditService = createTestAuditService(),
-  artifactLinks: AgentArtifactLinkValidator = createAllowAllArtifactLinkValidator()
+  artifactLinks: AgentArtifactLinkValidator = createAllowAllArtifactLinkValidator(),
+  factories: TestServiceFactoryOptions = {}
 ) {
   const repository = createMemoryAgentsRepository({
     now: () => testDate,
@@ -935,16 +1065,18 @@ function createTestService(
   })
   const service = createAgentsService({
     artifactLinks,
-    createApprovalRequestId: createSequenceIdFactory("agent_approval"),
+    createApprovalRequestId:
+      factories.createApprovalRequestId ?? createSequenceIdFactory("agent_approval"),
     createArtifactId: createSequenceIdFactory("agent_artifact"),
     createPermissionSnapshotId: createSequenceIdFactory("agent_perm"),
     createProfileId: createSequenceIdFactory("agent_profile"),
     createRunId: createSequenceIdFactory("agent_run"),
     createStepId: createSequenceIdFactory("agent_step"),
-    createToolInvocationId: createSequenceIdFactory("agent_tool"),
+    createToolInvocationId:
+      factories.createToolInvocationId ?? createSequenceIdFactory("agent_tool"),
     audit,
     getRepository: () => repository,
-    now: () => testDate,
+    now: factories.now ?? (() => testDate),
     persistenceMode: "direct",
     tools: createToolsService({ tools: createTestTools() }),
   })

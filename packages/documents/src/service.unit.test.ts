@@ -131,6 +131,15 @@ describe("createDocumentsService", () => {
     )
     assert.throws(
       () =>
+        // @ts-expect-error Custom-transaction persistence requires an aligned root repository.
+        createDocumentsServiceBase({
+          persistenceMode: "custom-transaction",
+          runLifecycleTransactionEffect,
+        }),
+      /requires getRepository/
+    )
+    assert.throws(
+      () =>
         createDocumentsServiceBase({
           audit: audit.auditService,
           // @ts-expect-error Custom transaction mode cannot be combined with audit.

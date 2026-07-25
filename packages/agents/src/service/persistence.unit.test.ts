@@ -145,7 +145,6 @@ describe("agents persistence composition", () => {
           return "agent_step_custom"
         },
         createToolInvocationId: () => {
-          assertOutsideLifecycleCallback()
           toolInvocationIdSequence += 1
           return toolInvocationIdSequence === 1
             ? "agent_tool_custom"
@@ -328,6 +327,7 @@ describe("agents persistence composition", () => {
       assert.strictEqual(replayedToolInvocation.id, toolInvocation.id)
       assert.instanceOf(terminalMutationError, AgentsStateError)
       assert.strictEqual(replayedPendingToolInvocation.id, pendingToolInvocation.id)
+      assert.strictEqual(toolInvocationIdSequence, 2)
       assert.strictEqual(step.aiGenerationId, "generation_validated")
       assert.strictEqual(artifact.resourceId, "document_validated")
       assert.strictEqual(artifact.documentId, "document_validated")

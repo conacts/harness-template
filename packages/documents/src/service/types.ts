@@ -269,7 +269,7 @@ type CreateDirectDocumentsServiceOptions = {
 
 type CreateCustomTransactionDocumentsServiceOptions = {
   readonly audit?: never
-  readonly getRepository?: DocumentsRepositoryResolver
+  readonly getRepository: DocumentsRepositoryResolver
   readonly persistenceMode: "custom-transaction"
   readonly runLifecycleTransactionEffect: RunDocumentsLifecycleTransactionEffect
 }

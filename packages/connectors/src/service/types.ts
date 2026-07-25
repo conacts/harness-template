@@ -29,9 +29,7 @@ import type {
   ConnectorsRepository,
 } from "../repository/index.js"
 import type { ConnectorProviderDefinition } from "../providers/index.js"
-import type { RunConnectorLifecycleTransactionEffect } from "./transactions/types.js"
-
-export type { RunConnectorLifecycleTransactionEffect } from "./transactions/types.js"
+import type { RunConnectorLifecycleTransactionEffect } from "./transactions/index.js"
 
 export type ConnectorsHealth = {
   readonly ok: true

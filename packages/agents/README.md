@@ -154,6 +154,10 @@ or update the owning Agents ledger rows; and record the required Audit event.
 The callback must not call Tools services, owner readers, AI SDK
 runtimes, product tools, or provider services. Captured, already-validated
 descriptors and link scope may be used for local policy and row construction.
+The service injects its configured approval-identity and tool-invocation ID
+factories as narrowly allowlisted local lifecycle resources. They run only
+after authoritative checks confirm that a new ledger row is required, so
+rejected requests and idempotent replays do not consume identities.
 
 Only `database` guarantees atomicity here. A custom runner has the guarantee its
 caller proves, while `direct` deliberately retains ordered, non-atomic

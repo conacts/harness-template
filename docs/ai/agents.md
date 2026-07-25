@@ -288,6 +288,10 @@ status, permission, and relationship checks; mutate only the owning Agents
 ledger rows; and record required Audit. Already-resolved descriptor and
 link metadata may be captured for local policy checks, but Tools services, owner
 readers, runtime adapters, and providers must not run there.
+Configured approval-identity and tool-invocation ID factories are the only
+additional local lifecycle resources. The service invokes them only after
+authoritative checks establish that a new row will be created, preserving
+identity sequences across rejected requests and idempotent replays.
 
 ## AI SDK Relationship
 
