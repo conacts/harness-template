@@ -18,6 +18,13 @@ pnpm --filter <workspace> test:int
 pnpm --filter <workspace> test:e2e
 ```
 
+Before choosing test scope, run the affected-change workflow in
+[`development-velocity.md`](./development-velocity.md). Use
+`pnpm --silent change:plan --base <parent>` to inspect the changed workspaces
+and risk surfaces, then `pnpm change:check --base <parent>` for the fast affected
+typecheck and unit-test loop. These commands guide local iteration; the owning
+issue's risk-specific layers and exact-head signoff remain authoritative.
+
 Use `pnpm ci:pr` while iterating as the practical fast confidence path. It
 includes `pnpm lint`, so the exact-SHA `signoff/ci` handoff cannot succeed with
 a lint violation. The root script in `package.json` is the executable source of
