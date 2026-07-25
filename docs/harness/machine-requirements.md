@@ -7,7 +7,7 @@ tools automatically.
 ## Required Baseline
 
 - Git
-- Node.js 24.x
+- Node.js 24.15.0 (selected with NVM from the tracked `.nvmrc`)
 - Corepack with pnpm 10.33.4
 - GitHub CLI (`gh`) authenticated for repository work
 - The reviewed `basecamp/gh-signoff` GitHub CLI extension, installed explicitly

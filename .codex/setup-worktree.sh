@@ -1,14 +1,19 @@
 #!/bin/sh
 set -eu
 
-required_node_major=24
 repository_root="$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+required_node_version="$(tr -d '[:space:]' < "$repository_root/.nvmrc")"
 required_pnpm_version="$(
   sed -n 's/^[[:space:]]*"packageManager": "pnpm@\([^"]*\)".*/\1/p' \
     "$repository_root/package.json"
 )"
-node_major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || true)"
+node_version="$(node --version 2>/dev/null | sed -n 's/^v//p')"
 pnpm_executable="$(command -v pnpm 2>/dev/null || true)"
+
+if [ -z "$required_node_version" ]; then
+  echo "Codex worktree setup could not read the pinned Node.js version from .nvmrc." >&2
+  exit 1
+fi
 
 if [ -z "$required_pnpm_version" ]; then
   echo "Codex worktree setup could not read the pinned pnpm version from package.json." >&2
@@ -25,7 +30,7 @@ if ! pnpm_matches_required_version "$pnpm_executable"; then
   pnpm_executable=""
 fi
 
-if [ "$node_major" != "$required_node_major" ]; then
+if [ "$node_version" != "$required_node_version" ]; then
   export NVM_DIR="${NVM_DIR:-$HOME/.nvm}"
 
   if [ -s "$NVM_DIR/nvm.sh" ]; then
@@ -35,15 +40,15 @@ if [ "$node_major" != "$required_node_major" ]; then
     set +u
     . "$NVM_DIR/nvm.sh"
     set -u
-    if nvm use --silent "$required_node_major" >/dev/null; then
-      node_major="$(node -p 'process.versions.node.split(".")[0]' 2>/dev/null || true)"
+    if nvm use --silent "$required_node_version" >/dev/null; then
+      node_version="$(node --version 2>/dev/null | sed -n 's/^v//p')"
     fi
   fi
 fi
 
-if [ "$node_major" != "$required_node_major" ]; then
-  echo "Codex worktree setup requires Node.js 24.x; found $(node --version 2>/dev/null || echo unavailable)." >&2
-  echo "Install Node.js 24.x or make it available through NVM before retrying the worktree." >&2
+if [ "$node_version" != "$required_node_version" ]; then
+  echo "Codex worktree setup requires Node.js v$required_node_version; found $(node --version 2>/dev/null || echo unavailable)." >&2
+  echo "Install Node.js v$required_node_version or make it available through NVM before retrying the worktree." >&2
   exit 1
 fi
 
