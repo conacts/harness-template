@@ -18,7 +18,7 @@ import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { chatAuditActions } from "./audit/index.js"
 import { ChatAuditRecordError } from "./errors.js"
 import type { ChatAccessAuthorizationInput } from "./access.js"
-import type { ChatActor } from "./chat.js"
+import { chatMessageResourceType, chatResourceType, type ChatActor } from "./chat.js"
 import { createChatService, type ChatOrganizationContext } from "./service/index.js"
 
 type DbClientModule = typeof import("@repo/db/client")
@@ -70,7 +70,220 @@ describe("chat service transaction integration", () => {
 
     expect(record.id).toBe(chatId)
     expect(persistedChat?.id).toBe(chatId)
-    expect(auditEvents.map((event) => event.action)).toEqual([chatAuditActions.chatCreated])
+    expect(auditEvents).toHaveLength(1)
+    expect(auditEvents[0]).toMatchObject({
+      action: chatAuditActions.chatCreated,
+      resourceId: chatId,
+      resourceType: chatResourceType,
+      targetId: null,
+      targetType: null,
+    })
+  })
+
+  it("commits the remaining audited Chat lifecycle transitions with their rows", async () => {
+    const { context, userRecord } = await createTestContext("lifecycle_commit")
+    const runId = crypto.randomUUID().slice(0, 8)
+    const now = new Date("2026-05-23T19:00:00.000Z")
+    const chatId = `chat_service_lifecycle_${runId}`
+    const participantId = `chatpart_service_lifecycle_${runId}`
+    const messageId = `chatmsg_service_lifecycle_${runId}`
+    const citationId = `chatcite_service_lifecycle_${runId}`
+    let streamIdSequence = 0
+    const service = createChatService({
+      createChatId: () => chatId,
+      createCitationId: () => citationId,
+      createMessageId: () => messageId,
+      createParticipantId: () => participantId,
+      createStreamId: () => {
+        streamIdSequence += 1
+
+        return `chatstream_service_lifecycle_${runId}_${streamIdSequence}`
+      },
+      executionLinks: {
+        validateEffect: () => Effect.void,
+      },
+      linkedResources: {
+        validateAttachmentEffect: () => Effect.void,
+        validateCitationEffect: () => Effect.void,
+      },
+      now: () => now,
+    })
+
+    const chatRecord = await Effect.runPromise(
+      service.createChatEffect(context, {
+        ownerUserId: userRecord.id,
+        title: "Complete Chat lifecycle",
+      })
+    )
+
+    createdChatIds.push(chatRecord.id)
+
+    const participant = await Effect.runPromise(
+      service.addChatParticipantEffect(context, {
+        chatId: chatRecord.id,
+        displayName: "Lifecycle reviewer",
+        participantType: "user",
+        userId: userRecord.id,
+      })
+    )
+    const responseMessage = await Effect.runPromise(
+      service.postChatMessageEffect(context, {
+        agentRunId: "agent_run_lifecycle_commit",
+        chatId: chatRecord.id,
+        parts: [{ text: "The lifecycle response is ready.", type: "text" }],
+        role: "assistant",
+        source: "agent",
+      })
+    )
+    const citation = await Effect.runPromise(
+      service.recordChatMessageCitationEffect(context, {
+        chatId: chatRecord.id,
+        chatMessageId: responseMessage.id,
+        partIndex: 0,
+        resourceId: "source_lifecycle_commit",
+        resourceType: "opaque_source",
+      })
+    )
+    const runningStream = await Effect.runPromise(
+      service.startChatStreamEffect(context, {
+        chatId: chatRecord.id,
+      })
+    )
+    const completingStream = await Effect.runPromise(
+      service.startChatStreamEffect(context, {
+        agentRunId: "agent_run_lifecycle_commit",
+        chatId: chatRecord.id,
+      })
+    )
+    const completedStream = await Effect.runPromise(
+      service.completeChatStreamEffect(context, {
+        chatId: chatRecord.id,
+        responseMessageId: responseMessage.id,
+        streamId: completingStream.id,
+      })
+    )
+    const failingStream = await Effect.runPromise(
+      service.startChatStreamEffect(context, {
+        chatId: chatRecord.id,
+      })
+    )
+    const failedStream = await Effect.runPromise(
+      service.failChatStreamEffect(context, {
+        chatId: chatRecord.id,
+        errorCode: "provider_error",
+        errorMessage: "Provider failed during the lifecycle journey.",
+        streamId: failingStream.id,
+      })
+    )
+    const cancelingStream = await Effect.runPromise(
+      service.startChatStreamEffect(context, {
+        chatId: chatRecord.id,
+      })
+    )
+    const canceledStream = await Effect.runPromise(
+      service.cancelChatStreamEffect(context, {
+        chatId: chatRecord.id,
+        streamId: cancelingStream.id,
+      })
+    )
+    const archivedChat = await Effect.runPromise(
+      service.archiveChatEffect(context, {
+        chatId: chatRecord.id,
+      })
+    )
+
+    const [
+      persistedChat,
+      persistedParticipant,
+      persistedMessage,
+      persistedCitation,
+      persistedRunningStream,
+      persistedCompletedStream,
+      persistedFailedStream,
+      persistedCanceledStream,
+      auditEvents,
+    ] = await Promise.all([
+      getChat(chatRecord.id, context.organizationId),
+      getChatParticipant(participant.id, context.organizationId),
+      getChatMessage(responseMessage.id, context.organizationId),
+      getChatCitation(citation.id, context.organizationId),
+      getChatStream(runningStream.id, context.organizationId),
+      getChatStream(completedStream.id, context.organizationId),
+      getChatStream(failedStream.id, context.organizationId),
+      getChatStream(canceledStream.id, context.organizationId),
+      listOrganizationAuditEvents(context.organizationId),
+    ])
+    const auditReferences = auditEvents
+      .map(
+        (event) =>
+          `${event.action}|${event.resourceType}:${event.resourceId}|${event.targetType ?? "none"}:${event.targetId ?? "none"}`
+      )
+      .sort()
+
+    expect(archivedChat.status).toBe("archived")
+    expect(persistedChat?.status).toBe("archived")
+    expect(persistedChat?.archivedAt).toEqual(now)
+    expect(persistedParticipant).toMatchObject({
+      chatId: chatRecord.id,
+      displayName: "Lifecycle reviewer",
+      id: participantId,
+      participantType: "user",
+      userId: userRecord.id,
+    })
+    expect(persistedMessage).toMatchObject({
+      agentRunId: "agent_run_lifecycle_commit",
+      chatId: chatRecord.id,
+      id: messageId,
+      role: "assistant",
+      source: "agent",
+    })
+    expect(persistedCitation).toMatchObject({
+      chatId: chatRecord.id,
+      chatMessageId: messageId,
+      id: citationId,
+      partIndex: 0,
+      resourceId: "source_lifecycle_commit",
+      resourceType: "opaque_source",
+    })
+    expect(persistedRunningStream).toMatchObject({
+      chatId: chatRecord.id,
+      id: runningStream.id,
+      status: "streaming",
+    })
+    expect(persistedCompletedStream).toMatchObject({
+      chatId: chatRecord.id,
+      id: completedStream.id,
+      responseMessageId: messageId,
+      status: "completed",
+    })
+    expect(persistedFailedStream).toMatchObject({
+      chatId: chatRecord.id,
+      errorCode: "provider_error",
+      errorMessage: "Provider failed during the lifecycle journey.",
+      id: failedStream.id,
+      status: "failed",
+    })
+    expect(persistedCanceledStream).toMatchObject({
+      chatId: chatRecord.id,
+      id: canceledStream.id,
+      status: "canceled",
+    })
+    expect(auditReferences).toEqual(
+      [
+        `${chatAuditActions.chatArchived}|${chatResourceType}:${chatRecord.id}|none:none`,
+        `${chatAuditActions.chatCreated}|${chatResourceType}:${chatRecord.id}|none:none`,
+        `${chatAuditActions.messageCitationRecorded}|${chatResourceType}:${chatRecord.id}|chat_message_citation:${citation.id}`,
+        `${chatAuditActions.messagePosted}|${chatResourceType}:${chatRecord.id}|${chatMessageResourceType}:${responseMessage.id}`,
+        `${chatAuditActions.participantAdded}|${chatResourceType}:${chatRecord.id}|chat_participant:${participant.id}`,
+        `${chatAuditActions.streamCanceled}|${chatResourceType}:${chatRecord.id}|chat_stream:${canceledStream.id}`,
+        `${chatAuditActions.streamCompleted}|${chatResourceType}:${chatRecord.id}|chat_stream:${completedStream.id}`,
+        `${chatAuditActions.streamFailed}|${chatResourceType}:${chatRecord.id}|chat_stream:${failedStream.id}`,
+        `${chatAuditActions.streamStarted}|${chatResourceType}:${chatRecord.id}|chat_stream:${runningStream.id}`,
+        `${chatAuditActions.streamStarted}|${chatResourceType}:${chatRecord.id}|chat_stream:${completingStream.id}`,
+        `${chatAuditActions.streamStarted}|${chatResourceType}:${chatRecord.id}|chat_stream:${failingStream.id}`,
+        `${chatAuditActions.streamStarted}|${chatResourceType}:${chatRecord.id}|chat_stream:${cancelingStream.id}`,
+      ].sort()
+    )
   })
 
   it("rolls back chat creation when required audit fails", async () => {
