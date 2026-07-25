@@ -177,10 +177,16 @@ pnpm container:build
 The service-specific forms are `pnpm container:build:api`,
 `pnpm container:build:app`, and `pnpm container:build:web`.
 
-### Dokploy Applications
+### Temporary Dokploy Image Validation
 
-Create three Dokploy Applications from the same Git repository and `main`
-branch. Configure each one with:
+The repository-owned Compose stack is the canonical staging bootstrap
+boundary. Do not create three long-lived Dokploy Applications as a substitute:
+independent Applications cannot enforce one migration, service ordering, or a
+same-revision rollout across the app, API, and web targets.
+
+Before that Compose stack exists, an operator may create three temporary
+Dokploy Applications from the same Git repository and `main` branch solely to
+validate the image targets. Configure each one with:
 
 ```txt
 Build type: Dockerfile
@@ -197,6 +203,11 @@ Set the target port in Dokploy to the stage's default port. Prefer a Dokploy
 domain/Traefik route without a published host port. If direct IP access is
 temporarily required, publish the port only behind the existing LAN/VPN
 firewall policy.
+
+These temporary Applications must not receive the persistent staging database,
+enable automatic deployment, or be treated as the staging topology. Stop or
+remove them after image validation. The repository-owned Compose stack replaces
+this procedure for the first real staging deployment.
 
 The repository intentionally does not include Compose orchestration yet.
 Database persistence, migrations, service ordering, rollback, and the final
