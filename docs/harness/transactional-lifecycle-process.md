@@ -17,6 +17,10 @@ The reference implementations are:
   sync-job, resource, cursor, and fetched-artifact transitions that coordinate
   Connector rows and required audit while leaving provider, Storage, and
   Documents work outside the transaction.
+- `packages/exports/src/service/transactions/` for export creation, completion,
+  and failure transitions that coordinate Export rows and required Audit while
+  leaving rendering, Storage provider work, and cleanup compensation outside
+  the transaction.
 - `packages/ai/src/service/transactions/` for generation start, completion,
   and failure transitions that coordinate the AI generation ledger and required
   audit events.
@@ -143,6 +147,25 @@ prove any custom atomicity claim. AI generation owner validation remains
 outside lifecycle callbacks. The Documents-owned citation-source projection
 stays inside citation callbacks through the transaction-scoped Evidence
 repository rather than a direct Documents service import.
+
+Exports uses the standard three modes. Its default database runner constructs
+Export and Audit repositories from one transaction executor for create,
+complete, and fail transitions. Direct mode is explicit,
+fail-loud/non-atomic, so a preceding Export row or completed Storage link may
+remain after required Audit fails. Custom-transaction mode requires a stable
+root Export repository view aligned with the logical store supplied by the
+runner; logical alignment does not require the same adapter object. The runner
+supplies required Audit and a repository surface narrowed to lifecycle reads,
+writes, and workspace ownership. Root reads and completion-failure cleanup,
+source validation, rendering, and Storage provider operations remain outside
+the callback in every mode.
+
+The Drizzle Export repository's Storage-owned completion eligibility predicate
+is a deliberate SQL-only exception. It uses the active transaction executor to
+guard the Export update against organization, status, purpose, byte-size, and
+checksum mismatch without invoking the Storage service or a provider. This
+keeps mutable eligibility race-free without widening lifecycle transaction
+ownership.
 
 ## The Deciding Question
 
@@ -361,6 +384,34 @@ Evidence repository, and record the required audit event. AI generation owner
 validation happens before the lifecycle callback. AI support scoring, document
 parsing, exports, evals, provider calls, queues, and workflow starts stay
 outside these transactions.
+
+## Example: Exports
+
+Export generation is split around renderer and Storage work:
+
+```text
+transaction 1: create pending export -> audit export.created
+external work: render -> reserve Storage object -> upload bytes
+transaction 2a: link completed export -> audit export.completed
+transaction 2b: mark export failed -> audit export.failed
+post-failure compensation after upload + completion failure:
+  root completion check
+    -> persist export_storage_cleanup_request
+    -> delete Storage bytes
+    -> mark cleanup completed or retryable
+```
+
+Transaction 2b applies when rendering or Storage work fails after the pending
+Export was created. When upload succeeds but transaction 2a fails, Exports
+preserves that completion failure and performs the separate root compensation
+sequence instead of holding the lifecycle transaction open across Storage
+deletion.
+
+The database-mode completion callback may use Storage's pure SQL eligibility
+predicate inside the guarded Export update. No renderer or Storage provider
+service enters the callback. Direct mode preserves this sequence without
+opening lifecycle transactions, and custom-transaction mode delegates only the
+short lifecycle callbacks to the caller-owned runner.
 
 ## Example: AI
 

@@ -125,6 +125,11 @@ The current reference implementations are:
   It writes document lifecycle rows, chunks/source spans when completing a
   parse, and records required document audit events in one transaction on the
   default DB-backed path.
+- `packages/exports/src/service/transactions/`, used by export creation,
+  completion, and failure transitions. It writes the Export lifecycle row and
+  required Audit event in one transaction on the default DB-backed path.
+  Rendering and Storage provider work stay between short transactions;
+  completion-failure cleanup stays on the root repository outside them.
 - `packages/ai/src/service/transactions/`, used by generation start,
   completion, and failure transitions. It creates or updates the
   `ai_generations` ledger row and records the required generation audit event in
@@ -396,6 +401,24 @@ AI generation owner validation remains outside Evidence lifecycle callbacks;
 the Documents citation-source projection stays inside citation callbacks
 through the transaction-scoped Evidence repository. DB-backed integration tests
 prove Evidence row changes roll back when required audit recording fails.
+
+`packages/exports` records `export.created`, `export.completed`, and
+`export.failed` through its package-local lifecycle runner. The default or
+explicit `database` path commits or rolls back each Export transition with its
+required Audit event. Explicit `direct` composition remains fail-loud but
+non-atomic, so an Export row or completed Storage link written before Audit
+fails may remain. Explicit `custom-transaction` composition delegates atomicity
+to the caller's runner and requires a root Export repository view aligned with
+the same logical store for authorization, reads, and cleanup.
+
+Export lifecycle callbacks expose only required Audit plus the repository
+operations needed for create, read, complete, fail, and workspace ownership.
+Rendering and Storage provider operations never enter them. The Drizzle
+completion update may embed Storage's pure SQL eligibility predicate on the
+active transaction executor; that is a race-free database condition, not
+provider work. If completion fails after upload, cleanup-request persistence and
+Storage deletion run from the root repository outside the lifecycle callback
+and remain fail-loud/non-atomic.
 
 `packages/ai` applies the transaction runner shape to generation lifecycle
 state transitions. Model provider calls and output validation stay outside the
