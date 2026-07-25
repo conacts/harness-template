@@ -2,7 +2,7 @@ import type { AuditService } from "@repo/audit"
 import type { Effect } from "effect"
 
 import type { ExportRepositoryError } from "../../errors.js"
-import type { ExportsRepository } from "../../repository/index.js"
+import type { ExportsRepository } from "../../repository/types.js"
 
 type ExportsLifecycleRepository = Pick<
   ExportsRepository,

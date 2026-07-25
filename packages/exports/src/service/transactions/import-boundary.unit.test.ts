@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
-import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import ts from "typescript"
@@ -17,7 +17,8 @@ import { describe, expect, it } from "vitest"
 const transactionDirectory = dirname(fileURLToPath(import.meta.url))
 const allowedExternalTransactionImports = new Set([
   resolve(transactionDirectory, "../../errors.js"),
-  resolve(transactionDirectory, "../../repository/index.js"),
+  resolve(transactionDirectory, "../../repository/drizzle.js"),
+  resolve(transactionDirectory, "../../repository/types.js"),
 ])
 const allowedRuntimeTransactionImports = new Set(["@repo/audit", "@repo/db/transaction", "effect"])
 const forbiddenDependencyAccessors = new Set([
@@ -43,6 +44,8 @@ const forbiddenLocalPathSegment =
   /(?:^|\/)(?:cleanup|materialization|providers?|renderers?|source-resources?|storage)(?:\/|\.|$)/
 const typescriptSourceExtension = /\.(?:cts|mts|ts|tsx)$/
 const typescriptTestSource = /(?:^|\.)(?:spec|test)(?:\.d)?\.(?:cts|mts|ts|tsx)$/
+const typescriptOrJavaScriptTestTarget =
+  /(?:^|\.)(?:spec|test)(?:\.d)?\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/
 
 describe("exports service transaction import boundary", () => {
   it("keeps source validation, rendering, Storage, and cleanup outside transaction runners", () => {
@@ -53,7 +56,7 @@ describe("exports service transaction import boundary", () => {
     expect(forbiddenAccessorUses).toEqual([])
   })
 
-  it.each(["../../errors.js", "../../repository/index.js"])(
+  it.each(["../../errors.js", "../../repository/drizzle.js", "../../repository/types.js"])(
     "allows the transaction-owned seam %s",
     (specifier) => {
       expect(
@@ -82,6 +85,8 @@ describe("exports service transaction import boundary", () => {
   it.each([
     "../../index.js",
     "../../renderers/index.js",
+    "../../repository/default.js",
+    "../../repository/index.js",
     "../../testing/storage.js",
     "../dependencies.js",
     "../factory.js",
@@ -127,6 +132,8 @@ describe("exports service transaction import boundary", () => {
     ["static import", 'import { storage } from "@repo/storage"', "@repo/storage"],
     ["side-effect import", 'import "@repo/storage"', "@repo/storage"],
     ["import equals", 'import storage = require("@repo/storage")', "@repo/storage"],
+    ["CommonJS require", 'void require("@repo/storage")', "@repo/storage"],
+    ["CommonJS template require", "void require(`@repo/storage`)", "@repo/storage"],
     ["re-export", 'export { storage } from "@repo/storage"', "@repo/storage"],
     ["star re-export", 'export * from "@repo/storage"', "@repo/storage"],
     ["dynamic import options", 'void import("@repo/storage", {})', "@repo/storage"],
@@ -258,6 +265,87 @@ describe("exports service transaction import boundary", () => {
     }
   })
 
+  it("rejects unresolved CommonJS require specifiers with fail-closed diagnostics", () => {
+    const temporaryTransactionDirectory = mkdtempSync(
+      join(tmpdir(), "exports-transaction-boundary-")
+    )
+
+    try {
+      writeFileSync(
+        join(temporaryTransactionDirectory, "call.cts"),
+        "declare function resolveTarget(): string\nvoid require(resolveTarget())\n"
+      )
+      writeFileSync(
+        join(temporaryTransactionDirectory, "identifier.cts"),
+        'const target = "./runtime.cjs"\nvoid require(target)\n'
+      )
+      writeFileSync(
+        join(temporaryTransactionDirectory, "literal.cts"),
+        'void require("@repo/storage")\n'
+      )
+      writeFileSync(join(temporaryTransactionDirectory, "missing.cts"), "void require()\n")
+      writeFileSync(
+        join(temporaryTransactionDirectory, "template.cts"),
+        'const target = "runtime"\nvoid require(`./${target}.cjs`)\n'
+      )
+
+      const violations = collectTransactionBoundaryViolations(temporaryTransactionDirectory)
+
+      expect(violations.forbiddenImports).toEqual([
+        "call.cts: <unresolved require: call expression>",
+        "identifier.cts: <unresolved require: identifier expression>",
+        "literal.cts: @repo/storage",
+        "missing.cts: <unresolved require: missing specifier>",
+        "template.cts: <unresolved require: template expression>",
+      ])
+      expect(violations.forbiddenAccessorUses).toEqual([])
+    } finally {
+      rmSync(temporaryTransactionDirectory, {
+        force: true,
+        recursive: true,
+      })
+    }
+  })
+
+  it("rejects production module loads that target skipped test or spec sources", () => {
+    const temporaryTransactionDirectory = mkdtempSync(
+      join(tmpdir(), "exports-transaction-boundary-")
+    )
+
+    try {
+      writeFileSync(
+        join(temporaryTransactionDirectory, "factory.ts"),
+        'import "./bridge.test.js"\nexport * from "./forwarder.spec.js"\nvoid import("./lazy.unit.test.js")\n'
+      )
+      writeFileSync(
+        join(temporaryTransactionDirectory, "bridge.test.ts"),
+        'import "@repo/storage"\n'
+      )
+      writeFileSync(
+        join(temporaryTransactionDirectory, "forwarder.spec.ts"),
+        'import "@repo/storage"\n'
+      )
+      writeFileSync(
+        join(temporaryTransactionDirectory, "lazy.unit.test.ts"),
+        'import "@repo/storage"\n'
+      )
+
+      const violations = collectTransactionBoundaryViolations(temporaryTransactionDirectory)
+
+      expect(violations.forbiddenImports).toEqual([
+        "factory.ts: ./bridge.test.js",
+        "factory.ts: ./forwarder.spec.js",
+        "factory.ts: ./lazy.unit.test.js",
+      ])
+      expect(violations.forbiddenAccessorUses).toEqual([])
+    } finally {
+      rmSync(temporaryTransactionDirectory, {
+        force: true,
+        recursive: true,
+      })
+    }
+  })
+
   it("normalizes Windows path separators in diagnostics", () => {
     expect(normalizeRelativePath("nested\\runner.ts")).toBe("nested/runner.ts")
   })
@@ -281,13 +369,16 @@ function collectImportSpecifiers(source: string, fileName = "transaction-source.
       specifiers.push(node.text)
     }
   }
-  const addDynamicImportSpecifier = (node: ts.Expression | undefined) => {
+  const addRuntimeModuleSpecifier = (
+    moduleLoad: "dynamic import" | "require",
+    node: ts.Expression | undefined
+  ) => {
     if (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) {
       specifiers.push(node.text)
       return
     }
 
-    specifiers.push(describeUnresolvedDynamicImport(node))
+    specifiers.push(describeUnresolvedModuleLoad(moduleLoad, node))
   }
   const visit = (node: ts.Node): void => {
     if (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) {
@@ -298,7 +389,13 @@ function collectImportSpecifiers(source: string, fileName = "transaction-source.
     ) {
       addSpecifier(node.moduleReference.expression)
     } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
-      addDynamicImportSpecifier(node.arguments[0])
+      addRuntimeModuleSpecifier("dynamic import", node.arguments[0])
+    } else if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === "require"
+    ) {
+      addRuntimeModuleSpecifier("require", node.arguments[0])
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
       addSpecifier(node.argument.literal)
     }
@@ -311,21 +408,24 @@ function collectImportSpecifiers(source: string, fileName = "transaction-source.
   return specifiers
 }
 
-function describeUnresolvedDynamicImport(node: ts.Expression | undefined): string {
+function describeUnresolvedModuleLoad(
+  moduleLoad: "dynamic import" | "require",
+  node: ts.Expression | undefined
+): string {
   if (!node) {
-    return "<unresolved dynamic import: missing specifier>"
+    return `<unresolved ${moduleLoad}: missing specifier>`
   }
   if (ts.isIdentifier(node)) {
-    return "<unresolved dynamic import: identifier expression>"
+    return `<unresolved ${moduleLoad}: identifier expression>`
   }
   if (ts.isTemplateExpression(node)) {
-    return "<unresolved dynamic import: template expression>"
+    return `<unresolved ${moduleLoad}: template expression>`
   }
   if (ts.isCallExpression(node)) {
-    return "<unresolved dynamic import: call expression>"
+    return `<unresolved ${moduleLoad}: call expression>`
   }
 
-  return "<unresolved dynamic import: non-literal expression>"
+  return `<unresolved ${moduleLoad}: non-literal expression>`
 }
 
 function collectForbiddenAccessorUses(
@@ -432,6 +532,10 @@ function isForbiddenTransactionImport(input: {
   }
 
   const importedPath = resolve(dirname(input.filePath), input.specifier)
+
+  if (typescriptOrJavaScriptTestTarget.test(basename(importedPath))) {
+    return true
+  }
 
   if (allowedExternalTransactionImports.has(importedPath)) {
     return false
