@@ -68,6 +68,12 @@ worktree's code.
 development aids: they do not replace the verification layers named by the
 Linear issue and do not replace `ci:pr`.
 
+The working-tree overlay preserves both the source and destination of detected
+renames. When a dirty path has no current workspace owner, including root
+configuration and a removed workspace, the dirty pass conservatively selects
+every remaining workspace so an uncommitted change cannot produce a false
+green check.
+
 Add the smallest risk-specific proof needed by the change. Database,
 transaction, auth, provider, API, journey, browser, deployment, distribution,
 and security behavior still needs its owning integration or e2e check even when

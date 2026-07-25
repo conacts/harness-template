@@ -181,6 +181,34 @@ export function parseNulSeparatedPaths(output) {
   return sortUniqueStrings(output.split("\0").filter(Boolean).map(normalizeRepositoryPath))
 }
 
+export function parseNulSeparatedNameStatus(output) {
+  const entries = output.split("\0")
+  if (entries.at(-1) === "") {
+    entries.pop()
+  }
+
+  const paths = []
+  for (let index = 0; index < entries.length;) {
+    const status = entries[index]
+    index += 1
+    const statusCode = status?.at(0)
+    if (statusCode === undefined || !"ACDMRTUXB".includes(statusCode)) {
+      throw new Error("Git returned a malformed NUL-separated name-status change set.")
+    }
+
+    const pathCount = statusCode === "R" || statusCode === "C" ? 2 : 1
+    const changedPaths = entries.slice(index, index + pathCount)
+    if (changedPaths.length !== pathCount || changedPaths.some((changedPath) => !changedPath)) {
+      throw new Error("Git returned a malformed NUL-separated name-status change set.")
+    }
+
+    paths.push(...changedPaths.map(normalizeRepositoryPath))
+    index += pathCount
+  }
+
+  return sortUniqueStrings(paths)
+}
+
 export function findDirectlyChangedWorkspaces(changedFiles, workspaceOwners) {
   const owners = []
   for (const workspace of workspaceOwners) {
@@ -190,6 +218,23 @@ export function findDirectlyChangedWorkspaces(changedFiles, workspaceOwners) {
     }
   }
   return sortUniqueStrings(owners)
+}
+
+export function selectDirtyWorkspaces(changedFiles, workspaceOwners) {
+  const files = sortUniqueStrings(changedFiles.map(normalizeRepositoryPath))
+  const directlyChangedWorkspaces = findDirectlyChangedWorkspaces(files, workspaceOwners)
+  const hasUnownedPath = files.some(
+    (file) =>
+      !workspaceOwners.some((workspace) =>
+        file.startsWith(`${normalizeRepositoryPath(workspace.directory)}/`)
+      )
+  )
+
+  if (!hasUnownedPath) {
+    return directlyChangedWorkspaces
+  }
+
+  return sortUniqueStrings(workspaceOwners.map((workspace) => workspace.name))
 }
 
 export function collectWorkingTreeOverlayPaths(gitChangeSet) {
@@ -312,7 +357,7 @@ export function buildChangePlan({ baseRef, headRef, gitChangeSet, workspaceOwner
   const changedFiles = sortUniqueStrings(gitChangeSet.changedFiles.map(normalizeRepositoryPath))
   const overlayPaths = collectWorkingTreeOverlayPaths(gitChangeSet)
   const directlyChangedWorkspaces = findDirectlyChangedWorkspaces(changedFiles, workspaceOwners)
-  const dirtyWorkspaces = findDirectlyChangedWorkspaces(overlayPaths, workspaceOwners)
+  const dirtyWorkspaces = selectDirtyWorkspaces(overlayPaths, workspaceOwners)
   const workingTreeDirty = overlayPaths.length > 0
   const recommendations = createRecommendations(changedFiles, { baseRef, headRef })
 

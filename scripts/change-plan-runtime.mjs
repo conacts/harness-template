@@ -6,10 +6,11 @@ import process from "node:process"
 import {
   buildChangePlan,
   collectWorkingTreeOverlayPaths,
-  findDirectlyChangedWorkspaces,
   mergeTurboPlans,
+  parseNulSeparatedNameStatus,
   parseNulSeparatedPaths,
   parseTurboDryRun,
+  selectDirtyWorkspaces,
   sortUniqueStrings,
 } from "./change-plan-core.mjs"
 
@@ -29,16 +30,33 @@ export function collectGitChangeSet({ repositoryRoot, baseRef, headRef, runGit =
     throw new Error(`Git could not find a merge base between "${baseRef}" and "${headRef}".`)
   }
 
-  const committed = parseNulSeparatedPaths(
-    git(["diff", "--name-only", "-z", "--diff-filter=ACDMRTUXB", mergeBase, headCommit])
+  const committed = parseNulSeparatedNameStatus(
+    git([
+      "diff",
+      "--name-status",
+      "-z",
+      "--find-renames",
+      "--diff-filter=ACDMRTUXB",
+      mergeBase,
+      headCommit,
+    ])
   )
   const staged = workingTreeOverlayIncluded
-    ? parseNulSeparatedPaths(
-        git(["diff", "--cached", "--name-only", "-z", "--diff-filter=ACDMRTUXB"])
+    ? parseNulSeparatedNameStatus(
+        git([
+          "diff",
+          "--cached",
+          "--name-status",
+          "-z",
+          "--find-renames",
+          "--diff-filter=ACDMRTUXB",
+        ])
       )
     : []
   const unstaged = workingTreeOverlayIncluded
-    ? parseNulSeparatedPaths(git(["diff", "--name-only", "-z", "--diff-filter=ACDMRTUXB"]))
+    ? parseNulSeparatedNameStatus(
+        git(["diff", "--name-status", "-z", "--find-renames", "--diff-filter=ACDMRTUXB"])
+      )
     : []
   const untracked = workingTreeOverlayIncluded
     ? parseNulSeparatedPaths(git(["ls-files", "--others", "--exclude-standard", "-z"]))
@@ -256,7 +274,7 @@ function resolveChangeContext({ repositoryRoot, baseRef, headRef, runGit }) {
   const gitChangeSet = collectGitChangeSet({ repositoryRoot, baseRef, headRef, runGit })
   assertRequestedHeadIsCheckedOut(gitChangeSet, headRef)
   const workspaceOwners = discoverWorkspaceOwners(repositoryRoot)
-  const dirtyWorkspaces = findDirectlyChangedWorkspaces(
+  const dirtyWorkspaces = selectDirtyWorkspaces(
     collectWorkingTreeOverlayPaths(gitChangeSet),
     workspaceOwners
   )

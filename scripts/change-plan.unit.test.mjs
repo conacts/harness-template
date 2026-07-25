@@ -11,7 +11,9 @@ import {
   collectWorkingTreeOverlayPaths,
   createRecommendations,
   findDirectlyChangedWorkspaces,
+  parseNulSeparatedNameStatus,
   parseTurboDryRun,
+  selectDirtyWorkspaces,
 } from "./change-plan-core.mjs"
 import {
   collectGitChangeSet,
@@ -283,6 +285,106 @@ test("stacked bases exclude parent-branch commits while retaining dirty and untr
   }
 })
 
+test("NUL-separated Git name-status output preserves both sides of renames", () => {
+  assert.deepEqual(
+    parseNulSeparatedNameStatus(
+      "M\0packages/current/src/edited.ts\0R100\0packages/old/src/moved.ts\0packages/new/src/moved.ts\0"
+    ),
+    ["packages/current/src/edited.ts", "packages/new/src/moved.ts", "packages/old/src/moved.ts"]
+  )
+
+  assert.throws(
+    () => parseNulSeparatedNameStatus("R100\0packages/old/src/moved.ts\0"),
+    /malformed NUL-separated name-status/u
+  )
+})
+
+test("staged cross-workspace renames select both workspace owners", () => {
+  const repositoryRoot = createWorkspaceRepository(["old", "new"])
+
+  try {
+    write(repositoryRoot, "packages/old/src/moved.ts", "export const moved = true\n")
+    git(repositoryRoot, ["add", "."])
+    git(repositoryRoot, ["commit", "-m", "add source"])
+    git(repositoryRoot, ["mv", "packages/old/src/moved.ts", "packages/new/src/moved.ts"])
+
+    const changes = collectGitChangeSet({
+      repositoryRoot,
+      baseRef: "HEAD",
+      headRef: "HEAD",
+    })
+
+    assert.deepEqual(changes.staged, ["packages/new/src/moved.ts", "packages/old/src/moved.ts"])
+    assert.deepEqual(
+      selectDirtyWorkspaces(changes.staged, [
+        { directory: "packages/new", name: "@repo/new" },
+        { directory: "packages/old", name: "@repo/old" },
+      ]),
+      ["@repo/new", "@repo/old"]
+    )
+  } finally {
+    rmSync(repositoryRoot, { recursive: true, force: true })
+  }
+})
+
+test("dirty root paths select every workspace for conservative checks", () => {
+  const repositoryRoot = createWorkspaceRepository(["alpha", "beta"])
+
+  try {
+    write(repositoryRoot, "turbo.json", '{"tasks":{}}\n')
+    const invocations = []
+    const status = executeChangeChecks({
+      repositoryRoot,
+      baseRef: "HEAD",
+      headRef: "HEAD",
+      runTurbo(command, arguments_, options) {
+        invocations.push({ command, arguments_, options })
+        return { status: 0 }
+      },
+    })
+
+    assert.equal(status, 0)
+    assert.equal(invocations.length, 2)
+    assert.deepEqual(
+      invocations[1].arguments_.filter((argument) => argument.startsWith("--filter=")),
+      ["--filter=...@repo/alpha", "--filter=...@repo/beta"]
+    )
+  } finally {
+    rmSync(repositoryRoot, { recursive: true, force: true })
+  }
+})
+
+test("deleted dirty workspaces conservatively select every remaining workspace", () => {
+  const repositoryRoot = createWorkspaceRepository(["removed", "consumer", "unrelated"])
+
+  try {
+    git(repositoryRoot, ["rm", "-r", "packages/removed"])
+    const invocations = []
+    const plan = createChangePlan({
+      repositoryRoot,
+      baseRef: "HEAD",
+      headRef: "HEAD",
+      runTurbo(command, arguments_, options) {
+        invocations.push({ command, arguments_, options })
+        return {
+          status: 0,
+          stdout: JSON.stringify({ packages: [], tasks: [] }),
+          stderr: "",
+        }
+      },
+    })
+
+    assert.deepEqual(plan.dirtyWorkspaces, ["@repo/consumer", "@repo/unrelated"])
+    assert.equal(invocations.length, 2)
+    assert.deepEqual(
+      invocations[1].arguments_.filter((argument) => argument.startsWith("--filter=")),
+      ["--filter=...@repo/consumer", "--filter=...@repo/unrelated"]
+    )
+  } finally {
+    rmSync(repositoryRoot, { recursive: true, force: true })
+  }
+})
+
 test("Turbo dry-run parsing is minimal, deduplicated, and deterministic", () => {
   const parsed = parseTurboDryRun(
     JSON.stringify({
@@ -549,7 +651,7 @@ test("dirty plans name dirty workspace owners and require commit before push and
     "packages/ui/src/untracked.tsx",
   ])
   assert.equal(plan.workingTreeDirty, true)
-  assert.deepEqual(plan.dirtyWorkspaces, ["@repo/ui"])
+  assert.deepEqual(plan.dirtyWorkspaces, ["@repo/auth", "@repo/ui"])
   assert.deepEqual(plan.changedPaths, {
     committed: ["packages/auth/src/committed.ts"],
     staged: ["packages/ui/src/staged.tsx"],
@@ -576,6 +678,28 @@ function write(repositoryRoot, relativePath, contents) {
   const destination = path.join(repositoryRoot, relativePath)
   mkdirSync(path.dirname(destination), { recursive: true })
   writeFileSync(destination, contents, "utf8")
+}
+
+function createWorkspaceRepository(workspaceNames) {
+  const repositoryRoot = mkdtempSync(path.join(os.tmpdir(), "change-plan-workspaces-"))
+  git(repositoryRoot, ["init", "--initial-branch=main"])
+  git(repositoryRoot, ["config", "user.email", "change-plan@example.test"])
+  git(repositoryRoot, ["config", "user.name", "Change Plan Test"])
+  for (const workspaceName of workspaceNames) {
+    write(
+      repositoryRoot,
+      `packages/${workspaceName}/package.json`,
+      `${JSON.stringify({ name: `@repo/${workspaceName}` })}\n`
+    )
+    write(
+      repositoryRoot,
+      `packages/${workspaceName}/src/index.ts`,
+      `export const ${workspaceName} = true\n`
+    )
+  }
+  git(repositoryRoot, ["add", "."])
+  git(repositoryRoot, ["commit", "-m", "baseline"])
+  return repositoryRoot
 }
 
 function sequenceStatusRunner(statuses) {
