@@ -215,7 +215,7 @@ it.effect("activates a connector after a successful health check", () =>
   Effect.gen(function* () {
     const organizationId = "org_first_use"
     const authorization = createConnectorAuthorization(organizationId)
-    const { service } = createTestConnectorsService({
+    const { persistenceMode, service } = createTestConnectorsService({
       providers: [createMockConnectorProviderDefinition()],
     })
 
@@ -235,6 +235,7 @@ it.effect("activates a connector after a successful health check", () =>
       organizationId,
     })
 
+    assert.strictEqual(persistenceMode, "direct")
     assert.strictEqual(pending.status, "pending")
     assert.strictEqual(active.status, "active")
   })
@@ -250,14 +251,34 @@ in-process mock, performs no provider network or SDK work, records
 `pending` to `active`. This path does not use a database, queue, storage object,
 or document.
 
-`createTestConnectorsService` selects process-local in-memory Connector and
-Audit repositories, so its records disappear with the fixture and it does not
-reproduce database transaction rollback. The provider health call remains
-outside the Connector lifecycle transaction. With the default database-backed
-service, the resulting connection health update and its required audit event
-commit or roll back together after that provider call. `it.effect` is the
-boundary that executes these lazy Effects; the Connector package does not own a
-hidden runtime.
+`createTestConnectorsService` deliberately selects `persistenceMode: "direct"`
+and captures one process-local Connector repository and one Audit repository
+for the fixture lifetime. Its resolvers reuse those stable stores, records
+disappear with the fixture, and it does not reproduce database transaction
+rollback. Direct mode still fails loudly when required audit fails, but a
+Connector write completed before that failure may remain. The provider health
+call stays outside the Connector lifecycle write boundary. With the default
+database-backed service, the resulting connection health update and its
+required audit event commit or roll back together after that provider call.
+`it.effect` is the boundary that executes these lazy Effects; the Connector
+package does not own a hidden runtime.
+
+## Connector Owner Persistence
+
+`createConnectorsService` makes the persistence semantics for Connector-owned
+rows and required Connector audit explicit:
+
+| Mode | Construction | Connector owner guarantee |
+| --- | --- | --- |
+| `database` | Omit `persistenceMode` or select `"database"` explicitly. Standalone `audit`, `getRepository`, and lifecycle-runner overrides are rejected. | The package constructs the Connector and Audit repositories from one database transaction executor, so the owner row changes and required audit commit or roll back together. |
+| `direct` | Select `"direct"` explicitly. The caller may supply a standalone Audit service or Connector repository resolver, but not a lifecycle runner. | Calls remain typed and fail loudly, but no lifecycle transaction is opened and an earlier Connector write may remain after a later audit failure. Repository resolvers must return one stable logical store for the service lifetime. |
+| `custom-transaction` | Select `"custom-transaction"` and supply both `runLifecycleTransactionEffect` and a stable root `getRepository` resolver. Do not supply a standalone Audit service. | The runner supplies its transaction-scoped Connector repository and Audit service. The root resolver must reflect the same logical store for reads around provider work. The caller owns, tests, and documents any atomicity claim. |
+
+Provider definitions, Documents, Storage, id factories, clocks, and size limits
+are orchestration or deterministic-behavior options; supplying them does not
+change Connector owner persistence. Provider health, sync, and fetch calls,
+Storage operations, and Documents operations always stay outside Connector
+lifecycle transactions.
 
 ## Hardening Contract
 
@@ -293,11 +314,13 @@ failure semantics with the package that owns that resource:
 
 ### Default Documents composition
 
-When Connectors lazily constructs its Documents dependency, it lets Documents
-select `persistenceMode: "database"` and create the audit service bound to that
-transaction. It never forwards Connector audit as an implicit Documents
-persistence selector. Connector lifecycle audit and Documents lifecycle audit
-remain owned by their respective packages.
+The `persistenceMode` passed to `createConnectorsService` controls only
+Connector-owned lifecycle rows and Connector audit. When Connectors lazily
+constructs its Documents dependency, it separately lets Documents select
+`persistenceMode: "database"` and create the audit service bound to that
+Documents transaction. It never forwards Connector audit as an implicit
+Documents persistence selector. Connector lifecycle audit and Documents
+lifecycle audit remain owned by their respective packages.
 
 An injected `documents` service keeps the persistence mode selected by its
 caller. A caller that intentionally shares a custom audit or repository must
@@ -355,10 +378,13 @@ error, and do not add a generic storage queue to hide product ownership.
 ### Audit and proof map
 
 The current audit guarantee follows authoritative writes rather than pretending
-the complete orchestration is atomic:
+the complete orchestration or every persistence mode is atomic:
 
 - artifact fetch success or failure records `connector.artifact.fetched` with
-  the connector artifact row in one connector lifecycle transaction;
+  the Connector artifact row through the selected Connector lifecycle runner.
+  The default database mode commits or rolls those writes back together,
+  direct mode is fail-loud/non-atomic, and a custom runner has only the
+  atomicity its caller proves;
 - successful connector-backed version creation records
   `document.version.created` with the immutable version in one documents
   transaction when the selected Documents service is transactional;
@@ -373,8 +399,10 @@ the complete orchestration is atomic:
 
 | Proof | Boundary covered |
 | --- | --- |
+| `service/persistence.unit.test.ts` | Explicit direct retained-write semantics, custom-runner selection with an aligned root repository, and invalid persistence combinations. |
+| `service/transactions/import-boundary.unit.test.ts` | Provider, Documents, Storage, and materialization dependencies stay out of Connector transaction runners. |
 | `service/materialization.unit.test.ts` | Successful storage/document linkage, `create_new_version`, agent action delegation, foreground cleanup success, and composed cleanup-failure evidence. |
-| `service.int.test.ts` | DB-backed action authorization and persisted connector document-version linkage. |
+| `service.int.test.ts` | Default database-mode Connector/audit commit and rollback, DB-backed action authorization, and independently persisted connector document-version linkage. |
 | `packages/journeys/src/journeys/connectors.e2e.test.ts` | API-live mock-provider flow through storage, parsing, evidence, and the connector/document audit events. |
 
 This proof intentionally does not claim exactly-once client retries, durable
@@ -397,24 +425,24 @@ Google Drive file
 creation. `@repo/documents` owns parsing. `@repo/evidence` owns claims,
 citations, and support status.
 
-## Transaction Matrix
+## Lifecycle Boundary Matrix
 
-Fill this in before adding transaction runners. Keep each row focused on one
-authoritative connector state transition.
+Each row stays focused on one authoritative Connector state transition. “Writes
+passed to the lifecycle runner” describes ownership and co-location, not an
+atomicity guarantee for every selected mode: `database` is atomic by default,
+`direct` is fail-loud/non-atomic, and `custom-transaction` has only the
+guarantees established by its caller.
 
-| State Transition | Service Method | Mode | Atomic Writes | External Work Outside Transaction | Tests |
+| State Transition | Service Method | Owner boundary | Writes passed to the lifecycle runner | External Work Outside Boundary | Tests |
 | --- | --- | --- | --- | --- | --- |
-| Create connection | `createConnectionEffect` | transactional | connection row, audit event | credential resolution | `service/connections.unit.test.ts`, `service.int.test.ts` |
-| Record health check | `recordConnectionHealthCheckEffect` | transactional | connection health state, audit event | provider health call | `service/connections.unit.test.ts` |
-| Start sync job | `startSyncJobEffect` | transactional | sync job running row, audit event | none | `service/sync-jobs.unit.test.ts` |
-| Complete sync job | `completeSyncJobEffect` | transactional | sync job terminal state, cursor/resource rows, audit event | provider list/fetch calls | `service/sync-jobs.unit.test.ts`, `service.int.test.ts` |
-| Fail sync job | `failSyncJobEffect` | transactional | sync job failure state, audit event | provider list/fetch calls | `service/sync-jobs.unit.test.ts` |
-| Record fetched artifact | `recordFetchedArtifactEffect` | transactional after provider fetch | artifact row, audit event | provider fetch/export call | `service/artifacts.unit.test.ts` |
-| Materialize artifact | `materializeArtifactEffect` | separate owner persistence boundaries | connector artifact + connector audit in a connector transaction; document version + document audit under the selected Documents persistence mode | provider fetch/export call, storage upload, document version creation | `service/materialization.unit.test.ts`, `connectors.e2e.test.ts` |
-| List resources/artifacts | `listExternalResourcesEffect`, `listExternalArtifactsEffect` | read-only | none | none | `service/artifacts.unit.test.ts`, `repository.int.test.ts` |
-
-Mode values: `transactional`, `fail-loud/non-atomic`,
-`external-work-only`, or `read-only`.
+| Create connection | `createConnectionEffect` | Connector lifecycle | connection row, required audit event | none; provider credentials are resolved only by provider workflows | `service/connections.unit.test.ts`, `service.int.test.ts` |
+| Record health check | `recordConnectionHealthCheckEffect` | Connector lifecycle after provider work | connection health state, required audit event | provider health call | `service/connections.unit.test.ts` |
+| Start sync job | `startSyncJobEffect` | Connector lifecycle before provider work | sync job running row, required audit event | provider sync call | `service/sync-jobs.unit.test.ts` |
+| Complete sync job | `completeSyncJobEffect` | Connector lifecycle after provider work | sync job terminal state, cursor/resource rows, required audit event | provider list/fetch calls | `service/sync-jobs.unit.test.ts`, `service.int.test.ts` |
+| Fail sync job | `failSyncJobEffect` | Connector lifecycle after provider work | sync job failure state, required audit event | provider list/fetch calls | `service/sync-jobs.unit.test.ts` |
+| Record fetched artifact | `recordFetchedArtifactEffect` | Connector lifecycle after provider work | artifact row, required audit event | provider fetch/export call | `service/artifacts.unit.test.ts` |
+| Materialize artifact | `materializeArtifactEffect` | Separate Connector, Storage, and Documents owner boundaries | Connector artifact + Connector audit through the selected Connector runner; document version + document audit through the selected Documents runner | provider fetch/export call, Storage upload/delete, Documents calls | `service/materialization.unit.test.ts`, `service.int.test.ts`, `connectors.e2e.test.ts` |
+| List resources/artifacts | `listExternalResourcesEffect`, `listExternalArtifactsEffect` | Read only | none | none | `service/artifacts.unit.test.ts`, `repository.int.test.ts` |
 
 Provider calls, storage byte operations, document parsing, evidence writes,
 queues, workflows, OAuth flows, and remote SDK calls must stay outside connector

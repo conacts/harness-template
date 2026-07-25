@@ -13,6 +13,10 @@ The reference implementations are:
 - `packages/documents/src/service/transactions/` for document creation, version
   creation, and parse-run start, completion, and failure transitions that
   coordinate document state, chunks, source spans, and required audit events.
+- `packages/connectors/src/service/transactions/` for connection, health,
+  sync-job, resource, cursor, and fetched-artifact transitions that coordinate
+  Connector rows and required audit while leaving provider, Storage, and
+  Documents work outside the transaction.
 - `packages/ai/src/service/transactions/` for generation start, completion,
   and failure transitions that coordinate the AI generation ledger and required
   audit events.
@@ -115,6 +119,16 @@ pair. Its custom-transaction mode additionally requires both root repository
 resolvers because access checks happen before the transaction and outbox
 dispatch happens after commit; those views must reflect the stores owned by the
 custom runner.
+
+Connectors also uses the standard three modes. Its default database runner
+constructs Connector and Audit repositories from one transaction executor. Its
+direct mode is explicit and non-atomic. Its custom-transaction mode requires a
+stable root Connector repository resolver in addition to the runner because
+provider workflows read owner state before and after short lifecycle
+transactions. That root view must reflect the same logical store supplied by
+the runner. The runner supplies transaction-scoped Audit; the caller owns and
+must prove any custom atomicity claim. Provider calls, Storage operations, and
+Documents operations remain outside the Connector transaction in every mode.
 
 ## The Deciding Question
 
@@ -245,7 +259,9 @@ Use this order when upgrading an existing package:
    Preserve the zero-option default database transaction. Model a caller-owned
    runner as explicit custom transaction mode and custom repositories or audit
    services without a runner as explicit direct/non-atomic mode. Do not infer
-   the mode from optional dependency fields.
+   the mode from optional dependency fields. If owner reads occur outside the
+   runner callback, require the custom mode to expose a stable root repository
+   view aligned with the store supplied by the runner.
 
 6. Move one lifecycle transition at a time.
 
