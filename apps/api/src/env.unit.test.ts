@@ -51,4 +51,31 @@ describe("API env", () => {
       "Self-hosted API deployments must set HOST=0.0.0.0 for container ingress."
     )
   })
+
+  it("preserves an explicit loopback host override for local production-style runs", async () => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "local-auth-secret-at-least-32-characters")
+    vi.stubEnv("BETTER_AUTH_URL", "https://api.localhost:1355")
+    vi.stubEnv(
+      "DATABASE_URL",
+      "postgresql://user:password@localhost:5433/harness_local_environment"
+    )
+    vi.stubEnv("HARNESS_API_DIRECT_URL", "http://127.0.0.1:4101")
+    vi.stubEnv("HARNESS_API_HOST", "127.0.0.1")
+    vi.stubEnv("HARNESS_API_PORT", "4101")
+    vi.stubEnv("HARNESS_API_SERVICE_NAME", "api.localhost")
+    vi.stubEnv("HARNESS_API_URL", "https://api.localhost:1355")
+    vi.stubEnv("HARNESS_WORKSPACE", "local-environment")
+    vi.stubEnv("HOST", "127.0.0.1")
+    vi.stubEnv("INGRESS_RATE_LIMIT_IDENTITY_SECRET", "local-ingress-secret-at-least-32-characters")
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.localhost:1355")
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://app.localhost:1355")
+    vi.stubEnv("NEXT_PUBLIC_WEB_URL", "https://web.localhost:1355")
+    vi.stubEnv("NODE_ENV", "production")
+    vi.stubEnv("PORT", "4101")
+
+    const { deploymentRuntime, env } = await import("./env.js")
+
+    expect(deploymentRuntime).toEqual({ kind: "local" })
+    expect(env.HOST).toBe("127.0.0.1")
+  })
 })

@@ -29,8 +29,6 @@ const postgresUrlSchema = z
 export const deploymentRuntime = getDeploymentRuntime(process.env)
 const localOnly = <Schema extends z.ZodType>(schema: Schema) =>
   deploymentRuntime.kind === "local" ? schema : schema.optional()
-const selfHostedOnly = <Schema extends z.ZodType>(schema: Schema) =>
-  deploymentRuntime.kind === "self-hosted" ? schema : schema.optional()
 const setupHint = getDeploymentRuntimeSetupHint(deploymentRuntime, "harness-template-api")
 
 const apiUrl = resolveVercelSelfUrl({
@@ -64,11 +62,12 @@ export const env = createEnv({
     HARNESS_API_SERVICE_NAME: localOnly(z.string().min(1)),
     HARNESS_API_URL: localOnly(z.url()),
     HARNESS_WORKSPACE: localOnly(z.string().min(1)),
-    HOST: selfHostedOnly(
-      z.literal("0.0.0.0", {
-        error: "Self-hosted API deployments must set HOST=0.0.0.0 for container ingress.",
-      })
-    ),
+    HOST:
+      deploymentRuntime.kind === "self-hosted"
+        ? z.literal("0.0.0.0", {
+            error: "Self-hosted API deployments must set HOST=0.0.0.0 for container ingress.",
+          })
+        : z.string().min(1).optional(),
     INGRESS_RATE_LIMIT_IDENTITY_SECRET: z.string().min(32),
     NEXT_PUBLIC_API_URL: z.url(),
     NEXT_PUBLIC_APP_URL: z.url(),
