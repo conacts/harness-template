@@ -83,9 +83,12 @@ validation and a changeset still recommends registry validation. Top-level
 app/package manifests also recommend `pnpm docs:check`, and package-producing
 generator templates recommend `pnpm workspace:check`. Changes under the
 `actions`, `logger`, or `queues` registry pilots preserve the required
-`pnpm registry:sync` → `pnpm registry:validate` → `pnpm registry:check`
-sequence because those source-derived inventories include package
-documentation.
+`pnpm registry:sync` → `pnpm registry:validate` → `pnpm registry:check` →
+`pnpm invariants:check:strict` sequence because those source-derived
+inventories include package documentation. Distribution records, registry
+fixtures, package-local registry manifests, and changesets also retain the
+strict invariant handoff proof. Strict mode remains explicit because the normal
+PR gate intentionally does not fail on advisory dependency-direction findings.
 
 The working-tree overlay preserves both the source and destination of detected
 renames. The planner uses workspace manifests from the merge base as well as

@@ -118,6 +118,7 @@ test("documentation-only changes retain risk-specific architecture and registry 
 
   assert.ok(changesetCommands.includes("pnpm docs:check"))
   assert.ok(changesetCommands.includes("pnpm registry:check"))
+  assert.ok(changesetCommands.includes("pnpm invariants:check:strict"))
   assert.ok(!changesetCommands.some((command) => command.startsWith("pnpm change:check")))
 
   const registryPilot = createRecommendations(["packages/actions/README.md"], {
@@ -131,6 +132,7 @@ test("documentation-only changes retain risk-specific architecture and registry 
     "pnpm registry:sync",
     "pnpm registry:validate",
     "pnpm registry:check",
+    "pnpm invariants:check:strict",
   ])
 })
 
@@ -218,6 +220,46 @@ test("registry pilot changes recommend the ordered source-registry workflow", ()
       ["pnpm registry:sync", "pnpm registry:validate", "pnpm registry:check"],
       `${file} should preserve the registry workflow order`
     )
+  }
+})
+
+test("distribution and registry paths include the ordered strict invariant handoff proof", () => {
+  const cases = [
+    ["registry/packs/registry.json", ["pnpm registry:check", "pnpm invariants:check:strict"]],
+    [
+      "packages/actions/registry.json",
+      [
+        "pnpm registry:sync",
+        "pnpm registry:validate",
+        "pnpm registry:check",
+        "pnpm invariants:check:strict",
+      ],
+    ],
+    [
+      "packages/actions/src/action.ts",
+      [
+        "pnpm registry:sync",
+        "pnpm registry:validate",
+        "pnpm registry:check",
+        "pnpm invariants:check:strict",
+      ],
+    ],
+    ["distribution.json", ["pnpm registry:check", "pnpm invariants:check:strict"]],
+  ]
+
+  for (const [file, expectedCommands] of cases) {
+    const recommendations = createRecommendations([file], {
+      baseRef: "origin/main",
+      headRef: "HEAD",
+    })
+    const commands = recommendations.focusedChecks
+      .map((check) => check.command)
+      .filter(
+        (command) =>
+          command.startsWith("pnpm registry:") || command === "pnpm invariants:check:strict"
+      )
+
+    assert.deepEqual(commands, expectedCommands, `${file} should preserve strict handoff order`)
   }
 })
 

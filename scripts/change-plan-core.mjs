@@ -83,6 +83,8 @@ const isRegistryDistributionPath = pathMatcher({
 const isRegistryPilotPath = pathMatcher({
   prefixes: ["packages/actions/", "packages/logger/", "packages/queues/"],
 })
+const isRegistryVerificationPath = (file) =>
+  isRegistryDistributionPath(file) || isRegistryPilotPath(file)
 const isDeploymentContainerPath = pathMatcher({
   exact: [
     ".dockerignore",
@@ -164,10 +166,17 @@ const FOCUSED_CHECK_RULES = [
     documentationSafe: true,
   },
   {
-    matches: (file) => isRegistryDistributionPath(file) || isRegistryPilotPath(file),
+    matches: isRegistryVerificationPath,
     command: "pnpm registry:check",
     reason:
       "Registry inventory, distribution policy, or pilot source changed and needs the disposable consumer proof.",
+    documentationSafe: true,
+  },
+  {
+    matches: isRegistryVerificationPath,
+    command: "pnpm invariants:check:strict",
+    reason:
+      "Distribution or registry publication surfaces changed and require strict repository invariant enforcement.",
     documentationSafe: true,
   },
   {
@@ -535,6 +544,9 @@ function recommendationSortKey(command) {
   }
   if (command === "pnpm registry:check") {
     return "pnpm registry:2-check"
+  }
+  if (command === "pnpm invariants:check:strict") {
+    return "pnpm registry:3-invariants-check-strict"
   }
   return command
 }
