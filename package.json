@@ -125,7 +125,7 @@
   },
   "sherif": {
     "ignoreDependency": [
-      "typescript"
+      "typescript@5.9.3"
     ]
   }
 }

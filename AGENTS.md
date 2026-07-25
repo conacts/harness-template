@@ -182,8 +182,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 - Run `pnpm workspace:check` after changing workspace package scripts,
   dependency versions, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `turbo.json`,
   or generator templates that create workspaces. The check includes the
-  workspace script/Turbo contract, Sherif manifest consistency, and
-  `pnpm dedupe --check`.
+  workspace script/Turbo contract, the root-versus-workspace TypeScript
+  specifier contract, Sherif manifest consistency, and `pnpm dedupe --check`.
 - Run `pnpm docs:check` after changing the README shape map or adding/removing
   top-level `apps/*` or `packages/*` workspaces.
 - Run `pnpm generators:check` after changing generator internals, generator

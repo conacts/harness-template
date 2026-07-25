@@ -4,7 +4,15 @@ import { fileURLToPath } from "node:url"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const workspaceRoots = ["apps", "packages"]
+const dependencyFields = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "peerDependencies",
+]
 const commonScripts = ["clean", "format", "format:check"]
+const rootTypeScriptSpecifier = "5.9.3"
+const workspaceTypeScriptSpecifier = "^5.9.3"
 const ignoredScanDirectories = new Set([
   ".cache",
   ".next",
@@ -118,6 +126,16 @@ function checkWorkspacePackage(relativePackagePath) {
 
   if (pkg.private !== true) {
     failures.push(`${pkg.name} (${relativeDir}) must be private.`)
+  }
+
+  for (const dependencyField of dependencyFields) {
+    const typeScriptSpecifier = pkg[dependencyField]?.typescript
+
+    if (typeScriptSpecifier !== undefined && typeScriptSpecifier !== workspaceTypeScriptSpecifier) {
+      failures.push(
+        `${pkg.name} (${relativeDir}) ${dependencyField}.typescript must use "${workspaceTypeScriptSpecifier}"; only the root manifest may use the exact "${rootTypeScriptSpecifier}" pin.`
+      )
+    }
   }
 
   requireScripts({
@@ -310,6 +328,31 @@ function checkRootDevScripts() {
   if (manifestCheckScript !== "sherif --fail-on-warnings") {
     failures.push(
       'root package script "manifests:check" must run "sherif --fail-on-warnings" so manifest warnings cannot bypass the workspace gate.'
+    )
+  }
+
+  if (pkg.devDependencies?.typescript !== rootTypeScriptSpecifier) {
+    failures.push(
+      `root devDependencies.typescript must stay pinned to "${rootTypeScriptSpecifier}".`
+    )
+  }
+
+  const typeScriptSherifIgnore = `typescript@${rootTypeScriptSpecifier}`
+  const sherifIgnoreDependencies = pkg.sherif?.ignoreDependency
+  const typeScriptIgnoreDependencies = Array.isArray(sherifIgnoreDependencies)
+    ? sherifIgnoreDependencies.filter(
+        (dependency) =>
+          typeof dependency === "string" &&
+          (dependency === "typescript" || dependency.startsWith("typescript@"))
+      )
+    : []
+
+  if (
+    typeScriptIgnoreDependencies.length !== 1 ||
+    typeScriptIgnoreDependencies[0] !== typeScriptSherifIgnore
+  ) {
+    failures.push(
+      `root sherif.ignoreDependency must scope the TypeScript exception to "${typeScriptSherifIgnore}" instead of ignoring TypeScript consistency globally.`
     )
   }
 
