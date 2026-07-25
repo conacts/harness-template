@@ -8,9 +8,12 @@ import type {
 export function createPaymentsLifecycleTransactionRunner(
   input: PaymentsLifecycleTransactionRunnerInput
 ): RunPaymentsLifecycleTransactionEffect {
-  if (input.useDefaultTransaction) {
-    return createDatabasePaymentsLifecycleTransactionRunner()
+  switch (input.mode) {
+    case "custom-transaction":
+      return input.runLifecycleTransactionEffect
+    case "database":
+      return createDatabasePaymentsLifecycleTransactionRunner()
+    case "direct":
+      return createDirectPaymentsLifecycleTransactionRunner(input)
   }
-
-  return createDirectPaymentsLifecycleTransactionRunner(input)
 }

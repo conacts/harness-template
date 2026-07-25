@@ -17,6 +17,9 @@ import type {
   StripeCheckoutSessionResult,
   StripeWebhookEventInput,
 } from "../providers/stripe/billing.js"
+import type { RunPaymentsLifecycleTransactionEffect } from "./transactions/types.js"
+
+export type { RunPaymentsLifecycleTransactionEffect } from "./transactions/types.js"
 
 export type PaymentsHealth = {
   readonly ok: true
@@ -154,13 +157,43 @@ export type PaymentsService = {
   ) => PaymentsServiceEffect<BillingSubscriptionRecord>
 }
 
-export type CreatePaymentsServiceOptions = {
-  readonly audit?: AuditService
+export type PaymentsPersistenceMode = "custom-transaction" | "database" | "direct"
+
+export type PaymentsRepositoryResolver = () => PaymentsRepository | Promise<PaymentsRepository>
+
+type CreatePaymentsServiceCommonOptions = {
   readonly createCheckoutSessionId?: () => string
   readonly createCustomerId?: () => string
   readonly createSubscriptionId?: () => string
-  readonly getRepository?: () => PaymentsRepository | Promise<PaymentsRepository>
   readonly now?: () => Date
   readonly packageName?: string
   readonly stripe?: StripeBillingProvider
 }
+
+type CreateDatabasePaymentsServiceOptions = {
+  readonly audit?: never
+  readonly getRepository?: never
+  readonly persistenceMode?: "database"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateDirectPaymentsServiceOptions = {
+  readonly audit?: AuditService
+  readonly getRepository?: PaymentsRepositoryResolver
+  readonly persistenceMode: "direct"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateCustomTransactionPaymentsServiceOptions = {
+  readonly audit?: never
+  readonly getRepository: PaymentsRepositoryResolver
+  readonly persistenceMode: "custom-transaction"
+  readonly runLifecycleTransactionEffect: RunPaymentsLifecycleTransactionEffect
+}
+
+export type CreatePaymentsServiceOptions = CreatePaymentsServiceCommonOptions &
+  (
+    | CreateCustomTransactionPaymentsServiceOptions
+    | CreateDatabasePaymentsServiceOptions
+    | CreateDirectPaymentsServiceOptions
+  )

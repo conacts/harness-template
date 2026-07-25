@@ -1,4 +1,3 @@
-import { createAuditService } from "@repo/audit"
 import { Effect } from "effect"
 
 import {
@@ -16,12 +15,6 @@ import {
 } from "../errors.js"
 import type { StripePriceId } from "../env.js"
 import {
-  createBillingCheckoutSessionId,
-  createBillingCustomerId,
-  createBillingSubscriptionId,
-} from "../ids.js"
-import {
-  createStripeBillingProvider,
   type StripeCheckoutSessionCompletedWebhookEvent,
   type StripeSubscriptionWebhookEvent,
 } from "../providers/stripe/billing.js"
@@ -29,9 +22,9 @@ import {
   createStripeCheckoutSessionIdempotencyKey,
   createStripeCustomerIdempotencyKey,
 } from "../providers/stripe/idempotency.js"
-import { createDefaultPaymentsRepositoryEffect } from "../repository/index.js"
 import { requirePaymentsActionAccessEffect } from "./access.js"
 import { createBillingAccessStatus } from "./billing-status.js"
+import { createPaymentsServiceDependencies } from "./dependencies.js"
 import {
   ensureBillingCustomerBelongsToOrganizationEffect,
   ensureProviderSubscriptionBelongsToOrganizationEffect,
@@ -47,7 +40,6 @@ import type {
   MarkCheckoutSessionCompletedRecordInput,
   UpsertSubscriptionSnapshotRecordInput as UpsertSubscriptionSnapshotRepositoryInput,
 } from "../repository/index.js"
-import { createPaymentsLifecycleTransactionRunner } from "./transactions/index.js"
 import type {
   BillingStatus,
   CreateHostedCheckoutSessionInput,
@@ -80,34 +72,16 @@ const checkoutProviderAttemptRetryableSummary =
   "Hosted Checkout provider attempt requires idempotent retry."
 
 export function createPaymentsService(options: CreatePaymentsServiceOptions = {}): PaymentsService {
-  const createCheckoutSessionId = options.createCheckoutSessionId ?? createBillingCheckoutSessionId
-  const createCustomerId = options.createCustomerId ?? createBillingCustomerId
-  const createSubscriptionId = options.createSubscriptionId ?? createBillingSubscriptionId
-  const auditService = options.audit ?? createAuditService()
-  const getRepository = options.getRepository
-  const now = options.now ?? (() => new Date())
-  const packageName = options.packageName ?? "@repo/payments"
-  const stripeProvider = options.stripe ?? createStripeBillingProvider()
-
-  const resolveRepositoryEffect = Effect.fn("payments.service.resolveRepository")(function* () {
-    if (!getRepository) {
-      return yield* createDefaultPaymentsRepositoryEffect()
-    }
-
-    return yield* Effect.tryPromise({
-      try: () => Promise.resolve(getRepository()),
-      catch: (cause) =>
-        new PaymentsRepositoryError({
-          cause,
-          operation: "resolvePaymentsRepository",
-        }),
-    })
-  })
-  const runLifecycleTransactionEffect = createPaymentsLifecycleTransactionRunner({
-    auditService,
+  const {
+    createCheckoutSessionId,
+    createCustomerId,
+    createSubscriptionId,
+    now,
+    packageName,
     resolveRepositoryEffect,
-    useDefaultTransaction: !getRepository && !options.audit,
-  })
+    runLifecycleTransactionEffect,
+    stripe: stripeProvider,
+  } = createPaymentsServiceDependencies(options)
 
   const checkHealthEffect = Effect.fn("payments.service.checkHealth")(() =>
     Effect.succeed({

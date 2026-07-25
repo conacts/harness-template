@@ -2,24 +2,45 @@ import type { AuditService } from "@repo/audit"
 import type { Effect } from "effect"
 
 import type { PaymentsRepositoryError } from "../../errors.js"
-import type { PaymentsRepository } from "../../repository/index.js"
+import type { PaymentsRepository } from "../../repository/types.js"
+
+type PaymentsLifecycleRepository = Pick<
+  PaymentsRepository,
+  | "claimPendingCheckoutSessionRecordEffect"
+  | "createBillingCustomerRecordEffect"
+  | "createCheckoutSessionRecordEffect"
+  | "findBillingCustomerByIdEffect"
+  | "findBillingSubscriptionByProviderEffect"
+  | "findCheckoutSessionByIdEffect"
+  | "markCheckoutSessionCompletedEffect"
+  | "upsertSubscriptionSnapshotEffect"
+>
 
 type PaymentsLifecycleRepositories = {
   readonly auditService: AuditService
-  readonly repository: PaymentsRepository
+  readonly repository: PaymentsLifecycleRepository
 }
 
 export type RunPaymentsLifecycleTransactionEffect = <A, E>(
   run: (repositories: PaymentsLifecycleRepositories) => Effect.Effect<A, E>
 ) => Effect.Effect<A, E | PaymentsRepositoryError>
 
-export type PaymentsLifecycleTransactionRunnerInput = {
-  readonly auditService: AuditService
-  readonly resolveRepositoryEffect: () => Effect.Effect<PaymentsRepository, PaymentsRepositoryError>
-  readonly useDefaultTransaction: boolean
+type DatabasePaymentsLifecycleTransactionRunnerInput = {
+  readonly mode: "database"
 }
 
-export type DirectPaymentsLifecycleTransactionRunnerInput = Pick<
-  PaymentsLifecycleTransactionRunnerInput,
-  "auditService" | "resolveRepositoryEffect"
->
+type CustomPaymentsLifecycleTransactionRunnerInput = {
+  readonly mode: "custom-transaction"
+  readonly runLifecycleTransactionEffect: RunPaymentsLifecycleTransactionEffect
+}
+
+export type DirectPaymentsLifecycleTransactionRunnerInput = {
+  readonly auditService: AuditService
+  readonly mode: "direct"
+  readonly resolveRepositoryEffect: () => Effect.Effect<PaymentsRepository, PaymentsRepositoryError>
+}
+
+export type PaymentsLifecycleTransactionRunnerInput =
+  | CustomPaymentsLifecycleTransactionRunnerInput
+  | DatabasePaymentsLifecycleTransactionRunnerInput
+  | DirectPaymentsLifecycleTransactionRunnerInput

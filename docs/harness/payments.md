@@ -166,6 +166,41 @@ transaction 4: upsert billing_subscription -> audit billing.subscription.updated
 | Upsert subscription snapshot | `upsertSubscriptionSnapshotEffect` | transactional | `billing_subscription`, `audit_event` | Stripe/webhook payload normalization before local commit |
 | Read billing status | `getBillingStatusEffect`, `findBillingCustomerByOrganizationEffect` | read-only | none | none |
 
+### Persistence Composition Modes
+
+`createPaymentsService` uses the repository-wide persistence vocabulary:
+
+| Mode | Construction | Atomicity |
+|---|---|---|
+| omitted or `database` | The package constructs billing and Audit repositories from the same database transaction executor. Persistence overrides are rejected. | Billing state and required Audit commit or roll back together. |
+| `direct` | The caller explicitly opts into standalone repository and Audit resolution. `getRepository` and `audit` are optional overrides; a lifecycle runner is rejected. | Fail-loud but non-atomic. A billing write completed before required Audit fails may remain. |
+| `custom-transaction` | The caller supplies a stable root `getRepository` resolver and `runLifecycleTransactionEffect`. The runner supplies callback-scoped billing and Audit dependencies; a standalone `audit` override is rejected. | The caller owns and must test any atomicity claim. |
+
+Repository or Audit injection never changes persistence semantics implicitly.
+Invalid or unsupported combinations throw synchronously during service
+construction, before repository, provider, or lifecycle work begins.
+
+Direct and custom composition must resolve one stable root Payments logical
+store. Repeated resolutions may return different adapter objects, but they must
+observe the same state. A custom runner's transaction-scoped repository must
+also align with that root view because hosted checkout reads organization state
+before its short lifecycle transactions and performs provider recovery after
+commit.
+
+Lifecycle callbacks receive a repository surface limited to:
+
+- customer and checkout creation;
+- authoritative pending-checkout claim;
+- customer, checkout, and provider-subscription reads needed by an audited
+  transition;
+- checkout completion; and
+- subscription snapshot upsert.
+
+Organization-level reads, pending-checkout preflight, clocks, durable ID
+generation, Stripe calls, provider-attempt claim/release, provider identity
+attachment, and recovery reads remain on the root/provider side of the
+boundary. The callback type and structural boundary test protect that split.
+
 For a completed Checkout event that names a subscription, the webhook flow
 retrieves the Stripe subscription outside every database transaction, commits
 the subscription snapshot plus required `billing.subscription.updated` audit,
@@ -258,9 +293,11 @@ block replacement until a verified webhook reconciles it or another explicit
 provider-backed transition proves it terminal. A provider-attached pending
 checkout remains a conflict. Stripe calls stay outside the intent transaction.
 
-Custom repository or audit-service injection uses the direct transaction runner
-for memory tests and explicit adapters. That path still fails loudly on audit
-errors, but it does not open a database transaction.
+Memory tests and deliberately non-atomic adapters use explicit `direct` mode.
+That mode still fails loudly on required Audit errors, but it does not open a
+lifecycle transaction and a preceding billing write is retained. Callers that
+need a non-Drizzle atomic unit use explicit `custom-transaction` mode and own
+the runner, root-view alignment, rollback behavior, and proof.
 
 ## API Surface
 
