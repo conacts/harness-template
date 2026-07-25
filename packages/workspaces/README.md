@@ -59,6 +59,64 @@ service should publish through the workspace outbox dispatcher. API/runtime
 adapters decide whether the dispatcher uses the no-op local publisher or Vercel
 Queues.
 
+## First useful operation
+
+Use the real service with the package-owned actor, workspace repository, and
+outbox testing surfaces. The Vitest boundary owns the Effect runtime:
+
+```ts
+import { assert, it } from "@effect/vitest"
+import { createAuditTestHarness } from "@repo/audit/testing"
+import {
+  createInMemoryWorkspaceOutboxRepository,
+  createNoopWorkspaceQueuePublisher,
+  createWorkspacesService,
+} from "@repo/workspaces"
+import {
+  buildWorkspaceActorContext,
+  createInMemoryWorkspaceRepository,
+} from "@repo/workspaces/testing"
+import { Effect } from "effect"
+
+it.effect("creates a workspace and exposes its lifecycle evidence", () =>
+  Effect.gen(function* () {
+    const organizationId = "org_first_use"
+    const audit = createAuditTestHarness()
+    const workspaces = createInMemoryWorkspaceRepository()
+    const outbox = createInMemoryWorkspaceOutboxRepository()
+    const service = createWorkspacesService({
+      audit: audit.auditService,
+      getOutboxRepository: () => outbox,
+      getRepository: () => workspaces.repository,
+      queuePublisher: createNoopWorkspaceQueuePublisher(),
+    })
+
+    const workspace = yield* service.createWorkspaceEffect(
+      buildWorkspaceActorContext({ organizationId }),
+      {
+        name: "First Workspace",
+        organizationId,
+        slug: "first-workspace",
+      }
+    )
+    const auditEvents = yield* audit.auditService.getResourceTimelineEffect({
+      organizationId,
+      resource: { id: workspace.id, type: "workspace" },
+    })
+
+    assert.strictEqual(workspaces.records()[0]?.id, workspace.id)
+    assert.strictEqual(auditEvents[0]?.action, "workspace.created")
+    assert.strictEqual(outbox.records()[0]?.status, "delivered")
+  })
+)
+```
+
+This example selects direct custom in-memory persistence by injecting the
+workspace repository. It is provider-free but does not reproduce transactional
+rollback across the workspace, audit, and outbox stores. The no-op publisher
+performs no network work; its successful post-write dispatch leaves the
+observable outbox event `delivered`.
+
 ## Transaction Matrix
 
 | Transition | Service Method | Mode | Atomic Writes | External Work |
