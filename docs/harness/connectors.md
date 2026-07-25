@@ -319,13 +319,24 @@ transaction: connection row -> audit connector.connection.created
 provider work: health/list/fetch outside transaction
 transaction: sync job terminal state + resource/artifact rows -> audit
 storage work: reserve/upload outside connector transaction
-documents transaction: connector-backed document version + document audit
+documents persistence: connector-backed document version + document audit
 transaction: materialization record/status -> connector audit, if owned here
 ```
 
+When the Connector service lazily constructs its default Documents dependency,
+it selects `persistenceMode: "database"` so Documents creates its own
+transaction-bound audit service. Connector audit is not forwarded as an
+implicit Documents persistence selector. A caller that intentionally needs a
+shared custom audit or repository must construct a Documents service with
+`persistenceMode: "custom-transaction"` or `"direct"` and inject that service
+into Connectors.
+
 If a later materialization method coordinates connector state and document
 state, decide explicitly which package owns the authoritative transition. Do
-not hide a cross-package transaction behind a provider adapter.
+not hide a cross-package transaction behind a provider adapter. Connector
+lifecycle writes and document lifecycle writes remain separate owner
+persistence boundaries. When both selected modes are transactional, each owner
+uses its own transaction.
 
 ## Storage And Documents
 

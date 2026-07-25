@@ -291,13 +291,29 @@ hidden runtime.
 one cross-package transaction. Each phase keeps its authoritative state and
 failure semantics with the package that owns that resource:
 
+### Default Documents composition
+
+When Connectors lazily constructs its Documents dependency, it lets Documents
+select `persistenceMode: "database"` and create the audit service bound to that
+transaction. It never forwards Connector audit as an implicit Documents
+persistence selector. Connector lifecycle audit and Documents lifecycle audit
+remain owned by their respective packages.
+
+An injected `documents` service keeps the persistence mode selected by its
+caller. A caller that intentionally shares a custom audit or repository must
+construct that service with `persistenceMode: "custom-transaction"` or
+`"direct"` before injecting it. This does not create a cross-package
+transaction: Connector and Documents lifecycle writes remain separate owner
+persistence boundaries. When both selected modes are transactional, each owner
+uses its own transaction.
+
 | Phase | Authoritative owner | Durable result |
 | --- | --- | --- |
 | Authorize | `@repo/connectors` | Connector access is checked before owner validation or provider work. |
 | Validate the target | `@repo/documents` | The caller-supplied document is read with the effective organization before the provider or Storage is resolved or invoked. Missing and foreign targets fail through the same Connector materialization error without a provider fetch, fetched-artifact row/audit, Storage, version, or version-audit side effect. |
 | Fetch | `@repo/connectors` | The provider fetch runs only after target validation. The fetched artifact row and required `connector.artifact.fetched` audit event commit or roll back together. |
 | Reserve and upload bytes | `@repo/storage` | An organization-owned storage object moves through the storage lifecycle. Provider bytes and storage metadata are deliberately non-atomic and follow the reconciliation contract in `docs/harness/storage.md`. |
-| Create the connector version | `@repo/documents` | An immutable `sourceType: "connector"` document version and required `document.version.created` audit event commit or roll back together after storage validation. |
+| Create the connector version | `@repo/documents` | After storage validation, an immutable `sourceType: "connector"` document version and required `document.version.created` audit event use the injected Documents service's persistence mode. The default database composition commits or rolls them back together. |
 | Compensate a version failure | `@repo/connectors` orchestrating `@repo/storage` | Connectors synchronously asks storage to delete the uploaded object. Success leaves a storage tombstone; failure returns both causes and the storage object id for repair. |
 | Parse and cite | `@repo/documents`, then `@repo/evidence` | Parsing, chunks, source spans, claims, and citations occur after materialization and are not part of this operation. |
 
@@ -345,7 +361,7 @@ the complete orchestration is atomic:
   the connector artifact row in one connector lifecycle transaction;
 - successful connector-backed version creation records
   `document.version.created` with the immutable version in one documents
-  transaction;
+  transaction when the selected Documents service is transactional;
 - storage reservation, upload, delete, and reconciliation do not claim a
   standalone product audit event; and
 - a post-fetch materialization failure is returned as a typed
@@ -394,7 +410,7 @@ authoritative connector state transition.
 | Complete sync job | `completeSyncJobEffect` | transactional | sync job terminal state, cursor/resource rows, audit event | provider list/fetch calls | `service/sync-jobs.unit.test.ts`, `service.int.test.ts` |
 | Fail sync job | `failSyncJobEffect` | transactional | sync job failure state, audit event | provider list/fetch calls | `service/sync-jobs.unit.test.ts` |
 | Record fetched artifact | `recordFetchedArtifactEffect` | transactional after provider fetch | artifact row, audit event | provider fetch/export call | `service/artifacts.unit.test.ts` |
-| Materialize artifact | `materializeArtifactEffect` | split transaction | fetched artifact row, document version audit | provider fetch/export call, storage upload, document version creation | `service/materialization.unit.test.ts`, `connectors.e2e.test.ts` |
+| Materialize artifact | `materializeArtifactEffect` | separate owner persistence boundaries | connector artifact + connector audit in a connector transaction; document version + document audit under the selected Documents persistence mode | provider fetch/export call, storage upload, document version creation | `service/materialization.unit.test.ts`, `connectors.e2e.test.ts` |
 | List resources/artifacts | `listExternalResourcesEffect`, `listExternalArtifactsEffect` | read-only | none | none | `service/artifacts.unit.test.ts`, `repository.int.test.ts` |
 
 Mode values: `transactional`, `fail-loud/non-atomic`,

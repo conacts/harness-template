@@ -271,8 +271,13 @@ If a required document audit write fails, the matching document row,
 document-version row, parse-run mutation, and chunk/source-span writes roll
 back. Parser execution, storage reads/writes, AI calls, provider calls, queue
 publishing, and workflow starts must stay outside these transactions. The
-direct runner is used when tests or adapters provide custom repositories or
-audit services.
+zero-option service factory selects `persistenceMode: "database"`. Custom
+composition must explicitly select either `"custom-transaction"` with a
+caller-owned `runLifecycleTransactionEffect` or `"direct"` for non-atomic
+composition; merely providing a repository or audit service must not silently
+change rollback semantics. Direct mode remains useful for memory tests and
+deliberately non-atomic adapters, but writes completed before a later failure
+may remain.
 
 The transaction runner is a short database-only lifecycle boundary. It should
 contain only:

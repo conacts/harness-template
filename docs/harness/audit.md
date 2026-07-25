@@ -130,9 +130,11 @@ The current reference implementations are:
   `ai_generations` ledger row and records the required generation audit event in
   one transaction on the default DB-backed path.
 - `packages/workspaces/src/service/transactions/`, used by workspace create,
-  update, and delete transitions. It mutates the workspace row and records the
-  required workspace audit event in one transaction on the default DB-backed
-  path. Queue publishing stays after commit.
+  update, and delete transitions. Its database runner commits local workspace
+  and outbox writes transactionally and executes required audit fail-loud. The
+  current resolved audit service is external to that transaction unless a
+  custom runner binds it to the same executor. Queue publishing stays after the
+  local commit.
 - `packages/payments/src/service/transactions/`, used by billing customer,
   checkout-session, and subscription-snapshot transitions. It mutates the
   billing row and records the required billing audit event in one transaction on
@@ -314,10 +316,13 @@ When an API module records audit events:
 ## Current Reference
 
 `packages/workspaces` records workspace lifecycle events through its
-package-local transaction runner. Workspace create, update, and delete row
-changes commit or roll back with their required audit events on the default
-DB-backed path. `workspace.created` queue publishing stays outside the
-transaction and runs only after the row and audit event commit.
+package-local lifecycle runner. Required audit failure aborts and rolls back
+the local workspace/outbox transaction. The current default wiring supplies an
+audit service that is external to that transaction, so a successful audit
+cannot be rolled back if a later local write fails; a custom runner must bind
+all repositories to one unit before claiming full atomicity.
+`workspace.created` queue publishing stays outside the local transaction and
+runs only after the lifecycle runner succeeds.
 
 `packages/documents` records document lifecycle events directly from the
 package service:

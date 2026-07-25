@@ -43,12 +43,14 @@ the service unless they are testing repository behavior directly.
 Service methods return durable `WorkspaceRecord` values. HTTP adapters are
 responsible for serializing dates and shaping API responses.
 
-Workspace create, update, and delete operations record lifecycle audit events
-through `@repo/audit` inside the workspace lifecycle transaction. Create records
-`workspace.created` and a `workspace.created` outbox event before commit. The
-service then makes a post-commit dispatch attempt; publish failures leave the
-outbox event in a retryable state for a later dispatcher run instead of losing
-the event.
+Workspace create, update, and delete operations record required lifecycle audit
+events through `@repo/audit` inside the lifecycle runner and fail loudly when
+audit fails. The current default runner keeps that resolved audit service
+external to the local database transaction unless a custom runner binds it to
+the same executor. Create commits the workspace and a `workspace.created`
+outbox event locally, then makes a post-commit dispatch attempt; publish
+failures leave the outbox event in a retryable state for a later dispatcher run
+instead of losing the event.
 
 Workspace-specific audit event construction lives in `src/audit/`. The service
 should call package-local audit recorders instead of building generic
@@ -119,11 +121,11 @@ observable outbox event `delivered`.
 
 ## Transaction Matrix
 
-| Transition | Service Method | Mode | Atomic Writes | External Work |
+| Transition | Service Method | Mode | Local Transaction Writes | External Work |
 |---|---|---|---|---|
-| Create workspace | `createWorkspaceEffect` | transactional commit + durable post-commit fan-out | `workspace`, `audit_event`, `workspace_outbox_event` | outbox dispatch after commit |
-| Update workspace | `updateWorkspaceEffect` | transactional | `workspace`, `audit_event` | none |
-| Delete workspace | `deleteWorkspaceEffect` | transactional | `workspace`, `audit_event` | none |
+| Create workspace | `createWorkspaceEffect` | database transaction + fail-loud audit + durable post-commit fan-out | `workspace`, `workspace_outbox_event`; audit joins only when the selected runner binds it to the same unit | outbox dispatch after commit |
+| Update workspace | `updateWorkspaceEffect` | database transaction + fail-loud audit | `workspace`; audit joins only when the selected runner binds it to the same unit | none |
+| Delete workspace | `deleteWorkspaceEffect` | database transaction + fail-loud audit | `workspace`; audit joins only when the selected runner binds it to the same unit | none |
 | Get/list workspaces | `getWorkspaceEffect`, `getWorkspaceSummaryEffect`, `listWorkspacesEffect` | read-only | none | none |
 
 Queue provider calls are deliberately outside the create transaction. The
@@ -133,12 +135,20 @@ that are acceptable to lose or recompute. Use an outbox row when the product
 state transition must durably request async work, notifications, cleanup, or
 workflow starts.
 
-Injected audit services do not disable the default DB transaction path. If the
-audit write fails, workspace create/update/delete writes roll back before queue
-fan-out. Injecting a custom repository opts into custom persistence mode; callers
-that need a transaction-aware custom repository should provide
-`runLifecycleTransactionEffect` instead of relying on the direct repository
-resolver.
+Workspaces retains a compatibility exception to the general persistence-mode
+rule. An explicit `runLifecycleTransactionEffect` selects caller-owned custom
+transaction behavior. Without that runner, a custom workspace repository
+selects direct/non-atomic mode, while an audit override alone does not disable
+the database runner.
+
+The current database runner receives the resolved audit service from the
+dependency layer, including zero-option wiring. Unless that audit service is
+constructed from the same transaction executor, it is external to the
+workspace transaction. An audit failure still aborts and rolls back local
+workspace/outbox writes before queue fan-out, but a successful external audit
+write cannot be rolled back if a later local write fails. Full atomicity across
+workspace state, outbox intent, and audit requires a custom lifecycle runner
+that binds all three repositories to one transaction or equivalent unit.
 
 ## API Adapter
 

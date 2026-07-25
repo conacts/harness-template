@@ -64,10 +64,11 @@ Keep these rules intact before applying this structure to another package:
    The package that owns the product lifecycle transition owns the required
    audit write. Audit does not decide where the transaction lives.
 
-6. Use database mode for the default path and direct mode for injected tests.
+6. Name the persistence mode at the composition boundary.
 
-   Default DB-backed services use the database runner. Custom repositories or
-   custom audit services use the direct runner.
+   Keep the zero-option production path concise, but make custom transaction
+   runners and direct/non-atomic composition explicit. Do not infer a rollback
+   downgrade from the presence of a repository or audit override.
 
 7. Document non-atomic choices.
 
@@ -88,6 +89,45 @@ Keep these rules intact before applying this structure to another package:
 
     Long workflows should become multiple short transactions with external work
     between them.
+
+## Persistence Composition Modes
+
+Transaction-aware service factories use this vocabulary:
+
+| Mode | Construction contract | Guarantee |
+| --- | --- | --- |
+| Default database transaction (`database`) | The zero-option production path constructs the owner repository and required audit repository from the same database transaction executor. | Owner state and required audit commit or roll back together. |
+| Explicit custom transaction (`custom-transaction`) | The caller supplies one lifecycle transaction runner and owns its repository/audit construction. | The caller must test and document the runner's atomicity. Call it atomic only when every participating write joins the same transaction or equivalent unit. |
+| Explicit direct/non-atomic composition (`direct`) | The caller deliberately supplies or resolves repositories and services without opening a lifecycle transaction. | Failures remain typed and fail loudly, but writes completed before a later failure may remain. |
+
+A package does not need to expose every mode merely for symmetry. Every custom
+composition it does expose must make its semantics visible in the type surface.
+Repository or audit overrides must not silently select direct mode. Memory
+tests and deliberately non-atomic adapters may use direct mode, but the call
+site must opt into that tradeoff. The Documents service uses
+`persistenceMode` with the canonical discriminator values shown above; another
+package may choose a package-local shape while preserving the same meanings.
+
+### Workspaces compatibility exception
+
+Workspaces retains a compatibility boundary that differs from the general
+factory rule:
+
+- an explicit `runLifecycleTransactionEffect` selects the caller-owned custom
+  transaction;
+- a custom workspace repository without that runner selects direct mode; and
+- an audit override alone does not disable the database runner.
+
+The current Workspaces database runner receives the resolved audit service from
+the service dependency layer, including zero-option wiring. Unless that audit
+service was constructed from the same transaction executor, it is external to
+the workspace database transaction. An audit failure still aborts and rolls
+back the local workspace and outbox writes, but a successful external audit
+write cannot be rolled back if a later local write fails. Describe that
+combination as database-transactional owner writes with fail-loud external
+audit, not as atomic across all stores. Full atomicity requires a custom runner
+that binds the workspace, outbox, and audit repositories to one transaction or
+equivalent unit.
 
 ## The Deciding Question
 
@@ -146,11 +186,13 @@ packages/<owner>/src/service/transactions/
 `database.ts` creates package repositories and required audit services from the
 same transaction executor.
 
-`direct.ts` keeps memory repositories, custom repositories, and test audit
-services simple. It does not open a database transaction.
+`direct.ts` implements explicit direct/non-atomic composition for memory
+repositories, custom repositories, and test audit services. It does not open a
+database transaction.
 
-`factory.ts` chooses database mode for the default DB-backed path and direct
-mode for injected repositories or audit services.
+`factory.ts` branches on an explicit mode discriminator. The zero-option path
+may select the default database transaction, but custom dependencies must not
+change persistence semantics through boolean or truthiness inference.
 
 `types.ts` exports one runner type such as:
 
@@ -213,8 +255,10 @@ Use this order when upgrading an existing package:
 
 5. Inject the runner into service dependencies.
 
-   Default DB-backed services use the database runner. Custom repositories or
-   custom audit services use the direct runner.
+   Preserve the zero-option default database transaction. Model a caller-owned
+   runner as explicit custom transaction mode and custom repositories or audit
+   services without a runner as explicit direct/non-atomic mode. Do not infer
+   the mode from optional dependency fields.
 
 6. Move one lifecycle transition at a time.
 
@@ -260,7 +304,8 @@ Before committing a transaction migration, check:
 - No transaction runner imports provider, storage, parser, AI, queue, workflow,
   email, Stripe, or webhook code.
 - The service dependency object receives `runLifecycleTransactionEffect`.
-- Custom repository/audit injection still works through the direct runner.
+- Every custom persistence composition selects an explicit custom-transaction
+  or direct/non-atomic mode.
 - DB-backed tests prove commit and rollback.
 - Package docs name transactional and non-atomic transitions.
 - `pnpm architecture:check` passes.
@@ -328,6 +373,12 @@ transaction 3: delete workspace -> audit workspace.deleted
 Queue publishing is deliberately outside the creation transaction. If queue
 publishing fails, the workspace row and required audit event remain committed,
 and the service returns the queue failure loudly.
+
+Workspaces also has the compatibility exception described above: its database
+runner may execute a resolved audit service that is not bound to the local
+transaction executor. Audit failure rolls back local workspace/outbox writes,
+but only a runner that binds all three repositories to one unit can claim
+atomicity across workspace state, outbox intent, and audit.
 
 ## Example: Payments
 
