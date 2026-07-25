@@ -115,6 +115,9 @@ work.
 - `.codex/automations`: private Git submodule containing the deployable Codex
   automation prompts, host overlays, timers, and guarded deployment scripts.
   It is the source of truth for the active `cs-box` automation installation.
+  [`docs/harness/cs-box-deployments.md`](docs/harness/cs-box-deployments.md)
+  explains how that control plane remains separate from application
+  auto-deployment.
 - `docs/harness`: harness standards, runtime expectations, and local machine
   assumptions. Start with `docs/harness/harness-quality.md` when evaluating
   whether the template is agent-ready.
@@ -123,7 +126,9 @@ work.
 - `Dockerfile.agent`: optional buildable machine baseline for agent shell
   tooling. It documents expected tools and is not the app runtime.
 - `Dockerfile`: root-context multi-stage application build with independent
-  `api`, `app`, and `web` runtime targets for self-hosted staging.
+  `api`, `app`, and `web` runtime targets for self-hosted staging. The
+  [cs-box deployment control-plane](docs/harness/cs-box-deployments.md)
+  documents the current host state and intended `main` deployment trigger.
 - `.repos`: gitignored external repository checkouts used for local source
   inspection and comparison.
 - `.experiments`: gitignored one-off scripts, package API trials, temporary

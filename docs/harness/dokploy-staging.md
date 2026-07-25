@@ -4,6 +4,10 @@ This is the bounded contract for running the current `main` branch on the
 `cs-box` home server. It is a LAN/VPN staging target for debugging and team use,
 not a replacement for Vercel and not a customer-facing production environment.
 
+Read [`cs-box-deployments.md`](./cs-box-deployments.md) for the current
+implementation snapshot, automatic `main` deployment design, activation proof,
+and the separate Codex automation control plane.
+
 ## Scope
 
 The first useful deployment consists of:

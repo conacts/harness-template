@@ -9,6 +9,9 @@ For the LAN/VPN-only Dokploy staging contract, use
 [`dokploy-staging.md`](./dokploy-staging.md). That runbook intentionally stops
 short of recreating Vercel: it defines one stable deployment of `main`, one
 Postgres service, explicit URLs, and conservative provider behavior.
+[`cs-box-deployments.md`](./cs-box-deployments.md) records which parts are
+implemented, the outbound-only automatic deployment design, and how it remains
+separate from scheduled Codex delivery automation.
 
 Use [`../production-checklist.md`](../production-checklist.md) before launch to
 review operational excellence, security, reliability, performance, and cost
