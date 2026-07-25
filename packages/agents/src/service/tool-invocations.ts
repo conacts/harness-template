@@ -294,7 +294,7 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
 })
 
 export function prepareAgentToolInvocationInput(
-  dependencies: Pick<AgentsServiceDependencies, "createToolInvocationId" | "now">,
+  dependencies: Pick<AgentsServiceDependencies, "now">,
   input: RecordAgentToolInvocationInput,
   identity: AgentToolInvocationPolicyInput & {
     readonly toolId: string
