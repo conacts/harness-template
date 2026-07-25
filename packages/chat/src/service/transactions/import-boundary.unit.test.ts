@@ -32,9 +32,69 @@ const commonLifecycleHostImports = [
   "./dependencies.js",
   "./types.js",
 ] as const
+const allowedDependencyCallPaths = new Set([
+  "createAttachmentId",
+  "createChatId",
+  "createCitationId",
+  "createMessageId",
+  "createParticipantId",
+  "createStreamId",
+  "executionLinks.validateEffect",
+  "linkedResources.validateAttachmentEffect",
+  "linkedResources.validateCitationEffect",
+  "now",
+  "resolveRepositoryEffect",
+  lifecycleTransactionAccessor,
+])
+const effectDependencyCallPaths = new Set([
+  "executionLinks.validateEffect",
+  "linkedResources.validateAttachmentEffect",
+  "linkedResources.validateCitationEffect",
+  "resolveRepositoryEffect",
+  lifecycleTransactionAccessor,
+])
+const allowedLifecycleInfrastructurePaths = new Set([
+  "dependencies.ts",
+  "transactions/factory.ts",
+  "transactions/types.ts",
+  "types.ts",
+])
+const allowedCallbackAuditRecorders = new Set([
+  "recordChatArchivedAuditEffect",
+  "recordChatCreatedAuditEffect",
+  "recordChatStreamAuditEffect",
+  "recordMessageCitationRecordedAuditEffect",
+  "recordMessagePostedAuditEffect",
+  "recordParticipantAddedAuditEffect",
+])
+const allowedCallbackContextHelpers = new Set([
+  "ensureChatActiveEffect",
+  "ensureChatInContextEffect",
+  "failInvalidStreamTransitionEffect",
+  "getChatMessageRecordEffect",
+  "getChatRecordEffect",
+  "getChatStreamRecordEffect",
+  "resolveWorkspaceIdEffect",
+  "validateMessagePartIndexEffect",
+  "validateStreamResponseMessageEffect",
+])
+const repositoryFirstCallbackHelpers = new Set([
+  "failInvalidStreamTransitionEffect",
+  "getChatMessageRecordEffect",
+  "getChatRecordEffect",
+  "getChatStreamRecordEffect",
+])
+const lifecycleRunnerSymbols = new Set([
+  "createChatLifecycleTransactionRunner",
+  "createDatabaseChatLifecycleTransactionRunner",
+  "createDirectChatLifecycleTransactionRunner",
+])
+const callbackConstructorOwners = new Map([["ChatNotFoundError", "../errors.js"]])
 
 type LifecycleHostContract = {
+  readonly allowedCallbackConstructors: ReadonlySet<string>
   readonly allowedImports: ReadonlySet<string>
+  readonly allowedRepositoryMethods: ReadonlySet<string>
   readonly citationOperationName?: string
   readonly expectedFactoryName: string
   readonly expectedLifecycleCalls: number
@@ -43,37 +103,66 @@ type LifecycleHostContract = {
 
 const lifecycleHostContracts: readonly LifecycleHostContract[] = [
   {
+    allowedCallbackConstructors: new Set(["ChatNotFoundError"]),
     allowedImports: new Set([...commonLifecycleHostImports, "../errors.js"]),
+    allowedRepositoryMethods: new Set(["archiveChatEffect", "createChatEffect"]),
     expectedFactoryName: "createChatOperations",
     expectedLifecycleCalls: 2,
     relativePath: "chats.ts",
   },
   {
+    allowedCallbackConstructors: new Set(),
     allowedImports: new Set(commonLifecycleHostImports),
+    allowedRepositoryMethods: new Set(["postChatMessageEffect"]),
     expectedFactoryName: "createMessageOperations",
     expectedLifecycleCalls: 1,
     relativePath: "messages.ts",
   },
   {
+    allowedCallbackConstructors: new Set(),
     allowedImports: new Set(commonLifecycleHostImports),
+    allowedRepositoryMethods: new Set(["addChatParticipantEffect"]),
     expectedFactoryName: "createParticipantOperations",
     expectedLifecycleCalls: 1,
     relativePath: "participants.ts",
   },
   {
+    allowedCallbackConstructors: new Set(),
     allowedImports: new Set(commonLifecycleHostImports),
+    allowedRepositoryMethods: new Set(["recordChatMessageCitationEffect"]),
     citationOperationName: "recordChatMessageCitationEffect",
     expectedFactoryName: "createResourceOperations",
     expectedLifecycleCalls: 1,
     relativePath: "resources.ts",
   },
   {
+    allowedCallbackConstructors: new Set(),
     allowedImports: new Set(commonLifecycleHostImports),
+    allowedRepositoryMethods: new Set([
+      "cancelChatStreamEffect",
+      "completeChatStreamEffect",
+      "failChatStreamEffect",
+      "startChatStreamEffect",
+    ]),
     expectedFactoryName: "createStreamOperations",
     expectedLifecycleCalls: 4,
     relativePath: "streams.ts",
   },
 ]
+const exactFixtureLifecycleCall = `
+  yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+    Effect.gen(function* () {
+      return yield* repository.createChatEffect({ id: "chat_1" })
+    })
+  )
+`
+const exactFixtureCitationLifecycleCall = `
+  yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+    Effect.gen(function* () {
+      return yield* repository.recordChatMessageCitationEffect({ id: "citation_1" })
+    })
+  )
+`
 
 describe("chat service transaction import boundary", () => {
   it("keeps only transaction-owned persistence and runtime seams inside transaction runners", () => {
@@ -103,6 +192,7 @@ describe("chat service transaction import boundary", () => {
       "@repo/evidence",
       "@repo/documents",
       "@repo/email",
+      "@repo/payments",
     ])
     expect(collectForbiddenCommonJsRequireUses(source)).toEqual(["require"])
   })
@@ -119,12 +209,14 @@ describe("chat service transaction import boundary", () => {
     ])
   })
 
-  it("accepts the direct lifecycle host shape with an inline callback", () => {
+  it("accepts plain clock and id results plus the exact lifecycle callback", () => {
     expect(
       inspectTestLifecycleHost(`
-        yield* dependencies.runLifecycleTransactionEffect(
-          ({ repository }) => repository.createChatEffect({ id: "chat_1" })
-        )
+        const createdAt = dependencies.now()
+        const chatId = dependencies.createChatId()
+        void createdAt
+        void chatId
+        ${exactFixtureLifecycleCall}
       `)
     ).toEqual([])
   })
@@ -132,72 +224,335 @@ describe("chat service transaction import boundary", () => {
   it.each([
     [
       "aliased accessor",
-      "const run = dependencies.runLifecycleTransactionEffect\nyield* run(() => Effect.void)",
+      `const run = dependencies.runLifecycleTransactionEffect
+       void run
+       ${exactFixtureLifecycleCall}`,
     ],
     [
       "destructured accessor",
-      "const { runLifecycleTransactionEffect: run } = dependencies\nyield* run(() => Effect.void)",
+      `const { runLifecycleTransactionEffect: run } = dependencies
+       void run
+       ${exactFixtureLifecycleCall}`,
     ],
     [
       "parenthesized accessor",
-      "yield* (dependencies.runLifecycleTransactionEffect)(() => Effect.void)",
+      `void (dependencies.now)()
+       ${exactFixtureLifecycleCall}`,
     ],
     [
       "computed accessor",
-      'const method = "runLifecycleTransactionEffect"\nyield* dependencies[method](() => Effect.void)',
+      `const method = "now"
+       void dependencies[method]()
+       ${exactFixtureLifecycleCall}`,
     ],
     [
       "asserted accessor",
-      "yield* (dependencies.runLifecycleTransactionEffect as typeof dependencies.runLifecycleTransactionEffect)(() => Effect.void)",
+      `void (dependencies.now as () => Date)()
+       ${exactFixtureLifecycleCall}`,
     ],
     [
-      "call indirection",
-      "yield* dependencies.runLifecycleTransactionEffect.call(undefined, () => Effect.void)",
+      "non-null accessor",
+      `void dependencies.now!()
+       ${exactFixtureLifecycleCall}`,
     ],
-    ["non-call reference", "void dependencies.runLifecycleTransactionEffect"],
+    [
+      "satisfies-wrapped accessor",
+      `void (dependencies.now satisfies () => Date)()
+       ${exactFixtureLifecycleCall}`,
+    ],
+    [
+      "optional accessor call",
+      `void dependencies.now?.()
+       ${exactFixtureLifecycleCall}`,
+    ],
+    [
+      "object bag",
+      `const bag = { now: dependencies.now }
+       void bag
+       ${exactFixtureLifecycleCall}`,
+    ],
+    [
+      "array bag",
+      `const bag = [dependencies.now]
+       void bag
+       ${exactFixtureLifecycleCall}`,
+    ],
+    [
+      "dependency passed to a helper",
+      `consume(dependencies.linkedResources.validateCitationEffect)
+       ${exactFixtureLifecycleCall}`,
+    ],
+    [
+      "bare dependencies value",
+      `void dependencies
+       ${exactFixtureLifecycleCall}`,
+    ],
+    [
+      "non-call reference",
+      `void dependencies.runLifecycleTransactionEffect
+       ${exactFixtureLifecycleCall}`,
+    ],
   ])("rejects the %s", (_name, body) => {
-    expect(inspectTestLifecycleHost(body)).toContain(
-      "fixture.ts: lifecycle accessor must be called exactly as dependencies.runLifecycleTransactionEffect(<inline callback>)"
+    expect(inspectTestLifecycleHost(body).join("\n")).toContain(
+      "dependency values must be direct, unwrapped, non-optional calls to an approved path"
+    )
+  })
+
+  it.each(["bind", "call", "apply"])("rejects lifecycle %s indirection", (method) => {
+    expect(
+      inspectTestLifecycleHost(`
+        void dependencies.runLifecycleTransactionEffect.${method}(undefined, () => Effect.void)
+        ${exactFixtureLifecycleCall}
+      `).join("\n")
+    ).toContain(
+      "dependency values must be direct, unwrapped, non-optional calls to an approved path"
+    )
+  })
+
+  it("rejects runtime dependency loading and an additional non-root lifecycle runner", () => {
+    const violations = inspectTestLifecycleHost(
+      `
+        const other = createChatServiceDependencies({})
+        yield* other.runLifecycleTransactionEffect(({ auditService, repository }) =>
+          Effect.gen(function* () {
+            return yield* repository.createChatEffect({})
+          })
+        )
+        ${exactFixtureLifecycleCall}
+      `,
+      'import { createChatServiceDependencies } from "./dependencies.js"'
+    ).join("\n")
+
+    expect(violations).toContain(
+      'expected exactly one type-only named ChatServiceDependencies import from "./dependencies.js" and no other load'
+    )
+    expect(violations).toContain(
+      "lifecycle accessor may only occur in a recognized dependencies.runLifecycleTransactionEffect call"
+    )
+  })
+
+  it("rejects cast-free arguments access to a hidden lifecycle runner", () => {
+    const violations = inspectTestLifecycleHost(`
+      void arguments[0].runLifecycleTransactionEffect
+      ${exactFixtureLifecycleCall}
+    `).join("\n")
+
+    expect(violations).toContain("arguments value access is forbidden in lifecycle hosts")
+    expect(violations).toContain(
+      "lifecycle accessor may only occur in a recognized dependencies.runLifecycleTransactionEffect call"
+    )
+  })
+
+  it("rejects a split computed lifecycle accessor beside the expected call", () => {
+    expect(
+      inspectTestLifecycleHost(`
+        void other["runLifecycle" + "TransactionEffect"]
+        ${exactFixtureLifecycleCall}
+      `).join("\n")
+    ).toContain(
+      "lifecycle accessor may only occur in a recognized dependencies.runLifecycleTransactionEffect call"
     )
   })
 
   it.each([
     [
-      "non-inline callback",
-      "const callback = () => Effect.void\nyield* dependencies.runLifecycleTransactionEffect(callback)",
-      "lifecycle accessor must be called exactly",
+      "a retained validator Effect",
+      `const pending = dependencies.linkedResources.validateCitationEffect({})
+       yield* pending
+       ${exactFixtureLifecycleCall}`,
+      "linkedResources.validateCitationEffect must be yielded directly by a returned top-level Effect.fn operation",
     ],
     [
-      "shadowed dependencies",
-      "const dependencies = { runLifecycleTransactionEffect: (callback: () => unknown) => callback() }\nyield* dependencies.runLifecycleTransactionEffect(() => Effect.void)",
-      "dependencies may only be bound by the createTestOperations host parameter",
+      "a nested Effect.fn wrapper",
+      `const validate = Effect.fn("nested")(function* () {
+         yield* dependencies.executionLinks.validateEffect({})
+       })
+       yield* validate()
+       ${exactFixtureLifecycleCall}`,
+      "executionLinks.validateEffect must be yielded directly by a returned top-level Effect.fn operation",
     ],
     [
-      "dependency-derived alias",
-      "const linkedResources = dependencies.linkedResources\nvoid linkedResources\nyield* dependencies.runLifecycleTransactionEffect(() => Effect.void)",
-      "dependencies.linkedResources must not be aliased",
+      "an effect-producing dependency call passed to a helper",
+      `yield* consume(dependencies.resolveRepositoryEffect())
+       ${exactFixtureLifecycleCall}`,
+      "resolveRepositoryEffect must be yielded directly by a returned top-level Effect.fn operation",
     ],
     [
-      "callback dependency access",
-      "yield* dependencies.runLifecycleTransactionEffect(() => dependencies.linkedResources.validateCitationEffect({}))",
-      "dependencies may only be referenced directly from an Effect.fn operation",
-    ],
-    [
-      "non-citation wrapper laundering",
-      "const validate = () => dependencies.executionLinks.validateEffect({})\nyield* dependencies.runLifecycleTransactionEffect(() => validate())",
-      "dependencies may only be referenced directly from an Effect.fn operation",
+      "an effect-producing dependency inside the callback",
+      `yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+         Effect.gen(function* () {
+           yield* dependencies.executionLinks.validateEffect({})
+           return yield* repository.createChatEffect({})
+         })
+       )`,
+      "executionLinks.validateEffect must be yielded directly by a returned top-level Effect.fn operation",
     ],
   ])("rejects %s", (_name, body, diagnostic) => {
     expect(inspectTestLifecycleHost(body).join("\n")).toContain(diagnostic)
+  })
+
+  it.each([
+    [
+      "non-inline callback",
+      `const callback = ({ auditService, repository }: never) =>
+         Effect.gen(function* () {
+           return yield* repository.createChatEffect({})
+         })
+       yield* dependencies.runLifecycleTransactionEffect(callback)`,
+    ],
+    [
+      "reordered bindings",
+      `yield* dependencies.runLifecycleTransactionEffect(({ repository, auditService }) =>
+         Effect.gen(function* () {
+           return yield* repository.createChatEffect({})
+         })
+       )`,
+    ],
+    [
+      "extra binding",
+      `yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository, extra }) =>
+         Effect.gen(function* () {
+           void extra
+           return yield* repository.createChatEffect({})
+         })
+       )`,
+    ],
+    [
+      "block-bodied arrow",
+      `yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) => {
+         return Effect.gen(function* () {
+           return yield* repository.createChatEffect({})
+         })
+       })`,
+    ],
+  ])("rejects the %s", (_name, body) => {
+    expect(inspectTestLifecycleHost(body).join("\n")).toContain(
+      "lifecycle callback must be exactly ({ auditService, repository }) => Effect.gen(function* () { ... })"
+    )
+  })
+
+  it("rejects dependencies shadowed outside the registered factory parameter", () => {
+    expect(
+      inspectTestLifecycleHost(`
+        const dependencies = { now: () => new Date() }
+        void dependencies.now()
+        ${exactFixtureLifecycleCall}
+      `).join("\n")
+    ).toContain("dependencies may only be bound by the createTestOperations host parameter")
+  })
+
+  it("rejects nested audit and repository shadow bindings", () => {
+    expect(
+      inspectTestLifecycleHost(`
+        yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+          Effect.gen(function* () {
+            const helper = (repository: unknown) => repository
+            void helper
+            return yield* repository.createChatEffect({})
+          })
+        )
+      `).join("\n")
+    ).toContain("lifecycle callback must not shadow auditService or repository")
+  })
+
+  it("rejects a pre-created lazy Effect inside the callback", () => {
+    expect(
+      inspectTestLifecycleHost(`
+        yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+          Effect.gen(function* () {
+            const pending = repository.createChatEffect({})
+            return yield* pending
+          })
+        )
+      `).join("\n")
+    ).toContain("lifecycle callback calls must be yielded directly")
+  })
+
+  it("rejects a captured resolved root repository write", () => {
+    expect(
+      inspectTestLifecycleHost(`
+        const rootRepository = yield* dependencies.resolveRepositoryEffect()
+        yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+          Effect.gen(function* () {
+            return yield* rootRepository.createChatEffect({})
+          })
+        )
+      `).join("\n")
+    ).toContain('lifecycle callback call "rootRepository.createChatEffect" is not approved')
+  })
+
+  it("requires lookup helpers to receive the callback repository", () => {
+    expect(
+      inspectTestLifecycleHost(
+        `
+          const rootRepository = yield* dependencies.resolveRepositoryEffect()
+          yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+            Effect.gen(function* () {
+              return yield* getChatRecordEffect(rootRepository, {})
+            })
+          )
+        `,
+        'import { getChatRecordEffect } from "./context.js"'
+      ).join("\n")
+    ).toContain("getChatRecordEffect must receive callback repository as its first argument")
+  })
+
+  it("requires audit recorders to receive the callback audit service", () => {
+    expect(
+      inspectTestLifecycleHost(
+        `
+          yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+            Effect.gen(function* () {
+              return yield* recordChatCreatedAuditEffect(repository, {})
+            })
+          )
+        `,
+        'import { recordChatCreatedAuditEffect } from "../audit/index.js"'
+      ).join("\n")
+    ).toContain(
+      "recordChatCreatedAuditEffect must receive callback auditService as its first argument"
+    )
+  })
+
+  it.each([
+    ["an object-bag validator", "validators.validate({})", "validators.validate"],
+    ["a local helper", "localHelper()", "localHelper"],
+    ["a provider helper", "provider.validate()", "provider.validate"],
+    ["fetch", 'fetch("https://example.com")', "fetch"],
+    [
+      "flatten/pipe laundering",
+      "repository.createChatEffect({}).pipe(Effect.flatten)",
+      "repository.createChatEffect({}).pipe",
+    ],
+  ])("rejects %s inside the callback", (_name, call, diagnostic) => {
+    expect(
+      inspectTestLifecycleHost(`
+        yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+          Effect.gen(function* () {
+            return yield* ${call}
+          })
+        )
+      `).join("\n")
+    ).toContain(`lifecycle callback call "${diagnostic}" is not approved`)
+  })
+
+  it("rejects provider construction inside the lifecycle callback", () => {
+    expect(
+      inspectTestLifecycleHost(`
+        yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+          Effect.gen(function* () {
+            return yield* Effect.fail(new WebSocket("wss://example.com"))
+          })
+        )
+      `).join("\n")
+    ).toContain('lifecycle callback constructor "WebSocket" is not approved')
   })
 
   it("anchors citation validation before the direct lifecycle callback", () => {
     expect(
       inspectTestCitationHost(`
         yield* dependencies.linkedResources.validateCitationEffect({})
-        yield* dependencies.runLifecycleTransactionEffect(
-          ({ repository }) => repository.recordChatMessageCitationEffect({})
-        )
+        ${exactFixtureCitationLifecycleCall}
       `)
     ).toEqual([])
   })
@@ -205,12 +560,15 @@ describe("chat service transaction import boundary", () => {
   it.each([
     [
       "local validation wrapper",
-      "const validate = () => dependencies.linkedResources.validateCitationEffect({})\nyield* dependencies.runLifecycleTransactionEffect(() => validate())",
+      `const validate = () => dependencies.linkedResources.validateCitationEffect({})
+       yield* validate()
+       ${exactFixtureCitationLifecycleCall}`,
       "citation validation must be called directly inside recordChatMessageCitationEffect",
     ],
     [
       "validation after the callback",
-      "yield* dependencies.runLifecycleTransactionEffect(({ repository }) => repository.recordChatMessageCitationEffect({}))\nyield* dependencies.linkedResources.validateCitationEffect({})",
+      `${exactFixtureCitationLifecycleCall}
+       yield* dependencies.linkedResources.validateCitationEffect({})`,
       "citation validation must precede its lifecycle callback",
     ],
   ])("rejects citation %s", (_name, body, diagnostic) => {
@@ -222,11 +580,57 @@ describe("chat service transaction import boundary", () => {
       inspectTestCitationHost(
         `
           yield* dependencies.linkedResources.validateCitationEffect({})
-          yield* dependencies.runLifecycleTransactionEffect(() => validateExternally())
+          yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
+            Effect.gen(function* () {
+              return yield* validateExternally()
+            })
+          )
         `,
         'import { validateExternally } from "./provider-helper.js"'
       )
     ).toContain('fixture.ts: unexpected lifecycle host import "./provider-helper.js"')
+  })
+
+  it("rejects unregistered non-test lifecycle hosts", () => {
+    expect(
+      inspectUnregisteredTestSource("void dependencies.runLifecycleTransactionEffect")
+    ).toEqual(['unregistered lifecycle runner source "rogue.ts"'])
+  })
+
+  it.each([
+    ["static import", 'import { runner } from "./transactions/factory.js"'],
+    ["re-export", 'export { runner } from "./transactions/factory.js"'],
+    ["dynamic import", 'void import("./transactions/factory.js")'],
+    ["import equals", 'import runner = require("./transactions/factory.js")'],
+    ["require", 'void require("./transactions/factory.js")'],
+    ["module.require", 'void module.require("./transactions/factory.js")'],
+  ])("rejects an unregistered transaction-module %s", (_name, source) => {
+    expect(inspectUnregisteredTestSource(source)).toEqual([
+      'unregistered lifecycle runner source "rogue.ts"',
+    ])
+  })
+
+  it("rejects direct rogue runner construction and split computed access", () => {
+    expect(
+      inspectUnregisteredTestSource(`
+        import { createChatLifecycleTransactionRunner } from "./transactions/factory.js"
+        void createChatLifecycleTransactionRunner
+        void other["runLifecycle" + "TransactionEffect"]
+      `)
+    ).toEqual(['unregistered lifecycle runner source "rogue.ts"'])
+  })
+
+  it("ignores comments and ordinary strings in unregistered service sources", () => {
+    expect(
+      inspectUnregisteredTestSource(
+        `
+          // runLifecycleTransactionEffect
+          const description = "runLifecycleTransactionEffect"
+          void description
+        `,
+        "ordinary.ts"
+      )
+    ).toEqual([])
   })
 })
 
@@ -238,6 +642,50 @@ function createSourceFile(source: string, fileName = "transaction-source.ts"): t
     true,
     fileName.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS
   )
+}
+
+function isRequireLikeCallee(expression: ts.Expression): boolean {
+  if (ts.isIdentifier(expression)) {
+    return expression.text === "require"
+  }
+  if (
+    ts.isPropertyAccessExpression(expression) &&
+    ts.isIdentifier(expression.expression) &&
+    expression.expression.text === "module"
+  ) {
+    return expression.name.text === "require"
+  }
+
+  return (
+    ts.isElementAccessExpression(expression) &&
+    ts.isIdentifier(expression.expression) &&
+    expression.expression.text === "module" &&
+    evaluateStaticString(expression.argumentExpression) === "require"
+  )
+}
+
+function evaluateStaticString(expression: ts.Expression | undefined): string | undefined {
+  if (
+    expression &&
+    (ts.isStringLiteral(expression) || ts.isNoSubstitutionTemplateLiteral(expression))
+  ) {
+    return expression.text
+  }
+  if (expression && ts.isParenthesizedExpression(expression)) {
+    return evaluateStaticString(expression.expression)
+  }
+  if (
+    expression &&
+    ts.isBinaryExpression(expression) &&
+    expression.operatorToken.kind === ts.SyntaxKind.PlusToken
+  ) {
+    const left = evaluateStaticString(expression.left)
+    const right = evaluateStaticString(expression.right)
+
+    return left !== undefined && right !== undefined ? left + right : undefined
+  }
+
+  return undefined
 }
 
 function collectImportSpecifiers(source: string, fileName = "transaction-source.ts"): string[] {
@@ -252,8 +700,10 @@ function collectImportSpecifiers(source: string, fileName = "transaction-source.
     moduleLoad: "dynamic import" | "require",
     node: ts.Expression | undefined
   ) => {
-    if (node && (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node))) {
-      specifiers.push(node.text)
+    const specifier = evaluateStaticString(node)
+
+    if (specifier !== undefined) {
+      specifiers.push(specifier)
       return
     }
 
@@ -269,11 +719,7 @@ function collectImportSpecifiers(source: string, fileName = "transaction-source.
       addSpecifier(node.moduleReference.expression)
     } else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) {
       addRuntimeModuleSpecifier("dynamic import", node.arguments[0])
-    } else if (
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === "require"
-    ) {
+    } else if (ts.isCallExpression(node) && isRequireLikeCallee(node.expression)) {
       addRuntimeModuleSpecifier("require", node.arguments[0])
     } else if (ts.isImportTypeNode(node) && ts.isLiteralTypeNode(node.argument)) {
       addSpecifier(node.argument.literal)
@@ -363,13 +809,96 @@ function collectTransactionBoundaryViolations(rootDirectory: string): {
 }
 
 function collectLifecycleHostContractViolations(rootDirectory: string): string[] {
-  return lifecycleHostContracts
-    .flatMap((contract) => {
-      const filePath = join(rootDirectory, contract.relativePath)
+  const sources = collectTypeScriptSources(rootDirectory)
+  const sourceByRelativePath = new Map(
+    sources.map((source) => [source.relativePath, source.source])
+  )
+  const hostViolations = lifecycleHostContracts.flatMap((contract) => {
+    const source = sourceByRelativePath.get(contract.relativePath)
 
-      return inspectLifecycleHostSource(readFileSync(filePath, "utf8"), contract)
+    return source
+      ? inspectLifecycleHostSource(source, contract)
+      : [`${contract.relativePath}: missing lifecycle host source`]
+  })
+
+  return [...hostViolations, ...collectUnregisteredLifecycleHostViolations(sources)].sort()
+}
+
+function collectUnregisteredLifecycleHostViolations(
+  sources: readonly TypeScriptSource[]
+): string[] {
+  const allowedPaths = new Set([
+    ...allowedLifecycleInfrastructurePaths,
+    ...lifecycleHostContracts.map((contract) => contract.relativePath),
+  ])
+
+  return sources
+    .filter(({ filePath, relativePath, source }) => {
+      if (allowedPaths.has(relativePath)) {
+        return false
+      }
+
+      const sourceFile = createSourceFile(source, filePath)
+      const hasLifecycleAccessor =
+        collectSemanticNamedOccurrences(sourceFile, new Set([lifecycleTransactionAccessor]))
+          .length > 0
+
+      if (hasLifecycleAccessor || isTransactionImplementationSource(filePath)) {
+        return hasLifecycleAccessor
+      }
+
+      return (
+        collectImportSpecifiers(source, filePath).some((specifier) =>
+          isTransactionModuleLoad(filePath, specifier)
+        ) || collectSemanticNamedOccurrences(sourceFile, lifecycleRunnerSymbols).length > 0
+      )
     })
+    .map(({ relativePath }) => `unregistered lifecycle runner source "${relativePath}"`)
     .sort()
+}
+
+function collectSemanticNamedOccurrences(
+  sourceFile: ts.SourceFile,
+  names: ReadonlySet<string>
+): ts.Node[] {
+  const occurrences = new Set<ts.Node>()
+  const visit = (node: ts.Node): void => {
+    if (ts.isIdentifier(node) && names.has(node.text)) {
+      occurrences.add(node)
+    } else if (ts.isElementAccessExpression(node) || ts.isComputedPropertyName(node)) {
+      const expression = ts.isElementAccessExpression(node)
+        ? node.argumentExpression
+        : node.expression
+      const name = evaluateStaticString(expression)
+
+      if (name && names.has(name)) {
+        occurrences.add(expression ?? node)
+      }
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(sourceFile)
+
+  return [...occurrences]
+}
+
+function isTransactionImplementationSource(filePath: string): boolean {
+  const relativePath = relative(transactionDirectory, filePath)
+
+  return relativePath !== ".." && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath)
+}
+
+function isTransactionModuleLoad(filePath: string, specifier: string): boolean {
+  if (!specifier.startsWith(".")) {
+    return false
+  }
+
+  const importedPath = resolve(dirname(filePath), specifier)
+  const relativePath = relative(transactionDirectory, importedPath)
+
+  return relativePath !== ".." && !relativePath.startsWith(`..${sep}`) && !isAbsolute(relativePath)
 }
 
 function inspectLifecycleHostSource(source: string, contract: LifecycleHostContract): string[] {
@@ -387,6 +916,8 @@ function inspectLifecycleHostSource(source: string, contract: LifecycleHostContr
   if (collectForbiddenCommonJsRequireUses(source, contract.relativePath).length > 0) {
     addViolation("CommonJS require is forbidden in lifecycle hosts")
   }
+  inspectHostDependencyImport(sourceFile, addViolation)
+  inspectForbiddenHostArguments(sourceFile, addViolation)
 
   const dependencyBindings = collectIdentifierBindings(sourceFile, "dependencies")
   const allowedBindings = dependencyBindings.filter((binding) =>
@@ -404,23 +935,36 @@ function inspectLifecycleHostSource(source: string, contract: LifecycleHostContr
     }
   }
 
-  inspectDependencyAliases(sourceFile, addViolation)
-  inspectDependencyClosureShape(sourceFile, addViolation)
+  const returnedOperations = collectReturnedEffectOperations(sourceFile, contract)
+  const dependencyCalls = inspectDependencyExecutionShape(
+    sourceFile,
+    returnedOperations,
+    addViolation
+  )
+  const lifecycleCalls = new Set(
+    dependencyCalls
+      .filter(({ path }) => path === lifecycleTransactionAccessor)
+      .map(({ call }) => call)
+  )
+  const recognizedAccessorOccurrences = new Set(
+    [...lifecycleCalls]
+      .map(getLifecycleAccessorOccurrence)
+      .filter((node): node is ts.Node => Boolean(node))
+  )
 
-  const lifecycleOccurrences = collectLifecycleAccessorOccurrences(sourceFile)
-  const lifecycleCalls = new Set<ts.CallExpression>()
-
-  for (const occurrence of lifecycleOccurrences) {
-    const call = getExactLifecycleCall(occurrence)
-
-    if (!call) {
+  for (const occurrence of collectSemanticNamedOccurrences(
+    sourceFile,
+    new Set([lifecycleTransactionAccessor])
+  )) {
+    if (!recognizedAccessorOccurrences.has(occurrence)) {
       addViolation(
-        "lifecycle accessor must be called exactly as dependencies.runLifecycleTransactionEffect(<inline callback>)"
+        "lifecycle accessor may only occur in a recognized dependencies.runLifecycleTransactionEffect call"
       )
-      continue
     }
+  }
 
-    lifecycleCalls.add(call)
+  for (const call of lifecycleCalls) {
+    inspectLifecycleCallback(sourceFile, call, contract, addViolation)
   }
 
   if (lifecycleCalls.size !== contract.expectedLifecycleCalls) {
@@ -431,8 +975,9 @@ function inspectLifecycleHostSource(source: string, contract: LifecycleHostContr
 
   if (contract.citationOperationName) {
     inspectCitationSequence(
-      sourceFile,
+      returnedOperations,
       contract.citationOperationName,
+      dependencyCalls,
       lifecycleCalls,
       addViolation
     )
@@ -441,94 +986,62 @@ function inspectLifecycleHostSource(source: string, contract: LifecycleHostContr
   return [...violations].sort()
 }
 
-function inspectDependencyAliases(
+function inspectHostDependencyImport(
   sourceFile: ts.SourceFile,
   addViolation: (message: string) => void
 ): void {
-  const visit = (node: ts.Node): void => {
-    if (ts.isVariableDeclaration(node) && node.initializer) {
-      const dependency = describeDependencyReference(node.initializer)
+  const dependencyLoads = collectImportSpecifiers(
+    sourceFile.getFullText(),
+    sourceFile.fileName
+  ).filter((specifier) => specifier === "./dependencies.js")
+  const exactImports = sourceFile.statements.filter(
+    (node) =>
+      ts.isImportDeclaration(node) &&
+      ts.isStringLiteral(node.moduleSpecifier) &&
+      node.moduleSpecifier.text === "./dependencies.js" &&
+      isExactDependencyTypeImport(node)
+  )
 
-      if (dependency) {
-        addViolation(`${dependency} must not be aliased`)
-      }
-    } else if (
-      ts.isBinaryExpression(node) &&
-      node.operatorToken.kind === ts.SyntaxKind.EqualsToken
-    ) {
-      const dependency = describeDependencyReference(node.right)
-
-      if (dependency) {
-        addViolation(`${dependency} must not be aliased`)
-      }
-    }
-    if (ts.isElementAccessExpression(node) && isDependencyAccess(node.expression)) {
-      addViolation("computed lifecycle dependency access is forbidden")
-    }
-
-    ts.forEachChild(node, visit)
+  if (dependencyLoads.length !== 1 || exactImports.length !== 1) {
+    addViolation(
+      'expected exactly one type-only named ChatServiceDependencies import from "./dependencies.js" and no other load'
+    )
   }
-
-  visit(sourceFile)
 }
 
-function describeDependencyReference(node: ts.Expression): string | null {
-  const expression = unwrapExpression(node)
+function isExactDependencyTypeImport(node: ts.ImportDeclaration): boolean {
+  const importClause = node.importClause
+  const namedBindings = importClause?.namedBindings
 
-  if (ts.isIdentifier(expression)) {
-    return expression.text === "dependencies" ? "dependencies" : null
-  }
-  if (ts.isPropertyAccessExpression(expression)) {
-    const parent = describeDependencyReference(expression.expression)
-
-    return parent ? `${parent}.${expression.name.text}` : null
-  }
-  if (ts.isElementAccessExpression(expression) && isDependencyAccess(expression.expression)) {
-    return "computed lifecycle dependency access"
-  }
-
-  return null
-}
-
-function unwrapExpression(node: ts.Expression): ts.Expression {
-  let expression = node
-
-  while (
-    ts.isParenthesizedExpression(expression) ||
-    ts.isAsExpression(expression) ||
-    ts.isTypeAssertionExpression(expression) ||
-    ts.isNonNullExpression(expression) ||
-    ts.isSatisfiesExpression(expression)
+  if (
+    !importClause?.isTypeOnly ||
+    importClause.name ||
+    !namedBindings ||
+    !ts.isNamedImports(namedBindings) ||
+    namedBindings.elements.length !== 1
   ) {
-    expression = expression.expression
+    return false
   }
 
-  return expression
-}
+  const imported = namedBindings.elements[0]
 
-function isDependencyAccess(node: ts.Expression): boolean {
-  const expression = unwrapExpression(node)
-
-  return (
-    (ts.isIdentifier(expression) && expression.text === "dependencies") ||
-    ((ts.isPropertyAccessExpression(expression) || ts.isElementAccessExpression(expression)) &&
-      isDependencyAccess(expression.expression))
+  return Boolean(
+    imported && !imported.propertyName && imported.name.text === "ChatServiceDependencies"
   )
 }
 
-function inspectDependencyClosureShape(
+function inspectForbiddenHostArguments(
   sourceFile: ts.SourceFile,
   addViolation: (message: string) => void
 ): void {
   const visit = (node: ts.Node): void => {
     if (
       ts.isIdentifier(node) &&
-      node.text === "dependencies" &&
+      node.text === "arguments" &&
       !isIdentifierBinding(node) &&
-      isDependencyValueReference(node) &&
-      !isEffectOperationFunction(findNearestFunction(node))
+      isValueIdentifierReference(node)
     ) {
-      addViolation("dependencies may only be referenced directly from an Effect.fn operation")
+      addViolation("arguments value access is forbidden in lifecycle hosts")
     }
 
     ts.forEachChild(node, visit)
@@ -537,7 +1050,64 @@ function inspectDependencyClosureShape(
   visit(sourceFile)
 }
 
-function isDependencyValueReference(node: ts.Identifier): boolean {
+function getLifecycleAccessorOccurrence(call: ts.CallExpression): ts.Node | undefined {
+  return ts.isPropertyAccessExpression(call.expression) &&
+    call.expression.name.text === lifecycleTransactionAccessor
+    ? call.expression.name
+    : undefined
+}
+
+type DependencyCallUse = {
+  readonly call: ts.CallExpression
+  readonly path: string
+}
+
+function inspectDependencyExecutionShape(
+  sourceFile: ts.SourceFile,
+  returnedOperations: ReadonlyMap<string, ts.FunctionExpression>,
+  addViolation: (message: string) => void
+): DependencyCallUse[] {
+  const calls: DependencyCallUse[] = []
+  const operationFunctions = new Set<ts.Node>(returnedOperations.values())
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isIdentifier(node) &&
+      node.text === "dependencies" &&
+      !isIdentifierBinding(node) &&
+      isDependencyRootReference(node)
+    ) {
+      const dependencyCall = getExactDependencyCall(node)
+
+      if (!dependencyCall || !allowedDependencyCallPaths.has(dependencyCall.path)) {
+        addViolation(
+          "dependency values must be direct, unwrapped, non-optional calls to an approved path"
+        )
+      } else {
+        calls.push(dependencyCall)
+        const operation = findNearestFunction(dependencyCall.call)
+
+        if (
+          effectDependencyCallPaths.has(dependencyCall.path) &&
+          (!isDirectYieldedCall(dependencyCall.call) ||
+            !operation ||
+            !operationFunctions.has(operation))
+        ) {
+          addViolation(
+            `${dependencyCall.path} must be yielded directly by a returned top-level Effect.fn operation`
+          )
+        }
+      }
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(sourceFile)
+
+  return calls
+}
+
+function isDependencyRootReference(node: ts.Identifier): boolean {
   const parent = node.parent
 
   return !(
@@ -546,75 +1116,42 @@ function isDependencyValueReference(node: ts.Identifier): boolean {
   )
 }
 
-function collectLifecycleAccessorOccurrences(
-  sourceFile: ts.SourceFile
-): Array<ts.Identifier | ts.StringLiteralLike> {
-  const occurrences: Array<ts.Identifier | ts.StringLiteralLike> = []
-  const visit = (node: ts.Node): void => {
-    if (
-      (ts.isIdentifier(node) ||
-        ts.isStringLiteral(node) ||
-        ts.isNoSubstitutionTemplateLiteral(node)) &&
-      node.text === lifecycleTransactionAccessor
-    ) {
-      occurrences.push(node)
+function getExactDependencyCall(root: ts.Identifier): DependencyCallUse | undefined {
+  let expression: ts.Expression = root
+  const path: string[] = []
+
+  while (
+    ts.isPropertyAccessExpression(expression.parent) &&
+    expression.parent.expression === expression
+  ) {
+    if (expression.parent.questionDotToken) {
+      return undefined
     }
-
-    ts.forEachChild(node, visit)
+    path.push(expression.parent.name.text)
+    expression = expression.parent
   }
 
-  visit(sourceFile)
+  const call = expression.parent
 
-  return occurrences
+  return path.length > 0 &&
+    ts.isCallExpression(call) &&
+    call.expression === expression &&
+    !call.questionDotToken
+    ? { call, path: path.join(".") }
+    : undefined
 }
 
-function getExactLifecycleCall(
-  occurrence: ts.Identifier | ts.StringLiteralLike
-): ts.CallExpression | null {
-  if (!ts.isIdentifier(occurrence)) {
-    return null
-  }
-
-  const access = occurrence.parent
-
-  if (
-    !ts.isPropertyAccessExpression(access) ||
-    access.name !== occurrence ||
-    access.questionDotToken ||
-    !ts.isIdentifier(access.expression) ||
-    access.expression.text !== "dependencies"
-  ) {
-    return null
-  }
-
-  const call = access.parent
-  const callback = ts.isCallExpression(call) ? call.arguments[0] : undefined
-
-  if (
-    !ts.isCallExpression(call) ||
-    call.expression !== access ||
-    call.questionDotToken ||
-    call.arguments.length !== 1 ||
-    !callback ||
-    (!ts.isArrowFunction(callback) && !ts.isFunctionExpression(callback))
-  ) {
-    return null
-  }
-
-  return call
-}
-
-function collectIdentifierBindings(sourceFile: ts.SourceFile, identifier: string): ts.Identifier[] {
+function collectIdentifierBindings(node: ts.Node, identifier: string): ts.Identifier[] {
   const bindings: ts.Identifier[] = []
-  const visit = (node: ts.Node): void => {
-    if (ts.isIdentifier(node) && node.text === identifier && isIdentifierBinding(node)) {
-      bindings.push(node)
+  const visit = (current: ts.Node): void => {
+    if (ts.isIdentifier(current) && current.text === identifier && isIdentifierBinding(current)) {
+      bindings.push(current)
     }
 
-    ts.forEachChild(node, visit)
+    ts.forEachChild(current, visit)
   }
 
-  visit(sourceFile)
+  visit(node)
 
   return bindings
 }
@@ -668,50 +1205,456 @@ function findNearestFunction(node: ts.Node): ts.Node | undefined {
   return undefined
 }
 
-function isEffectOperationFunction(node: ts.Node | undefined): boolean {
-  if (!node || !ts.isFunctionExpression(node) || !node.asteriskToken) {
-    return false
+function collectReturnedEffectOperations(
+  sourceFile: ts.SourceFile,
+  contract: LifecycleHostContract
+): ReadonlyMap<string, ts.FunctionExpression> {
+  const factory = sourceFile.statements.find(
+    (statement): statement is ts.FunctionDeclaration =>
+      ts.isFunctionDeclaration(statement) && statement.name?.text === contract.expectedFactoryName
+  )
+
+  if (!factory?.body) {
+    return new Map()
   }
 
-  const operationCall = node.parent
-  const effectFnCall = ts.isCallExpression(operationCall) ? operationCall.expression : undefined
+  const returnedNames = new Set<string>()
 
-  return (
-    effectFnCall !== undefined &&
+  for (const statement of factory.body.statements) {
+    if (
+      ts.isReturnStatement(statement) &&
+      statement.expression &&
+      ts.isObjectLiteralExpression(statement.expression)
+    ) {
+      for (const property of statement.expression.properties) {
+        if (ts.isShorthandPropertyAssignment(property)) {
+          returnedNames.add(property.name.text)
+        }
+      }
+    }
+  }
+
+  const operations = new Map<string, ts.FunctionExpression>()
+
+  for (const statement of factory.body.statements) {
+    if (!ts.isVariableStatement(statement)) {
+      continue
+    }
+    for (const declaration of statement.declarationList.declarations) {
+      if (
+        ts.isIdentifier(declaration.name) &&
+        returnedNames.has(declaration.name.text) &&
+        declaration.initializer
+      ) {
+        const operation = getExactEffectFnGenerator(declaration.initializer)
+
+        if (operation) {
+          operations.set(declaration.name.text, operation)
+        }
+      }
+    }
+  }
+
+  return operations
+}
+
+function getExactEffectFnGenerator(initializer: ts.Expression): ts.FunctionExpression | undefined {
+  if (
+    !ts.isCallExpression(initializer) ||
+    initializer.questionDotToken ||
+    initializer.arguments.length !== 1
+  ) {
+    return undefined
+  }
+
+  const operation = initializer.arguments[0]
+  const effectFnCall = initializer.expression
+
+  return operation &&
+    ts.isFunctionExpression(operation) &&
+    Boolean(operation.asteriskToken) &&
     ts.isCallExpression(effectFnCall) &&
-    ts.isPropertyAccessExpression(effectFnCall.expression) &&
-    ts.isIdentifier(effectFnCall.expression.expression) &&
-    effectFnCall.expression.expression.text === "Effect" &&
-    effectFnCall.expression.name.text === "fn"
+    !effectFnCall.questionDotToken &&
+    isExactPropertyAccess(effectFnCall.expression, "Effect", "fn")
+    ? operation
+    : undefined
+}
+
+function isExactPropertyAccess(
+  expression: ts.Expression,
+  rootName: string,
+  propertyName: string
+): expression is ts.PropertyAccessExpression {
+  return (
+    ts.isPropertyAccessExpression(expression) &&
+    !expression.questionDotToken &&
+    ts.isIdentifier(expression.expression) &&
+    expression.expression.text === rootName &&
+    expression.name.text === propertyName
   )
 }
 
-function inspectCitationSequence(
+function isDirectYieldedCall(call: ts.CallExpression): boolean {
+  return (
+    ts.isYieldExpression(call.parent) &&
+    Boolean(call.parent.asteriskToken) &&
+    call.parent.expression === call
+  )
+}
+
+type LifecycleCallbackShape = {
+  readonly auditServiceBinding: ts.Identifier
+  readonly effectGenCall: ts.CallExpression
+  readonly generator: ts.FunctionExpression
+  readonly repositoryBinding: ts.Identifier
+}
+
+function inspectLifecycleCallback(
   sourceFile: ts.SourceFile,
-  operationName: string,
-  lifecycleCalls: ReadonlySet<ts.CallExpression>,
+  lifecycleCall: ts.CallExpression,
+  contract: LifecycleHostContract,
   addViolation: (message: string) => void
 ): void {
-  const operation = findNamedEffectOperation(sourceFile, operationName)
+  const callbackShape = getExactLifecycleCallbackShape(lifecycleCall)
 
-  if (!operation) {
-    addViolation(`missing ${operationName} operation`)
+  if (!callbackShape) {
+    addViolation(
+      "lifecycle callback must be exactly ({ auditService, repository }) => Effect.gen(function* () { ... })"
+    )
     return
   }
 
-  const validationCalls = collectDependencyCalls(
-    operation.body,
-    "linkedResources.validateCitationEffect"
-  )
-  const validationCall = validationCalls[0]
-  const directValidation =
-    validationCalls.length === 1 &&
-    validationCall &&
-    findNearestFunction(validationCall) === operation
-      ? validationCall
-      : undefined
+  const callback = lifecycleCall.arguments[0]
 
-  if (!directValidation) {
+  if (!callback) {
+    return
+  }
+
+  const auditBindings = collectIdentifierBindings(callback, "auditService")
+  const repositoryBindings = collectIdentifierBindings(callback, "repository")
+
+  if (
+    auditBindings.length !== 1 ||
+    auditBindings[0] !== callbackShape.auditServiceBinding ||
+    repositoryBindings.length !== 1 ||
+    repositoryBindings[0] !== callbackShape.repositoryBinding
+  ) {
+    addViolation("lifecycle callback must not shadow auditService or repository")
+  }
+
+  inspectLifecycleCallbackBody(sourceFile, callbackShape, contract, addViolation)
+}
+
+function getExactLifecycleCallbackShape(
+  lifecycleCall: ts.CallExpression
+): LifecycleCallbackShape | undefined {
+  if (lifecycleCall.arguments.length !== 1) {
+    return undefined
+  }
+
+  const callback = lifecycleCall.arguments[0]
+
+  if (
+    !callback ||
+    !ts.isArrowFunction(callback) ||
+    callback.modifiers?.length ||
+    callback.typeParameters ||
+    callback.type ||
+    callback.parameters.length !== 1
+  ) {
+    return undefined
+  }
+
+  const parameter = callback.parameters[0]
+
+  if (
+    !parameter ||
+    !ts.isObjectBindingPattern(parameter.name) ||
+    parameter.dotDotDotToken ||
+    parameter.initializer ||
+    parameter.type ||
+    parameter.name.elements.length !== 2
+  ) {
+    return undefined
+  }
+
+  const auditServiceBinding = getExactBindingIdentifier(parameter.name.elements[0], "auditService")
+  const repositoryBinding = getExactBindingIdentifier(parameter.name.elements[1], "repository")
+
+  if (
+    !auditServiceBinding ||
+    !repositoryBinding ||
+    !ts.isCallExpression(callback.body) ||
+    callback.body.questionDotToken ||
+    !isExactPropertyAccess(callback.body.expression, "Effect", "gen") ||
+    callback.body.arguments.length !== 1
+  ) {
+    return undefined
+  }
+
+  const generator = callback.body.arguments[0]
+
+  return generator &&
+    ts.isFunctionExpression(generator) &&
+    Boolean(generator.asteriskToken) &&
+    !generator.name &&
+    !generator.modifiers?.length &&
+    !generator.typeParameters &&
+    !generator.type &&
+    generator.parameters.length === 0
+    ? {
+        auditServiceBinding,
+        effectGenCall: callback.body,
+        generator,
+        repositoryBinding,
+      }
+    : undefined
+}
+
+function getExactBindingIdentifier(
+  element: ts.BindingElement | undefined,
+  expectedName: string
+): ts.Identifier | undefined {
+  return element &&
+    !element.propertyName &&
+    !element.dotDotDotToken &&
+    !element.initializer &&
+    ts.isIdentifier(element.name) &&
+    element.name.text === expectedName
+    ? element.name
+    : undefined
+}
+
+function inspectLifecycleCallbackBody(
+  sourceFile: ts.SourceFile,
+  callbackShape: LifecycleCallbackShape,
+  contract: LifecycleHostContract,
+  addViolation: (message: string) => void
+): void {
+  const visit = (node: ts.Node): void => {
+    if (ts.isNewExpression(node) && !isApprovedCallbackConstructor(sourceFile, node, contract)) {
+      addViolation(
+        `lifecycle callback constructor "${node.expression.getText(sourceFile)}" is not approved`
+      )
+    }
+
+    if (
+      ts.isIdentifier(node) &&
+      !isIdentifierBinding(node) &&
+      isValueIdentifierReference(node) &&
+      (node.text === "auditService" || node.text === "repository") &&
+      !isApprovedCallbackServiceReference(node, contract)
+    ) {
+      addViolation(`callback ${node.text} may only be used by an approved direct callback call`)
+    }
+
+    if (
+      ts.isYieldExpression(node) &&
+      node.asteriskToken &&
+      (!node.expression || !ts.isCallExpression(node.expression))
+    ) {
+      addViolation("lifecycle callback yield* operands must be direct calls")
+    }
+
+    if (ts.isCallExpression(node)) {
+      if (node === callbackShape.effectGenCall) {
+        if (!hasExactNamedImport(sourceFile, "Effect", "effect")) {
+          addViolation("lifecycle callback Effect.gen must use the direct effect import")
+        }
+      } else {
+        inspectLifecycleCallbackCall(sourceFile, node, contract, addViolation)
+        if (!isDirectYieldedCall(node)) {
+          addViolation("lifecycle callback calls must be yielded directly")
+        }
+      }
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(callbackShape.effectGenCall)
+}
+
+function isApprovedCallbackConstructor(
+  sourceFile: ts.SourceFile,
+  expression: ts.NewExpression,
+  contract: LifecycleHostContract
+): boolean {
+  if (
+    !ts.isIdentifier(expression.expression) ||
+    !contract.allowedCallbackConstructors.has(expression.expression.text)
+  ) {
+    return false
+  }
+
+  const owner = callbackConstructorOwners.get(expression.expression.text)
+
+  return Boolean(owner && hasExactNamedImport(sourceFile, expression.expression.text, owner))
+}
+
+function isValueIdentifierReference(node: ts.Identifier): boolean {
+  const parent = node.parent
+
+  return !(
+    (ts.isPropertyAccessExpression(parent) && parent.name === node) ||
+    ((ts.isPropertyAssignment(parent) || ts.isMethodDeclaration(parent)) && parent.name === node)
+  )
+}
+
+function isApprovedCallbackServiceReference(
+  node: ts.Identifier,
+  contract: LifecycleHostContract
+): boolean {
+  const parent = node.parent
+
+  if (node.text === "repository") {
+    if (
+      ts.isPropertyAccessExpression(parent) &&
+      parent.expression === node &&
+      !parent.questionDotToken &&
+      contract.allowedRepositoryMethods.has(parent.name.text) &&
+      ts.isCallExpression(parent.parent) &&
+      parent.parent.expression === parent &&
+      !parent.parent.questionDotToken
+    ) {
+      return true
+    }
+
+    return (
+      ts.isCallExpression(parent) &&
+      parent.arguments[0] === node &&
+      ts.isIdentifier(parent.expression) &&
+      allowedCallbackContextHelpers.has(parent.expression.text) &&
+      repositoryFirstCallbackHelpers.has(parent.expression.text)
+    )
+  }
+
+  return (
+    node.text === "auditService" &&
+    ts.isCallExpression(parent) &&
+    parent.arguments[0] === node &&
+    ts.isIdentifier(parent.expression) &&
+    allowedCallbackAuditRecorders.has(parent.expression.text)
+  )
+}
+
+function inspectLifecycleCallbackCall(
+  sourceFile: ts.SourceFile,
+  call: ts.CallExpression,
+  contract: LifecycleHostContract,
+  addViolation: (message: string) => void
+): void {
+  if (
+    !call.questionDotToken &&
+    isExactPropertyAccess(call.expression, "Effect", "fail") &&
+    hasExactNamedImport(sourceFile, "Effect", "effect")
+  ) {
+    return
+  }
+
+  if (
+    !call.questionDotToken &&
+    ts.isPropertyAccessExpression(call.expression) &&
+    !call.expression.questionDotToken &&
+    ts.isIdentifier(call.expression.expression) &&
+    call.expression.expression.text === "repository" &&
+    contract.allowedRepositoryMethods.has(call.expression.name.text)
+  ) {
+    return
+  }
+
+  if (ts.isIdentifier(call.expression) && !call.questionDotToken) {
+    const callee = call.expression.text
+
+    if (
+      allowedCallbackContextHelpers.has(callee) &&
+      hasExactNamedImport(sourceFile, callee, "./context.js")
+    ) {
+      if (
+        repositoryFirstCallbackHelpers.has(callee) &&
+        !isIdentifierArgument(call.arguments[0], "repository")
+      ) {
+        addViolation(`${callee} must receive callback repository as its first argument`)
+      }
+      return
+    }
+
+    if (
+      allowedCallbackAuditRecorders.has(callee) &&
+      hasExactNamedImport(sourceFile, callee, "../audit/index.js")
+    ) {
+      if (!isIdentifierArgument(call.arguments[0], "auditService")) {
+        addViolation(`${callee} must receive callback auditService as its first argument`)
+      }
+      return
+    }
+  }
+
+  addViolation(`lifecycle callback call "${call.expression.getText(sourceFile)}" is not approved`)
+}
+
+function isIdentifierArgument(argument: ts.Expression | undefined, expectedName: string): boolean {
+  return Boolean(argument && ts.isIdentifier(argument) && argument.text === expectedName)
+}
+
+function hasExactNamedImport(
+  sourceFile: ts.SourceFile,
+  localName: string,
+  moduleSpecifier: string
+): boolean {
+  let matches = 0
+
+  for (const statement of sourceFile.statements) {
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteral(statement.moduleSpecifier) ||
+      statement.moduleSpecifier.text !== moduleSpecifier
+    ) {
+      continue
+    }
+
+    const bindings = statement.importClause?.namedBindings
+
+    if (!bindings || !ts.isNamedImports(bindings)) {
+      continue
+    }
+
+    for (const element of bindings.elements) {
+      if (
+        element.name.text === localName &&
+        (!element.propertyName || element.propertyName.text === localName)
+      ) {
+        matches += 1
+      }
+    }
+  }
+
+  return matches === 1 && collectIdentifierBindings(sourceFile, localName).length === 0
+}
+
+function inspectCitationSequence(
+  returnedOperations: ReadonlyMap<string, ts.FunctionExpression>,
+  operationName: string,
+  dependencyCalls: readonly DependencyCallUse[],
+  lifecycleCalls: ReadonlySet<ts.CallExpression>,
+  addViolation: (message: string) => void
+): void {
+  const operation = returnedOperations.get(operationName)
+
+  if (!operation) {
+    addViolation(`missing returned top-level ${operationName} operation`)
+    return
+  }
+
+  const validationCalls = dependencyCalls
+    .filter(
+      ({ call, path }) =>
+        path === "linkedResources.validateCitationEffect" && findNearestFunction(call) === operation
+    )
+    .map(({ call }) => call)
+  const validationCall = validationCalls[0]
+
+  if (validationCalls.length !== 1 || !validationCall) {
     addViolation(`citation validation must be called directly inside ${operationName}`)
   }
 
@@ -726,65 +1669,16 @@ function inspectCitationSequence(
 
   const lifecycleCall = operationLifecycleCalls[0]
 
-  if (directValidation && lifecycleCall && directValidation.getStart() > lifecycleCall.getStart()) {
+  if (validationCall && lifecycleCall && validationCall.getStart() > lifecycleCall.getStart()) {
     addViolation("citation validation must precede its lifecycle callback")
   }
 }
 
-function findNamedEffectOperation(
-  sourceFile: ts.SourceFile,
-  operationName: string
-): ts.FunctionExpression | undefined {
-  let operation: ts.FunctionExpression | undefined
-  const visit = (node: ts.Node): void => {
-    if (
-      !operation &&
-      ts.isVariableDeclaration(node) &&
-      ts.isIdentifier(node.name) &&
-      node.name.text === operationName &&
-      node.initializer &&
-      ts.isCallExpression(node.initializer)
-    ) {
-      operation = node.initializer.arguments.find(ts.isFunctionExpression)
-    }
-
-    if (!operation) {
-      ts.forEachChild(node, visit)
-    }
-  }
-
-  visit(sourceFile)
-
-  return operation
-}
-
-function collectDependencyCalls(node: ts.Node, accessor: string): ts.CallExpression[] {
-  const calls: ts.CallExpression[] = []
-  const [serviceName, methodName] = accessor.split(".")
-  const visit = (current: ts.Node): void => {
-    if (
-      ts.isCallExpression(current) &&
-      ts.isPropertyAccessExpression(current.expression) &&
-      current.expression.name.text === methodName &&
-      ts.isPropertyAccessExpression(current.expression.expression) &&
-      current.expression.expression.name.text === serviceName &&
-      ts.isIdentifier(current.expression.expression.expression) &&
-      current.expression.expression.expression.text === "dependencies"
-    ) {
-      calls.push(current)
-    }
-
-    ts.forEachChild(current, visit)
-  }
-
-  visit(node)
-
-  return calls
-}
-
-function inspectTestLifecycleHost(body: string): string[] {
-  return inspectLifecycleHostSource(createTestLifecycleHostSource("operation", body), {
-    allowedImports: new Set(["effect"]),
+function inspectTestLifecycleHost(body: string, extraImport = ""): string[] {
+  return inspectLifecycleHostSource(createTestLifecycleHostSource("operation", body, extraImport), {
+    allowedCallbackConstructors: new Set(),
+    allowedImports: new Set(["effect", "../audit/index.js", "./context.js", "./dependencies.js"]),
+    allowedRepositoryMethods: new Set(["createChatEffect"]),
     expectedFactoryName: "createTestOperations",
     expectedLifecycleCalls: 1,
     relativePath: "fixture.ts",
@@ -795,7 +1689,9 @@ function inspectTestCitationHost(body: string, extraImport = ""): string[] {
   return inspectLifecycleHostSource(
     createTestLifecycleHostSource("recordChatMessageCitationEffect", body, extraImport),
     {
-      allowedImports: new Set(["effect"]),
+      allowedCallbackConstructors: new Set(),
+      allowedImports: new Set(["effect", "../audit/index.js", "./context.js", "./dependencies.js"]),
+      allowedRepositoryMethods: new Set(["recordChatMessageCitationEffect"]),
       citationOperationName: "recordChatMessageCitationEffect",
       expectedFactoryName: "createTestOperations",
       expectedLifecycleCalls: 1,
@@ -811,6 +1707,7 @@ function createTestLifecycleHostSource(
 ): string {
   return `
     import { Effect } from "effect"
+    import type { ChatServiceDependencies } from "./dependencies.js"
     ${extraImport}
 
     export function createTestOperations(dependencies: ChatServiceDependencies) {
@@ -827,6 +1724,16 @@ type TypeScriptSource = {
   readonly filePath: string
   readonly relativePath: string
   readonly source: string
+}
+
+function inspectUnregisteredTestSource(source: string, relativePath = "rogue.ts"): string[] {
+  return collectUnregisteredLifecycleHostViolations([
+    {
+      filePath: join(serviceDirectory, relativePath),
+      relativePath,
+      source,
+    },
+  ])
 }
 
 function collectTypeScriptSources(
