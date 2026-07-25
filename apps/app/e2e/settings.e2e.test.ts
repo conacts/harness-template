@@ -25,6 +25,7 @@ type AuthTestingModule = typeof import("@repo/auth/testing")
 
 let dbClient: DbClientModule
 let authTesting: AuthTestingModule
+let referenceOrganizationCleanup: (() => Promise<void>) | undefined
 const organizationIds: string[] = []
 const userIds: string[] = []
 
@@ -37,59 +38,30 @@ beforeAll(async () => {
 })
 
 afterEach(async () => {
-  await cleanupTestDatabaseResources(dbClient.pool, {
-    organizationIds,
-    userIds,
-  })
-  organizationIds.length = 0
-  userIds.length = 0
+  try {
+    await referenceOrganizationCleanup?.()
+  } finally {
+    referenceOrganizationCleanup = undefined
+    await cleanupTestDatabaseResources(dbClient.pool, {
+      organizationIds,
+      userIds,
+    })
+    organizationIds.length = 0
+    userIds.length = 0
+  }
 })
 
 describe("application settings", () => {
   it("persists settings, organization access, and API-key lifecycle changes", async () => {
     const env = readSettingsE2eEnv()
     const suffix = crypto.randomUUID().replaceAll("-", "")
-    const organization = await organizationBuilder()
-      .id(`org_app_settings_${suffix}`)
-      .name("Settings E2E Organization")
-      .slug(`settings-e2e-${suffix}`)
-      .insert(dbClient.db)
-    const admin = await userBuilder()
-      .id(`user_app_settings_admin_${suffix}`)
-      .email(`settings-admin-${suffix}@example.test`)
-      .name("Settings E2E Admin")
-      .emailVerified()
-      .insert(dbClient.db)
-    const member = await userBuilder()
-      .id(`user_app_settings_member_${suffix}`)
-      .email(`settings-member-${suffix}@example.test`)
-      .name("Settings E2E Member")
-      .emailVerified()
-      .insert(dbClient.db)
-
-    await memberBuilder()
-      .id(`member_app_settings_admin_${suffix}`)
-      .forUser(admin)
-      .forOrganization(organization)
-      .admin()
-      .insert(dbClient.db)
-    await memberBuilder()
-      .id(`member_app_settings_member_${suffix}`)
-      .forUser(member)
-      .forOrganization(organization)
-      .role("member")
-      .insert(dbClient.db)
-    organizationIds.push(organization.id)
-    userIds.push(admin.id, member.id)
-
-    const adminCookie = await authTesting.createSignedBrowserSessionForTesting({
-      organizationId: organization.id,
-      userId: admin.id,
+    const scenario = await authTesting.createReferenceOrganizationScenarioForTesting({
+      scopeId: suffix,
     })
-    const memberCookie = await authTesting.createSignedBrowserSessionForTesting({
-      organizationId: organization.id,
-      userId: member.id,
-    })
+    referenceOrganizationCleanup = scenario.cleanup
+    const { admin, member, organization } = scenario
+    const adminCookie = await admin.getBrowserSessionCookie()
+    const memberCookie = await member.getBrowserSessionCookie()
 
     const adminBrowser = createBrowserSession(env, `settings-admin-${suffix}`)
     const memberBrowser = createBrowserSession(env, `settings-member-${suffix}`)
@@ -98,9 +70,9 @@ describe("application settings", () => {
       await adminBrowser.setCookie(adminCookie)
       await adminBrowser.open("/settings")
       await adminBrowser.waitForText("Settings")
-      await expect(adminBrowser.readInputValue("#account-name")).resolves.toBe("Settings E2E Admin")
+      await expect(adminBrowser.readInputValue("#account-name")).resolves.toBe("Reference Admin")
       await expect(adminBrowser.readInputValue("#organization-name")).resolves.toBe(
-        "Settings E2E Organization"
+        "Harness Reference Organization"
       )
 
       await adminBrowser.fill("Display name", "Persisted Settings Admin")
@@ -118,7 +90,7 @@ describe("application settings", () => {
       await expect(adminBrowser.readInputValue("#organization-name")).resolves.toBe(
         "Persisted Settings Organization"
       )
-      await adminBrowser.waitForText("Settings E2E Member")
+      await adminBrowser.waitForText("Reference Member")
       await adminBrowser.fill("Email address", `invitee-${suffix}@example.test`)
       await adminBrowser.select("#invitation-role", "member")
       await adminBrowser.clickButton("Send invitation")
@@ -213,20 +185,20 @@ describe("application settings", () => {
       await adminBrowser.waitForText("Canceled")
       await expect(adminBrowser.isControlDisabled(cancelInvitationSelector)).resolves.toBe(true)
 
-      await adminBrowser.select(`#member-role-member_app_settings_member_${suffix}`, "admin")
-      await adminBrowser.clickButtonByAriaLabel("Update role for Settings E2E Member")
+      await adminBrowser.select(`#member-role-${member.membership.id}`, "admin")
+      await adminBrowser.clickButtonByAriaLabel("Update role for Reference Member")
       await adminBrowser.waitForText("Member role updated.")
       await adminBrowser.reload()
-      await adminBrowser.waitForText("Settings E2E Member")
+      await adminBrowser.waitForText("Reference Member")
       await expect(
-        adminBrowser.readSelectValue(`#member-role-member_app_settings_member_${suffix}`)
+        adminBrowser.readSelectValue(`#member-role-${member.membership.id}`)
       ).resolves.toBe("admin")
 
-      await adminBrowser.clickButtonByAriaLabel("Remove Settings E2E Member")
+      await adminBrowser.clickButtonByAriaLabel("Remove Reference Member")
       await adminBrowser.waitForText("Member removed.")
       await adminBrowser.reload()
       await adminBrowser.waitForText("Settings")
-      await expect(adminBrowser.hasText("Settings E2E Member")).resolves.toBe(false)
+      await expect(adminBrowser.hasText("Reference Member")).resolves.toBe(false)
       await expect(adminBrowser.hasFrameworkError()).resolves.toBe(false)
     } finally {
       await Promise.allSettled([adminBrowser.close(), memberBrowser.close()])
@@ -245,31 +217,31 @@ describe("application settings", () => {
       rows: expect.arrayContaining([
         {
           action: "organization.profile.updated",
-          actor_id: admin.id,
+          actor_id: admin.user.id,
         },
         {
           action: "organization.invitation.sent",
-          actor_id: admin.id,
+          actor_id: admin.user.id,
         },
         {
           action: "organization.invitation.sent",
-          actor_id: member.id,
+          actor_id: member.user.id,
         },
         {
           action: "organization.invitation.canceled",
-          actor_id: admin.id,
+          actor_id: admin.user.id,
         },
         {
           action: "organization.member.role.updated",
-          actor_id: admin.id,
+          actor_id: admin.user.id,
         },
         {
           action: "organization.member.removed",
-          actor_id: admin.id,
+          actor_id: admin.user.id,
         },
-        { action: "api_key.created", actor_id: admin.id },
-        { action: "api_key.updated", actor_id: admin.id },
-        { action: "api_key.revoked", actor_id: admin.id },
+        { action: "api_key.created", actor_id: admin.user.id },
+        { action: "api_key.updated", actor_id: admin.user.id },
+        { action: "api_key.revoked", actor_id: admin.user.id },
       ]),
     })
     await expect(
@@ -287,7 +259,7 @@ describe("application settings", () => {
       )
     ).resolves.toMatchObject({ rows: [{ status: "canceled" }] })
     await expect(
-      dbClient.pool.query(`select "id" from "member" where "user_id" = $1`, [member.id])
+      dbClient.pool.query(`select "id" from "member" where "user_id" = $1`, [member.user.id])
     ).resolves.toMatchObject({ rows: [] })
   }, 90_000)
 

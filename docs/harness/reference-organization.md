@@ -9,6 +9,11 @@ current worktree test database and requires explicit cleanup. It is not a
 persistent development seed, a demo account, an `@repo/examples` graph, or an
 example materializer.
 
+Before acquisition, the helper verifies that `DATABASE_URL` selects the local
+database named by the current harness runtime and that the current schema is
+ready. A missing or mismatched target fails with `pnpm db:setup` guidance
+instead of writing to a shared or stale database.
+
 ## Public Contract
 
 ```ts
@@ -142,7 +147,8 @@ on stable identifiers rather than the original graph shape.
 Concurrent cleanup calls share one attempt. Calling cleanup again after success
 is a no-op, while a failed cleanup can be retried. If acquisition fails after a
 partial write, the helper attempts bounded cleanup before returning the original
-failure.
+failure. If both acquisition and that cleanup fail, it reports both failures so
+stranded test data cannot be mistaken for a clean rollback.
 
 Do not retain a scenario as a reusable module-global fixture, share it across
 independently scheduled tests, or depend on another test to clean it. Do not use
