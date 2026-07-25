@@ -167,6 +167,29 @@ checksum mismatch without invoking the Storage service or a provider. This
 keeps mutable eligibility race-free without widening lifecycle transaction
 ownership.
 
+Chat uses the standard three modes. Omitting `persistenceMode` selects
+`database`, where the package runner constructs Chat and Audit repositories
+from one transaction executor. Explicit `direct` mode is fail-loud but
+non-atomic, so a Chat write remains if a later required Audit write fails.
+Explicit `custom-transaction` mode requires `getRepository` and
+`runLifecycleTransactionEffect`; its runner supplies transaction-scoped Chat
+and Audit dependencies, and the caller owns and must prove atomicity.
+
+Direct and custom composition must return one stable root Chat logical store.
+The root and callback repositories may be different adapter objects, but their
+views must remain aligned. Lifecycle callbacks receive a narrowed repository
+surface for audited transitions. General transcript/list reads and unaudited
+attachment writes use the root repository in every mode.
+
+Citation recording is deliberately two-phase: authorize; preflight the Chat,
+message, and workspace through the root Chat repository and validate the
+message part index; validate the linked owner through Documents, Evidence, or
+Storage; enter the lifecycle callback; repeat authoritative Chat, message, and
+workspace checks and message part-index validation; then write the citation and
+required Audit event. Execution-link validation, Chat SDK work, AI and agent
+execution, provider calls, queues, workflows, and webhooks remain outside the
+callback.
+
 ## The Deciding Question
 
 Ask one question before adding transaction code:
@@ -483,7 +506,23 @@ transaction 6d: cancel stream -> audit chat.stream.canceled
 Chat SDK platform adapters, AI model calls, agent runtime loops, and webhook
 handling must stay outside these transactions. Stream rows are mutable runtime
 lifecycle records; committed chat messages remain append-only. Message
-attachments currently remain direct non-audited ledger writes.
+attachments remain unaudited root-repository writes in every persistence mode.
+
+The zero-option Chat service uses the package-owned `database` runner. Explicit
+`direct` mode still fails loudly on required Audit errors but is non-atomic: a
+completed Chat write is retained when the later Audit write fails. Explicit
+`custom-transaction` mode delegates atomicity to the caller's runner, which
+must supply transaction-scoped Chat and Audit dependencies. Direct and custom
+composition must share one stable root Chat logical store with the runner,
+although the root and lifecycle-callback adapters need not be the same object.
+
+Only the Chat reads and writes needed for audited transitions are available in
+the lifecycle callback. Citation recording authorizes and preflights the root
+Chat/message/workspace view, validates the message part index, and performs
+Documents/Evidence/Storage owner validation. It then enters the callback for
+authoritative Chat/message/workspace rechecks, message part-index revalidation,
+the citation write, and required Audit. Execution-link validation, SDK, AI,
+Agent, provider, queue, workflow, and webhook work remains outside the callback.
 
 ## Example: Agents
 

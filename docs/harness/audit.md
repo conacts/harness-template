@@ -372,7 +372,7 @@ execution, chat message commits, queues, workflows, storage, and provider SDK
 calls stay outside the transaction.
 
 `packages/chat` records durable AI chat lifecycle events through its
-package-local transaction runner on the default DB-backed path:
+package-local lifecycle runner:
 
 - `chat.created`
 - `chat.archived`
@@ -384,11 +384,31 @@ package-local transaction runner on the default DB-backed path:
 - `chat.stream.failed`
 - `chat.stream.canceled`
 
-Each transition commits or rolls back the chat ledger row change with the
-required audit event. Chat SDK adapters, platform webhooks, model providers, and
-agent runtime work stay outside the transaction. Message attachments remain a
-direct ledger write for now because they do not currently emit a required audit
-event.
+Chat uses the standard `database | direct | custom-transaction` composition
+contract. Omitting the option selects `database`: the package-owned runner
+constructs Chat and Audit repositories from one transaction executor, so each
+ledger transition and required audit event commit or roll back together.
+`direct` must be selected explicitly and remains fail-loud but non-atomic. If a
+Chat write succeeds and its later Audit write fails, the Chat write remains.
+`custom-transaction` requires a root Chat repository resolver and a lifecycle
+runner; the caller owns and must prove atomicity, while the runner supplies the
+transaction-scoped Chat repository and Audit service.
+
+Direct and custom composition must expose one stable root Chat logical store.
+The root and lifecycle repositories do not need to be the same adapter object,
+but their views must remain aligned. The callback repository surface is
+narrowed to the reads and writes needed by audited Chat transitions. General
+transcript reads and unaudited attachment writes use the root Chat repository
+in every mode.
+
+Citation recording deliberately has two phases. The service authorizes and
+uses the root Chat repository to preflight the Chat, message, and workspace,
+then validates the message part index before Documents, Evidence, or Storage
+validates the linked owner. The lifecycle callback repeats authoritative Chat,
+message, and workspace checks and message part-index validation before writing
+the citation and required Audit event. Execution link validation, Chat SDK
+adapters, AI and agent work, model or other provider calls, queues, workflows,
+and webhooks stay outside lifecycle callbacks.
 
 `packages/evidence` is the first reference for transaction-aware audit writes.
 Claim creation, citation attachment, and support-status updates each run the

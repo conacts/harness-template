@@ -195,6 +195,20 @@ through their owning packages before persisting transcript links:
 Chat stores the transcript link after those owner checks succeed. It should not
 clone document, storage, or evidence ownership policy locally.
 
+Citation recording follows a fixed two-phase order:
+
+1. authorize the caller;
+2. preflight the Chat, message, and workspace through the root Chat repository,
+   then validate the message part index;
+3. ask Documents, Evidence, or Storage to validate the linked owner;
+4. enter the lifecycle callback and repeat authoritative Chat, message, and
+   workspace checks and message part-index validation;
+5. write the citation and required Audit event.
+
+This ordering keeps cross-package owner validation outside the lifecycle
+transaction while preventing a stale preflight from becoming the authoritative
+write check.
+
 Product code should not insert chat child rows directly. The tables
 duplicate `organization_id` and `workspace_id` for cleanup, audit, and
 debugging, but package service/repository methods are the source of truth for
@@ -265,6 +279,31 @@ exists, a direct `ai_generation_id` is acceptable. Deterministic system-created
 assistant messages may not need an agent run if no model, tool, or delegated
 work occurred.
 
+## Persistence Composition
+
+`createChatService` supports `database | direct | custom-transaction`.
+Omitting `persistenceMode` selects `database`, whose package-owned runner uses
+one transaction executor for the Chat write and required Audit event.
+
+`direct` is an explicit fail-loud/non-atomic mode for tests, adapters, and
+experiments. If the Chat write completes before required Audit fails, that Chat
+write remains. `custom-transaction` requires both a root `getRepository`
+resolver and `runLifecycleTransactionEffect`. The custom runner supplies the
+transaction-scoped Chat repository and Audit service, and its caller owns and
+must prove any atomicity claim.
+
+Direct and custom composition must expose a stable root Chat logical store that
+stays aligned with the lifecycle runner's logical store. The root and
+lifecycle-callback repositories may be different adapter objects. Returning a
+fresh isolated repository on each resolution violates this contract because a
+service operation can perform root preflight reads before its lifecycle
+callback.
+
+The lifecycle callback repository is intentionally narrowed to audited
+transition reads and writes. Transcript/list reads, linked-resource owner
+validation, and unaudited attachment writes remain on the root Chat repository
+or owning package boundary in every persistence mode.
+
 ## Audit Events
 
 Minimum lifecycle events:
@@ -284,15 +323,17 @@ chat.stream.canceled
 Required audit events should fail loudly. Do not make lifecycle audit
 best-effort.
 
-On the default DB-backed path, chat lifecycle writes that emit required audit
-events should use `packages/chat/src/service/transactions/`. The transaction
-contains only the durable chat ledger write and matching audit event. It should
-not include Chat SDK adapter work, AI provider calls, agent runtime loops,
-queues, workflows, webhooks, or other external effects.
+Audited chat lifecycle writes use `packages/chat/src/service/transactions/`.
+The callback contains only the authoritative owner and state reads or
+validations needed by that transition, the durable Chat ledger write, and the
+matching Audit event. Execution-link validation, Chat SDK adapter work, AI and
+Agent execution, model or other provider calls, queues, workflows, webhooks,
+and other external effects remain outside the callback.
 
-Message attachments remain direct ledger writes until they own a product-visible
-audit event. If that changes, move the attachment row write and audit event into
-the chat lifecycle transaction runner and add DB-backed rollback tests.
+Message attachments remain unaudited root Chat repository writes in every
+persistence mode until they own a product-visible audit event. If that changes,
+move the attachment row write and audit event into the chat lifecycle
+transaction runner and add DB-backed rollback tests.
 
 ## First Package Journey
 

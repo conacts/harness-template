@@ -82,6 +82,54 @@ const program = Effect.gen(function* () {
 })
 ```
 
+## Persistence Composition
+
+`createChatService` exposes three persistence modes with different guarantees:
+
+| Mode | Selection | Lifecycle guarantee |
+|---|---|---|
+| `database` | Default when `persistenceMode` is omitted | Chat and Audit repositories share the package-owned database transaction, so the ledger write and required audit event commit or roll back together. |
+| `direct` | Explicit `persistenceMode: "direct"` | Required Audit still fails loudly, but the composition is non-atomic. If Audit fails after Chat succeeds, the Chat write remains. |
+| `custom-transaction` | Explicit mode plus `getRepository` and `runLifecycleTransactionEffect` | The caller owns and must prove atomicity. The runner supplies the transaction-scoped Chat repository and Audit service used by the lifecycle callback. |
+
+Direct and custom-transaction composition must resolve a stable root Chat
+logical store. The root repository and a lifecycle-callback repository do not
+need to be the same adapter object, but their reads and writes must remain
+aligned. Returning a fresh isolated memory repository from each
+`getRepository` call is invalid because service methods can perform root
+preflight reads before resolving lifecycle dependencies.
+
+The lifecycle callback receives only the Chat methods needed for audited state
+transitions, plus the Audit service supplied for that callback. General
+transcript reads, attachments, and linked-resource owner validation stay on the
+root repository or owning package boundary.
+
+This provider-free setup is useful for package trials, tests, and ignored
+experiments:
+
+```ts
+import { createAuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import { createChatService } from "@repo/chat"
+import { createMemoryChatRepository } from "@repo/chat/testing"
+
+const chatRepository = createMemoryChatRepository()
+const auditRepository = createMemoryAuditEventRepository()
+const auditService = createAuditService({
+  getRepository: () => auditRepository,
+})
+
+const chatService = createChatService({
+  audit: auditService,
+  getRepository: () => chatRepository,
+  persistenceMode: "direct",
+})
+```
+
+Use the default database mode when a retained Chat write after an Audit failure
+is unacceptable. Use custom-transaction mode only when the supplied runner and
+root repository alignment have focused tests proving the intended guarantee.
+
 The default SDK state is `@chat-adapter/state-memory`, which is appropriate for
 tests and local shell behavior only. Production platform chat should explicitly
 choose Redis, Postgres, or another supported Chat SDK state adapter when we add
@@ -164,28 +212,38 @@ On the default DB-backed path, audited lifecycle writes use the package-local
 transaction runner under `src/service/transactions/`. Chat creation, archive,
 participant add, message append, citation record, and stream start/complete/
 fail/cancel commit or roll back their ledger row changes with the required
-audit event. Custom repository or audit-service injection uses the direct runner
-for tests and adapters, but it does not open a database transaction.
+audit event. Direct mode is an explicit fail-loud/non-atomic opt-in. Custom
+transaction mode delegates atomicity to the supplied runner, which must provide
+the transaction-scoped Chat repository and Audit service.
 
 ## Transaction Matrix
 
-| Transition | Service Method | Mode | Atomic Writes | External Work |
-|---|---|---|---|---|
-| Create chat | `createChatEffect` | transactional | `chat`, `audit_event` | none |
-| Archive chat | `archiveChatEffect` | transactional | `chat`, `audit_event` | none |
-| Add participant | `addChatParticipantEffect` | transactional | `chat_participant`, `audit_event` | none |
-| Post message | `postChatMessageEffect` | transactional | `chat_message`, `audit_event` | AI/agent work before message commit |
-| Record citation | `recordChatMessageCitationEffect` | transactional | `chat_message_citation`, `audit_event` | citation source validation before or during service call |
-| Start stream | `startChatStreamEffect` | transactional | `chat_stream`, `audit_event` | Chat SDK/runtime stream starts after commit |
-| Complete stream | `completeChatStreamEffect` | transactional | `chat_stream`, `audit_event` | streaming work before completion commit |
-| Fail stream | `failChatStreamEffect` | transactional | `chat_stream`, `audit_event` | streaming failure captured before failure commit |
-| Cancel stream | `cancelChatStreamEffect` | transactional | `chat_stream`, `audit_event` | cancellation request before cancel commit |
-| Attach resource | `attachChatMessageResourceEffect` | direct ledger write | `chat_message_attachment` | no required audit event yet |
-| Read transcript | `getChatEffect`, `listChatsEffect`, `getChatTranscriptEffect` | read-only | none | none |
+| Transition | Service Method | Lifecycle Callback | Outside The Callback |
+|---|---|---|---|
+| Create chat | `createChatEffect` | fork parent/workspace checks, `chat` write, and required Audit | authorization and input normalization |
+| Archive chat | `archiveChatEffect` | authoritative Chat/state checks, `chat` write, and required Audit | authorization and input normalization |
+| Add participant | `addChatParticipantEffect` | authoritative Chat/workspace checks, `chat_participant` write, and required Audit | authorization and input normalization |
+| Post message | `postChatMessageEffect` | authoritative Chat/workspace rechecks, `chat_message` write, and required Audit | AI/agent execution, execution-link validation, authorization, and root preflight |
+| Record citation | `recordChatMessageCitationEffect` | authoritative Chat/message/workspace rechecks, message part-index revalidation, `chat_message_citation` write, and required Audit | authorization, root preflight, and Documents/Evidence/Storage owner validation |
+| Start stream | `startChatStreamEffect` | authoritative Chat recheck, `chat_stream` write, and required Audit | Chat SDK/runtime work, authorization, and root preflight |
+| Complete stream | `completeChatStreamEffect` | authoritative Chat/message/stream checks, `chat_stream` write, and required Audit | streaming work, authorization, and input normalization |
+| Fail stream | `failChatStreamEffect` | authoritative Chat/stream checks, `chat_stream` write, and required Audit | streaming failure handling, authorization, and input normalization |
+| Cancel stream | `cancelChatStreamEffect` | authoritative Chat/stream checks, `chat_stream` write, and required Audit | cancellation handling, authorization, and input normalization |
+| Attach resource | `attachChatMessageResourceEffect` | none | owner validation and unaudited root Chat repository write |
+| Read transcript | `getChatEffect`, `listChatsEffect`, `getChatTranscriptEffect` | none | root Chat repository read |
 
-Keep Chat SDK platform adapters, AI model calls, agent runtime loops, queues,
-workflows, and webhook handling outside this transaction runner. Message
-attachments remain direct ledger writes for now because they do not currently
+Citation recording has a fixed two-phase order: authorize; use the root Chat
+repository to preflight the Chat, message, and workspace and validate the
+message part index; validate the linked owner through Documents, Evidence, or
+Storage; then enter the lifecycle callback, repeat the authoritative Chat,
+message, and workspace checks and message part-index validation, write the
+citation, and record Audit. This avoids provider or cross-package owner calls
+inside a database transaction without trusting stale parent state.
+
+Keep execution-link validation, Chat SDK platform adapters, AI model calls,
+agent runtime loops, provider calls, queues, workflows, and webhook handling
+outside this transaction runner. Message attachments remain unaudited root
+Chat repository writes in every persistence mode because they do not currently
 emit a required audit event.
 
 ## Repository
