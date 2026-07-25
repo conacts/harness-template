@@ -4,7 +4,11 @@ import path from "node:path"
 
 import { describe, expect, it } from "vitest"
 
-import { findResolvedHarnessEnvPath, loadResolvedHarnessEnv } from "./env.js"
+import {
+  assertCurrentWorktreeTestDatabaseTarget,
+  findResolvedHarnessEnvPath,
+  loadResolvedHarnessEnv,
+} from "./env.js"
 
 describe("resolved harness env loading", () => {
   it("loads resolved.env from the nearest harness root without overwriting existing values", async () => {
@@ -45,4 +49,82 @@ describe("resolved harness env loading", () => {
       HARNESS_BROWSER_PROFILE: "/tmp/Harness Profile",
     })
   })
+
+  it("accepts the active local database selected by the nearest resolved harness env", async () => {
+    const { nested, resolvedDatabaseUrl } = await createResolvedDatabaseTarget()
+
+    expect(() =>
+      assertCurrentWorktreeTestDatabaseTarget({
+        cwd: nested,
+        databaseUrl: resolvedDatabaseUrl,
+      })
+    ).not.toThrow()
+  })
+
+  it("rejects an inherited sibling database even when inherited metadata agrees with it", async () => {
+    const { nested, resolvedDatabaseUrl } = await createResolvedDatabaseTarget()
+    const siblingDatabaseUrl = new URL(resolvedDatabaseUrl)
+    siblingDatabaseUrl.pathname = "/harness_sibling"
+    const inheritedEnv: NodeJS.ProcessEnv = {
+      DATABASE_URL: siblingDatabaseUrl.toString(),
+      HARNESS_DATABASE_NAME: "harness_sibling",
+    }
+
+    loadResolvedHarnessEnv({
+      cwd: nested,
+      env: inheritedEnv,
+    })
+
+    expect(() =>
+      assertCurrentWorktreeTestDatabaseTarget({
+        cwd: nested,
+        databaseUrl: inheritedEnv.DATABASE_URL ?? "",
+      })
+    ).toThrow(
+      "DB-backed tests require the harness-selected current-worktree database. Run `pnpm db:setup` before DB-backed tests."
+    )
+  })
+
+  it("rejects a resolved database name that disagrees with its URL", async () => {
+    const { envPath, nested, resolvedDatabaseUrl } = await createResolvedDatabaseTarget()
+    await fs.writeFile(
+      envPath,
+      [`DATABASE_URL=${resolvedDatabaseUrl}`, "HARNESS_DATABASE_NAME=harness_different"].join("\n")
+    )
+
+    expect(() =>
+      assertCurrentWorktreeTestDatabaseTarget({
+        cwd: nested,
+        databaseUrl: resolvedDatabaseUrl,
+      })
+    ).toThrow(
+      "DB-backed tests require the harness-selected current-worktree database. Run `pnpm db:setup` before DB-backed tests."
+    )
+  })
 })
+
+async function createResolvedDatabaseTarget() {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "harness-db-target-"))
+  const nested = path.join(root, "packages", "auth")
+  const envPath = path.join(root, ".harness", "local", "resolved.env")
+  const resolvedDatabaseUrl = "postgres://postgres:postgres@127.0.0.1:5433/harness_current_worktree"
+
+  await fs.mkdir(path.dirname(envPath), {
+    recursive: true,
+  })
+  await fs.mkdir(nested, {
+    recursive: true,
+  })
+  await fs.writeFile(
+    envPath,
+    [`DATABASE_URL=${resolvedDatabaseUrl}`, "HARNESS_DATABASE_NAME=harness_current_worktree"].join(
+      "\n"
+    )
+  )
+
+  return {
+    envPath,
+    nested,
+    resolvedDatabaseUrl,
+  }
+}

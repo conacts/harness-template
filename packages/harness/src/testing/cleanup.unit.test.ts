@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { createRetryableCleanupSlot } from "./retryable-cleanup"
+import { createRetryableCleanupSlot } from "./cleanup.js"
 
 describe("retryable test cleanup", () => {
   it("retains a failed cleanup until a later attempt succeeds", async () => {

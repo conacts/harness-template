@@ -1,16 +1,21 @@
 import crypto from "node:crypto"
 
 import {
+  assertCurrentWorktreeTestDatabaseTarget,
+  loadResolvedHarnessEnv,
+} from "@repo/harness/testing/env"
+import { createRetryableCleanupSlot } from "@repo/harness/testing/cleanup"
+import {
   assertTestDatabaseReady,
   cleanupTestDatabaseResources,
   organizationBuilder,
   userBuilder,
 } from "@repo/db/testing"
-import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
-import { afterEach, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 
 type AuthTestingModule = typeof import("../index.js")
 type DbClientModule = typeof import("@repo/db/client")
+type DbEnvModule = typeof import("@repo/db/env")
 type ReferenceOrganizationModule = typeof import("./reference-organization.js")
 type ReferenceOrganizationScenario = Awaited<
   ReturnType<AuthTestingModule["createReferenceOrganizationScenarioForTesting"]>
@@ -18,31 +23,33 @@ type ReferenceOrganizationScenario = Awaited<
 
 let authTesting: AuthTestingModule
 let dbClient: DbClientModule
+let databaseEnv: DbEnvModule
 let referenceOrganizationModule: ReferenceOrganizationModule
-let scenarioToCleanup: ReferenceOrganizationScenario | undefined
+const referenceOrganizationCleanup = createRetryableCleanupSlot()
 
 beforeAll(async () => {
   loadResolvedHarnessEnv()
-  ;[authTesting, dbClient, referenceOrganizationModule] = await Promise.all([
+  ;[authTesting, dbClient, databaseEnv, referenceOrganizationModule] = await Promise.all([
     import("../index.js"),
     import("@repo/db/client"),
+    import("@repo/db/env"),
     import("./reference-organization.js"),
   ])
+  assertCurrentWorktreeTestDatabaseTarget({
+    databaseUrl: databaseEnv.env.DATABASE_URL,
+  })
   await assertTestDatabaseReady(dbClient.pool)
 })
 
-afterEach(async () => {
-  const scenario = scenarioToCleanup
-  scenarioToCleanup = undefined
-  await scenario?.cleanup()
-})
+afterEach(() => referenceOrganizationCleanup.run())
+afterAll(() => referenceOrganizationCleanup.run())
 
 describe("reference organization testing scenario", () => {
   it("creates the canonical role graph and lazy isolated browser sessions", async () => {
     const scenario = await authTesting.createReferenceOrganizationScenarioForTesting({
       scopeId: createScope("graph"),
     })
-    scenarioToCleanup = scenario
+    referenceOrganizationCleanup.register(scenario.cleanup)
 
     await expect(
       dbClient.pool.query<{ id: string; name: string; slug: string }>(
@@ -118,9 +125,8 @@ describe("reference organization testing scenario", () => {
       ].sort((left, right) => left.user_id.localeCompare(right.user_id)),
     })
 
+    await referenceOrganizationCleanup.run()
     await scenario.cleanup()
-    await scenario.cleanup()
-    scenarioToCleanup = undefined
 
     await expect(scenario.member.getBrowserSessionCookie()).rejects.toThrow(
       "Reference organization sessions are unavailable after cleanup starts."
@@ -143,12 +149,11 @@ describe("reference organization testing scenario", () => {
     const scenario = await authTesting.createReferenceOrganizationScenarioForTesting({
       scopeId: createScope("race"),
     })
-    scenarioToCleanup = scenario
+    referenceOrganizationCleanup.register(scenario.cleanup)
 
     const cookiePromise = scenario.owner.getBrowserSessionCookie()
-    const cleanupPromise = scenario.cleanup()
+    const cleanupPromise = referenceOrganizationCleanup.run()
     await Promise.all([cookiePromise, cleanupPromise])
-    scenarioToCleanup = undefined
 
     await expect(
       dbClient.pool.query<{ count: string }>(
@@ -161,7 +166,7 @@ describe("reference organization testing scenario", () => {
   it("rejects concurrent acquisition of one scope without sharing records", async () => {
     const scopeId = createScope("lease")
     const scenario = await authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
-    scenarioToCleanup = scenario
+    referenceOrganizationCleanup.register(scenario.cleanup)
 
     await expect(
       authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
@@ -238,7 +243,7 @@ describe("reference organization testing scenario", () => {
     }
 
     const retry = await authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
-    scenarioToCleanup = retry
+    referenceOrganizationCleanup.register(retry.cleanup)
     expect(retry.owner.user.id).toBe(collidingUserId)
   })
 
@@ -349,38 +354,8 @@ describe("reference organization testing scenario", () => {
     }
 
     const retry = await authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
-    scenarioToCleanup = retry
+    referenceOrganizationCleanup.register(retry.cleanup)
     expect(retry.owner.user.id).toBe(collidingUserId)
-  })
-
-  it("rejects a stale sibling database even when the inherited database name agrees", () => {
-    const currentDatabaseUrl = process.env.DATABASE_URL
-
-    if (!currentDatabaseUrl) {
-      throw new Error("Reference organization integration test requires DATABASE_URL.")
-    }
-
-    const staleDatabaseName = "harness_stale_sibling"
-    const staleDatabaseUrl = new URL(currentDatabaseUrl)
-    staleDatabaseUrl.pathname = `/${staleDatabaseName}`
-    const previousHarnessDatabaseName = process.env.HARNESS_DATABASE_NAME
-    process.env.HARNESS_DATABASE_NAME = staleDatabaseName
-
-    try {
-      expect(() =>
-        referenceOrganizationModule.assertReferenceOrganizationDatabaseTarget({
-          databaseUrl: staleDatabaseUrl.toString(),
-        })
-      ).toThrow(
-        "Reference organization fixtures require the harness-selected worktree database. Run `pnpm db:setup` before DB-backed tests."
-      )
-    } finally {
-      if (previousHarnessDatabaseName === undefined) {
-        delete process.env.HARNESS_DATABASE_NAME
-      } else {
-        process.env.HARNESS_DATABASE_NAME = previousHarnessDatabaseName
-      }
-    }
   })
 
   it("rejects unsafe or ambiguous scope identifiers before acquiring resources", async () => {

@@ -1,12 +1,11 @@
 import { pool } from "@repo/db/client"
+import { assertCurrentWorktreeTestDatabaseTarget } from "@repo/harness/testing/env"
 import {
   assertTestDatabaseReady,
   cleanupTestDatabaseResources,
   type CleanupTestDatabaseResourcesInput,
 } from "@repo/db/testing"
 import { env as databaseEnv } from "@repo/db/env"
-import { assertLocalPostgresUrlOrThrow, readHarnessRuntimeEnv } from "@repo/harness"
-import { findResolvedHarnessEnvPath } from "@repo/harness/testing/env"
 
 import {
   createBrowserSessionCookieForTesting,
@@ -179,7 +178,9 @@ export async function createReferenceOrganizationScenarioWithRuntimeForTesting(
 const defaultReferenceOrganizationScenarioRuntime: ReferenceOrganizationScenarioRuntime = {
   cleanupResources: (resources) => cleanupTestDatabaseResources(pool, resources),
   ensureDatabaseReady: async () => {
-    assertReferenceOrganizationDatabaseTarget()
+    assertCurrentWorktreeTestDatabaseTarget({
+      databaseUrl: databaseEnv.DATABASE_URL,
+    })
     await assertTestDatabaseReady(pool)
   },
 }
@@ -225,80 +226,6 @@ function createScenarioCleanup(
     })
 
     return cleanupPromise
-  }
-}
-
-export function assertReferenceOrganizationDatabaseTarget(
-  options: {
-    readonly cwd?: string
-    readonly databaseUrl?: string
-  } = {}
-): void {
-  const resolvedEnvPath = findResolvedHarnessEnvPath(options.cwd ?? process.cwd())
-  let currentTarget: LocalDatabaseTarget
-
-  try {
-    currentTarget = readLocalDatabaseTarget(options.databaseUrl ?? databaseEnv.DATABASE_URL)
-  } catch {
-    throw new Error(
-      "Reference organization fixtures require the current worktree's local Postgres database."
-    )
-  }
-
-  if (!resolvedEnvPath) {
-    throwReferenceOrganizationDatabaseTargetMismatch()
-  }
-
-  let resolvedTarget: LocalDatabaseTarget
-  let resolvedHarnessDatabaseName: string | undefined
-
-  try {
-    const resolvedEnv = readHarnessRuntimeEnv({
-      paths: {
-        resolvedEnv: resolvedEnvPath,
-      },
-    })
-    const resolvedDatabaseUrl = resolvedEnv.DATABASE_URL
-    resolvedHarnessDatabaseName = resolvedEnv.HARNESS_DATABASE_NAME
-
-    if (!resolvedDatabaseUrl || !resolvedHarnessDatabaseName) {
-      throw new Error("Current worktree resolved harness database target is unavailable.")
-    }
-
-    resolvedTarget = readLocalDatabaseTarget(resolvedDatabaseUrl)
-  } catch {
-    throwReferenceOrganizationDatabaseTargetMismatch()
-  }
-
-  if (
-    resolvedHarnessDatabaseName !== resolvedTarget.databaseName ||
-    currentTarget.databaseName !== resolvedTarget.databaseName ||
-    currentTarget.hostname !== resolvedTarget.hostname ||
-    currentTarget.port !== resolvedTarget.port
-  ) {
-    throwReferenceOrganizationDatabaseTargetMismatch()
-  }
-}
-
-function throwReferenceOrganizationDatabaseTargetMismatch(): never {
-  throw new Error(
-    "Reference organization fixtures require the harness-selected worktree database. Run `pnpm db:setup` before DB-backed tests."
-  )
-}
-
-type LocalDatabaseTarget = {
-  readonly databaseName: string
-  readonly hostname: string
-  readonly port: string
-}
-
-function readLocalDatabaseTarget(databaseUrl: string): LocalDatabaseTarget {
-  const url = assertLocalPostgresUrlOrThrow(databaseUrl)
-
-  return {
-    databaseName: decodeURIComponent(url.pathname.replace(/^\//, "")),
-    hostname: url.hostname.toLowerCase(),
-    port: url.port || "5432",
   }
 }
 

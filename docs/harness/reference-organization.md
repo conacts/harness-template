@@ -14,7 +14,11 @@ Before acquisition, the helper reads the current checkout's nearest
 local host, port, and database, and checks that the current schema is ready. An
 inherited `HARNESS_DATABASE_NAME` is not evidence of ownership. A missing or
 mismatched target fails with `pnpm db:setup` guidance instead of writing to a
-shared or stale database.
+shared or stale database. The target comparison uses the reusable test-only
+`assertCurrentWorktreeTestDatabaseTarget` guard from
+`@repo/harness/testing/env`; suites that perform direct builder or cleanup
+writes must run the same guard in their own `beforeAll` rather than relying on
+this fixture to protect unrelated writes.
 
 ## Public Contract
 
@@ -161,7 +165,9 @@ process to retry the scope.
 When an e2e suite retains `cleanup` outside the test body, clear that callback
 only after cleanup succeeds. Keep a failed callback for a bounded final
 `afterAll` attempt so Vitest continuing after a failed `afterEach` cannot turn a
-retryable teardown into stranded state.
+retryable teardown into stranded state. Use `createRetryableCleanupSlot` from
+`@repo/harness/testing/cleanup` so a later test cannot replace cleanup that is
+still pending.
 
 Do not retain a scenario as a reusable module-global fixture, share it across
 independently scheduled tests, or depend on another test to clean it. Do not use

@@ -1,19 +1,23 @@
 import crypto from "node:crypto"
 
 import {
+  assertTestDatabaseReady,
   cleanupTestDatabaseResources,
   memberBuilder,
   organizationBuilder,
   userBuilder,
 } from "@repo/db/testing"
-import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
+import { createRetryableCleanupSlot } from "@repo/harness/testing/cleanup"
+import {
+  assertCurrentWorktreeTestDatabaseTarget,
+  loadResolvedHarnessEnv,
+} from "@repo/harness/testing/env"
 import { createProxyServer } from "next/experimental/testmode/proxy"
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { z } from "zod"
 
 import { env as appEnv } from "../env"
 import { createBrowserSession } from "../test-support/browser-session"
-import { createRetryableCleanupSlot } from "../test-support/retryable-cleanup"
 
 const settingsE2eEnvSchema = z.object({
   HARNESS_API_URL: z.url(),
@@ -22,9 +26,11 @@ const settingsE2eEnvSchema = z.object({
 })
 
 type DbClientModule = typeof import("@repo/db/client")
+type DbEnvModule = typeof import("@repo/db/env")
 type AuthTestingModule = typeof import("@repo/auth/testing")
 
 let dbClient: DbClientModule
+let databaseEnv: DbEnvModule
 let authTesting: AuthTestingModule
 let settingsE2eSetupComplete = false
 const referenceOrganizationCleanup = createRetryableCleanupSlot()
@@ -33,10 +39,15 @@ const userIds: string[] = []
 
 beforeAll(async () => {
   loadResolvedHarnessEnv()
-  ;[dbClient, authTesting] = await Promise.all([
+  ;[dbClient, databaseEnv, authTesting] = await Promise.all([
     import("@repo/db/client"),
+    import("@repo/db/env"),
     import("@repo/auth/testing"),
   ])
+  assertCurrentWorktreeTestDatabaseTarget({
+    databaseUrl: databaseEnv.env.DATABASE_URL,
+  })
+  await assertTestDatabaseReady(dbClient.pool)
   settingsE2eSetupComplete = true
 })
 
@@ -263,17 +274,20 @@ describe("application settings", () => {
       .name("Billing E2E Organization")
       .slug(`billing-e2e-${suffix}`)
       .insert(dbClient.db)
+    organizationIds.push(organization.id)
     const otherOrganization = await organizationBuilder()
       .id(`org_app_billing_other_${suffix}`)
       .name("Other Billing E2E Organization")
       .slug(`billing-e2e-other-${suffix}`)
       .insert(dbClient.db)
+    organizationIds.push(otherOrganization.id)
     const owner = await userBuilder()
       .id(`user_app_billing_${suffix}`)
       .email(`billing-owner-${suffix}@example.test`)
       .name("Billing E2E Owner")
       .emailVerified()
       .insert(dbClient.db)
+    userIds.push(owner.id)
 
     await memberBuilder()
       .id(`member_app_billing_${suffix}`)
@@ -281,8 +295,6 @@ describe("application settings", () => {
       .forOrganization(organization)
       .owner()
       .insert(dbClient.db)
-    organizationIds.push(organization.id, otherOrganization.id)
-    userIds.push(owner.id)
 
     await insertBillingCustomer({
       id: `billing_customer_other_${suffix}`,
@@ -365,12 +377,14 @@ describe("application settings", () => {
       .name("Unconfigured Billing E2E Organization")
       .slug(`billing-unconfigured-e2e-${suffix}`)
       .insert(dbClient.db)
+    organizationIds.push(organization.id)
     const owner = await userBuilder()
       .id(`user_app_billing_unconfigured_${suffix}`)
       .email(`billing-unconfigured-owner-${suffix}@example.test`)
       .name("Unconfigured Billing E2E Owner")
       .emailVerified()
       .insert(dbClient.db)
+    userIds.push(owner.id)
 
     await memberBuilder()
       .id(`member_app_billing_unconfigured_${suffix}`)
@@ -378,8 +392,6 @@ describe("application settings", () => {
       .forOrganization(organization)
       .owner()
       .insert(dbClient.db)
-    organizationIds.push(organization.id)
-    userIds.push(owner.id)
 
     const cookie = await authTesting.createSignedBrowserSessionForTesting({
       organizationId: organization.id,
