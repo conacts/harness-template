@@ -15,6 +15,9 @@ import type {
   DocumentVersionRecord,
   DocumentsRepository,
 } from "../repository.js"
+import type { RunDocumentsLifecycleTransactionEffect } from "./transactions/types.js"
+
+export type { RunDocumentsLifecycleTransactionEffect } from "./transactions/types.js"
 
 export type DocumentsHealth = {
   readonly ok: true
@@ -235,15 +238,45 @@ export type DocumentsService = {
   ) => DocumentsServiceEffect<DocumentParseRunRecord>
 }
 
-export type CreateDocumentsServiceOptions = {
+export type DocumentsPersistenceMode = "custom-transaction" | "database" | "direct"
+
+export type DocumentsRepositoryResolver = () => Promise<DocumentsRepository> | DocumentsRepository
+
+type CreateDocumentsServiceCommonOptions = {
   readonly createChunkId?: () => string
   readonly createDocumentId?: () => string
   readonly createParseRunId?: () => string
   readonly createSourceSpanId?: () => string
   readonly createVersionId?: () => string
-  readonly audit?: AuditService
-  readonly getRepository?: () => Promise<DocumentsRepository> | DocumentsRepository
   readonly now?: () => Date
   readonly packageName?: string
   readonly storage?: StorageService
 }
+
+type CreateDatabaseDocumentsServiceOptions = {
+  readonly audit?: never
+  readonly getRepository?: never
+  readonly persistenceMode?: "database"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateDirectDocumentsServiceOptions = {
+  readonly audit?: AuditService
+  readonly getRepository?: DocumentsRepositoryResolver
+  readonly persistenceMode: "direct"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateCustomTransactionDocumentsServiceOptions = {
+  readonly audit?: never
+  readonly getRepository?: DocumentsRepositoryResolver
+  readonly persistenceMode: "custom-transaction"
+  readonly runLifecycleTransactionEffect: RunDocumentsLifecycleTransactionEffect
+}
+
+export type CreateDocumentsServiceOptions = CreateDocumentsServiceCommonOptions &
+  (
+    | CreateCustomTransactionDocumentsServiceOptions
+    | CreateDatabaseDocumentsServiceOptions
+    | CreateDirectDocumentsServiceOptions
+  )

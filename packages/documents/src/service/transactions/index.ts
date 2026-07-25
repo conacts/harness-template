@@ -1,2 +1,5 @@
 export { createDocumentsLifecycleTransactionRunner } from "./factory.js"
-export type { RunDocumentsLifecycleTransactionEffect } from "./types.js"
+export type {
+  DocumentsLifecycleTransactionRunnerInput,
+  RunDocumentsLifecycleTransactionEffect,
+} from "./types.js"

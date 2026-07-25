@@ -35,6 +35,7 @@ import {
   type CreateDocumentsServiceOptions,
   type DocumentsAccessAuthorizationInput,
   type DocumentsService,
+  type RunDocumentsLifecycleTransactionEffect,
 } from "./service.js"
 import {
   buildCreateDocumentVersionRecordInput,
@@ -55,12 +56,107 @@ describe("createDocumentsService", () => {
     })
   )
 
+  it.effect("uses the supplied runner in custom-transaction persistence mode", () =>
+    Effect.gen(function* () {
+      const audit = createAuditTestHarness({ now: () => documentsTestDate })
+      const repository = createMemoryDocumentsRepository()
+      let runnerCallCount = 0
+      const runLifecycleTransactionEffect: RunDocumentsLifecycleTransactionEffect = (run) =>
+        Effect.sync(() => {
+          runnerCallCount += 1
+        }).pipe(
+          Effect.flatMap(() =>
+            run({
+              auditService: audit.auditService,
+              repository,
+            })
+          )
+        )
+      const service = createDocumentsService({
+        createDocumentId: () => "doc_custom_transaction_1",
+        getRepository: () => repository,
+        now: () => documentsTestDate,
+        persistenceMode: "custom-transaction",
+        runLifecycleTransactionEffect,
+      })
+      const document = yield* service.createDocumentEffect({
+        organizationId: "org_1",
+        sourceType: "fixture",
+        title: "Custom transaction policy",
+      })
+      const events = yield* audit.auditService.listAuditEventsEffect({
+        limit: 10,
+        organizationId: document.organizationId,
+      })
+
+      assert.strictEqual(runnerCallCount, 1)
+      assert.strictEqual(document.id, "doc_custom_transaction_1")
+      assert.strictEqual(events[0]?.action, documentAuditActions.created)
+    })
+  )
+
+  it("rejects invalid untyped persistence combinations at construction", () => {
+    const repository = createMemoryDocumentsRepository()
+    const audit = createAuditTestHarness({ now: () => documentsTestDate })
+    const runLifecycleTransactionEffect: RunDocumentsLifecycleTransactionEffect = (run) =>
+      run({
+        auditService: audit.auditService,
+        repository,
+      })
+
+    assert.throws(
+      () =>
+        // @ts-expect-error Database persistence rejects repository overrides.
+        createDocumentsServiceBase({
+          getRepository: () => repository,
+        }),
+      /Select direct or custom-transaction persistence explicitly/
+    )
+    assert.throws(
+      () =>
+        createDocumentsServiceBase({
+          persistenceMode: "direct",
+          // @ts-expect-error Direct persistence rejects lifecycle transaction runners.
+          runLifecycleTransactionEffect,
+        }),
+      /Select custom-transaction persistence explicitly/
+    )
+    assert.throws(
+      () =>
+        // @ts-expect-error Custom-transaction persistence requires a lifecycle runner.
+        createDocumentsServiceBase({
+          persistenceMode: "custom-transaction",
+        }),
+      /requires runLifecycleTransactionEffect/
+    )
+    assert.throws(
+      () =>
+        createDocumentsServiceBase({
+          audit: audit.auditService,
+          // @ts-expect-error Custom transaction mode cannot be combined with audit.
+          persistenceMode: "custom-transaction",
+          // @ts-expect-error Custom transaction mode cannot be combined with audit.
+          runLifecycleTransactionEffect,
+        }),
+      /runner must provide its transaction-scoped audit service/
+    )
+    assert.throws(
+      () =>
+        createDocumentsServiceBase({
+          // @ts-expect-error Unsupported persistence modes fail loudly at runtime.
+          persistenceMode: "unsupported",
+        }),
+      /Unsupported Documents persistence mode/
+    )
+  })
+
   it.effect("creates and lists normalized document records", () =>
     Effect.gen(function* () {
       const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
         createDocumentId: createIdSequence([" doc_1 ", "doc_2"]),
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -129,6 +225,7 @@ describe("createDocumentsService", () => {
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: createIdSequence(["docver_1", "docver_2"]),
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -187,6 +284,7 @@ describe("createDocumentsService", () => {
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -235,6 +333,7 @@ describe("createDocumentsService", () => {
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -278,6 +377,7 @@ describe("createDocumentsService", () => {
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -318,6 +418,7 @@ describe("createDocumentsService", () => {
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -348,6 +449,7 @@ describe("createDocumentsService", () => {
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -379,6 +481,7 @@ describe("createDocumentsService", () => {
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -433,6 +536,7 @@ describe("createDocumentsService", () => {
         createParseRunId: () => "docparse_1",
         createSourceSpanId: createIdSequence(["docspan_1", "docspan_2"]),
         createVersionId: () => "docver_1",
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -512,6 +616,7 @@ describe("createDocumentsService", () => {
         createParseRunId: createIdSequence(["docparse_markdown", "docparse_csv"]),
         createSourceSpanId: createIdSequence(["docspan_1", "docspan_2", "docspan_3"]),
         createVersionId: createIdSequence(["docver_markdown", "docver_csv"]),
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -583,6 +688,7 @@ describe("createDocumentsService", () => {
         createParseRunId: () => "docparse_1",
         createSourceSpanId: createIdSequence(["docspan_1", "docspan_2"]),
         createVersionId: () => "docver_1",
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -631,6 +737,7 @@ describe("createDocumentsService", () => {
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -686,6 +793,7 @@ describe("createDocumentsService", () => {
         createDocumentId: () => "doc_1",
         createParseRunId: () => "docparse_1",
         createVersionId: () => "docver_1",
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -727,6 +835,7 @@ describe("createDocumentsService", () => {
       const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
       })
@@ -750,6 +859,7 @@ describe("createDocumentsService", () => {
       const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
       })
@@ -795,6 +905,7 @@ describe("createDocumentsService", () => {
         createParseRunId: () => "docparse_1",
         createSourceSpanId: createIdSequence(["docspan_1", "docspan_2"]),
         createVersionId: () => "docver_1",
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -903,6 +1014,7 @@ describe("createDocumentsService", () => {
         createDocumentId: () => "doc_1",
         createParseRunId: () => "docparse_1",
         createVersionId: () => "docver_1",
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -952,6 +1064,7 @@ describe("createDocumentsService", () => {
       const audit = createAuditTestHarness({ now: () => documentsTestDate })
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
       })
@@ -981,6 +1094,7 @@ describe("createDocumentsService", () => {
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -1012,6 +1126,7 @@ describe("createDocumentsService", () => {
     Effect.gen(function* () {
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsServiceBase({
+        persistenceMode: "direct",
         getRepository: () => repository,
       })
       const error = yield* Effect.flip(
@@ -1032,6 +1147,7 @@ describe("createDocumentsService", () => {
     Effect.gen(function* () {
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsServiceBase({
+        persistenceMode: "direct",
         getRepository: () => repository,
       })
       const error = yield* Effect.flip(
@@ -1056,6 +1172,7 @@ describe("createDocumentsService", () => {
         createParseRunId: createIdSequence(["docparse_1", "docparse_2"]),
         createSourceSpanId: () => "docspan_1",
         createVersionId: createIdSequence(["docver_1", "docver_2"]),
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -1144,12 +1261,13 @@ describe("createDocumentsService", () => {
     })
   )
 
-  it.effect("stops composed downstream work when audit event recording fails", () =>
+  it.effect("keeps the prior write but stops downstream work when direct audit fails", () =>
     Effect.gen(function* () {
       const repository = createMemoryDocumentsRepository()
       const service = createDocumentsService({
         createDocumentId: () => "doc_1",
         createVersionId: () => "docver_1",
+        persistenceMode: "direct",
         audit: createFailingAuditService(),
         getRepository: () => repository,
         now: () => documentsTestDate,
@@ -1174,8 +1292,13 @@ describe("createDocumentsService", () => {
         documentId: "doc_1",
         organizationId: "org_1",
       })
+      const persistedDocument = yield* repository.getDocumentEffect({
+        documentId: "doc_1",
+        organizationId: "org_1",
+      })
 
       assert.instanceOf(error, DocumentsAuditRecordError)
+      assert.strictEqual(persistedDocument?.id, "doc_1")
       assert.deepStrictEqual(versions, [])
     })
   )
@@ -1223,6 +1346,7 @@ describe("createDocumentsService", () => {
         createParseRunId: () => "docparse_ai_1",
         createSourceSpanId: () => "docspan_ai_1",
         createVersionId: () => "docver_ai_1",
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => documentsRepository,
         now: () => documentsTestDate,
@@ -1354,6 +1478,7 @@ describe("createDocumentsService", () => {
         createDocumentId: () => "doc_ai_failure_1",
         createParseRunId: () => "docparse_ai_failure_1",
         createVersionId: () => "docver_ai_failure_1",
+        persistenceMode: "direct",
         audit: audit.auditService,
         getRepository: () => documentsRepository,
         now: () => documentsTestDate,
