@@ -95,6 +95,9 @@ export const defaultTranspilePackages = [
 
 export type CreateNextConfigOptions = {
   readonly rewrites?: NextConfig["rewrites"]
+  readonly standalone?: {
+    readonly outputFileTracingRoot: string
+  }
   readonly transpilePackages?: readonly string[]
 }
 
@@ -107,6 +110,12 @@ export function createNextConfig(options: CreateNextConfigOptions = {}): NextCon
     devIndicators: false,
     skipTrailingSlashRedirect: true,
     transpilePackages,
+    ...(options.standalone
+      ? {
+          output: "standalone",
+          outputFileTracingRoot: options.standalone.outputFileTracingRoot,
+        }
+      : {}),
     ...(options.rewrites
       ? {
           rewrites: options.rewrites,

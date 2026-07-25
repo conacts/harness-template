@@ -109,6 +109,122 @@ then stops every process it started. It uses the current harness database and
 secrets only as local test inputs; it does not create or alter deployment
 configuration.
 
+## Container Image Targets
+
+The root `Dockerfile` is the application runtime boundary. It uses the
+repository root as its build context, installs the pruned pnpm workspace with
+the frozen lockfile, and exposes three independent final stages:
+
+| Docker stage | Image purpose       | Default port | Runtime command              |
+| ------------ | ------------------- | ------------ | ---------------------------- |
+| `app`        | product application | `4100`       | Next.js standalone server    |
+| `api`        | Hono/Nitro API      | `4101`       | Nitro Node production server |
+| `web`        | marketing/docs      | `4102`       | Next.js standalone server    |
+
+Each final image:
+
+- runs as the unprivileged `node` user;
+- defaults to `DEPLOYMENT_RUNTIME=self-hosted` and `NODE_ENV=production`;
+- carries an OCI title plus source, revision, version, and creation labels;
+- exposes only its assigned container port;
+- contains a service-specific Docker health check (`/ready` for the API); and
+- excludes Git metadata, `.env` files, `.harness`, `.codex`, `.agents`,
+  browser state, local logs, and build caches.
+
+`Dockerfile.agent` remains the disposable agent-shell baseline. Do not select
+it for an application deployment.
+
+### Build Inputs
+
+Next.js browser variables are compiled into client bundles. Supply the three
+stable public origins as non-secret Docker build arguments and repeat them as
+runtime environment variables:
+
+```txt
+NEXT_PUBLIC_API_URL=http://STAGING_HOST:4101
+NEXT_PUBLIC_APP_URL=http://STAGING_HOST:4100
+NEXT_PUBLIC_WEB_URL=http://STAGING_HOST:4102
+```
+
+Changing one of these origins requires rebuilding the app and web images.
+Secrets such as `DATABASE_URL`, `BETTER_AUTH_SECRET`, and
+`INGRESS_RATE_LIMIT_IDENTITY_SECRET` are runtime variables only. Never put them
+in Docker build arguments.
+
+Optional non-secret OCI build arguments are:
+
+```txt
+OCI_CREATED=<ISO-8601 build time>
+OCI_REVISION=<full Git SHA>
+OCI_SOURCE=<repository URL>
+OCI_VERSION=<release or deployment identifier>
+```
+
+For a local build:
+
+```bash
+export NEXT_PUBLIC_API_URL=http://STAGING_HOST:4101
+export NEXT_PUBLIC_APP_URL=http://STAGING_HOST:4100
+export NEXT_PUBLIC_WEB_URL=http://STAGING_HOST:4102
+export OCI_REVISION="$(git rev-parse HEAD)"
+pnpm container:build
+```
+
+The service-specific forms are `pnpm container:build:api`,
+`pnpm container:build:app`, and `pnpm container:build:web`.
+
+### Dokploy Applications
+
+Create three Dokploy Applications from the same Git repository and `main`
+branch. Configure each one with:
+
+```txt
+Build type: Dockerfile
+Dockerfile path: Dockerfile
+Docker context path: .
+Docker build stage: app | api | web
+```
+
+Use the same three `NEXT_PUBLIC_*_URL` build arguments for every target.
+Dokploy treats build-time arguments separately from runtime environment
+variables; configure both sets explicitly. Build-time secrets are not needed.
+
+Set the target port in Dokploy to the stage's default port. Prefer a Dokploy
+domain/Traefik route without a published host port. If direct IP access is
+temporarily required, publish the port only behind the existing LAN/VPN
+firewall policy.
+
+The repository intentionally does not include Compose orchestration yet.
+Database persistence, migrations, service ordering, rollback, and the final
+Dokploy stack belong to the next deployment slice after these images are
+accepted.
+
+### Runtime Environment
+
+Set these common values on all three applications:
+
+```txt
+DEPLOYMENT_RUNTIME=self-hosted
+NODE_ENV=production
+NEXT_PUBLIC_API_URL=http://STAGING_HOST:4101
+NEXT_PUBLIC_APP_URL=http://STAGING_HOST:4100
+NEXT_PUBLIC_WEB_URL=http://STAGING_HOST:4102
+```
+
+Add the server-only values by target:
+
+| Target | Additional required runtime values |
+| ------ | ---------------------------------- |
+| `app`  | `INGRESS_RATE_LIMIT_IDENTITY_SECRET` |
+| `api`  | `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `INGRESS_RATE_LIMIT_IDENTITY_SECRET` |
+| `web`  | none |
+
+The app and API must receive the same
+`INGRESS_RATE_LIMIT_IDENTITY_SECRET`. `BETTER_AUTH_URL` must equal
+`NEXT_PUBLIC_API_URL`. The images already default `HOST=0.0.0.0` for the API,
+`HOSTNAME=0.0.0.0` for Next.js, and the ports shown above; explicit Dokploy
+values may repeat those defaults for operator visibility.
+
 ## Required API Services
 
 The API deployment owns at least:
