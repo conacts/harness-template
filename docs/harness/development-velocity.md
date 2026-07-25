@@ -91,12 +91,12 @@ strict invariant handoff proof. Strict mode remains explicit because the normal
 PR gate intentionally does not fail on advisory dependency-direction findings.
 
 The working-tree overlay preserves both the source and destination of detected
-renames. The planner uses workspace manifests from the merge base as well as
-the current graph. When a dirty path has no current workspace owner, or a
-committed path belonged to a workspace that no longer exists, the supplemental
-explicit-filter pass conservatively selects every remaining workspace. This
-prevents both uncommitted and clean committed workspace deletions from
-producing a false green check.
+renames. The planner compares workspace manifests from the merge base, the
+committed head, and the current graph. When a dirty path has no current
+workspace owner, a changed workspace no longer exists, or its package name
+changed in place, the supplemental explicit-filter pass conservatively selects
+every remaining workspace. This prevents uncommitted or clean committed
+workspace deletion and identity changes from producing a false green check.
 
 Add the smallest risk-specific proof needed by the change. Database,
 transaction, auth, provider, API, journey, browser, deployment, distribution,

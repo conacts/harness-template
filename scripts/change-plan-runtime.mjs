@@ -11,7 +11,7 @@ import {
   parseNulSeparatedPaths,
   parseTurboDryRun,
   selectDirtyWorkspaces,
-  selectSurvivingWorkspacesForRemovedOwners,
+  selectSurvivingWorkspacesForChangedOwners,
   sortUniqueStrings,
 } from "./change-plan-core.mjs"
 
@@ -78,7 +78,54 @@ export function collectGitChangeSet({ repositoryRoot, baseRef, headRef, runGit =
 }
 
 export function discoverWorkspaceOwners(repositoryRoot) {
+  return discoverWorkspaceOwnersFromManifests(
+    repositoryRoot,
+    listWorkspaceManifestPaths(repositoryRoot)
+  )
+}
+
+export function discoverWorkspaceOwnersAtRef(repositoryRoot, ref, runGit = runGitCommand) {
+  const git = (args) => runGit(args, repositoryRoot)
+  const manifestPaths = parseNulSeparatedPaths(
+    git(["ls-tree", "-r", "--name-only", "-z", ref, "--", ...WORKSPACE_PARENTS])
+  ).filter(isWorkspaceManifestPath)
+  return discoverWorkspaceOwnersFromManifests(repositoryRoot, manifestPaths, (manifestPath) =>
+    git(["show", `${ref}:${manifestPath}`])
+  )
+}
+
+function discoverWorkspaceOwnersFromManifests(
+  repositoryRoot,
+  manifestPaths,
+  readManifest = (manifestPath) => readFileSync(path.join(repositoryRoot, manifestPath), "utf8")
+) {
   const workspaces = []
+  for (const manifestPath of manifestPaths) {
+    const directory = path.posix.dirname(manifestPath)
+    let manifest
+    try {
+      manifest = JSON.parse(readManifest(manifestPath))
+    } catch (error) {
+      if (error?.code === "ENOENT") {
+        continue
+      }
+      throw new Error(`Could not read workspace manifest "${manifestPath}".`, {
+        cause: error,
+      })
+    }
+    if (typeof manifest.name !== "string" || manifest.name.length === 0) {
+      throw new Error(`Workspace manifest "${manifestPath}" has no package name.`)
+    }
+    workspaces.push({ directory, name: manifest.name })
+  }
+  return workspaces.sort(
+    (left, right) =>
+      compareStrings(left.directory, right.directory) || compareStrings(left.name, right.name)
+  )
+}
+
+function listWorkspaceManifestPaths(repositoryRoot) {
+  const manifestPaths = []
   for (const parent of WORKSPACE_PARENTS) {
     const parentPath = path.join(repositoryRoot, parent)
     let entries
@@ -95,38 +142,14 @@ export function discoverWorkspaceOwners(repositoryRoot) {
       if (!entry.isDirectory()) {
         continue
       }
-      const directory = `${parent}/${entry.name}`
-      const manifestPath = path.join(repositoryRoot, directory, "package.json")
-      let manifest
-      try {
-        manifest = JSON.parse(readFileSync(manifestPath, "utf8"))
-      } catch (error) {
-        if (error?.code === "ENOENT") {
-          continue
-        }
-        throw new Error(`Could not read workspace manifest "${directory}/package.json".`, {
-          cause: error,
-        })
-      }
-      if (typeof manifest.name !== "string" || manifest.name.length === 0) {
-        throw new Error(`Workspace manifest "${directory}/package.json" has no package name.`)
-      }
-      workspaces.push({ directory, name: manifest.name })
+      manifestPaths.push(`${parent}/${entry.name}/package.json`)
     }
   }
-  return workspaces.sort(
-    (left, right) =>
-      compareStrings(left.directory, right.directory) || compareStrings(left.name, right.name)
-  )
+  return manifestPaths.sort(compareStrings)
 }
 
-export function discoverWorkspaceDirectoriesAtRef(repositoryRoot, ref, runGit = runGitCommand) {
-  const git = (args) => runGit(args, repositoryRoot)
-  return parseNulSeparatedPaths(
-    git(["ls-tree", "-r", "--name-only", "-z", ref, "--", ...WORKSPACE_PARENTS])
-  )
-    .filter((manifestPath) => /^(?:apps|packages)\/[^/]+\/package\.json$/u.test(manifestPath))
-    .map((manifestPath) => path.posix.dirname(manifestPath))
+function isWorkspaceManifestPath(manifestPath) {
+  return /^(?:apps|packages)\/[^/]+\/package\.json$/u.test(manifestPath)
 }
 
 export function createChangePlan({
@@ -149,6 +172,7 @@ export function createChangePlan({
     headRef,
     gitChangeSet: context.gitChangeSet,
     workspaceOwners: context.workspaceOwners,
+    dirtyWorkspaces: context.dirtyWorkspaces,
     turboPlan,
   })
 }
@@ -284,24 +308,37 @@ function resolveChangeContext({ repositoryRoot, baseRef, headRef, runGit }) {
   const gitChangeSet = collectGitChangeSet({ repositoryRoot, baseRef, headRef, runGit })
   assertRequestedHeadIsCheckedOut(gitChangeSet, headRef)
   const workspaceOwners = discoverWorkspaceOwners(repositoryRoot)
-  const dirtyWorkspaces = selectDirtyWorkspaces(
-    collectWorkingTreeOverlayPaths(gitChangeSet),
-    workspaceOwners
+  const headWorkspaceOwners = discoverWorkspaceOwnersAtRef(
+    repositoryRoot,
+    gitChangeSet.headCommit,
+    runGit
   )
-  const previousWorkspaceDirectories = discoverWorkspaceDirectoriesAtRef(
+  const mergeBaseWorkspaceOwners = discoverWorkspaceOwnersAtRef(
     repositoryRoot,
     gitChangeSet.mergeBase,
     runGit
   )
-  const removedOwnerFallbacks = selectSurvivingWorkspacesForRemovedOwners(
+  const overlayPaths = collectWorkingTreeOverlayPaths(gitChangeSet)
+  const dirtyWorkspaces = selectDirtyWorkspaces(overlayPaths, workspaceOwners)
+  const committedOwnerFallbacks = selectSurvivingWorkspacesForChangedOwners(
     gitChangeSet.committed,
     workspaceOwners,
-    previousWorkspaceDirectories
+    mergeBaseWorkspaceOwners,
+    headWorkspaceOwners
+  )
+  const dirtyOwnerFallbacks = selectSurvivingWorkspacesForChangedOwners(
+    overlayPaths,
+    workspaceOwners,
+    headWorkspaceOwners
   )
   return {
     gitChangeSet,
     workspaceOwners,
-    dirtyWorkspaces: sortUniqueStrings([...dirtyWorkspaces, ...removedOwnerFallbacks]),
+    dirtyWorkspaces: sortUniqueStrings([
+      ...dirtyWorkspaces,
+      ...committedOwnerFallbacks,
+      ...dirtyOwnerFallbacks,
+    ]),
   }
 }
 

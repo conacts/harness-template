@@ -18,6 +18,8 @@ import {
 import {
   collectGitChangeSet,
   createChangePlan,
+  discoverWorkspaceOwners,
+  discoverWorkspaceOwnersAtRef,
   executeChangeChecks,
   runTurboCheckPasses,
   runTurboPlanningPasses,
@@ -576,6 +578,53 @@ test("deleted dirty workspaces conservatively select every remaining workspace",
     assert.deepEqual(
       invocations[1].arguments_.filter((argument) => argument.startsWith("--filter=")),
       ["--filter=...@repo/consumer", "--filter=...@repo/unrelated"]
+    )
+  } finally {
+    rmSync(repositoryRoot, { recursive: true, force: true })
+  }
+})
+
+test("dirty workspace package renames conservatively select every current workspace", () => {
+  const repositoryRoot = createWorkspaceRepository(["renamed", "consumer", "unrelated"])
+
+  try {
+    write(
+      repositoryRoot,
+      "packages/renamed/package.json",
+      `${JSON.stringify({ name: "@repo/new-name" })}\n`
+    )
+    assert.equal(
+      discoverWorkspaceOwners(repositoryRoot).find(
+        (workspace) => workspace.directory === "packages/renamed"
+      )?.name,
+      "@repo/new-name"
+    )
+    assert.equal(
+      discoverWorkspaceOwnersAtRef(repositoryRoot, "HEAD").find(
+        (workspace) => workspace.directory === "packages/renamed"
+      )?.name,
+      "@repo/renamed"
+    )
+    const invocations = []
+    const plan = createChangePlan({
+      repositoryRoot,
+      baseRef: "HEAD",
+      headRef: "HEAD",
+      runTurbo(command, arguments_, options) {
+        invocations.push({ command, arguments_, options })
+        return {
+          status: 0,
+          stdout: JSON.stringify({ packages: [], tasks: [] }),
+          stderr: "",
+        }
+      },
+    })
+
+    assert.deepEqual(plan.dirtyWorkspaces, ["@repo/consumer", "@repo/new-name", "@repo/unrelated"])
+    assert.equal(invocations.length, 2)
+    assert.deepEqual(
+      invocations[1].arguments_.filter((argument) => argument.startsWith("--filter=")),
+      ["--filter=...@repo/consumer", "--filter=...@repo/new-name", "--filter=...@repo/unrelated"]
     )
   } finally {
     rmSync(repositoryRoot, { recursive: true, force: true })

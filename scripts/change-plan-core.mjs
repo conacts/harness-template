@@ -291,24 +291,29 @@ export function selectDirtyWorkspaces(changedFiles, workspaceOwners) {
   return sortUniqueStrings(workspaceOwners.map((workspace) => workspace.name))
 }
 
-export function selectSurvivingWorkspacesForRemovedOwners(
+export function selectSurvivingWorkspacesForChangedOwners(
   changedFiles,
-  workspaceOwners,
-  previousWorkspaceDirectories
+  survivingWorkspaceOwners,
+  previousWorkspaceOwners,
+  currentWorkspaceOwners = survivingWorkspaceOwners
 ) {
   const files = sortUniqueStrings(changedFiles.map(normalizeRepositoryPath))
-  const currentDirectories = new Set(
-    workspaceOwners.map((workspace) => normalizeRepositoryPath(workspace.directory))
+  const currentOwnersByDirectory = new Map(
+    currentWorkspaceOwners.map((workspace) => [
+      normalizeRepositoryPath(workspace.directory),
+      workspace.name,
+    ])
   )
-  const removedOwnerChanged = previousWorkspaceDirectories.some((previousDirectory) => {
-    const directory = normalizeRepositoryPath(previousDirectory)
+  const changedOwnerChanged = previousWorkspaceOwners.some((previousWorkspace) => {
+    const directory = normalizeRepositoryPath(previousWorkspace.directory)
     return (
-      !currentDirectories.has(directory) && files.some((file) => file.startsWith(`${directory}/`))
+      currentOwnersByDirectory.get(directory) !== previousWorkspace.name &&
+      files.some((file) => file.startsWith(`${directory}/`))
     )
   })
 
-  return removedOwnerChanged
-    ? sortUniqueStrings(workspaceOwners.map((workspace) => workspace.name))
+  return changedOwnerChanged
+    ? sortUniqueStrings(survivingWorkspaceOwners.map((workspace) => workspace.name))
     : []
 }
 
@@ -426,11 +431,21 @@ export function findConflictSurfaces(changedFiles) {
   return surfaces
 }
 
-export function buildChangePlan({ baseRef, headRef, gitChangeSet, workspaceOwners, turboPlan }) {
+export function buildChangePlan({
+  baseRef,
+  headRef,
+  gitChangeSet,
+  workspaceOwners,
+  dirtyWorkspaces: resolvedDirtyWorkspaces,
+  turboPlan,
+}) {
   const changedFiles = sortUniqueStrings(gitChangeSet.changedFiles.map(normalizeRepositoryPath))
   const overlayPaths = collectWorkingTreeOverlayPaths(gitChangeSet)
   const directlyChangedWorkspaces = findDirectlyChangedWorkspaces(changedFiles, workspaceOwners)
-  const dirtyWorkspaces = selectDirtyWorkspaces(overlayPaths, workspaceOwners)
+  const dirtyWorkspaces =
+    resolvedDirtyWorkspaces === undefined
+      ? selectDirtyWorkspaces(overlayPaths, workspaceOwners)
+      : sortUniqueStrings(resolvedDirtyWorkspaces)
   const workingTreeDirty = overlayPaths.length > 0
   const recommendations = createRecommendations(changedFiles, { baseRef, headRef })
 
