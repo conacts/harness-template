@@ -96,6 +96,19 @@ BETTER_AUTH_URL=http://STAGING_HOST:4101
 HTTP only because the current trust boundary is a private LAN/VPN. Prefer
 Traefik-managed HTTPS before expanding access or handling sensitive data.
 
+After `pnpm db:setup`, verify the production wrappers locally with:
+
+```bash
+pnpm deployment:smoke:self-hosted
+```
+
+The smoke command removes all `HARNESS_*` variables, builds the repository in
+`self-hosted` mode, starts the real API, app, and web production wrappers on
+isolated ports, verifies the API through a non-loopback network interface, and
+then stops every process it started. It uses the current harness database and
+secrets only as local test inputs; it does not create or alter deployment
+configuration.
+
 ## Required API Services
 
 The API deployment owns at least:
