@@ -196,6 +196,69 @@ Use the mock provider for deterministic API smoke flows. Use the Google Drive
 provider with fake clients in normal tests and live credentials only through
 explicit opt-in diagnostics.
 
+## First useful operation
+
+Use the real Connector service through its package-owned memory fixture,
+explicitly inject the deterministic mock provider, and let the Vitest caller
+own the Effect runtime:
+
+```ts
+import { assert, it } from "@effect/vitest"
+import { createMockConnectorProviderDefinition } from "@repo/connectors"
+import {
+  createConnectorAuthorization,
+  createTestConnectorsService,
+} from "@repo/connectors/testing"
+import { Effect } from "effect"
+
+it.effect("activates a connector after a successful health check", () =>
+  Effect.gen(function* () {
+    const organizationId = "org_first_use"
+    const authorization = createConnectorAuthorization(organizationId)
+    const { service } = createTestConnectorsService({
+      providers: [createMockConnectorProviderDefinition()],
+    })
+
+    const pending = yield* service.createConnectionEffect({
+      authorization,
+      credentialRef: {
+        id: "fixture_first_use",
+        type: "test_fixture",
+      },
+      displayName: "First-use fixture",
+      organizationId,
+      providerId: "mock",
+    })
+    const active = yield* service.checkConnectionHealthEffect({
+      authorization,
+      connectionId: pending.id,
+      organizationId,
+    })
+
+    assert.strictEqual(pending.status, "pending")
+    assert.strictEqual(active.status, "active")
+  })
+)
+```
+
+The fixture still exercises the package's authorization, validation, provider
+registry, connection lifecycle, and required audit behavior. Creation stores a
+credential reference, not a provider secret, and records
+`connector.connection.created`. The health check calls only the configured
+in-process mock, performs no provider network or SDK work, records
+`connector.connection.health.checked`, and transitions the connection from
+`pending` to `active`. This path does not use a database, queue, storage object,
+or document.
+
+`createTestConnectorsService` selects process-local in-memory Connector and
+Audit repositories, so its records disappear with the fixture and it does not
+reproduce database transaction rollback. The provider health call remains
+outside the Connector lifecycle transaction. With the default database-backed
+service, the resulting connection health update and its required audit event
+commit or roll back together after that provider call. `it.effect` is the
+boundary that executes these lazy Effects; the Connector package does not own a
+hidden runtime.
+
 ## Hardening Contract
 
 - Sync resource upserts are idempotent by `(connectionId, providerResourceId)`.
