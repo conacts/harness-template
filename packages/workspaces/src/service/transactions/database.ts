@@ -1,8 +1,4 @@
-import {
-  createAuditService,
-  createDrizzleAuditEventRepository,
-  type AuditService,
-} from "@repo/audit"
+import { createAuditService, createDrizzleAuditEventRepository } from "@repo/audit"
 import { DatabaseTransactionError, runDatabaseTransactionEffect } from "@repo/db/transaction"
 import { Effect } from "effect"
 
@@ -11,21 +7,13 @@ import { createDrizzleWorkspaceOutboxRepository } from "../../queues/outbox.js"
 import { createDrizzleWorkspaceRepository } from "../../repository.js"
 import type { RunWorkspacesLifecycleTransactionEffect } from "./types.js"
 
-type DatabaseWorkspacesLifecycleTransactionRunnerOptions = {
-  readonly auditService?: AuditService
-}
-
-export function createDatabaseWorkspacesLifecycleTransactionRunner(
-  options: DatabaseWorkspacesLifecycleTransactionRunnerOptions = {}
-): RunWorkspacesLifecycleTransactionEffect {
+export function createDatabaseWorkspacesLifecycleTransactionRunner(): RunWorkspacesLifecycleTransactionEffect {
   return (run) =>
     runDatabaseTransactionEffect((transaction) =>
       run({
-        auditService:
-          options.auditService ??
-          createAuditService({
-            getRepository: () => createDrizzleAuditEventRepository(transaction),
-          }),
+        auditService: createAuditService({
+          getRepository: () => createDrizzleAuditEventRepository(transaction),
+        }),
         outboxRepository: createDrizzleWorkspaceOutboxRepository(transaction),
         repository: createDrizzleWorkspaceRepository(transaction),
       })
