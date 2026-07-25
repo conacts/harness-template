@@ -1,4 +1,3 @@
-import { createAuditService } from "@repo/audit"
 import { createDocumentsService, type DocumentsService } from "@repo/documents"
 import { createStorageService } from "@repo/storage"
 import { Effect } from "effect"
@@ -18,7 +17,6 @@ describe("connectors service dependencies", () => {
     vi.mocked(createDocumentsService).mockReturnValue(documents)
 
     const dependencies = createConnectorsServiceDependencies({
-      audit: createAuditService(),
       storage,
     })
     const resolvedDocuments = await Effect.runPromise(dependencies.resolveDocumentsServiceEffect())

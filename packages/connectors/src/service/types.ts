@@ -29,6 +29,9 @@ import type {
   ConnectorsRepository,
 } from "../repository/index.js"
 import type { ConnectorProviderDefinition } from "../providers/index.js"
+import type { RunConnectorLifecycleTransactionEffect } from "./transactions/types.js"
+
+export type { RunConnectorLifecycleTransactionEffect } from "./transactions/types.js"
 
 export type ConnectorsHealth = {
   readonly ok: true
@@ -282,18 +285,50 @@ export type ConnectorsService = {
   ) => ConnectorsServiceEffect<ConnectorSyncJobRecord>
 }
 
-export type CreateConnectorsServiceOptions = {
-  readonly audit?: AuditService
+export type ConnectorsPersistenceMode = "custom-transaction" | "database" | "direct"
+
+export type ConnectorsRepositoryResolver = () =>
+  | ConnectorsRepository
+  | Promise<ConnectorsRepository>
+
+type CreateConnectorsServiceCommonOptions = {
   readonly createArtifactId?: () => string
   readonly createConnectionId?: () => string
   readonly createCursorId?: () => string
   readonly createExternalResourceId?: () => string
   readonly createSyncJobId?: () => string
   readonly documents?: DocumentsService
-  readonly getRepository?: () => ConnectorsRepository | Promise<ConnectorsRepository>
   readonly maxArtifactBytes?: number
   readonly now?: () => Date
   readonly packageName?: string
   readonly providers?: readonly ConnectorProviderDefinition[]
   readonly storage?: StorageService
 }
+
+type CreateDatabaseConnectorsServiceOptions = {
+  readonly audit?: never
+  readonly getRepository?: never
+  readonly persistenceMode?: "database"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateDirectConnectorsServiceOptions = {
+  readonly audit?: AuditService
+  readonly getRepository?: ConnectorsRepositoryResolver
+  readonly persistenceMode: "direct"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateCustomTransactionConnectorsServiceOptions = {
+  readonly audit?: never
+  readonly getRepository: ConnectorsRepositoryResolver
+  readonly persistenceMode: "custom-transaction"
+  readonly runLifecycleTransactionEffect: RunConnectorLifecycleTransactionEffect
+}
+
+export type CreateConnectorsServiceOptions = CreateConnectorsServiceCommonOptions &
+  (
+    | CreateCustomTransactionConnectorsServiceOptions
+    | CreateDatabaseConnectorsServiceOptions
+    | CreateDirectConnectorsServiceOptions
+  )
