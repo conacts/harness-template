@@ -4,6 +4,10 @@ This is the bounded contract for running the current `main` branch on the
 `cs-box` home server. It is a LAN/VPN staging target for debugging and team use,
 not a replacement for Vercel and not a customer-facing production environment.
 
+Read [`cs-box-deployments.md`](./cs-box-deployments.md) for the current
+implementation snapshot, automatic `main` deployment design, activation proof,
+and the separate Codex automation control plane.
+
 ## Scope
 
 The first useful deployment consists of:
@@ -173,35 +177,30 @@ pnpm container:build
 The service-specific forms are `pnpm container:build:api`,
 `pnpm container:build:app`, and `pnpm container:build:web`.
 
-### Dokploy Applications
+### Pre-Compose Image Validation
 
-Create three Dokploy Applications from the same Git repository and `main`
-branch. Configure each one with:
+The repository-owned Compose stack is the canonical staging bootstrap
+boundary. Do not create three long-lived Dokploy Applications as a substitute:
+independent Applications cannot enforce one migration, service ordering, or a
+same-revision rollout across the app, API, and web targets.
 
-```txt
-Build type: Dockerfile
-Dockerfile path: Dockerfile
-Docker context path: .
-Docker build stage: app | api | web
-```
+Before that Compose stack exists, validate the three image targets with the
+local build commands above. This proof is intentionally build-only: do not
+start the API image without a database because its `/ready` health check
+requires a reachable, migrated Postgres service.
 
-Use the same three `NEXT_PUBLIC_*_URL` build arguments for every target.
-Dokploy treats build-time arguments separately from runtime environment
-variables; configure both sets explicitly. Build-time secrets are not needed.
-
-Set the target port in Dokploy to the stage's default port. Prefer a Dokploy
-domain/Traefik route without a published host port. If direct IP access is
-temporarily required, publish the port only behind the existing LAN/VPN
-firewall policy.
+Do not create temporary Dokploy Applications for this check. The first Dokploy
+resources should implement the repository-owned Compose topology with its
+persistent staging database and migration boundary.
 
 The repository intentionally does not include Compose orchestration yet.
 Database persistence, migrations, service ordering, rollback, and the final
 Dokploy stack belong to the next deployment slice after these images are
 accepted.
 
-### Runtime Environment
+### Compose Runtime Environment
 
-Set these common values on all three applications:
+Set these common values on all three application services:
 
 ```txt
 DEPLOYMENT_RUNTIME=self-hosted

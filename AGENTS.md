@@ -97,6 +97,9 @@ Keep this file short. Put durable details in `docs/` and point agents there.
     issues for this repository.
 39. `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
+    Read `docs/harness/cs-box-deployments.md` before changing the `cs-box`
+    application trigger, Dokploy control plane, or its boundary with Codex
+    delivery automation.
 40. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
 41. `docs/harness/effect.md` before introducing or migrating Effect-based
     internals.
