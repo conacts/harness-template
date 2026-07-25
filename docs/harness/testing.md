@@ -312,6 +312,32 @@ When a generated durable package does not yet have a meaningful scenario,
 document the intended first scenario in the README or product docs instead of
 adding an empty `src/testing/scenarios/` directory.
 
+### First-Use Documentation Contract
+
+Packages with executable behavior should make their smallest useful,
+provider-free operation reproducible from the package README. Keep the recipe
+small, but make these six facts explicit:
+
+1. import only from the declared package root and public testing subpaths;
+2. exercise the smallest useful operation through the real package service;
+3. keep Effect execution at the calling test, process, CLI, or framework edge;
+4. name the package-owned memory repository, fake provider, or other testing
+   substitution;
+5. state which persistence mode and external side effects the composition
+   selects; and
+6. assert one observable result that proves the package behavior ran.
+
+Use a checked test or focused outside consumer as the source of confidence for
+the recipe. Durable-package generator output keeps its canonical README recipe
+identical to a generated unit test and executes the rendered fixture through
+`pnpm generators:check`. Hand-written reference recipes should be exercised
+through source and production-condition exports when those modes materially
+affect the public package boundary.
+
+Do not turn this into a repository-wide Markdown-fence framework or
+mechanically rewrite every package README. Add the contract when a package
+first owns executable behavior or when its public API next changes.
+
 ## Where Test Helpers Belong
 
 - `packages/db/src/testing`: typed database factories and DB-specific test

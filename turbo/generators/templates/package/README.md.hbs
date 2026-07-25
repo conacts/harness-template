@@ -101,6 +101,7 @@ The durable primitive shape starts with service, repository, and testing rails:
 ```txt
 packages/{{ name }}/src/
   errors.ts
+  first-use.unit.test.ts
   index.ts
   repository/
     index.ts
@@ -195,6 +196,52 @@ product-specific behavior unless this package is explicitly the reusable owner.
 - Which docs must be updated in the same change?
 
 {{#if isDurablePrimitive}}
+## First useful operation
+
+The generated test below uses only the declared package root and `./testing`
+exports. The test owns the Effect runtime through `it.effect`, injects the
+package's in-process memory repository, performs no database or provider work,
+and proves the real service write through an observable list read.
+
+<!-- generated-first-use:start -->
+```ts
+import { assert, it } from "@effect/vitest"
+import {
+  createMemory{{ pascalName }}Repository,
+  create{{ pascalName }}Service,
+} from "@repo/{{ name }}"
+import { build{{ pascalName }}Record } from "@repo/{{ name }}/testing"
+import { Effect } from "effect"
+
+it.effect("runs the first useful operation through public exports", () =>
+  Effect.gen(function* () {
+    const fixture = build{{ pascalName }}Record()
+    const repository = createMemory{{ pascalName }}Repository()
+    const service = create{{ pascalName }}Service({
+      createId: () => fixture.id,
+      getRepository: () => repository,
+      now: () => new Date("2026-01-01T00:00:00.000Z"),
+    })
+
+    const created = yield* service.create{{ pascalName }}RecordEffect({
+      name: fixture.name,
+    })
+    const records = yield* service.list{{ pascalName }}RecordsEffect()
+
+    assert.strictEqual(created.id, fixture.id)
+    assert.deepStrictEqual(
+      records.map((record) => record.id),
+      [fixture.id]
+    )
+  })
+)
+```
+<!-- generated-first-use:end -->
+
+`pnpm generators:check` requires this fence to match the rendered
+`src/first-use.unit.test.ts`, then compiles, builds, production-typechecks, and
+runs that test from a disposable generated package.
+
 ## Transaction Matrix
 
 Fill this in before making a lifecycle transition durable enough to require

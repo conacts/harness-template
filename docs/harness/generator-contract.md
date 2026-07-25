@@ -64,6 +64,13 @@ Generated output should typecheck and run its starter tests immediately after
 dependencies are installed. A generator may emit TODO rails, but it must not
 emit intentionally broken TypeScript or empty import paths.
 
+Durable-package output also includes one **First useful operation** recipe that
+uses only declared root and testing exports. The rendered README fence must be
+the same source as its generated unit test. `pnpm generators:check` materializes
+that package, compiles it, builds production declarations, typechecks the
+production export condition, and runs the recipe. This is a focused generator
+contract, not a general Markdown-fence testing system.
+
 ### 2. Status
 
 Generated packages and modules must state their role in a local README or
@@ -572,6 +579,8 @@ should prove:
 - incubator packages stay minimal;
 - provider shells stay plain;
 - durable primitives get builders and factories but no empty scenarios;
+- durable primitives get one executable first-use recipe through public
+  package exports;
 - product domains get package, API, journey, action, audit, and docs rails;
 - product domains do not get DB schema, tools, scenarios, transactions,
   examples, or seed/materializer code by default;

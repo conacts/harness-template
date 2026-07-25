@@ -114,6 +114,13 @@
         {
           "kind": "object",
           "type": "add",
+          "path": "packages/{{ name }}/src/first-use.unit.test.ts",
+          "templateFile": "templates/package/src/first-use.unit.test.ts.hbs",
+          "hasSkip": true
+        },
+        {
+          "kind": "object",
+          "type": "add",
           "path": "packages/{{ name }}/src/index.unit.test.ts",
           "templateFile": "templates/package/src/index.unit.test.ts.hbs",
           "hasSkip": true

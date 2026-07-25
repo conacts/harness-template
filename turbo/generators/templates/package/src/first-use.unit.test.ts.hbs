@@ -1,0 +1,30 @@
+import { assert, it } from "@effect/vitest"
+import {
+  createMemory{{ pascalName }}Repository,
+  create{{ pascalName }}Service,
+} from "@repo/{{ name }}"
+import { build{{ pascalName }}Record } from "@repo/{{ name }}/testing"
+import { Effect } from "effect"
+
+it.effect("runs the first useful operation through public exports", () =>
+  Effect.gen(function* () {
+    const fixture = build{{ pascalName }}Record()
+    const repository = createMemory{{ pascalName }}Repository()
+    const service = create{{ pascalName }}Service({
+      createId: () => fixture.id,
+      getRepository: () => repository,
+      now: () => new Date("2026-01-01T00:00:00.000Z"),
+    })
+
+    const created = yield* service.create{{ pascalName }}RecordEffect({
+      name: fixture.name,
+    })
+    const records = yield* service.list{{ pascalName }}RecordsEffect()
+
+    assert.strictEqual(created.id, fixture.id)
+    assert.deepStrictEqual(
+      records.map((record) => record.id),
+      [fixture.id]
+    )
+  })
+)
