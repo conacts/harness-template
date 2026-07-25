@@ -12,7 +12,7 @@ import {
   AiGenerationNotFoundError,
   AiInputError,
   AiProviderError,
-  AiRepositoryError,
+  type AiRepositoryError,
   type AiServiceError,
 } from "./errors.js"
 import { snapshotAiGenerationMetadata } from "./metadata.js"

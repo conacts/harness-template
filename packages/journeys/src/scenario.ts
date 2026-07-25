@@ -7,7 +7,7 @@ import {
   organizationBuilder,
   userBuilder,
 } from "@repo/db/testing"
-import { Effect, Scope } from "effect"
+import { Effect, type Scope } from "effect"
 
 import {
   createJourneyApiClient,

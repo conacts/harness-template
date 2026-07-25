@@ -1,7 +1,7 @@
 import type { InferSelectModel } from "drizzle-orm"
 import type { Effect } from "effect"
 
-import { evidenceCitation, evidenceClaim } from "@repo/db/schema"
+import type { evidenceCitation, evidenceClaim } from "@repo/db/schema"
 import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
 import type {
   DocumentCitationSourceInput,

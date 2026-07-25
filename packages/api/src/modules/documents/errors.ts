@@ -1,7 +1,6 @@
 import { Schema } from "effect"
 
-import type { DocumentsServiceError } from "@repo/documents"
-import type { DocumentParserFailure } from "@repo/documents"
+import type { DocumentParserFailure, DocumentsServiceError } from "@repo/documents"
 
 export class DocumentOrganizationForbiddenError extends Schema.TaggedErrorClass<DocumentOrganizationForbiddenError>()(
   "DocumentOrganizationForbiddenError",

@@ -25,7 +25,7 @@ import {
   type RevokeOrganizationApiKeyInput,
   type UpdateOrganizationApiKeyInput,
 } from "./api-key/product.js"
-import type { UserActorContext } from "./actor.js"
+import type { SessionActorResolverInput, UserActorContext } from "./actor.js"
 import {
   resolveApplicationSessionContextEffect as resolveApplicationSessionContextBaseEffect,
   type ApplicationContextAuthApi,
@@ -37,7 +37,6 @@ import {
   type SessionMembershipReader,
 } from "./session/resolve.js"
 import { createSessionMembershipReader } from "./session/reader.js"
-import type { SessionActorResolverInput } from "./actor.js"
 
 export { auth }
 export { isTrustedAppRequestOrigin } from "./trusted-request-origin.js"

@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-import { billingCheckoutSession, billingSubscription } from "@repo/db/schema"
+import type { billingCheckoutSession, billingSubscription } from "@repo/db/schema"
 
 import { PaymentsRepositoryError } from "../errors.js"
 import type {

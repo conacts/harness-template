@@ -1,5 +1,5 @@
 import { QueueEventInvalidError } from "@repo/queues"
-import { ZodError } from "zod"
+import type { ZodError } from "zod"
 
 export function createQueueEventPayloadInvalidError(error: ZodError): QueueEventInvalidError {
   return new QueueEventInvalidError({

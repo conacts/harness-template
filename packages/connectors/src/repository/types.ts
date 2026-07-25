@@ -1,7 +1,7 @@
 import type { InferSelectModel } from "drizzle-orm"
 import type { Effect } from "effect"
 
-import {
+import type {
   connectorConnection,
   connectorExternalArtifact,
   connectorExternalResource,

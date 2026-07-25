@@ -1,5 +1,4 @@
-import { createAuditService } from "@repo/audit"
-import { AuditRepositoryError } from "@repo/audit"
+import { AuditRepositoryError, createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
@@ -7,7 +6,7 @@ import { describe, expect, it } from "vitest"
 import {
   createOrganizationAuditHooks,
   createOrganizationInvitationReference,
-  OrganizationAuditBoundaryError,
+  type OrganizationAuditBoundaryError,
   organizationInvitationSentAuditAction,
   organizationProfileUpdatedAuditAction,
   recordOrganizationInvitationDeliveryFailure,

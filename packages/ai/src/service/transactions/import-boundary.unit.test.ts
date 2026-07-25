@@ -42,7 +42,7 @@ const allowedLifecycleHostImports = new Set([
 const expectedLifecycleHostImportSignatures = new Set([
   "./audit/index.js|type:AiAuditContext",
   "./audit/index.js|value:recordAiGenerationCompletedAuditEffect,value:recordAiGenerationFailedAuditEffect,value:recordAiGenerationStartedAuditEffect",
-  "./errors.js|type:AiServiceError,value:AiGenerationNotFoundError,value:AiInputError,value:AiProviderError,value:AiRepositoryError",
+  "./errors.js|type:AiRepositoryError,type:AiServiceError,value:AiGenerationNotFoundError,value:AiInputError,value:AiProviderError",
   "./metadata.js|value:snapshotAiGenerationMetadata",
   "./operations.js|type:AiOperationKind,type:AiOperationMode",
   "./provider.js|type:AiTokenUsage",

@@ -10,7 +10,7 @@ import {
 import {
   PaymentsLinkMismatchError,
   PaymentsNotFoundError,
-  PaymentsRepositoryError,
+  type PaymentsRepositoryError,
   PaymentsStateError,
 } from "../errors.js"
 import type { StripePriceId } from "../env.js"

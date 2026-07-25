@@ -39,6 +39,7 @@
     "curly": ["error", "all"],
     "eqeqeq": "error",
     "import/no-cycle": "error",
+    "import/no-duplicates": "error",
     "no-alert": "error",
     "no-implicit-coercion": "error",
     "no-restricted-imports": [
@@ -67,6 +68,18 @@
         "ts-expect-error": "allow-with-description",
         "ts-ignore": true,
         "ts-nocheck": true
+      }
+    ],
+    "typescript/consistent-type-exports": [
+      "error",
+      { "fixMixedExportsWithInlineTypeSpecifier": true }
+    ],
+    "typescript/consistent-type-imports": [
+      "error",
+      {
+        "disallowTypeAnnotations": false,
+        "fixStyle": "inline-type-imports",
+        "prefer": "type-imports"
       }
     ],
     "typescript/no-array-delete": "error",

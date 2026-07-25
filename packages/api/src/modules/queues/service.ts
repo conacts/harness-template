@@ -6,7 +6,7 @@ import {
   dispatchQueueEventEffect,
   type QueueEventDispatcher,
   type QueueEventHandlers,
-  QueueEventInvalidError,
+  type QueueEventInvalidError,
   QueueHandlerError,
   type UnknownQueueEventPolicy,
 } from "@repo/queues"

@@ -1,4 +1,4 @@
-import { Effect, Scope } from "effect"
+import { Effect, type Scope } from "effect"
 
 import {
   createOrganizationAdminWorkspaceJourneyEffect,

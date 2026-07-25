@@ -4,7 +4,7 @@ import path from "node:path"
 import { Effect, Schema } from "effect"
 
 import {
-  ClassifiedRepositoryWorkspace,
+  type ClassifiedRepositoryWorkspace,
   RepositoryClassificationDocument,
   RepositoryInvariantReportError,
   repositorySurfaceKinds,

@@ -14,8 +14,8 @@ import {
   WorkspaceOutboxPayloadError,
   WorkspaceOutboxRepositoryError,
   type WorkspaceOutboxError,
+  type WorkspaceQueuePublishError,
 } from "../errors.js"
-import type { WorkspaceQueuePublishError } from "../errors.js"
 import type { WorkspaceQueuePublisher } from "./publishers.js"
 import {
   workspaceCreatedQueuePayloadSchema,

@@ -367,10 +367,13 @@ their result, promise executors must settle through a single path, caught errors
 must remain attached when rethrown with new context, and Promise rejection
 callbacks receive `unknown`. Non-null assertions, casts, and explicit generic
 defaults cannot be used when normal control-flow narrowing or inference already
-provides the required type. Start additional type-aware rules with a documented
-warning baseline only when the backlog cannot be cleaned up in the same change,
-ratchet it downward as findings are fixed, and promote the rule to an error when
-its backlog reaches zero.
+provides the required type. Imports and exports must identify type-only edges,
+and duplicate declarations from the same module are rejected. Dynamic
+`import(...)` type annotations remain available for module shapes that are
+loaded dynamically at runtime. Start additional type-aware rules with a
+documented warning baseline only when the backlog cannot be cleaned up in the
+same change, ratchet it downward as findings are fixed, and promote the rule to
+an error when its backlog reaches zero.
 
 `packages/ui` is regenerated from shadcn/ui and AI Elements sources. Oxlint
 excludes that package rather than asking agents to hand-edit generated

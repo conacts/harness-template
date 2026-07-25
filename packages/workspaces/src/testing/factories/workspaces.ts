@@ -1,5 +1,4 @@
-import type { WorkspaceActorContext } from "../../actors.js"
-import type { WorkspaceAccessAuthorizationInput } from "../../actors.js"
+import type { WorkspaceAccessAuthorizationInput, WorkspaceActorContext } from "../../actors.js"
 import type { CreateWorkspaceRecordInput, WorkspaceRecord } from "../../repository.js"
 import { workspaceRecordTimestamp } from "../types.js"
 
