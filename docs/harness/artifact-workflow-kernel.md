@@ -63,11 +63,10 @@ stores append-only history.
 
 Current reference: `packages/audit` owns the audit service, repository,
 metadata redaction, and tests. `packages/workspaces` transactionally commits
-local workspace/outbox changes and executes required workspace audit fail-loud
-inside its lifecycle runner. The current default audit service is external to
-that local transaction unless a custom runner binds it to the same executor.
-Queue publishing stays after the local commit. See `docs/harness/audit.md` for
-the durable audit contract and transaction boundary.
+workspace state, required audit, and outbox intent through repositories created
+from one transaction executor. Queue publishing stays after commit, and
+provider failure leaves the outbox event retryable. See `docs/harness/audit.md`
+for the durable audit contract and transaction boundary.
 
 ### Phase 2: Documents
 

@@ -44,13 +44,12 @@ Service methods return durable `WorkspaceRecord` values. HTTP adapters are
 responsible for serializing dates and shaping API responses.
 
 Workspace create, update, and delete operations record required lifecycle audit
-events through `@repo/audit` inside the lifecycle runner and fail loudly when
-audit fails. The current default runner keeps that resolved audit service
-external to the local database transaction unless a custom runner binds it to
-the same executor. Create commits the workspace and a `workspace.created`
-outbox event locally, then makes a post-commit dispatch attempt; publish
-failures leave the outbox event in a retryable state for a later dispatcher run
-instead of losing the event.
+events through `@repo/audit` inside the lifecycle runner. The default database
+runner constructs the workspace, audit, and outbox repositories from the same
+transaction executor, so every required write commits or rolls back together.
+Create then makes a post-commit dispatch attempt; a provider publish failure
+leaves the outbox event retryable for a later dispatcher run and still returns
+the committed workspace.
 
 Workspace-specific audit event construction lives in `src/audit/`. The service
 should call package-local audit recorders instead of building generic
@@ -90,6 +89,7 @@ it.effect("creates a workspace and exposes its lifecycle evidence", () =>
       audit: audit.auditService,
       getOutboxRepository: () => outbox,
       getRepository: () => workspaces.repository,
+      persistenceMode: "direct",
       queuePublisher: createNoopWorkspaceQueuePublisher(),
     })
 
@@ -113,19 +113,43 @@ it.effect("creates a workspace and exposes its lifecycle evidence", () =>
 )
 ```
 
-This example selects direct custom in-memory persistence by injecting the
-workspace repository. It is provider-free but does not reproduce transactional
-rollback across the workspace, audit, and outbox stores. The no-op publisher
-performs no network work; its successful post-write dispatch leaves the
-observable outbox event `delivered`.
+This example explicitly selects direct in-memory persistence. It is
+provider-free but does not reproduce transactional rollback across the
+workspace, audit, and outbox stores. The no-op publisher performs no network
+work; its successful post-write dispatch leaves the observable outbox event
+`delivered`.
+
+## Persistence Modes
+
+`createWorkspacesService` and `createWorkspacesDependenciesLayer` use one
+discriminated composition contract:
+
+| Mode | Construction contract | Guarantee |
+| --- | --- | --- |
+| `database` | Omit `persistenceMode` or pass `"database"`. Persistence overrides are forbidden; `queuePublisher` remains optional. | The package constructs workspace, audit, and outbox repositories from one database transaction executor. |
+| `direct` | Pass `"direct"`. `audit` is optional. Supply `getRepository` and `getOutboxRepository` together, or omit both. A custom runner is forbidden. | Calls remain typed and fail loudly, but earlier writes can remain after a later failure. |
+| `custom-transaction` | Pass `"custom-transaction"` with `runLifecycleTransactionEffect`, `getRepository`, and `getOutboxRepository`. The runner supplies its transaction-scoped audit service. | The caller owns and must prove atomicity. The root repository view used before a mutation and the outbox view used after commit must reflect the runner's stores. |
+
+Invalid combinations fail both the TypeScript contract and runtime validation,
+so adding one test dependency cannot silently downgrade the production
+transaction.
+
+Repository resolvers are stable-view ports, not fresh-store factories. The
+service may resolve the workspace repository before a transaction and the
+outbox repository again for post-commit dispatch. Direct and custom callers
+must therefore return repository views backed by the same state on every
+resolution. Construct in-memory repositories once, as the first-use example
+does, rather than constructing them inside `getRepository` or
+`getOutboxRepository`. HAR-169 owns a package-local testing harness that will
+make this safe composition less repetitive.
 
 ## Transaction Matrix
 
 | Transition | Service Method | Mode | Local Transaction Writes | External Work |
 |---|---|---|---|---|
-| Create workspace | `createWorkspaceEffect` | database transaction + fail-loud audit + durable post-commit fan-out | `workspace`, `workspace_outbox_event`; audit joins only when the selected runner binds it to the same unit | outbox dispatch after commit |
-| Update workspace | `updateWorkspaceEffect` | database transaction + fail-loud audit | `workspace`; audit joins only when the selected runner binds it to the same unit | none |
-| Delete workspace | `deleteWorkspaceEffect` | database transaction + fail-loud audit | `workspace`; audit joins only when the selected runner binds it to the same unit | none |
+| Create workspace | `createWorkspaceEffect` | database transaction + durable post-commit fan-out | `workspace`, required `workspace.created` audit, `workspace_outbox_event` | outbox dispatch after commit |
+| Update workspace | `updateWorkspaceEffect` | database transaction | `workspace`, required `workspace.updated` audit | none |
+| Delete workspace | `deleteWorkspaceEffect` | database transaction | `workspace`, required `workspace.deleted` audit | none |
 | Get/list workspaces | `getWorkspaceEffect`, `getWorkspaceSummaryEffect`, `listWorkspacesEffect` | read-only | none | none |
 
 Queue provider calls are deliberately outside the create transaction. The
@@ -135,20 +159,8 @@ that are acceptable to lose or recompute. Use an outbox row when the product
 state transition must durably request async work, notifications, cleanup, or
 workflow starts.
 
-Workspaces retains a compatibility exception to the general persistence-mode
-rule. An explicit `runLifecycleTransactionEffect` selects caller-owned custom
-transaction behavior. Without that runner, a custom workspace repository
-selects direct/non-atomic mode, while an audit override alone does not disable
-the database runner.
-
-The current database runner receives the resolved audit service from the
-dependency layer, including zero-option wiring. Unless that audit service is
-constructed from the same transaction executor, it is external to the
-workspace transaction. An audit failure still aborts and rolls back local
-workspace/outbox writes before queue fan-out, but a successful external audit
-write cannot be rolled back if a later local write fails. Full atomicity across
-workspace state, outbox intent, and audit requires a custom lifecycle runner
-that binds all three repositories to one transaction or equivalent unit.
+A queue provider failure is captured as retryable outbox state; it does not
+reinterpret a committed workspace transition as failed.
 
 ## API Adapter
 

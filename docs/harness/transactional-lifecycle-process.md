@@ -108,26 +108,13 @@ site must opt into that tradeoff. The Documents service uses
 `persistenceMode` with the canonical discriminator values shown above; another
 package may choose a package-local shape while preserving the same meanings.
 
-### Workspaces compatibility exception
-
-Workspaces retains a compatibility boundary that differs from the general
-factory rule:
-
-- an explicit `runLifecycleTransactionEffect` selects the caller-owned custom
-  transaction;
-- a custom workspace repository without that runner selects direct mode; and
-- an audit override alone does not disable the database runner.
-
-The current Workspaces database runner receives the resolved audit service from
-the service dependency layer, including zero-option wiring. Unless that audit
-service was constructed from the same transaction executor, it is external to
-the workspace database transaction. An audit failure still aborts and rolls
-back the local workspace and outbox writes, but a successful external audit
-write cannot be rolled back if a later local write fails. Describe that
-combination as database-transactional owner writes with fail-loud external
-audit, not as atomic across all stores. Full atomicity requires a custom runner
-that binds the workspace, outbox, and audit repositories to one transaction or
-equivalent unit.
+Workspaces uses the standard three modes. Its default database runner constructs
+workspace, audit, and outbox repositories from the same transaction executor.
+Its direct mode accepts a workspace repository and outbox repository only as a
+pair. Its custom-transaction mode additionally requires both root repository
+resolvers because access checks happen before the transaction and outbox
+dispatch happens after commit; those views must reflect the stores owned by the
+custom runner.
 
 ## The Deciding Question
 
@@ -372,13 +359,11 @@ transaction 3: delete workspace -> audit workspace.deleted
 
 Queue publishing is deliberately outside the creation transaction. If queue
 publishing fails, the workspace row and required audit event remain committed,
-and the service returns the queue failure loudly.
-
-Workspaces also has the compatibility exception described above: its database
-runner may execute a resolved audit service that is not bound to the local
-transaction executor. Audit failure rolls back local workspace/outbox writes,
-but only a runner that binds all three repositories to one unit can claim
-atomicity across workspace state, outbox intent, and audit.
+the outbox row becomes retryable, and the service returns the committed
+workspace. The default database runner binds workspace state, audit history,
+and outbox intent to the same transaction; DB-backed tests force a later outbox
+write to fail and prove the preceding workspace and audit inserts both roll
+back.
 
 ## Example: Payments
 

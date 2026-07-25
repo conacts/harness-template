@@ -197,20 +197,23 @@ journey composition step after parsing.
 ## Audit Integration
 
 Product-visible API use cases should emit audit events through `packages/audit`
-when they create or change durable product state. The API module should own the
-integration shape:
+when they create or change durable product state. The package that owns the
+lifecycle should own the integration shape; its API module stays an adapter:
 
-- inject `AuditService` through the module dependency layer;
+- let the owning package construct transaction-scoped audit dependencies;
 - record audit after the authoritative state change succeeds;
 - record audit before queue publishing or other downstream fan-out;
 - map audit failures into the module's own typed error;
 - map that typed error to a stable `ApiErrorCode`;
 - test both the successful audit write and the failure path.
 
-The workspaces package is the reference. Its `workspace.created` use case persists
-the workspace, records audit, then publishes the queue event. Audit is fail-loud,
-not best-effort. See `docs/harness/audit.md` for the cross-package audit
-contract, transaction standard, and post-commit fan-out rules.
+The workspaces package is the reference. Its `workspace.created` use case
+transactionally persists the workspace, required audit event, and outbox
+intent, then attempts queue dispatch after commit. The workspace routes can
+inject a queue publisher or a complete service, but they do not replace the
+package-owned transaction-scoped audit service. See `docs/harness/audit.md` for
+the cross-package audit contract, transaction standard, and post-commit fan-out
+rules.
 
 System endpoints such as `/health` and `/ready` live in
 `packages/api/src/modules/system`. Keep them separate from product domain

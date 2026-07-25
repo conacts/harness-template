@@ -130,11 +130,10 @@ The current reference implementations are:
   `ai_generations` ledger row and records the required generation audit event in
   one transaction on the default DB-backed path.
 - `packages/workspaces/src/service/transactions/`, used by workspace create,
-  update, and delete transitions. Its database runner commits local workspace
-  and outbox writes transactionally and executes required audit fail-loud. The
-  current resolved audit service is external to that transaction unless a
-  custom runner binds it to the same executor. Queue publishing stays after the
-  local commit.
+  update, and delete transitions. Its default database runner constructs the
+  workspace, audit, and outbox repositories from one transaction executor.
+  Queue publishing stays after commit; provider failure leaves durable outbox
+  intent retryable.
 - `packages/payments/src/service/transactions/`, used by billing customer,
   checkout-session, and subscription-snapshot transitions. It mutates the
   billing row and records the required billing audit event in one transaction on
@@ -204,9 +203,11 @@ transaction 2: mark parse run completed/failed -> audit terminal event -> outbox
 That keeps state, audit, and fan-out aligned without holding locks across slow
 or unreliable external work.
 
-Outbox remains future work. Do not add a generic outbox table until a package
-owns reliable post-commit fan-out that cannot be expressed as a direct
-transactional audit history entry.
+A generic cross-package outbox remains future work. Workspaces owns its narrow
+`workspace.created` outbox because that lifecycle requires durable post-commit
+fan-out. Add another package-owned outbox only when its product transition has
+the same correctness requirement; do not centralize unrelated intent merely
+because the storage shape looks similar.
 
 ## Metadata Rules
 
@@ -293,14 +294,18 @@ vocabulary, or a generic service abstraction.
 
 ## API Module Integration
 
-API modules should inject the audit service through their module dependency
-layer, not import a mutable singleton. The workspaces module is the reference:
+The package that owns a lifecycle should compose required audit inside its
+transaction boundary. A package-backed API adapter should not replace that
+transaction-scoped audit dependency. Workspaces is the reference:
 
 ```text
-createWorkspacesDependenciesLayer
-  -> WorkspacesRepositoryProvider
-  -> WorkspaceQueuePublisherService
-  -> WorkspaceAuditService
+createWorkspaceRoutes
+  -> createWorkspacesService
+    -> database lifecycle transaction
+      -> workspace repository
+      -> audit service
+      -> outbox repository
+  -> post-commit WorkspaceQueuePublisherService
 ```
 
 When an API module records audit events:
@@ -316,13 +321,12 @@ When an API module records audit events:
 ## Current Reference
 
 `packages/workspaces` records workspace lifecycle events through its
-package-local lifecycle runner. Required audit failure aborts and rolls back
-the local workspace/outbox transaction. The current default wiring supplies an
-audit service that is external to that transaction, so a successful audit
-cannot be rolled back if a later local write fails; a custom runner must bind
-all repositories to one unit before claiming full atomicity.
-`workspace.created` queue publishing stays outside the local transaction and
-runs only after the lifecycle runner succeeds.
+package-local lifecycle runner. The default database path commits or rolls back
+workspace state, required audit, and outbox intent together. A DB-backed
+regression test forces the outbox insert to fail after the audit insert and
+proves neither new workspace nor audit event remains. `workspace.created` queue
+publishing stays outside the transaction, runs only after commit, and leaves a
+failed provider delivery retryable.
 
 `packages/documents` records document lifecycle events directly from the
 package service:
