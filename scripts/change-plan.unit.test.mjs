@@ -7,11 +7,16 @@ import test from "node:test"
 
 import {
   buildChangePlan,
-  collectGitChangeSet,
+  collectWorkingTreeOverlayPaths,
   createRecommendations,
   findDirectlyChangedWorkspaces,
   parseTurboDryRun,
-} from "./change-plan.mjs"
+} from "./change-plan-core.mjs"
+import {
+  collectGitChangeSet,
+  runTurboCheckPasses,
+  runTurboPlanningPasses,
+} from "./change-plan-runtime.mjs"
 
 test("package-only changes use affected checks without escalating to the full PR gate", () => {
   const recommendations = createRecommendations(
@@ -79,6 +84,24 @@ test("generator changes include the deterministic generator proof", () => {
   assert.ok(
     recommendations.focusedChecks.some((check) => check.command === "pnpm generators:check")
   )
+})
+
+test("repository risk surfaces recommend their owning durable checks", () => {
+  const recommendations = createRecommendations(
+    [
+      "registry/packs/registry.json",
+      "Dockerfile.agent",
+      "packages/journeys/src/journeys/widgets.e2e.test.ts",
+      "scripts/codex/setup-worktree.sh",
+    ],
+    { baseRef: "origin/main", headRef: "HEAD" }
+  )
+  const commands = recommendations.focusedChecks.map((check) => check.command)
+
+  assert.ok(commands.includes("pnpm registry:check"))
+  assert.ok(commands.includes("pnpm deployment:smoke:self-hosted"))
+  assert.ok(commands.includes("pnpm --filter @repo/journeys test:e2e"))
+  assert.ok(commands.includes("pnpm codex:worktree-setup:test"))
 })
 
 test("unknown root paths conservatively escalate to the full PR gate", () => {
@@ -197,6 +220,107 @@ test("Turbo dry-run parsing is minimal, deduplicated, and deterministic", () => 
   assert.ok(!JSON.stringify(parsed).includes("vitest run"))
 })
 
+test("Turbo planning uses separate affected and dirty-workspace passes", () => {
+  const invocations = []
+  const outputs = [
+    JSON.stringify({
+      packages: ["@repo/auth"],
+      tasks: [{ package: "@repo/auth", task: "typecheck" }],
+    }),
+    JSON.stringify({
+      packages: ["app", "@repo/ui"],
+      tasks: [
+        { package: "@repo/ui", task: "test:unit" },
+        { package: "app", task: "typecheck" },
+      ],
+    }),
+  ]
+  const run = (command, arguments_, options) => {
+    invocations.push({ command, arguments_, options })
+    return {
+      status: 0,
+      stdout: outputs.shift(),
+      stderr: "",
+    }
+  }
+
+  const plan = runTurboPlanningPasses({
+    repositoryRoot: "/repository",
+    mergeBase: "base-sha",
+    headCommit: "head-sha",
+    dirtyWorkspaces: ["@repo/ui", "app", "@repo/ui"],
+    run,
+  })
+
+  assert.equal(invocations.length, 2)
+  assert.ok(invocations[0].arguments_.includes("--affected"))
+  assert.ok(!invocations[1].arguments_.includes("--affected"))
+  assert.deepEqual(
+    invocations[1].arguments_.filter((argument) => argument.startsWith("--filter=")),
+    ["--filter=...@repo/ui", "--filter=...app"]
+  )
+  assert.equal(invocations[0].options.env.TURBO_SCM_BASE, "base-sha")
+  assert.equal(invocations[1].options.env.TURBO_SCM_HEAD, "head-sha")
+  assert.deepEqual(plan, {
+    affectedWorkspaces: ["@repo/auth", "@repo/ui", "app"],
+    plannedTasks: [
+      { workspace: "@repo/auth", task: "typecheck" },
+      { workspace: "@repo/ui", task: "test:unit" },
+      { workspace: "app", task: "typecheck" },
+    ],
+  })
+})
+
+test("Turbo checks fail if either pass fails and skip the dirty pass when empty", () => {
+  const failedInvocations = []
+  const statuses = [0, 7]
+  const failedStatus = runTurboCheckPasses({
+    repositoryRoot: "/repository",
+    mergeBase: "base-sha",
+    headCommit: "head-sha",
+    dirtyWorkspaces: ["@repo/auth"],
+    run(command, arguments_, options) {
+      failedInvocations.push({ command, arguments_, options })
+      return { status: statuses.shift() }
+    },
+  })
+
+  assert.equal(failedStatus, 1)
+  assert.equal(failedInvocations.length, 2)
+  assert.ok(failedInvocations[0].arguments_.includes("--affected"))
+  assert.ok(!failedInvocations[1].arguments_.includes("--affected"))
+  assert.ok(failedInvocations[1].arguments_.includes("--filter=...@repo/auth"))
+  assert.ok(
+    failedInvocations.every((invocation) =>
+      invocation.arguments_.includes("--continue=dependencies-successful")
+    )
+  )
+
+  const affectedFailureStatus = runTurboCheckPasses({
+    repositoryRoot: "/repository",
+    mergeBase: "base-sha",
+    headCommit: "head-sha",
+    dirtyWorkspaces: ["@repo/auth"],
+    run: sequenceStatusRunner([9, 0]),
+  })
+  assert.equal(affectedFailureStatus, 1)
+
+  let foreignHeadInvocations = 0
+  const foreignHeadStatus = runTurboCheckPasses({
+    repositoryRoot: "/repository",
+    mergeBase: "base-sha",
+    headCommit: "foreign-sha",
+    dirtyWorkspaces: [],
+    run() {
+      foreignHeadInvocations += 1
+      return { status: 0 }
+    },
+  })
+
+  assert.equal(foreignHeadStatus, 0)
+  assert.equal(foreignHeadInvocations, 1)
+})
+
 test("plan arrays and conflict surfaces remain deterministically sorted", () => {
   const plan = buildChangePlan({
     baseRef: "stack-base",
@@ -240,7 +364,62 @@ test("plan arrays and conflict surfaces remain deterministically sorted", () => 
   )
   assert.equal(plan.schemaVersion, 1)
   assert.equal(plan.workingTreeOverlayIncluded, true)
+  assert.equal(plan.workingTreeDirty, false)
+  assert.deepEqual(plan.dirtyWorkspaces, [])
+  assert.equal(plan.exactHeadHandoff.requiresCommit, false)
   assert.equal(plan.exactHeadHandoff.expectedHead, "c".repeat(40))
+})
+
+test("dirty plans name dirty workspace owners and require commit before push and signoff", () => {
+  const gitChangeSet = {
+    baseCommit: "a".repeat(40),
+    headCommit: "b".repeat(40),
+    mergeBase: "a".repeat(40),
+    workingTreeOverlayIncluded: true,
+    committed: ["packages/auth/src/committed.ts"],
+    staged: ["packages/ui/src/staged.tsx"],
+    unstaged: ["README.md"],
+    untracked: ["packages/ui/src/untracked.tsx"],
+    changedFiles: [
+      "packages/auth/src/committed.ts",
+      "packages/ui/src/staged.tsx",
+      "README.md",
+      "packages/ui/src/untracked.tsx",
+    ],
+  }
+  const plan = buildChangePlan({
+    baseRef: "origin/main",
+    headRef: "HEAD",
+    gitChangeSet,
+    workspaceOwners: [
+      { directory: "packages/auth", name: "@repo/auth" },
+      { directory: "packages/ui", name: "@repo/ui" },
+    ],
+    turboPlan: {
+      affectedWorkspaces: ["@repo/auth", "@repo/ui"],
+      plannedTasks: [],
+    },
+  })
+
+  assert.deepEqual(collectWorkingTreeOverlayPaths(gitChangeSet), [
+    "README.md",
+    "packages/ui/src/staged.tsx",
+    "packages/ui/src/untracked.tsx",
+  ])
+  assert.equal(plan.workingTreeDirty, true)
+  assert.deepEqual(plan.dirtyWorkspaces, ["@repo/ui"])
+  assert.deepEqual(plan.changedPaths, {
+    committed: ["packages/auth/src/committed.ts"],
+    staged: ["packages/ui/src/staged.tsx"],
+    unstaged: ["README.md"],
+    untracked: ["packages/ui/src/untracked.tsx"],
+  })
+  assert.equal(plan.exactHeadHandoff.requiresCommit, true)
+  assert.equal(plan.exactHeadHandoff.expectedHead, null)
+  assert.deepEqual(
+    plan.exactHeadHandoff.commands.map((step) => step.command),
+    ["git commit", "git push", "pnpm signoff:ci"]
+  )
 })
 
 function git(repositoryRoot, arguments_) {
@@ -255,4 +434,10 @@ function write(repositoryRoot, relativePath, contents) {
   const destination = path.join(repositoryRoot, relativePath)
   mkdirSync(path.dirname(destination), { recursive: true })
   writeFileSync(destination, contents, "utf8")
+}
+
+function sequenceStatusRunner(statuses) {
+  return () => {
+    return { status: statuses.shift() }
+  }
 }

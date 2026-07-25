@@ -1,0 +1,464 @@
+const CONFLICT_SURFACES = new Map([
+  ["AGENTS.md", "Root agent guidance is edited frequently and affects every contributor."],
+  ["README.md", "The root repository shape map is a shared documentation surface."],
+  ["actions.manifest.ts", "The root action manifest aggregates capabilities from many packages."],
+  ["package.json", "The root command and dependency surface is shared by every workspace."],
+  ["packages/api/src/app.ts", "The API composition root is a shared route-registration surface."],
+  ["packages/api/src/errors.ts", "The API wire-error mapping is shared by every API domain."],
+  [
+    "packages/api-client/src/openapi.generated.ts",
+    "The generated API client changes whenever the shared OpenAPI contract changes.",
+  ],
+  [
+    "packages/api-client/src/openapi.json",
+    "The generated OpenAPI document changes whenever the shared API contract changes.",
+  ],
+  ["pnpm-lock.yaml", "The workspace lockfile is shared by dependency changes across all packages."],
+])
+
+const KNOWN_ROOT_FILES = new Set([
+  ".dockerignore",
+  ".editorconfig",
+  ".gitignore",
+  ".node-version",
+  ".npmrc",
+  ".oxfmtrc.json",
+  ".oxlintrc.json",
+  "AGENTS.md",
+  "Dockerfile",
+  "Dockerfile.agent",
+  "LICENSE",
+  "README.md",
+  "actions.manifest.ts",
+  "distribution.json",
+  "docker-compose.yml",
+  "knip.json",
+  "lefthook.yml",
+  "package.json",
+  "pnpm-lock.yaml",
+  "pnpm-workspace.yaml",
+  "registry.json",
+  "skills-lock.json",
+  "tsconfig.json",
+  "turbo.json",
+  "vercel.json",
+])
+
+const KNOWN_TOP_LEVEL_DIRECTORIES = new Set([
+  ".changeset",
+  ".codex",
+  ".github",
+  ".openai",
+  "apps",
+  "docs",
+  "packages",
+  "registry",
+  "scripts",
+  "turbo",
+])
+
+const isDocumentationPath = pathMatcher({
+  exact: ["AGENTS.md", "README.md"],
+  prefixes: ["docs/"],
+  suffixes: ["/AGENTS.md", "/README.md", ".md"],
+})
+const isWorkspaceContractPath = pathMatcher({
+  exact: ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json"],
+  suffixes: ["/package.json", "/tsconfig.json"],
+})
+const isGeneratorPath = pathMatcher({ prefixes: ["turbo/generators/", "scripts/fixtures/"] })
+const isApiContractPath = pathMatcher({
+  exact: ["actions.manifest.ts"],
+  prefixes: ["packages/api/src/", "packages/api-client/src/openapi"],
+})
+const isActionContractPath = pathMatcher({
+  exact: ["actions.manifest.ts"],
+  prefixes: ["packages/journeys/"],
+  suffixes: ["/src/actions.ts"],
+})
+const isDatabasePath = pathMatcher({
+  prefixes: ["packages/db/src/schema/", "packages/db/src/migrations/", "packages/db/drizzle/"],
+  includes: ["/migrations/"],
+})
+const isArchitecturePath = pathMatcher({
+  exact: ["actions.manifest.ts", "pnpm-workspace.yaml", "tsconfig.json", "turbo.json"],
+  suffixes: ["/package.json", "/tsconfig.json"],
+  includes: ["/service/transactions/"],
+})
+const isBrowserPath = pathMatcher({
+  prefixes: ["apps/app/", "apps/web/"],
+  suffixes: [".e2e.test.ts", ".e2e.test.tsx"],
+  includes: ["/e2e/"],
+})
+const isRegistryDistributionPath = pathMatcher({
+  exact: [
+    "distribution.json",
+    "registry.json",
+    "scripts/check-distribution-policy.ts",
+    "scripts/check-registry.ts",
+    "scripts/registry-items.ts",
+    "scripts/sync-registry-manifests.ts",
+    "turbo/generators/src/registry.ts",
+  ],
+  prefixes: ["registry/", "packages/harness/src/distribution-policy/"],
+  suffixes: ["/registry.json"],
+})
+const isDeploymentContainerPath = pathMatcher({
+  exact: [
+    ".dockerignore",
+    "docker-compose.yml",
+    "scripts/smoke-self-hosted-runtime.mjs",
+    "vercel.json",
+  ],
+  prefixes: ["Dockerfile", "packages/deployment/", "scripts/container-"],
+})
+const isCodexWorktreeSetupPath = pathMatcher({
+  prefixes: [".codex/", "scripts/codex/", "packages/harness/src/codex"],
+})
+const isRepositoryAutomationPath = pathMatcher({
+  exact: ["package.json", "turbo.json"],
+  prefixes: [".github/workflows/", "scripts/"],
+})
+
+const FOCUSED_CHECK_RULES = [
+  {
+    matches: isWorkspaceContractPath,
+    command: "pnpm workspace:check",
+    reason: "A workspace manifest, shared dependency graph, or Turbo contract changed.",
+  },
+  {
+    matches: isGeneratorPath,
+    command: "pnpm generators:check",
+    reason: "Generator implementation, templates, or snapshot contracts changed.",
+  },
+  {
+    matches: isApiContractPath,
+    command: "pnpm openapi:check",
+    reason: "API routes, schemas, or generated client contracts may have changed.",
+  },
+  {
+    matches: isActionContractPath,
+    command: "pnpm actions:check",
+    reason: "A capability manifest or action-to-journey contract changed.",
+  },
+  {
+    matches: isDatabasePath,
+    command: "pnpm db:setup",
+    reason: "Database schemas or migrations require the isolated worktree database to be current.",
+  },
+  {
+    matches: isDatabasePath,
+    command: "pnpm test:int",
+    reason: "Database changes need integration coverage against the migrated worktree database.",
+  },
+  {
+    matches: isArchitecturePath,
+    command: "pnpm architecture:check",
+    reason: "Package boundaries, transaction layout, or shared TypeScript contracts changed.",
+  },
+  {
+    matches: isBrowserPath,
+    command: "pnpm test:e2e",
+    reason:
+      "Browser-facing behavior changed and needs committed end-to-end proof when load-bearing.",
+  },
+  {
+    matches: isRegistryDistributionPath,
+    command: "pnpm registry:check",
+    reason: "Registry inventory, distribution policy, or source-package metadata changed.",
+  },
+  {
+    matches: isDeploymentContainerPath,
+    command: "pnpm deployment:smoke:self-hosted",
+    reason:
+      "Deployment or container runtime behavior changed and needs the self-hosted smoke contract.",
+  },
+  {
+    matches: (file) => file.startsWith("packages/journeys/"),
+    command: "pnpm --filter @repo/journeys test:e2e",
+    reason: "Cross-package journey behavior changed and needs durable API-first end-to-end proof.",
+  },
+  {
+    matches: isCodexWorktreeSetupPath,
+    command: "pnpm codex:worktree-setup:test",
+    reason: "Codex or worktree setup behavior changed and needs isolated setup-fixture coverage.",
+  },
+]
+
+export function sortUniqueStrings(values) {
+  return [...new Set(values.filter((value) => typeof value === "string" && value.length > 0))].sort(
+    compareStrings
+  )
+}
+
+export function normalizeRepositoryPath(value) {
+  return value
+    .replaceAll("\\", "/")
+    .replace(/^\.\/+/u, "")
+    .replace(/\/+/gu, "/")
+}
+
+export function parseNulSeparatedPaths(output) {
+  return sortUniqueStrings(output.split("\0").filter(Boolean).map(normalizeRepositoryPath))
+}
+
+export function findDirectlyChangedWorkspaces(changedFiles, workspaceOwners) {
+  const owners = []
+  for (const workspace of workspaceOwners) {
+    const prefix = `${normalizeRepositoryPath(workspace.directory)}/`
+    if (changedFiles.some((file) => normalizeRepositoryPath(file).startsWith(prefix))) {
+      owners.push(workspace.name)
+    }
+  }
+  return sortUniqueStrings(owners)
+}
+
+export function collectWorkingTreeOverlayPaths(gitChangeSet) {
+  if (!gitChangeSet.workingTreeOverlayIncluded) {
+    return []
+  }
+  return sortUniqueStrings([
+    ...(gitChangeSet.staged ?? []),
+    ...(gitChangeSet.unstaged ?? []),
+    ...(gitChangeSet.untracked ?? []),
+  ])
+}
+
+export function parseTurboDryRun(output) {
+  const document = parseJsonDocument(output, "Turbo dry-run")
+  const tasks = Array.isArray(document.tasks) ? document.tasks : []
+  const plannedTasks = []
+
+  for (const task of tasks) {
+    const workspace = typeof task.package === "string" ? task.package : splitTaskId(task.taskId, 0)
+    const taskName = typeof task.task === "string" ? task.task : splitTaskId(task.taskId, 1)
+
+    if (workspace !== undefined && taskName !== undefined && workspace !== "//") {
+      plannedTasks.push({ workspace, task: taskName })
+    }
+  }
+
+  const declaredPackages = Array.isArray(document.packages)
+    ? document.packages.filter((workspace) => typeof workspace === "string" && workspace !== "//")
+    : []
+
+  return {
+    affectedWorkspaces: sortUniqueStrings([
+      ...declaredPackages,
+      ...plannedTasks.map((task) => task.workspace),
+    ]),
+    plannedTasks: deduplicateAndSortTasks(plannedTasks),
+  }
+}
+
+export function mergeTurboPlans(plans) {
+  return {
+    affectedWorkspaces: sortUniqueStrings(plans.flatMap((plan) => plan.affectedWorkspaces ?? [])),
+    plannedTasks: deduplicateAndSortTasks(plans.flatMap((plan) => plan.plannedTasks ?? [])),
+  }
+}
+
+export function createRecommendations(changedFiles, { baseRef, headRef }) {
+  const files = sortUniqueStrings(changedFiles.map(normalizeRepositoryPath))
+  const focusedChecks = []
+  const escalations = []
+  const docsOnly = files.length > 0 && files.every(isDocumentationPath)
+
+  if (files.length === 0) {
+    addRecommendation(
+      focusedChecks,
+      "pnpm change:check",
+      "No changed paths were detected; this confirms the affected Turbo graph remains empty."
+    )
+  } else if (!docsOnly) {
+    addRecommendation(
+      focusedChecks,
+      `pnpm change:check --base ${shellQuote(baseRef)} --head ${shellQuote(headRef)}`,
+      "Run dependency-aware typechecks and unit tests for the affected workspace graph."
+    )
+  }
+
+  if (docsOnly || files.some(isDocumentationPath)) {
+    addRecommendation(
+      focusedChecks,
+      "pnpm docs:check",
+      "Documentation or repository shape guidance changed."
+    )
+  }
+
+  if (!docsOnly) {
+    for (const rule of FOCUSED_CHECK_RULES) {
+      if (files.some(rule.matches)) {
+        addRecommendation(focusedChecks, rule.command, rule.reason)
+      }
+    }
+  }
+
+  const unknownRootPaths = files.filter(isUnknownRootPath)
+  if (unknownRootPaths.length > 0) {
+    addRecommendation(
+      escalations,
+      "pnpm ci:pr",
+      `Conservative full PR validation is required for unclassified repository-root paths: ${unknownRootPaths.join(", ")}.`
+    )
+  }
+  if (!docsOnly && files.some(isRepositoryAutomationPath)) {
+    addRecommendation(
+      escalations,
+      "pnpm ci:pr",
+      "Repository automation or validation code changed, so the source-owned PR gate must validate itself."
+    )
+  }
+
+  return {
+    focusedChecks: sortRecommendations(focusedChecks),
+    escalations: sortRecommendations(escalations),
+    conflictSurfaces: findConflictSurfaces(files),
+  }
+}
+
+export function findConflictSurfaces(changedFiles) {
+  const surfaces = []
+  for (const file of sortUniqueStrings(changedFiles.map(normalizeRepositoryPath))) {
+    const reason = CONFLICT_SURFACES.get(file)
+    if (reason !== undefined) {
+      surfaces.push({ path: file, reason })
+    }
+  }
+  return surfaces
+}
+
+export function buildChangePlan({ baseRef, headRef, gitChangeSet, workspaceOwners, turboPlan }) {
+  const changedFiles = sortUniqueStrings(gitChangeSet.changedFiles.map(normalizeRepositoryPath))
+  const overlayPaths = collectWorkingTreeOverlayPaths(gitChangeSet)
+  const directlyChangedWorkspaces = findDirectlyChangedWorkspaces(changedFiles, workspaceOwners)
+  const dirtyWorkspaces = findDirectlyChangedWorkspaces(overlayPaths, workspaceOwners)
+  const workingTreeDirty = overlayPaths.length > 0
+  const recommendations = createRecommendations(changedFiles, { baseRef, headRef })
+
+  return {
+    schemaVersion: 1,
+    baseRef,
+    headRef,
+    baseCommit: gitChangeSet.baseCommit,
+    headCommit: gitChangeSet.headCommit,
+    mergeBase: gitChangeSet.mergeBase,
+    workingTreeOverlayIncluded: gitChangeSet.workingTreeOverlayIncluded,
+    workingTreeDirty,
+    changedPaths: {
+      committed: sortUniqueStrings(gitChangeSet.committed ?? []),
+      staged: sortUniqueStrings(gitChangeSet.staged ?? []),
+      unstaged: sortUniqueStrings(gitChangeSet.unstaged ?? []),
+      untracked: sortUniqueStrings(gitChangeSet.untracked ?? []),
+    },
+    changedFiles,
+    directlyChangedWorkspaces,
+    dirtyWorkspaces,
+    affectedWorkspaces: sortUniqueStrings([
+      ...directlyChangedWorkspaces,
+      ...turboPlan.affectedWorkspaces,
+    ]),
+    plannedTasks: deduplicateAndSortTasks(turboPlan.plannedTasks),
+    focusedChecks: recommendations.focusedChecks,
+    escalations: recommendations.escalations,
+    conflictSurfaces: recommendations.conflictSurfaces,
+    exactHeadHandoff: createHandoff(gitChangeSet.headCommit, workingTreeDirty),
+  }
+}
+
+function createHandoff(headCommit, workingTreeDirty) {
+  const commands = workingTreeDirty
+    ? [
+        ["git commit", "Create the commit whose exact identity will be pushed and signed."],
+        ["git push", "Publish the committed head before recording signoff evidence."],
+        [
+          "pnpm signoff:ci",
+          "Run the full source-owned PR gate and sign the already-pushed exact head.",
+        ],
+      ]
+    : [
+        ["git push", "Publish the exact commit that will receive signoff evidence."],
+        [
+          "pnpm signoff:ci",
+          "Run the full source-owned PR gate and sign the already-pushed exact head.",
+        ],
+      ]
+
+  return {
+    requiresCommit: workingTreeDirty,
+    expectedHead: workingTreeDirty ? null : headCommit,
+    commands: commands.map(([command, reason]) => ({ command, reason })),
+  }
+}
+
+function deduplicateAndSortTasks(tasks) {
+  const uniqueTasks = new Map()
+  for (const task of tasks) {
+    if (typeof task?.workspace === "string" && typeof task?.task === "string") {
+      uniqueTasks.set(`${task.workspace}\0${task.task}`, {
+        workspace: task.workspace,
+        task: task.task,
+      })
+    }
+  }
+  return [...uniqueTasks.values()].sort(
+    (left, right) =>
+      compareStrings(left.workspace, right.workspace) || compareStrings(left.task, right.task)
+  )
+}
+
+function splitTaskId(taskId, part) {
+  if (typeof taskId !== "string" || !taskId.includes("#")) {
+    return undefined
+  }
+  const separator = taskId.lastIndexOf("#")
+  return part === 0 ? taskId.slice(0, separator) : taskId.slice(separator + 1)
+}
+
+function parseJsonDocument(output, label) {
+  try {
+    return JSON.parse(output.trim())
+  } catch (error) {
+    throw new Error(`${label} did not emit valid JSON.`, { cause: error })
+  }
+}
+
+function addRecommendation(recommendations, command, reason) {
+  if (!recommendations.some((recommendation) => recommendation.command === command)) {
+    recommendations.push({ command, reason })
+  }
+}
+
+function sortRecommendations(recommendations) {
+  return recommendations.sort(
+    (left, right) =>
+      compareStrings(left.command, right.command) || compareStrings(left.reason, right.reason)
+  )
+}
+
+function pathMatcher({ exact = [], prefixes = [], suffixes = [], includes = [] }) {
+  const exactPaths = new Set(exact)
+  return (file) =>
+    exactPaths.has(file) ||
+    prefixes.some((prefix) => file.startsWith(prefix)) ||
+    suffixes.some((suffix) => file.endsWith(suffix)) ||
+    includes.some((fragment) => file.includes(fragment))
+}
+
+function isUnknownRootPath(file) {
+  if (!file.includes("/")) {
+    return !KNOWN_ROOT_FILES.has(file)
+  }
+  return !KNOWN_TOP_LEVEL_DIRECTORIES.has(file.slice(0, file.indexOf("/")))
+}
+
+function shellQuote(value) {
+  if (/^[A-Za-z0-9_./:@^+-]+$/u.test(value)) {
+    return value
+  }
+  return `'${value.replaceAll("'", "'\\''")}'`
+}
+
+function compareStrings(left, right) {
+  return left < right ? -1 : left > right ? 1 : 0
+}
