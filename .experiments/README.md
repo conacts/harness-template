@@ -40,6 +40,11 @@ current investigation needs.
   This keeps nested scripts on the pinned toolchain instead of letting an
   ambient pnpm rewrite lockfile or dependency-build policy during a consumer
   comparison.
+- Isolate a nested pnpm consumer from the parent workspace as well. Either add
+  a local `pnpm-workspace.yaml` containing `packages: ["."]`, or pass
+  `--ignore-workspace` to standalone install commands. The `packageManager`
+  field pins the tool version; it does not stop pnpm from discovering and
+  running the repository workspace.
 - When evaluating consumer ergonomics, import declared package names and export
   subpaths instead of private `packages/*/src/*` paths.
 - Keep Effects inside the experiment until the script, CLI, app, or test edge
