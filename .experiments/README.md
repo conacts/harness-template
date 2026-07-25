@@ -33,6 +33,8 @@ current investigation needs.
 
 - Do not add experiments to `pnpm-workspace.yaml` or make tracked code depend on
   them.
+- Root formatting, linting, line-count, workspace, and test commands exclude
+  this area. Run an experiment's own checks from its directory when useful.
 - When evaluating consumer ergonomics, import declared package names and export
   subpaths instead of private `packages/*/src/*` paths.
 - Keep Effects inside the experiment until the script, CLI, app, or test edge

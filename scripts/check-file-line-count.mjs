@@ -14,6 +14,7 @@ const includeTests = process.argv.includes("--include-tests")
 const ignoredDirectoryNames = new Set([
   ".agents",
   ".cache",
+  ".experiments",
   ".git",
   ".harness",
   ".next",
