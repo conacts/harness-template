@@ -9,6 +9,14 @@ current worktree test database and requires explicit cleanup. It is not a
 persistent development seed, a demo account, an `@repo/examples` graph, or an
 example materializer.
 
+The public testing entrypoint is safe to import statically before runtime
+environment setup. Importing it does not read the database environment, create
+a database client, or initialize the Better Auth Test Utils instance. Those
+resources initialize lazily on the first acquisition or session request.
+Callers must still load the resolved harness environment before that first
+operation; lazy initialization makes imports inert, not database operations
+environment-independent.
+
 Before acquisition, the helper reads the current checkout's nearest
 `.harness/local/resolved.env`, verifies that `DATABASE_URL` selects that exact
 local host, port, and database, and checks that the current schema is ready. An
@@ -91,12 +99,15 @@ the scope from bounded test, worker, or run metadata; do not use a customer,
 email address, credential, or other sensitive value.
 
 Creation reserves the scope in the current process, then persists the
-deterministically named organization as the first database write. The
-organization's unique identifier is the database-level scope claim. A second
-caller using the same live scope fails before it can create users, so concurrent
-callers cannot share or partially own the same mutable graph. Cleanup releases
-the process-local reservation only after database cleanup succeeds, allowing a
-later test to reuse the scope safely.
+deterministically named organization as the first database write. Immediately
+after that write succeeds, acquisition retains the deterministic organization
+identifier for cleanup before decoding or asserting the returned Better Auth
+record. A malformed adapter result therefore cannot strand a successfully
+written scope claim. The organization's unique identifier is the database-level
+scope claim. A second caller using the same live scope fails before it can
+create users, so concurrent callers cannot share or partially own the same
+mutable graph. Cleanup releases the process-local reservation only after
+database cleanup succeeds, allowing a later test to reuse the scope safely.
 
 The organization and user identities are deterministic for a scope. Membership
 identifiers are created by Better Auth and remain stable for the acquired
@@ -168,7 +179,13 @@ only after cleanup succeeds. Keep a failed callback for a bounded final
 retryable teardown into stranded state. Use `createRetryableCleanupSlot` from
 `@repo/harness/testing/cleanup`, and retry the slot in `beforeEach` before a
 later test body can acquire resources. A later test cannot replace cleanup that
-is still pending.
+is still pending. If the same suite also creates collision records or other
+direct database fixtures, retain those identifiers in a separate cleanup slot:
+register the slot before the write, add each identifier immediately after its
+write succeeds, and attempt both slots from the before-test, after-test, and
+final hooks. A test-local `finally` without retained state is insufficient
+because a transient cleanup failure would discard the only identifiers needed
+by the next retry.
 
 Do not retain a scenario as a reusable module-global fixture, share it across
 independently scheduled tests, or depend on another test to clean it. Do not use

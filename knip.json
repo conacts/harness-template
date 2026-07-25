@@ -106,6 +106,7 @@
     },
     "packages/auth": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts", "src/**/*.int.test.ts"],
+      "ignoreDependencies": ["tsx"],
       "project": ["src/**/*.ts"]
     },
     "packages/cron": {

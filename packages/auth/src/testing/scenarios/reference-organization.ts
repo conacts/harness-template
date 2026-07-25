@@ -1,11 +1,5 @@
-import { pool } from "@repo/db/client"
 import { assertCurrentWorktreeTestDatabaseTarget } from "@repo/harness/testing/env"
-import {
-  assertTestDatabaseReady,
-  cleanupTestDatabaseResources,
-  type CleanupTestDatabaseResourcesInput,
-} from "@repo/db/testing"
-import { env as databaseEnv } from "@repo/db/env"
+import type { CleanupTestDatabaseResourcesInput } from "@repo/db/testing"
 
 import {
   createBrowserSessionCookieForTesting,
@@ -70,6 +64,7 @@ type CreatedResourceIds = {
 type ReferenceOrganizationScenarioRuntime = {
   readonly cleanupResources: (resources: CleanupTestDatabaseResourcesInput) => Promise<void>
   readonly ensureDatabaseReady: () => Promise<void>
+  readonly getOrganizationHelpers: typeof getOrganizationTestHelpersForTesting
 }
 
 type ScenarioLifecycle = {
@@ -111,12 +106,18 @@ export async function createReferenceOrganizationScenarioWithRuntimeForTesting(
   const cleanup = createScenarioCleanup(input.scopeId, resources, lifecycle, runtime)
 
   try {
-    const helpers = await getOrganizationTestHelpersForTesting()
+    const helpers = await runtime.getOrganizationHelpers()
     const expectedOrganization = createReferenceOrganization(input.scopeId)
-    const organization = readOrganization(
-      await helpers.saveOrganization(helpers.createOrganization(expectedOrganization))
+    const savedOrganization = await helpers.saveOrganization(
+      helpers.createOrganization(expectedOrganization)
     )
-    resources.organizationIds.push(organization.id)
+    if (typeof savedOrganization.id === "string") {
+      resources.organizationIds.push(savedOrganization.id)
+    }
+    if (savedOrganization.id !== expectedOrganization.id) {
+      resources.organizationIds.push(expectedOrganization.id)
+    }
+    const organization = readOrganization(savedOrganization)
     assertCreatedId("organization", organization.id, expectedOrganization.id)
 
     const ownerUser = await saveReferenceUser(
@@ -176,13 +177,29 @@ export async function createReferenceOrganizationScenarioWithRuntimeForTesting(
 }
 
 const defaultReferenceOrganizationScenarioRuntime: ReferenceOrganizationScenarioRuntime = {
-  cleanupResources: (resources) => cleanupTestDatabaseResources(pool, resources),
+  cleanupResources: async (resources) => {
+    const [{ pool }, { cleanupTestDatabaseResources }] = await Promise.all([
+      import("@repo/db/client"),
+      import("@repo/db/testing"),
+    ])
+
+    await cleanupTestDatabaseResources(pool, resources)
+  },
   ensureDatabaseReady: async () => {
+    const { env: databaseEnv } = await import("@repo/db/env")
+
     assertCurrentWorktreeTestDatabaseTarget({
       databaseUrl: databaseEnv.DATABASE_URL,
     })
+
+    const [{ pool }, { assertTestDatabaseReady }] = await Promise.all([
+      import("@repo/db/client"),
+      import("@repo/db/testing"),
+    ])
+
     await assertTestDatabaseReady(pool)
   },
+  getOrganizationHelpers: getOrganizationTestHelpersForTesting,
 }
 
 function assertReferenceOrganizationScope(scopeId: string): void {

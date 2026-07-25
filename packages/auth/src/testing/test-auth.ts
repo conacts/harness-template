@@ -1,17 +1,13 @@
 import { betterAuth } from "better-auth"
 import { testUtils } from "better-auth/plugins"
 
-import { auth } from "../better-auth.js"
-
-const testAuth = betterAuth({
-  ...auth.options,
-  plugins: [...auth.options.plugins, testUtils()] as const,
-})
+let testAuthPromise: ReturnType<typeof createTestAuthForTesting> | undefined
 
 export async function createBrowserSessionCookieForTesting(input: {
   readonly organizationId?: string
   readonly userId: string
 }): Promise<string> {
+  const testAuth = await getTestAuthForTesting()
   const context = await testAuth.$context
   const login = await context.test.login({ userId: input.userId })
 
@@ -41,6 +37,7 @@ export async function createSignedBrowserSessionForTesting(input: {
 }
 
 export async function getOrganizationTestHelpersForTesting() {
+  const testAuth = await getTestAuthForTesting()
   const context = await testAuth.$context
   const { addMember, createOrganization, saveOrganization } = context.test
 
@@ -55,4 +52,22 @@ export async function getOrganizationTestHelpersForTesting() {
     saveOrganization,
     saveUser: context.test.saveUser,
   }
+}
+
+function getTestAuthForTesting() {
+  testAuthPromise ??= createTestAuthForTesting().catch((cause: unknown) => {
+    testAuthPromise = undefined
+    throw cause
+  })
+
+  return testAuthPromise
+}
+
+async function createTestAuthForTesting() {
+  const { auth } = await import("../better-auth.js")
+
+  return betterAuth({
+    ...auth.options,
+    plugins: [...auth.options.plugins, testUtils()] as const,
+  })
 }

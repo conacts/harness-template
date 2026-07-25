@@ -9,6 +9,7 @@ import {
   assertTestDatabaseReady,
   cleanupTestDatabaseResources,
   organizationBuilder,
+  type CleanupTestDatabaseResourcesInput,
   userBuilder,
 } from "@repo/db/testing"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
@@ -16,41 +17,47 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 type AuthTestingModule = typeof import("../index.js")
 type DbClientModule = typeof import("@repo/db/client")
 type DbEnvModule = typeof import("@repo/db/env")
+type AuthTestRuntimeModule = typeof import("../test-auth.js")
 type ReferenceOrganizationModule = typeof import("./reference-organization.js")
 type ReferenceOrganizationScenario = Awaited<
   ReturnType<AuthTestingModule["createReferenceOrganizationScenarioForTesting"]>
 >
 
 let authTesting: AuthTestingModule
+let authTestRuntime: AuthTestRuntimeModule
 let dbClient: DbClientModule
 let databaseEnv: DbEnvModule
 let referenceOrganizationModule: ReferenceOrganizationModule
-const referenceOrganizationCleanup = createRetryableCleanupSlot()
+const cleanupBoundary = createAuthIntegrationCleanupBoundary((resources) =>
+  cleanupTestDatabaseResources(dbClient.pool, resources)
+)
 
 beforeAll(async () => {
   loadResolvedHarnessEnv()
-  ;[authTesting, dbClient, databaseEnv, referenceOrganizationModule] = await Promise.all([
-    import("../index.js"),
-    import("@repo/db/client"),
-    import("@repo/db/env"),
-    import("./reference-organization.js"),
-  ])
+  ;[authTesting, authTestRuntime, dbClient, databaseEnv, referenceOrganizationModule] =
+    await Promise.all([
+      import("../index.js"),
+      import("../test-auth.js"),
+      import("@repo/db/client"),
+      import("@repo/db/env"),
+      import("./reference-organization.js"),
+    ])
   assertCurrentWorktreeTestDatabaseTarget({
     databaseUrl: databaseEnv.env.DATABASE_URL,
   })
   await assertTestDatabaseReady(dbClient.pool)
 })
 
-beforeEach(() => referenceOrganizationCleanup.run())
-afterEach(() => referenceOrganizationCleanup.run())
-afterAll(() => referenceOrganizationCleanup.run())
+beforeEach(() => cleanupBoundary.run())
+afterEach(() => cleanupBoundary.run())
+afterAll(() => cleanupBoundary.run())
 
 describe("reference organization testing scenario", () => {
   it("creates the canonical role graph and lazy isolated browser sessions", async () => {
     const scenario = await authTesting.createReferenceOrganizationScenarioForTesting({
       scopeId: createScope("graph"),
     })
-    referenceOrganizationCleanup.register(scenario.cleanup)
+    cleanupBoundary.registerScenarioCleanup(scenario.cleanup)
 
     await expect(
       dbClient.pool.query<{ id: string; name: string; slug: string }>(
@@ -126,7 +133,7 @@ describe("reference organization testing scenario", () => {
       ].sort((left, right) => left.user_id.localeCompare(right.user_id)),
     })
 
-    await referenceOrganizationCleanup.run()
+    await cleanupBoundary.runScenarioCleanup()
     await scenario.cleanup()
 
     await expect(scenario.member.getBrowserSessionCookie()).rejects.toThrow(
@@ -150,10 +157,10 @@ describe("reference organization testing scenario", () => {
     const scenario = await authTesting.createReferenceOrganizationScenarioForTesting({
       scopeId: createScope("race"),
     })
-    referenceOrganizationCleanup.register(scenario.cleanup)
+    cleanupBoundary.registerScenarioCleanup(scenario.cleanup)
 
     const cookiePromise = scenario.owner.getBrowserSessionCookie()
-    const cleanupPromise = referenceOrganizationCleanup.run()
+    const cleanupPromise = cleanupBoundary.runScenarioCleanup()
     await Promise.all([cookiePromise, cleanupPromise])
 
     await expect(
@@ -167,7 +174,7 @@ describe("reference organization testing scenario", () => {
   it("rejects concurrent acquisition of one scope without sharing records", async () => {
     const scopeId = createScope("lease")
     const scenario = await authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
-    referenceOrganizationCleanup.register(scenario.cleanup)
+    cleanupBoundary.registerScenarioCleanup(scenario.cleanup)
 
     await expect(
       authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
@@ -183,68 +190,62 @@ describe("reference organization testing scenario", () => {
 
   it("treats an existing database scope claim as owned by another process", async () => {
     const scopeId = createScope("claimed")
+    const directResources = cleanupBoundary.registerDirectResources()
     const organization = await organizationBuilder()
       .id(`authref_org_${scopeId}`)
       .name("Existing Scope Owner")
       .slug(`existing-scope-${scopeId}`)
       .insert(dbClient.db)
+    directResources.organizationIds.push(organization.id)
 
-    try {
-      await expect(
-        authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
-      ).rejects.toBeInstanceOf(Error)
-      await expect(
-        dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
-          organization.id,
-        ])
-      ).resolves.toMatchObject({ rows: [{ name: "Existing Scope Owner" }] })
-      await expect(
-        dbClient.pool.query<{ count: string }>(
-          `select count(*)::text as "count" from "user" where "id" = any($1::text[])`,
-          [referenceUserIdsForScope(scopeId)]
-        )
-      ).resolves.toMatchObject({ rows: [{ count: "0" }] })
-    } finally {
-      await cleanupTestDatabaseResources(dbClient.pool, {
-        organizationIds: [organization.id],
-      })
-    }
+    await expect(
+      authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
+    ).rejects.toBeInstanceOf(Error)
+    await expect(
+      dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
+        organization.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ name: "Existing Scope Owner" }] })
+    await expect(
+      dbClient.pool.query<{ count: string }>(
+        `select count(*)::text as "count" from "user" where "id" = any($1::text[])`,
+        [referenceUserIdsForScope(scopeId)]
+      )
+    ).resolves.toMatchObject({ rows: [{ count: "0" }] })
   })
 
   it("cleans acquired records after partial setup failure and preserves the collision", async () => {
     const scopeId = createScope("partial")
     const collidingUserId = `authref_user_owner_${scopeId}`
+    const directResources = cleanupBoundary.registerDirectResources()
     const collidingUser = await userBuilder()
       .id(collidingUserId)
       .email(`collision-${scopeId}@example.test`)
       .name("Existing Collision")
       .emailVerified()
       .insert(dbClient.db)
+    directResources.userIds.push(collidingUser.id)
 
-    try {
-      await expect(
-        authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
-      ).rejects.toBeInstanceOf(Error)
+    await expect(
+      authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
+    ).rejects.toBeInstanceOf(Error)
 
-      await expect(
-        dbClient.pool.query<{ count: string }>(
-          `select count(*)::text as "count" from "organization" where "id" = $1`,
-          [`authref_org_${scopeId}`]
-        )
-      ).resolves.toMatchObject({ rows: [{ count: "0" }] })
-      await expect(
-        dbClient.pool.query<{ name: string }>(`select "name" from "user" where "id" = $1`, [
-          collidingUser.id,
-        ])
-      ).resolves.toMatchObject({ rows: [{ name: "Existing Collision" }] })
-    } finally {
-      await cleanupTestDatabaseResources(dbClient.pool, {
-        userIds: [collidingUser.id],
-      })
-    }
+    await expect(
+      dbClient.pool.query<{ count: string }>(
+        `select count(*)::text as "count" from "organization" where "id" = $1`,
+        [`authref_org_${scopeId}`]
+      )
+    ).resolves.toMatchObject({ rows: [{ count: "0" }] })
+    await expect(
+      dbClient.pool.query<{ name: string }>(`select "name" from "user" where "id" = $1`, [
+        collidingUser.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ name: "Existing Collision" }] })
+
+    await cleanupBoundary.runDirectCleanup()
 
     const retry = await authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
-    referenceOrganizationCleanup.register(retry.cleanup)
+    cleanupBoundary.registerScenarioCleanup(retry.cleanup)
     expect(retry.owner.user.id).toBe(collidingUserId)
   })
 
@@ -252,111 +253,192 @@ describe("reference organization testing scenario", () => {
     const scopeId = createScope("cleanup-fail")
     const organizationId = `authref_org_${scopeId}`
     const collidingUserId = `authref_user_owner_${scopeId}`
+    const failedAcquisitionResources = cleanupBoundary.registerDirectResources()
     const collidingUser = await userBuilder()
       .id(collidingUserId)
       .email(`cleanup-collision-${scopeId}@example.test`)
       .name("Cleanup Collision")
       .emailVerified()
       .insert(dbClient.db)
+    failedAcquisitionResources.userIds.push(collidingUser.id)
     const cleanupFailure = new Error("simulated cleanup failure")
-    let failedCleanupCanRetry = false
 
-    try {
-      const failure = await captureFailure(() =>
-        referenceOrganizationModule.createReferenceOrganizationScenarioWithRuntimeForTesting(
-          { scopeId },
-          {
-            cleanupResources: async (resources) => {
-              if (!failedCleanupCanRetry) {
-                throw cleanupFailure
-              }
-
-              await cleanupTestDatabaseResources(dbClient.pool, resources)
-            },
-            ensureDatabaseReady: async () => undefined,
-          }
-        )
+    const failure = await captureFailure(() =>
+      referenceOrganizationModule.createReferenceOrganizationScenarioWithRuntimeForTesting(
+        { scopeId },
+        {
+          cleanupResources: async (resources) => {
+            failedAcquisitionResources.organizationIds.push(...(resources.organizationIds ?? []))
+            failedAcquisitionResources.userIds.push(...(resources.userIds ?? []))
+            throw cleanupFailure
+          },
+          ensureDatabaseReady: async () => undefined,
+          getOrganizationHelpers: authTestRuntime.getOrganizationTestHelpersForTesting,
+        }
       )
+    )
 
-      expect(failure).toBeInstanceOf(AggregateError)
-      const aggregate = failure as AggregateError
-      expect(aggregate.message).toBe(
-        "Reference organization acquisition failed and cleanup could not complete."
+    expect(failure).toBeInstanceOf(AggregateError)
+    const aggregate = failure as AggregateError
+    expect(aggregate.message).toBe(
+      "Reference organization acquisition failed and cleanup could not complete."
+    )
+    expect(aggregate.errors).toHaveLength(2)
+    expect(aggregate.errors[1]).toBe(cleanupFailure)
+    expect(aggregate.cause).toBe(aggregate.errors[0])
+    await expect(
+      dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
+        organizationId,
+      ])
+    ).resolves.toMatchObject({ rows: [{ name: "Harness Reference Organization" }] })
+    await expect(
+      dbClient.pool.query<{ name: string }>(`select "name" from "user" where "id" = $1`, [
+        collidingUser.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ name: "Cleanup Collision" }] })
+
+    const blockedRetry = await captureFailure(() =>
+      authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
+    )
+    expect(blockedRetry).toBeInstanceOf(Error)
+    expect(String(blockedRetry)).not.toContain("already active")
+    await expect(
+      dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
+        organizationId,
+      ])
+    ).resolves.toMatchObject({ rows: [{ name: "Harness Reference Organization" }] })
+    await expect(
+      dbClient.pool.query<{ count: string }>(
+        `select count(*)::text as "count" from "user" where "id" = any($1::text[])`,
+        [referenceUserIdsForScope(scopeId)]
       )
-      expect(aggregate.errors).toHaveLength(2)
-      expect(aggregate.errors[1]).toBe(cleanupFailure)
-      expect(aggregate.cause).toBe(aggregate.errors[0])
-      await expect(
-        dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
-          organizationId,
-        ])
-      ).resolves.toMatchObject({ rows: [{ name: "Harness Reference Organization" }] })
-      await expect(
-        dbClient.pool.query<{ name: string }>(`select "name" from "user" where "id" = $1`, [
-          collidingUser.id,
-        ])
-      ).resolves.toMatchObject({ rows: [{ name: "Cleanup Collision" }] })
+    ).resolves.toMatchObject({ rows: [{ count: "1" }] })
 
-      const blockedRetry = await captureFailure(() =>
-        authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
-      )
-      expect(blockedRetry).toBeInstanceOf(Error)
-      expect(String(blockedRetry)).not.toContain("already active")
-      await expect(
-        dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
-          organizationId,
-        ])
-      ).resolves.toMatchObject({ rows: [{ name: "Harness Reference Organization" }] })
-      await expect(
-        dbClient.pool.query<{ count: string }>(
-          `select count(*)::text as "count" from "user" where "id" = any($1::text[])`,
-          [referenceUserIdsForScope(scopeId)]
-        )
-      ).resolves.toMatchObject({ rows: [{ count: "1" }] })
-    } finally {
-      await cleanupTestDatabaseResources(dbClient.pool, {
-        organizationIds: [organizationId],
-        userIds: [collidingUser.id],
-      })
-      failedCleanupCanRetry = true
-    }
+    await cleanupBoundary.runDirectCleanup()
 
+    const replacementResources = cleanupBoundary.registerDirectResources()
     const replacementOrganization = await organizationBuilder()
       .id(organizationId)
       .name("Foreign Replacement Claim")
       .slug(`foreign-replacement-${scopeId}`)
       .insert(dbClient.db)
-    let replacementAttempt: ReferenceOrganizationScenario | undefined
+    replacementResources.organizationIds.push(replacementOrganization.id)
 
-    try {
-      const replacementFailure = await captureFailure(async () => {
-        replacementAttempt = await authTesting.createReferenceOrganizationScenarioForTesting({
-          scopeId,
-        })
+    const replacementFailure = await captureFailure(async () => {
+      const replacementAttempt = await authTesting.createReferenceOrganizationScenarioForTesting({
+        scopeId,
       })
+      cleanupBoundary.registerScenarioCleanup(replacementAttempt.cleanup)
+    })
 
-      expect(replacementFailure).toBeInstanceOf(Error)
-      await expect(
-        dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
-          replacementOrganization.id,
-        ])
-      ).resolves.toMatchObject({ rows: [{ name: "Foreign Replacement Claim" }] })
-      await expect(
-        dbClient.pool.query<{ count: string }>(
-          `select count(*)::text as "count" from "user" where "id" = any($1::text[])`,
-          [referenceUserIdsForScope(scopeId)]
-        )
-      ).resolves.toMatchObject({ rows: [{ count: "0" }] })
-    } finally {
-      await replacementAttempt?.cleanup()
-      await cleanupTestDatabaseResources(dbClient.pool, {
-        organizationIds: [replacementOrganization.id],
-      })
-    }
+    expect(replacementFailure).toBeInstanceOf(Error)
+    await expect(
+      dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
+        replacementOrganization.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ name: "Foreign Replacement Claim" }] })
+    await expect(
+      dbClient.pool.query<{ count: string }>(
+        `select count(*)::text as "count" from "user" where "id" = any($1::text[])`,
+        [referenceUserIdsForScope(scopeId)]
+      )
+    ).resolves.toMatchObject({ rows: [{ count: "0" }] })
+
+    await cleanupBoundary.run()
 
     const retry = await authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
-    referenceOrganizationCleanup.register(retry.cleanup)
+    cleanupBoundary.registerScenarioCleanup(retry.cleanup)
     expect(retry.owner.user.id).toBe(collidingUserId)
+  })
+
+  it("retains a saved organization before validating a malformed returned record", async () => {
+    const scopeId = createScope("malformed-org")
+    const organizationId = `authref_org_${scopeId}`
+    const helpers = await authTestRuntime.getOrganizationTestHelpersForTesting()
+    let cleanedOrganizationIds: string[] = []
+
+    await expect(
+      referenceOrganizationModule.createReferenceOrganizationScenarioWithRuntimeForTesting(
+        { scopeId },
+        {
+          cleanupResources: async (resources) => {
+            cleanedOrganizationIds = [...(resources.organizationIds ?? [])]
+            await cleanupTestDatabaseResources(dbClient.pool, resources)
+          },
+          ensureDatabaseReady: async () => undefined,
+          getOrganizationHelpers: async () => ({
+            ...helpers,
+            saveOrganization: async (organization) => {
+              const savedOrganization = await helpers.saveOrganization(organization)
+
+              return {
+                ...savedOrganization,
+                slug: undefined,
+              }
+            },
+          }),
+        }
+      )
+    ).rejects.toThrow("Better Auth returned an invalid reference organization record.")
+
+    expect(cleanedOrganizationIds).toEqual([organizationId])
+    await expect(
+      dbClient.pool.query<{ count: string }>(
+        `select count(*)::text as "count" from "organization" where "id" = $1`,
+        [organizationId]
+      )
+    ).resolves.toMatchObject({ rows: [{ count: "0" }] })
+  })
+
+  it("retains direct resource cleanup until a later before-test attempt succeeds", async () => {
+    const cleanupFailure = new Error("transient direct cleanup failure")
+    const observedResources: DirectTestResources[] = []
+    let cleanupCanSucceed = false
+    let nextTestBodyStarted = false
+    const boundary = createAuthIntegrationCleanupBoundary(async (resources) => {
+      observedResources.push({
+        organizationIds: [...resources.organizationIds],
+        userIds: [...resources.userIds],
+      })
+
+      if (!cleanupCanSucceed) {
+        throw cleanupFailure
+      }
+    })
+    const resources = boundary.registerDirectResources()
+    resources.organizationIds.push("retained-organization")
+    resources.userIds.push("retained-user")
+
+    await expect(boundary.run()).rejects.toBe(cleanupFailure)
+    await expect(
+      runBeforeTestBody(boundary, () => {
+        nextTestBodyStarted = true
+      })
+    ).rejects.toBe(cleanupFailure)
+    expect(nextTestBodyStarted).toBe(false)
+
+    cleanupCanSucceed = true
+    await expect(
+      runBeforeTestBody(boundary, () => {
+        nextTestBodyStarted = true
+      })
+    ).resolves.toBeUndefined()
+
+    expect(nextTestBodyStarted).toBe(true)
+    expect(observedResources).toEqual([
+      {
+        organizationIds: ["retained-organization"],
+        userIds: ["retained-user"],
+      },
+      {
+        organizationIds: ["retained-organization"],
+        userIds: ["retained-user"],
+      },
+      {
+        organizationIds: ["retained-organization"],
+        userIds: ["retained-user"],
+      },
+    ])
   })
 
   it("rejects unsafe or ambiguous scope identifiers before acquiring resources", async () => {
@@ -394,4 +476,63 @@ async function captureFailure(operation: () => Promise<unknown>): Promise<unknow
   } catch (cause) {
     return cause
   }
+}
+
+type DirectTestResources = Required<
+  Pick<CleanupTestDatabaseResourcesInput, "organizationIds" | "userIds">
+>
+
+function createAuthIntegrationCleanupBoundary(
+  cleanupDirectResources: (resources: DirectTestResources) => Promise<void>
+) {
+  const directResourceCleanup = createRetryableCleanupSlot()
+  const scenarioCleanup = createRetryableCleanupSlot()
+
+  return {
+    registerDirectResources(): DirectTestResources {
+      const resources: DirectTestResources = {
+        organizationIds: [],
+        userIds: [],
+      }
+
+      directResourceCleanup.register(() => cleanupDirectResources(resources))
+
+      return resources
+    },
+    registerScenarioCleanup(cleanup: () => Promise<void>): void {
+      scenarioCleanup.register(cleanup)
+    },
+    run: () => runCleanupAttempts([scenarioCleanup.run, directResourceCleanup.run]),
+    runDirectCleanup: directResourceCleanup.run,
+    runScenarioCleanup: scenarioCleanup.run,
+  }
+}
+
+async function runCleanupAttempts(cleanups: ReadonlyArray<() => Promise<void>>): Promise<void> {
+  const results = await Promise.allSettled(cleanups.map((cleanup) => cleanup()))
+  const failures: unknown[] = []
+
+  for (const result of results) {
+    if (result.status === "rejected") {
+      failures.push(result.reason)
+    }
+  }
+
+  if (failures.length === 1) {
+    throw failures[0]
+  }
+
+  if (failures.length > 1) {
+    throw new AggregateError(failures, "Multiple retained auth integration cleanups failed.")
+  }
+}
+
+async function runBeforeTestBody(
+  boundary: {
+    readonly run: () => Promise<void>
+  },
+  body: () => void
+): Promise<void> {
+  await boundary.run()
+  body()
 }

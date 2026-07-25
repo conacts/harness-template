@@ -49,7 +49,12 @@ When cleanup must outlive one test hook, retain it with
 `createRetryableCleanupSlot` from `@repo/harness/testing/cleanup`. Registering a
 replacement while cleanup remains pending fails loudly. Pair the ordinary
 `afterEach` attempt with a `beforeEach` retry that must finish before another
-test body can acquire resources, plus one bounded final `afterAll` retry.
+test body can acquire resources, plus one bounded final `afterAll` retry. A
+suite that owns both a scenario callback and directly inserted builder records
+should use separate retained slots and attempt both from every hook. Register
+the direct-resource slot before the first write and add each stable identifier
+immediately after its write succeeds; do not leave those identifiers only in a
+test-local `finally` that disappears when cleanup rejects.
 
 The app-owned e2e runner builds and starts the app and web workspaces with
 `next start` when their worktree targets are not already running. This keeps
