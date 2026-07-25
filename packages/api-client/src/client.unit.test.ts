@@ -1,3 +1,4 @@
+import { parseOptionalJsonRequestBody, readFetchInputUrl } from "@repo/vitest-config/fetch"
 import { describe, expect, it } from "vitest"
 
 import { createApiOperationsClient } from "./client.js"
@@ -11,7 +12,9 @@ describe("createApiOperationsClient", () => {
       fetch: async (input, init) => {
         requestInit = init
 
-        expect(input.toString()).toBe("https://api.example.test/workspaces?organizationId=org_123")
+        expect(readFetchInputUrl(input)).toBe(
+          "https://api.example.test/workspaces?organizationId=org_123"
+        )
 
         return Response.json({
           total: 1,
@@ -56,9 +59,9 @@ describe("createApiOperationsClient", () => {
       baseUrl: "https://api.example.test",
       fetch: async (input, init) => {
         requests.push({
-          body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+          body: parseOptionalJsonRequestBody(init?.body),
           method: init?.method,
-          target: input.toString(),
+          target: readFetchInputUrl(input),
         })
 
         return Response.json(
@@ -116,12 +119,12 @@ describe("createApiOperationsClient", () => {
       baseUrl: "https://api.example.test",
       fetch: async (input, init) => {
         requests.push({
-          body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+          body: parseOptionalJsonRequestBody(init?.body),
           method: init?.method,
-          target: input.toString(),
+          target: readFetchInputUrl(input),
         })
 
-        if (input.toString().endsWith("/support-status")) {
+        if (readFetchInputUrl(input).endsWith("/support-status")) {
           return Response.json(
             {
               code: "EVIDENCE_CLAIM_NOT_FOUND",
@@ -202,9 +205,9 @@ describe("createApiOperationsClient", () => {
       baseUrl: "https://api.example.test",
       fetch: async (input, init) => {
         requests.push({
-          body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+          body: parseOptionalJsonRequestBody(init?.body),
           method: init?.method,
-          target: input.toString(),
+          target: readFetchInputUrl(input),
         })
 
         return Response.json({})

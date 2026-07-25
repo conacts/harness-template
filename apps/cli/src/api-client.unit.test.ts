@@ -1,4 +1,5 @@
 import { assert, describe, expect, it } from "@effect/vitest"
+import { readFetchInputUrl, readRequestBodyText } from "@repo/vitest-config/fetch"
 import { Effect } from "effect"
 
 import { buildApiUrl, createApiClient, type ApiClientResponse } from "./api-client.js"
@@ -69,9 +70,9 @@ describe("createApiClient", () => {
         baseUrl: "https://api.example.test",
         fetch: async (input, init) => {
           requests.push({
-            body: init?.body?.toString(),
+            body: readRequestBodyText(init?.body),
             method: init?.method,
-            target: input.toString(),
+            target: readFetchInputUrl(input),
           })
 
           return Response.json(

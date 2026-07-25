@@ -272,6 +272,7 @@ test("registry pilot changes recommend the ordered source-registry workflow", ()
 })
 
 test("distribution and registry paths include the ordered strict invariant handoff proof", () => {
+  /** @type {ReadonlyArray<readonly [string, readonly string[]]>} */
   const cases = [
     ["registry/packs/registry.json", ["pnpm registry:check", "pnpm invariants:check:strict"]],
     [

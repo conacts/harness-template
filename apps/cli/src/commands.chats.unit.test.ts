@@ -1,3 +1,4 @@
+import { parseOptionalJsonRequestBody, readFetchInputUrl } from "@repo/vitest-config/fetch"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -144,9 +145,9 @@ describe("chat CLI command handlers", () => {
 
       expect(headers.get("x-api-key")).toBe("test-key")
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
       if (init?.method === "POST") {
@@ -155,7 +156,7 @@ describe("chat CLI command handlers", () => {
         })
       }
 
-      if (input.toString().includes("/chats?")) {
+      if (readFetchInputUrl(input).includes("/chats?")) {
         return Response.json({
           chats: [chatResponse],
           total: 1,
@@ -248,37 +249,37 @@ describe("chat CLI command handlers", () => {
     }> = []
     const fetch = async (input: string | URL | Request, init?: RequestInit) => {
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
-      if (input.toString().endsWith("/participants")) {
+      if (readFetchInputUrl(input).endsWith("/participants")) {
         return Response.json(participantResponse, {
           status: 201,
         })
       }
 
-      if (input.toString().endsWith("/messages") && init?.method === "POST") {
+      if (readFetchInputUrl(input).endsWith("/messages") && init?.method === "POST") {
         return Response.json(messageResponse, {
           status: 201,
         })
       }
 
-      if (input.toString().endsWith("/messages")) {
+      if (readFetchInputUrl(input).endsWith("/messages")) {
         return Response.json({
           messages: [messageResponse],
           total: 1,
         })
       }
 
-      if (input.toString().endsWith("/attachments")) {
+      if (readFetchInputUrl(input).endsWith("/attachments")) {
         return Response.json(attachmentResponse, {
           status: 201,
         })
       }
 
-      if (input.toString().endsWith("/citations")) {
+      if (readFetchInputUrl(input).endsWith("/citations")) {
         return Response.json(citationResponse, {
           status: 201,
         })
@@ -484,24 +485,24 @@ describe("chat CLI command handlers", () => {
     }> = []
     const fetch = async (input: string | URL | Request, init?: RequestInit) => {
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
       return Response.json(
         {
           ...streamResponse,
-          status: input.toString().endsWith("/fail")
+          status: readFetchInputUrl(input).endsWith("/fail")
             ? "failed"
-            : input.toString().endsWith("/cancel")
+            : readFetchInputUrl(input).endsWith("/cancel")
               ? "canceled"
-              : input.toString().endsWith("/complete")
+              : readFetchInputUrl(input).endsWith("/complete")
                 ? "completed"
                 : "streaming",
         },
         {
-          status: input.toString().endsWith("/streams") ? 201 : 200,
+          status: readFetchInputUrl(input).endsWith("/streams") ? 201 : 200,
         }
       )
     }

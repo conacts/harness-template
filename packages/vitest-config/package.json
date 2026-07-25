@@ -35,6 +35,10 @@
       "types": "./src/e2e.ts",
       "default": "./src/e2e.ts"
     },
+    "./fetch": {
+      "types": "./src/fetch.ts",
+      "default": "./src/fetch.ts"
+    },
     "./standard": {
       "types": "./src/standard.ts",
       "default": "./src/standard.ts"

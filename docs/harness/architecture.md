@@ -355,14 +355,14 @@ rule superset.
 
 `pnpm lint:all` runs both warning ratchets and is part of `ci:pr`, `verify`, and
 exact-head signoff. The standard pass permits zero warnings. The type-aware
-superset currently permits at most 146 test-only type-driven findings. The
-unsafe-stringification, redundant-union, sort-comparator, template-expression,
-and unbound-method rules are errors for production code; tests retain explicit
-warning baselines for the categories they have not cleaned up yet. Any increase
-fails full verification. When a change removes warnings, lower the corresponding
-cap in `package.json` in the same change. Promote high-signal rules to errors as
-their backlogs reach zero, then replace the remaining type-aware cap with
-zero-warning enforcement once the repository is clean.
+superset currently permits at most 39 test-only floating-promise findings.
+Unsafe stringification, redundant unions, missing sort comparators, unsafe
+template expressions, and unbound methods are errors across production and test
+code. Any increase fails full verification. When a change removes warnings,
+lower the corresponding cap in `package.json` in the same change. Promote
+high-signal rules to errors as their backlogs reach zero, then replace the
+remaining type-aware cap with zero-warning enforcement once the repository is
+clean.
 
 `packages/ui` is regenerated from shadcn/ui and AI Elements sources. Oxlint
 excludes that package rather than asking agents to hand-edit generated
