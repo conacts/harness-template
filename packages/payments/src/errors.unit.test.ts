@@ -1,8 +1,8 @@
 import { inspect } from "node:util"
 
-import { createLogger, createLoggerEnv, initializeLogger, type DrainContext } from "@repo/logger"
+import { createLogger } from "@repo/logger"
 import { Cause, Schema } from "effect"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
   PaymentsAuditRecordError,
@@ -73,21 +73,7 @@ describe("Payments foreign error causes", () => {
     })
   })
 
-  it("keeps sentinels out of the actual structured logger drain", () => {
-    const drainEvents: DrainContext[] = []
-
-    initializeLogger({
-      drain: (context) => {
-        drainEvents.push(context)
-      },
-      env: createLoggerEnv({
-        LOGGER_DRAIN: "none",
-        LOGGER_ENVIRONMENT: "test",
-        LOGGER_SERVICE_NAME: "payments-test",
-      }),
-      serviceName: "payments-test",
-    })
-
+  it("keeps sentinels out of the emitted structured logger events", () => {
     const errors = [
       new PaymentsAuditRecordError({ cause: createSensitiveCause() }),
       new PaymentsRepositoryError({
@@ -102,18 +88,22 @@ describe("Payments foreign error causes", () => {
       new PaymentsWebhookVerificationError({ cause: createSensitiveCause() }),
     ]
 
-    for (const error of errors) {
-      const logger = createLogger({
-        operation: "payments.error.redaction",
+    const emittedEvents = withConsoleLogSuppressed(() =>
+      errors.map((error) => {
+        const logger = createLogger({
+          operation: "payments.error.redaction",
+        })
+
+        logger.error(error)
+
+        return logger.emit()
       })
+    )
 
-      logger.error(error)
-      logger.emit()
-    }
-
-    expect(drainEvents).toHaveLength(errors.length)
-    expectSensitiveValuesAbsent(JSON.stringify(drainEvents))
-    expectSensitiveValuesAbsent(inspect(drainEvents, { depth: null }))
+    expect(emittedEvents).toHaveLength(errors.length)
+    expect(emittedEvents).not.toContain(null)
+    expectSensitiveValuesAbsent(JSON.stringify(emittedEvents))
+    expectSensitiveValuesAbsent(inspect(emittedEvents, { depth: null }))
   })
 })
 
@@ -132,5 +122,15 @@ function createSensitiveCause(): Error {
 function expectSensitiveValuesAbsent(output: string): void {
   for (const sensitiveValue of sensitiveValues) {
     expect(output).not.toContain(sensitiveValue)
+  }
+}
+
+function withConsoleLogSuppressed<T>(run: () => T): T {
+  const consoleLogSpy = vi.spyOn(console, "log").mockImplementation(() => undefined)
+
+  try {
+    return run()
+  } finally {
+    consoleLogSpy.mockRestore()
   }
 }
