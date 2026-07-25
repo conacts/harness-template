@@ -76,6 +76,14 @@ transaction layouts, and package-local `src/audit/` or `src/queues/` capability
 folders. These conservative recommendations keep content-sensitive mechanical
 rules visible without putting source-code parsing inside the planner.
 
+Use `pnpm lint` for the fast standard-rule loop and `pnpm lint:type-aware` when
+deeper promise and type-driven diagnostics are useful during development.
+`pnpm lint:all` runs both warning ratchets in `ci:pr`, `verify`, and exact-head
+signoff. The duplicated standard-rule pass is intentional: it independently
+prevents the standard warning budget from growing while the larger combined
+type-aware budget is reduced. Keep `--type-check` separate until the repository
+deliberately changes its TypeScript compiler ownership.
+
 Action verification is similarly catalog-aware. Capability manifests,
 journeys, API and generated OpenAPI surfaces, product CLI sources, action
 surface catalogs, product tool descriptors, and the repository action coverage
@@ -87,7 +95,9 @@ behavior-prefix checks. They retain only documentation-safe owning risk checks;
 for example, Markdown inside a capability folder still recommends architecture
 validation and a changeset still recommends registry validation. Top-level
 app/package manifests also recommend `pnpm docs:check`, and package-producing
-generator templates recommend `pnpm workspace:check`. Changes under the
+generator templates recommend `pnpm workspace:check`. That workspace check also
+enforces Sherif manifest consistency and rejects a lockfile that
+`pnpm dedupe --check` can still simplify. Changes under the
 `actions`, `logger`, or `queues` registry pilots preserve the required
 `pnpm registry:sync` → `pnpm registry:validate` → `pnpm registry:check` →
 `pnpm invariants:check:strict` sequence because those source-derived
