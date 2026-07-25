@@ -36,7 +36,7 @@ export function createDirectWorkspacesTestHarness(
   const outbox = createInMemoryWorkspaceOutboxRepository()
   const queuePublisher = options.queuePublisher ?? createNoopWorkspaceQueuePublisher()
   const workspaces = createInMemoryWorkspaceRepository([...(options.workspaceRecords ?? [])])
-  const persistenceMode: "direct" = "direct"
+  const persistenceMode = "direct" as const
   const service = createWorkspacesService({
     audit: audit.auditService,
     getOutboxRepository: () => outbox,
