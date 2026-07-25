@@ -96,6 +96,7 @@ describe("createExportsApiService", () => {
         createId: () => "export_1",
         getRepository: () => exportsRepository,
         now: () => new Date("2026-05-23T00:00:00.000Z"),
+        persistenceMode: "direct",
         sourceResources: createTestExportSourceResourceValidator(),
         storage: createFakeExportStorageService(),
       })
@@ -151,9 +152,11 @@ describe("createExportsApiService", () => {
 
   it.effect("requires an organization-scoped API key", () =>
     Effect.gen(function* () {
+      const exportsRepository = createMemoryExportsRepository()
       const service = createExportsApiService({
         exports: createExportsService({
-          getRepository: () => createMemoryExportsRepository(),
+          getRepository: () => exportsRepository,
+          persistenceMode: "direct",
           sourceResources: createTestExportSourceResourceValidator(),
           storage: createFakeExportStorageService(),
         }),
@@ -195,6 +198,7 @@ describe("createExportsApiService", () => {
           audit,
           createId: () => "export_denied",
           getRepository: () => exportsRepository,
+          persistenceMode: "direct",
           sourceResources: createTestExportSourceResourceValidator(),
           storage: createFakeExportStorageService(),
         }),
@@ -251,6 +255,7 @@ describe("createExportsApiService", () => {
         audit,
         createId: () => "export_pending",
         getRepository: () => exportsRepository,
+        persistenceMode: "direct",
         sourceResources: createTestExportSourceResourceValidator(),
       })
       const service = createExportsApiService({
@@ -317,6 +322,7 @@ describe("createExportsApiService", () => {
         audit,
         createId: () => "export_pending",
         getRepository: () => exportsRepository,
+        persistenceMode: "direct",
         sourceResources: createTestExportSourceResourceValidator(),
       })
       const service = createExportsApiService({
@@ -369,6 +375,7 @@ describe("createExportsApiService", () => {
         audit,
         createId: () => "export_pending",
         getRepository: () => exportsRepository,
+        persistenceMode: "direct",
         sourceResources: createTestExportSourceResourceValidator(),
       })
       const service = createExportsApiService({

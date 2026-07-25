@@ -82,6 +82,7 @@ export const createCompletedMarkdownExportScenarioEffect = Effect.fn(
     createId: () => "export_artifact_exports_scenario",
     getRepository: () => repository,
     now: () => exportsTestDate,
+    persistenceMode: "direct",
     storage: storageService,
   })
   const exportArtifact = yield* service.renderAndStoreExportEffect({

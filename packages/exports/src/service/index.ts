@@ -8,6 +8,8 @@ export type {
   CreateExportInput,
   CreateExportsServiceOptions,
   ExportAccessAuthorizationInput,
+  ExportsPersistenceMode,
+  ExportsRepositoryResolver,
   ExportsHealth,
   ExportsService,
   ExportsServiceEffect,
@@ -16,6 +18,7 @@ export type {
   GetExportInput,
   ListExportsInput,
   RenderAndStoreExportInput,
+  RunExportsLifecycleTransactionEffect,
 } from "./types.js"
 export type {
   CreateExportSourceResourceValidatorOptions,

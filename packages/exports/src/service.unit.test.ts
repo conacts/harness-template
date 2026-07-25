@@ -45,6 +45,7 @@ describe("createExportsService", () => {
         createId: () => "export_artifact_1",
         getRepository: () => repository,
         now: () => new Date("2026-01-01T00:00:00.000Z"),
+        persistenceMode: "direct",
       })
       const created = yield* service.createExportEffect({
         authorization: createExportAuthorization(),
@@ -96,6 +97,7 @@ describe("createExportsService", () => {
         createId: () => "export_artifact_1",
         getRepository: () => repository,
         now: () => new Date("2026-01-01T00:00:00.000Z"),
+        persistenceMode: "direct",
       })
       const created = yield* service.createExportEffect({
         authorization: createExportAuthorization(),
@@ -138,6 +140,7 @@ describe("createExportsService", () => {
         createId: () => "export_artifact_1",
         getRepository: () => repository,
         now: () => new Date("2026-01-01T00:00:00.000Z"),
+        persistenceMode: "direct",
       })
       const created = yield* service.createExportEffect({
         authorization: createExportAuthorization(),
@@ -176,6 +179,7 @@ describe("createExportsService", () => {
         audit: createTestAuditService(),
         createId: () => "export_artifact_1",
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
       const created = yield* service.createExportEffect({
         authorization: createExportAuthorization(),
@@ -219,6 +223,7 @@ describe("createExportsService", () => {
         createId: () => "export_artifact_1",
         getRepository: () => repository,
         now: () => new Date("2026-01-01T00:00:00.000Z"),
+        persistenceMode: "direct",
         storage: createFakeExportStorageService(),
       })
       const completed = yield* service.renderAndStoreExportEffect({
@@ -262,6 +267,7 @@ describe("createExportsService", () => {
         audit,
         createId: () => "export_artifact_1",
         getRepository: () => repository,
+        persistenceMode: "direct",
         storage: createFakeExportStorageService(),
       })
       const error = yield* Effect.flip(
@@ -304,6 +310,7 @@ describe("createExportsService", () => {
         audit,
         createId: () => "export_artifact_1",
         getRepository: () => repository,
+        persistenceMode: "direct",
         storage: createFakeExportStorageService({
           failUpload: true,
         }),
@@ -356,6 +363,7 @@ describe("createExportsService", () => {
         createStorageCleanupRequestId: () => "export_storage_cleanup_1",
         getRepository: () => repository,
         now: () => new Date("2026-01-01T00:00:00.000Z"),
+        persistenceMode: "direct",
         storage: createFakeExportStorageService({
           failDelete: true,
         }),
@@ -417,6 +425,7 @@ describe("createExportsService", () => {
         createStorageCleanupRequestId: () => "export_storage_cleanup_1",
         getRepository: () => repository,
         now: () => new Date("2026-01-01T00:00:00.000Z"),
+        persistenceMode: "direct",
         storage: createFakeExportStorageService(),
       })
 
@@ -459,6 +468,7 @@ describe("createExportsService", () => {
         createStorageCleanupRequestId: () => "export_storage_cleanup_1",
         getRepository: () => repository,
         now: () => new Date("2026-01-01T00:00:00.000Z"),
+        persistenceMode: "direct",
         storage,
       })
 
@@ -502,6 +512,7 @@ describe("createExportsService", () => {
         audit,
         createId: () => "export_artifact_denied",
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       const error = yield* Effect.flip(
@@ -572,6 +583,7 @@ describe("createExportsService", () => {
         audit,
         createId: () => "export_artifact_denied",
         getRepository: () => repository,
+        persistenceMode: "direct",
         storage,
       })
 
@@ -629,6 +641,7 @@ describe("createExportsService", () => {
         audit,
         createId: () => "export_artifact_foreign_source",
         getRepository: () => repository,
+        persistenceMode: "direct",
         sourceResources: createExportSourceResourceValidator({
           evidenceClaim: () => Effect.succeed(null),
         }),
@@ -687,6 +700,7 @@ describe("createExportsService", () => {
         audit,
         createId: () => "export_artifact_denied_complete",
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
       const created = yield* service.createExportEffect({
         authorization: createExportAuthorization(),
@@ -750,6 +764,7 @@ describe("createExportsService", () => {
         audit,
         createId: () => "export_artifact_denied_fail",
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
       const created = yield* service.createExportEffect({
         authorization: createExportAuthorization(),
@@ -811,6 +826,7 @@ describe("createExportsService", () => {
         audit: createTestAuditService(),
         createId: () => "export_artifact_read_denied",
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
       const created = yield* service.createExportEffect({
         authorization: createExportAuthorization(),
@@ -893,6 +909,7 @@ describe("createExportsService", () => {
         audit: createTestAuditService(),
         createId: createIdSequence(["export_workspace_1", "export_workspace_2"]),
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       yield* service.createExportEffect({
@@ -951,6 +968,7 @@ describe("createExportsService", () => {
         audit: createTestAuditService(),
         createId: () => "export_workspace_2",
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       yield* service.createExportEffect({
@@ -999,6 +1017,7 @@ describe("createExportsService", () => {
         audit,
         createId: () => "export_artifact_1",
         getRepository: () => repository,
+        persistenceMode: "direct",
         storage,
       })
       const error = yield* Effect.flip(
@@ -1047,6 +1066,7 @@ describe("createExportsService", () => {
         audit: createTestAuditService(),
         createId: () => "export_artifact_1",
         getRepository: () => repository,
+        persistenceMode: "direct",
       })
 
       yield* service.createExportEffect({

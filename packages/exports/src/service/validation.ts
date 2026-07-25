@@ -11,6 +11,8 @@ import type { ExportArtifactRecord, ExportsRepository } from "../repository/inde
 const defaultExportListLimit = 100
 const maxExportListLimit = 500
 
+type ExportArtifactReaderRepository = Pick<ExportsRepository, "getExportArtifactEffect">
+
 export const normalizeRequiredTextEffect = Effect.fn("exports.service.normalizeRequiredText")(
   function* (field: string, value: string) {
     const normalized = value.trim()
@@ -101,7 +103,7 @@ export const normalizeDateEffect = Effect.fn("exports.service.normalizeDate")(fu
 
 export const getExportArtifactRecordEffect = Effect.fn("exports.service.getExportArtifactRecord")(
   function* (
-    repository: ExportsRepository,
+    repository: ExportArtifactReaderRepository,
     input: {
       readonly exportArtifactId: string
       readonly organizationId: string

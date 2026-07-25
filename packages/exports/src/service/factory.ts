@@ -671,7 +671,7 @@ function truncateExportFailureMessage(message: string): string {
 const classifyMissingCompleteTransitionEffect = Effect.fn(
   "exports.service.classifyMissingCompleteTransition"
 )(function* (
-  repository: ExportsRepository,
+  repository: Pick<ExportsRepository, "getExportArtifactEffect">,
   input: {
     readonly exportArtifactId: string
     readonly organizationId: string
@@ -696,7 +696,7 @@ const classifyMissingCompleteTransitionEffect = Effect.fn(
 const classifyMissingFailTransitionEffect = Effect.fn(
   "exports.service.classifyMissingFailTransition"
 )(function* (
-  repository: ExportsRepository,
+  repository: Pick<ExportsRepository, "getExportArtifactEffect">,
   input: {
     readonly exportArtifactId: string
     readonly organizationId: string
@@ -715,7 +715,7 @@ const classifyMissingFailTransitionEffect = Effect.fn(
 const requireWorkspaceOwnedByOrganizationEffect = Effect.fn(
   "exports.service.requireWorkspaceOwnedByOrganization"
 )(function* (
-  repository: ExportsRepository,
+  repository: Pick<ExportsRepository, "exportWorkspaceBelongsToOrganizationEffect">,
   input: {
     readonly organizationId: string
     readonly workspaceId: string | null

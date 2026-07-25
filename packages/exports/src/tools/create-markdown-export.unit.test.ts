@@ -202,6 +202,7 @@ describe("createMarkdownExportToolDefinition", () => {
       const service = createExportsService({
         audit,
         getRepository: () => repository,
+        persistenceMode: "direct",
         sourceResources: createExportSourceResourceValidator({
           evidenceClaim: () => Effect.succeed(null),
         }),
@@ -317,6 +318,7 @@ function createTestExportsService() {
     createId: () => "export_artifact_1",
     getRepository: () => repository,
     now: () => new Date("2026-01-01T00:00:00.000Z"),
+    persistenceMode: "direct",
     storage: createFakeExportStorageService(),
   })
 

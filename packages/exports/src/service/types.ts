@@ -13,6 +13,9 @@ import type {
   ExportsRepository,
 } from "../repository/index.js"
 import type { ExportSourceResourceValidator } from "./source-resources.js"
+import type { RunExportsLifecycleTransactionEffect } from "./transactions/types.js"
+
+export type { RunExportsLifecycleTransactionEffect } from "./transactions/types.js"
 
 export type ExportsHealth = {
   readonly ok: true
@@ -99,13 +102,43 @@ export type ExportsService = {
   ) => ExportsServiceEffect<ExportArtifactRecord>
 }
 
-export type CreateExportsServiceOptions = {
-  readonly audit?: AuditService
+export type ExportsPersistenceMode = "custom-transaction" | "database" | "direct"
+
+export type ExportsRepositoryResolver = () => ExportsRepository | Promise<ExportsRepository>
+
+type CreateExportsServiceCommonOptions = {
   readonly createId?: () => string
   readonly createStorageCleanupRequestId?: () => string
-  readonly getRepository?: () => ExportsRepository | Promise<ExportsRepository>
   readonly now?: () => Date
   readonly packageName?: string
   readonly sourceResources?: ExportSourceResourceValidator
   readonly storage?: StorageService
 }
+
+type CreateDatabaseExportsServiceOptions = {
+  readonly audit?: never
+  readonly getRepository?: never
+  readonly persistenceMode?: "database"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateDirectExportsServiceOptions = {
+  readonly audit?: AuditService
+  readonly getRepository?: ExportsRepositoryResolver
+  readonly persistenceMode: "direct"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateCustomTransactionExportsServiceOptions = {
+  readonly audit?: never
+  readonly getRepository: ExportsRepositoryResolver
+  readonly persistenceMode: "custom-transaction"
+  readonly runLifecycleTransactionEffect: RunExportsLifecycleTransactionEffect
+}
+
+export type CreateExportsServiceOptions = CreateExportsServiceCommonOptions &
+  (
+    | CreateCustomTransactionExportsServiceOptions
+    | CreateDatabaseExportsServiceOptions
+    | CreateDirectExportsServiceOptions
+  )
