@@ -75,6 +75,28 @@ describe("createAuditTestHarness", () => {
     })
   )
 
+  it.effect("continues the default id sequence beyond the safe integer boundary", () =>
+    Effect.gen(function* () {
+      const { auditService } = createAuditTestHarness({
+        records: [createSeededRecord("audit_test_9007199254740990")],
+      })
+      const input = auditEventInputBuilder().action("workspace.updated").build()
+
+      const first = yield* auditService.recordAuditEventEffect(input)
+      const second = yield* auditService.recordAuditEventEffect(input)
+      const third = yield* auditService.recordAuditEventEffect(input)
+
+      assert.deepStrictEqual(
+        [first.id, second.id, third.id],
+        [
+          "audit_test_9007199254740991",
+          "audit_test_9007199254740992",
+          "audit_test_9007199254740993",
+        ]
+      )
+    })
+  )
+
   it.effect("redacts metadata through the real audit service", () =>
     Effect.gen(function* () {
       const { auditService } = createAuditTestHarness()

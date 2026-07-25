@@ -36,20 +36,24 @@ export function createAuditTestHarness(
 }
 
 function createAuditTestIdSequence(records: readonly AuditEventRecord[] = []): () => string {
-  let index = records.reduce((greatestIndex, record) => {
+  let index = 0n
+
+  for (const record of records) {
     const seededIndex = parseAuditTestIdIndex(record.id)
 
-    return seededIndex === null ? greatestIndex : Math.max(greatestIndex, seededIndex)
-  }, 0)
+    if (seededIndex !== null && seededIndex > index) {
+      index = seededIndex
+    }
+  }
 
   return () => {
-    index += 1
+    index += 1n
 
     return `audit_test_${index}`
   }
 }
 
-function parseAuditTestIdIndex(id: string): number | null {
+function parseAuditTestIdIndex(id: string): bigint | null {
   const match = /^audit_test_([1-9]\d*)$/.exec(id)
   const indexText = match?.[1]
 
@@ -57,7 +61,5 @@ function parseAuditTestIdIndex(id: string): number | null {
     return null
   }
 
-  const index = Number(indexText)
-
-  return Number.isSafeInteger(index) && index < Number.MAX_SAFE_INTEGER ? index : null
+  return BigInt(indexText)
 }
