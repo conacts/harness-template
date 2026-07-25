@@ -200,7 +200,6 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   app.route(
     "/workspaces",
     createWorkspaceRoutes({
-      audit: options.audit,
       queuePublisher: options.workspaceQueuePublisher,
       resolveSessionActor,
       service: options.workspacesService,
