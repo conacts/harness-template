@@ -2,6 +2,14 @@ export { app, createApiApp } from "./app.js"
 export { ApiError, apiErrorCodes, createApiErrorBody } from "./errors.js"
 export { apiKeyHeaderName, getApiActor, requireApiKey } from "./middleware/api-key-auth.js"
 export {
+  classifyIngressRoute,
+  createIngressRateLimitMiddleware,
+  createMemoryIngressRateLimitStore,
+  createPostgresIngressRateLimitStore,
+  createTrustedIngressRequest,
+  ingressRateLimitPolicies,
+} from "./middleware/ingress-rate-limit.js"
+export {
   getProductActor,
   getSessionActor,
   requireProductActor,
@@ -44,6 +52,14 @@ export {
   maxQueueDeliveryAttempts,
 } from "./modules/queues/index.js"
 export type { ApiErrorBody, ApiErrorCode, ApiErrorOptions } from "./errors.js"
+export type {
+  IngressRateLimitConsumeInput,
+  IngressRateLimitOptions,
+  IngressRateLimitPolicy,
+  IngressRateLimitResult,
+  IngressRateLimitStore,
+  IngressRouteClass,
+} from "./middleware/ingress-rate-limit.js"
 export type {
   AiApiService,
   AiApiServiceEffect,

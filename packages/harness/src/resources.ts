@@ -46,6 +46,7 @@ export type HarnessResources = {
   emailPort: number
   emailServiceName: string
   emailUrl: string
+  ingressRateLimitIdentitySecret: string
   portlessProxyPort: number
   studioBridgeDirectUrl: string
   studioBridgePort: number
@@ -195,6 +196,10 @@ export function buildHarnessResources(options: {
     emailPort: services.email.port,
     emailServiceName: services.email.serviceName,
     emailUrl: services.email.url,
+    ingressRateLimitIdentitySecret: stableHash(
+      `ingress-rate-limit-identity:${options.workspaceSlug}:${databaseName}`,
+      40
+    ),
     portlessProxyPort: options.portlessProxyPort,
     studioBridgeDirectUrl: buildDirectUrl(studioBridgePort),
     studioBridgePort,

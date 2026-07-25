@@ -13,10 +13,18 @@ import { loadOrganizationAccessSettings } from "@/lib/organization-access-settin
 import { loadOrganizationApiKeys } from "@/lib/api-keys"
 import { loadBillingSettings } from "@/lib/billing-settings"
 
+import { createServerApiRequestHeaders } from "../../lib/server-api-headers.server"
+
 export default async function SettingsPage(): Promise<React.JSX.Element> {
-  const cookie = (await headers()).get("cookie") ?? ""
+  const requestHeaders = await headers()
+  const cookie = requestHeaders.get("cookie") ?? ""
+  const trustedHeaders = createServerApiRequestHeaders(requestHeaders, {
+    includeCookie: false,
+    secret: env.INGRESS_RATE_LIMIT_IDENTITY_SECRET,
+  })
   const contextState = await loadApplicationContext(cookie, {
     apiUrl: env.NEXT_PUBLIC_API_URL,
+    trustedHeaders,
   })
 
   if (contextState.status !== "authenticated") {
@@ -44,13 +52,16 @@ export default async function SettingsPage(): Promise<React.JSX.Element> {
   const [billingState, organizationAccessState, apiKeyState] = await Promise.all([
     loadBillingSettings(cookie, context.activeOrganization.id, {
       apiUrl: env.NEXT_PUBLIC_API_URL,
+      trustedHeaders,
     }),
     loadOrganizationAccessSettings(cookie, context.activeOrganization.id, {
       apiUrl: env.NEXT_PUBLIC_API_URL,
       includeInvitations: canInvite || canCancelInvitations,
+      trustedHeaders,
     }),
     loadOrganizationApiKeys(cookie, {
       apiUrl: env.NEXT_PUBLIC_API_URL,
+      trustedHeaders,
     }),
   ])
 

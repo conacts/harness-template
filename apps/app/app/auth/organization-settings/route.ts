@@ -7,6 +7,7 @@ import {
 } from "../../../lib/organization-access-settings.server"
 import { organizationRoleSchema } from "../../../lib/organization-access-settings"
 import { getRequestCorrelationId } from "../../../lib/request-correlation"
+import { createServerApiRequestHeaders } from "../../../lib/server-api-headers.server"
 
 const organizationIdSchema = z.string().trim().min(1).max(255)
 const organizationSettingsMutationSchema = z.discriminatedUnion("action", [
@@ -50,6 +51,14 @@ export async function POST(request: Request): Promise<Response> {
 
   const cookie = request.headers.get("cookie") ?? ""
   const requestId = getRequestCorrelationId(request.headers)
+  const trustedHeaders = createServerApiRequestHeaders(request.headers, {
+    headers: {
+      "content-type": "application/json",
+      origin: requestOrigin,
+      "x-request-id": requestId,
+    },
+    secret: env.INGRESS_RATE_LIMIT_IDENTITY_SECRET,
+  })
 
   if (!cookie || cookie.length > 16 * 1024) {
     return errorResponse("ORGANIZATION_SETTINGS_UNAUTHENTICATED", 401)
@@ -64,7 +73,7 @@ export async function POST(request: Request): Promise<Response> {
   let target: Awaited<ReturnType<typeof resolveMutationTarget>>
 
   try {
-    target = await resolveMutationTarget(input, cookie)
+    target = await resolveMutationTarget(input, cookie, trustedHeaders)
   } catch (error) {
     if (error instanceof OrganizationInvitationResolutionError) {
       return errorResponse(
@@ -88,12 +97,7 @@ export async function POST(request: Request): Promise<Response> {
     response = await fetch(new URL(target.pathname, env.NEXT_PUBLIC_API_URL), {
       body: JSON.stringify(target.body),
       cache: "no-store",
-      headers: {
-        "content-type": "application/json",
-        cookie,
-        origin: requestOrigin,
-        "x-request-id": requestId,
-      },
+      headers: trustedHeaders,
       method: "POST",
       redirect: "manual",
     })
@@ -130,7 +134,8 @@ async function parseInput(request: Request) {
 
 async function resolveMutationTarget(
   input: z.infer<typeof organizationSettingsMutationSchema>,
-  cookie: string
+  cookie: string,
+  trustedHeaders: Headers
 ) {
   switch (input.action) {
     case "invite":
@@ -147,7 +152,7 @@ async function resolveMutationTarget(
         cookie,
         input.organizationId,
         input.reference,
-        { apiUrl: env.NEXT_PUBLIC_API_URL }
+        { apiUrl: env.NEXT_PUBLIC_API_URL, trustedHeaders }
       )
 
       return invitationId

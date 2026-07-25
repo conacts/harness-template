@@ -1,6 +1,8 @@
 import type { ApplicationSessionContext } from "@repo/auth"
 import { z } from "zod"
 
+import { mergeServerApiRequestHeaders } from "./api-request-headers"
+
 const permissionSetSchema = z.record(z.string(), z.array(z.string()))
 const organizationSchema = z.object({
   id: z.string(),
@@ -39,6 +41,7 @@ export type ApplicationContextState =
 type LoadApplicationContextOptions = {
   readonly apiUrl: string
   readonly fetch?: typeof fetch
+  readonly trustedHeaders?: HeadersInit
 }
 
 export async function loadApplicationContext(
@@ -51,7 +54,7 @@ export async function loadApplicationContext(
   try {
     response = await request(new URL("/identity/session/application-context", options.apiUrl), {
       cache: "no-store",
-      headers: cookie ? { cookie } : undefined,
+      headers: mergeServerApiRequestHeaders(cookie, options.trustedHeaders),
     })
   } catch {
     return { status: "failure" }

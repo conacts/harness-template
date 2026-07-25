@@ -9,6 +9,13 @@ import { secureHeaders } from "hono/secure-headers"
 
 import { errorHandler, notFoundHandler } from "./middleware/error-handler.js"
 import type { ApiAuthVariables, ApiKeyVerifier } from "./middleware/api-key-auth.js"
+import {
+  classifyIngressRoute,
+  createIngressRateLimitMiddleware,
+  createMemoryIngressRateLimitStore,
+  createTrustedIngressRequest,
+  type IngressRateLimitOptions,
+} from "./middleware/ingress-rate-limit.js"
 import type { ProductAuthVariables, SessionAuthVariables } from "./middleware/product-auth.js"
 import {
   createApiRequestLoggingMiddleware,
@@ -70,6 +77,9 @@ export type CreateApiAppOptions = {
   documentsService?: DocumentsApiService
   evidenceService?: EvidenceApiService
   exportsService?: ExportsApiService
+  ingressRateLimit?: IngressRateLimitOptions
+  /** Hosted runtimes must inject an atomic store instead of using local memory. */
+  requireSharedIngressRateLimitStore?: boolean
   workflows?: OrganizationDigestWorkflowStarter
   logger?: false | ApiRequestLoggingOptions
   organizationApiKeyManager?: OrganizationApiKeyManager
@@ -115,6 +125,21 @@ async function defaultResolveApplicationSessionContext(
 }
 
 export function createApiApp(options: CreateApiAppOptions = {}) {
+  if (options.requireSharedIngressRateLimitStore && !options.ingressRateLimit) {
+    throw new Error(
+      "Ingress rate limiting requires a shared IngressRateLimitStore in this runtime."
+    )
+  }
+  if (
+    options.requireSharedIngressRateLimitStore &&
+    (!options.ingressRateLimit?.trustedIdentitySecret ||
+      options.ingressRateLimit.trustedIdentitySecret.length < 32)
+  ) {
+    throw new Error(
+      "Ingress rate limiting requires a trusted server identity secret in this runtime."
+    )
+  }
+
   const authRequestHandler = options.authRequestHandler ?? defaultAuthRequestHandler
   const verifyApiKey = options.verifyApiKey ?? defaultVerifyApiKey
   const resolveApplicationSessionContext =
@@ -129,6 +154,12 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   if (options.logger !== false) {
     app.use("*", createApiRequestLoggingMiddleware(options.logger))
   }
+  app.use(
+    "*",
+    createIngressRateLimitMiddleware(
+      options.ingressRateLimit ?? { store: createMemoryIngressRateLimitStore() }
+    )
+  )
   app.onError(errorHandler)
   app.notFound(notFoundHandler)
 
@@ -253,7 +284,14 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     })
   )
   // Generator insertion point: API module routes.
-  app.on(["GET", "POST"], "/api/auth/*", (c) => authRequestHandler(c.req.raw))
+  app.on(["GET", "POST"], "/api/auth/*", (c) =>
+    authRequestHandler(
+      createTrustedIngressRequest(c.req.raw, {
+        now: options.ingressRateLimit?.clock?.(),
+        secret: options.ingressRateLimit?.trustedIdentitySecret,
+      })
+    )
+  )
   app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyAuth", {
     in: "header",
     name: "x-api-key",
@@ -264,7 +302,7 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
     name: "better-auth.session_token",
     type: "apiKey",
   })
-  app.doc("/openapi.json", {
+  const openApiConfiguration = {
     info: {
       description: "Internal API for harness-built applications.",
       title: "Harness Template API",
@@ -277,9 +315,80 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
         url: "/",
       },
     ],
-  })
+  } satisfies Parameters<OpenAPIHono["getOpenAPIDocument"]>[0]
+  app.get("/openapi.json", (c) =>
+    c.json(addIngressRateLimitResponses(app.getOpenAPIDocument(openApiConfiguration)))
+  )
 
   return app
+}
+
+type ApiOpenApiDocument = ReturnType<OpenAPIHono["getOpenAPIDocument"]>
+
+const openApiHttpMethods = [
+  "delete",
+  "get",
+  "head",
+  "options",
+  "patch",
+  "post",
+  "put",
+  "trace",
+] as const
+
+function addIngressRateLimitResponses(document: ApiOpenApiDocument): ApiOpenApiDocument {
+  for (const [pathname, pathItem] of Object.entries(document.paths)) {
+    if (!pathItem || classifyIngressRoute(pathname) === "liveness") {
+      continue
+    }
+
+    for (const method of openApiHttpMethods) {
+      const operation = pathItem[method]
+
+      if (operation) {
+        operation.responses["429"] = {
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/ErrorResponse",
+              },
+            },
+          },
+          description: "The ingress rate limit was exceeded.",
+          headers: {
+            "RateLimit-Limit": {
+              description: "Maximum requests allowed in the current window.",
+              schema: { minimum: 0, type: "integer" },
+            },
+            "RateLimit-Remaining": {
+              description: "Requests remaining in the current window.",
+              schema: { minimum: 0, type: "integer" },
+            },
+            "RateLimit-Reset": {
+              description: "Seconds until the current window resets.",
+              schema: { minimum: 0, type: "integer" },
+            },
+            "Retry-After": {
+              description: "Seconds to wait before retrying the request.",
+              schema: { minimum: 1, type: "integer" },
+            },
+          },
+        }
+        operation.responses["503"] = {
+          content: {
+            "application/json": {
+              schema: {
+                $ref: "#/components/schemas/ErrorResponse",
+              },
+            },
+          },
+          description: "The shared ingress rate-limit store is temporarily unavailable.",
+        }
+      }
+    }
+  }
+
+  return document
 }
 
 export const app = createApiApp()

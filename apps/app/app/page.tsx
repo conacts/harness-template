@@ -8,10 +8,18 @@ import { env } from "@/env"
 import { loadApplicationContext } from "@/lib/application-context"
 import { loadDashboard } from "@/lib/dashboard"
 
+import { createServerApiRequestHeaders } from "../lib/server-api-headers.server"
+
 export default async function Page(): Promise<React.JSX.Element> {
-  const cookie = (await headers()).get("cookie") ?? ""
+  const requestHeaders = await headers()
+  const cookie = requestHeaders.get("cookie") ?? ""
+  const trustedHeaders = createServerApiRequestHeaders(requestHeaders, {
+    includeCookie: false,
+    secret: env.INGRESS_RATE_LIMIT_IDENTITY_SECRET,
+  })
   const contextState = await loadApplicationContext(cookie, {
     apiUrl: env.NEXT_PUBLIC_API_URL,
+    trustedHeaders,
   })
 
   if (contextState.status !== "authenticated") {
@@ -31,6 +39,7 @@ export default async function Page(): Promise<React.JSX.Element> {
   const dashboardState = await loadDashboard(cookie, {
     apiUrl: env.NEXT_PUBLIC_API_URL,
     organizationId: context.activeOrganization.id,
+    trustedHeaders,
   })
 
   if (dashboardState.status === "failure") {

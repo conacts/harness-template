@@ -58,6 +58,10 @@ Use T3 Env for typed environment variable contracts.
   e2e coverage.
 - `apps/app/env.ts` validates the product app runtime env and is imported by
   `apps/app/next.config.ts`.
+  The app and API projects must receive the same server-only
+  `INGRESS_RATE_LIMIT_IDENTITY_SECRET` so server-rendered app requests can
+  preserve the platform-owned browser IP without trusting public forwarding
+  headers.
 - `apps/web/env.ts` validates the marketing/docs web runtime env and is imported
   by `apps/web/next.config.ts`.
 

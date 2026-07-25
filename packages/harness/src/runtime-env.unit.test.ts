@@ -50,6 +50,7 @@ const VALID_RUNTIME_ENV: EnvRecord = {
   HARNESS_WEB_SERVICE_NAME: "web.agent-one",
   HARNESS_WEB_URL: "https://web.agent-one.localhost:1355",
   HARNESS_WORKSPACE: "agent-one",
+  INGRESS_RATE_LIMIT_IDENTITY_SECRET: "11111111111111111111111111111111",
   NEXT_PUBLIC_APP_URL: "https://app.agent-one.localhost:1355",
   NEXT_PUBLIC_API_URL: "https://api.agent-one.localhost:1355",
   NEXT_PUBLIC_WEB_URL: "https://web.agent-one.localhost:1355",

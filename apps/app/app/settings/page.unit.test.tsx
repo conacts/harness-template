@@ -29,7 +29,10 @@ vi.mock("@/components/organization-access-settings", () => ({
 vi.mock("@/components/organization-selection", () => ({ OrganizationSelection: () => null }))
 vi.mock("@/components/settings-forms", () => ({ SettingsForms: () => null }))
 vi.mock("@/env", () => ({
-  env: { NEXT_PUBLIC_API_URL: "https://api.settings.example.test" },
+  env: {
+    INGRESS_RATE_LIMIT_IDENTITY_SECRET: "test-trusted-ingress-secret-at-least-32-characters",
+    NEXT_PUBLIC_API_URL: "https://api.settings.example.test",
+  },
 }))
 vi.mock("@/lib/application-context", () => ({ loadApplicationContext }))
 vi.mock("@/lib/api-keys", () => ({ loadOrganizationApiKeys }))

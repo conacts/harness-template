@@ -41,6 +41,7 @@ const currentTestDatabaseSchemaTableNames = [
   "evidence_claim",
   "export_artifact",
   "export_storage_cleanup_request",
+  "ingress_rate_limit",
   "invitation",
   "member",
   "organization",

@@ -108,6 +108,8 @@ describe("buildHarnessResources", () => {
     expect(resources.emailHost).toBe("email.codex-harness.localhost")
     expect(resources.emailUrl).toBe("https://email.codex-harness.localhost:1355")
     expect(resources.emailDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:6\d{3}$/)
+    expect(resources.ingressRateLimitIdentitySecret).toMatch(/^[a-f0-9]{40}$/)
+    expect(resources.ingressRateLimitIdentitySecret).not.toBe(resources.betterAuthSecret)
     expect(resources.studioServiceName).toBe("studio.codex-harness")
     expect(resources.studioUrl).toBe("https://studio.codex-harness.localhost:1355")
     expect(resources.studioDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:5\d{3}$/)

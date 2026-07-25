@@ -5,6 +5,7 @@ import {
   organizationAccessSettingsSchema,
   type OrganizationAccessSettingsState,
 } from "./organization-access-settings"
+import { mergeServerApiRequestHeaders } from "./api-request-headers"
 
 const rawMemberListSchema = z.object({
   members: z.array(
@@ -46,6 +47,7 @@ type LoadOrganizationAccessSettingsOptions = {
   readonly apiUrl: string
   readonly fetch?: typeof fetch
   readonly includeInvitations: boolean
+  readonly trustedHeaders?: HeadersInit
 }
 
 export class OrganizationInvitationResolutionError extends Error {
@@ -64,7 +66,7 @@ export async function loadOrganizationAccessSettings(
   options: LoadOrganizationAccessSettingsOptions
 ): Promise<OrganizationAccessSettingsState> {
   const request = options.fetch ?? fetch
-  const headers = cookie ? { cookie } : undefined
+  const headers = mergeServerApiRequestHeaders(cookie, options.trustedHeaders)
 
   try {
     const invitationUrl = new URL("/api/auth/organization/list-invitations", options.apiUrl)
@@ -117,7 +119,7 @@ export async function loadOrganizationAccessSettings(
 
 async function loadAllOrganizationMembers(
   request: typeof fetch,
-  headers: { readonly cookie: string } | undefined,
+  headers: HeadersInit | undefined,
   apiUrl: string,
   organizationId: string
 ): Promise<MemberListLoadResult> {
@@ -165,7 +167,11 @@ export async function resolveOrganizationInvitationId(
   cookie: string,
   organizationId: string,
   reference: string,
-  options: { readonly apiUrl: string; readonly fetch?: typeof fetch }
+  options: {
+    readonly apiUrl: string
+    readonly fetch?: typeof fetch
+    readonly trustedHeaders?: HeadersInit
+  }
 ): Promise<string | null> {
   const request = options.fetch ?? fetch
   const url = new URL("/api/auth/organization/list-invitations", options.apiUrl)
@@ -176,7 +182,7 @@ export async function resolveOrganizationInvitationId(
   try {
     response = await request(url, {
       cache: "no-store",
-      headers: cookie ? { cookie } : undefined,
+      headers: mergeServerApiRequestHeaders(cookie, options.trustedHeaders),
     })
   } catch (cause) {
     throw new OrganizationInvitationResolutionError("failure", { cause })

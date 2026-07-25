@@ -141,10 +141,11 @@ it does not trust caller-controlled forwarding metadata. The route therefore
 supports the app's Vercel preview aliases without accepting a foreign origin.
 It forwards that validated origin and the credential body once to the canonical Better Auth API, copies
 only Better Auth's session cookie, and redirects on the same validated origin
-to the server-rendered application context. That adapter
-forwards the browser user agent and maps Vercel's platform-owned
-`x-vercel-forwarded-for` value to Better Auth's identically named client-IP
-input only when the value is one valid IP. It never trusts an incoming
+to the server-rendered application context. That adapter forwards the browser
+user agent and signs Vercel's platform-owned `x-vercel-forwarded-for` value
+with the shared server-only ingress identity secret when the value is one valid
+IP. The API verifies the short-lived signature before mapping that browser IP
+into Better Auth's client-IP input. It never trusts an incoming
 `x-forwarded-for` chain or forwards browser cookies, authorization or API-key
 headers, or unrelated request metadata. Non-Vercel deployments must define an
 equivalent trusted single-IP boundary; they must not copy a caller-controlled

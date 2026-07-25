@@ -10,7 +10,10 @@ type MockApplicationContextState =
 const { loadApplicationContext } = vi.hoisted(() => ({
   loadApplicationContext:
     vi.fn<
-      (cookie: string, options: { readonly apiUrl: string }) => Promise<MockApplicationContextState>
+      (
+        cookie: string,
+        options: { readonly apiUrl: string; readonly trustedHeaders: Headers }
+      ) => Promise<MockApplicationContextState>
     >(),
 }))
 
@@ -18,7 +21,10 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers({ cookie: "better-auth.session_token=redacted" }),
 }))
 vi.mock("../../env", () => ({
-  env: { NEXT_PUBLIC_API_URL: "https://api.invitation.example.test" },
+  env: {
+    INGRESS_RATE_LIMIT_IDENTITY_SECRET: "test-trusted-ingress-secret-at-least-32-characters",
+    NEXT_PUBLIC_API_URL: "https://api.invitation.example.test",
+  },
 }))
 vi.mock("../../lib/application-context", () => ({ loadApplicationContext }))
 
@@ -41,6 +47,7 @@ describe("invitation acceptance page", () => {
     expect(markup).toContain("Accept invitation")
     expect(loadApplicationContext).toHaveBeenCalledWith("better-auth.session_token=redacted", {
       apiUrl: "https://api.invitation.example.test",
+      trustedHeaders: expect.any(Headers),
     })
   })
 

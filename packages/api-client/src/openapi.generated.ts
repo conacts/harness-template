@@ -1308,6 +1308,7 @@ export interface components {
       | "EXPORT_VALIDATION_FAILED"
       | "EXPORTS_ORGANIZATION_FORBIDDEN"
       | "HTTP_ERROR"
+      | "INGRESS_RATE_LIMIT_UNAVAILABLE"
       | "INTERNAL_SERVER_ERROR"
       | "NOT_FOUND"
       | "ORGANIZATION_API_KEY_AUDIT_FAILED"
@@ -1327,6 +1328,7 @@ export interface components {
       | "PAYMENTS_RESOURCE_NOT_FOUND"
       | "PAYMENTS_VALIDATION_FAILED"
       | "PAYMENTS_WEBHOOK_INVALID"
+      | "RATE_LIMITED"
       | "SESSION_MEMBERSHIP_INACTIVE"
       | "SESSION_ORGANIZATION_MISMATCH"
       | "SESSION_ORGANIZATION_REQUIRED"
@@ -4092,13 +4094,30 @@ export interface operations {
           "application/json": components["schemas"]["ReadinessResponse"]
         }
       }
-      /** @description The API process is running but a dependency is unavailable. */
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
       503: {
         headers: {
           [name: string]: unknown
         }
         content: {
-          "application/json": components["schemas"]["ReadinessResponse"]
+          "application/json": components["schemas"]["ErrorResponse"]
         }
       }
     }
@@ -4119,6 +4138,32 @@ export interface operations {
         }
         content: {
           "application/json": components["schemas"]["IdentityOverviewResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
         }
       }
     }
@@ -4143,6 +4188,32 @@ export interface operations {
       }
       /** @description The request is missing a valid API key. */
       401: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -4191,8 +4262,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The browser session could not be resolved. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -4238,8 +4335,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The application session context could not be resolved. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -4285,8 +4408,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description API key settings are unavailable. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -4345,6 +4494,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description API key creation failed. */
       500: {
         headers: {
@@ -4354,7 +4520,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The key may exist but required audit history failed. */
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
       503: {
         headers: {
           [name: string]: unknown
@@ -4425,6 +4591,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description API key update failed. */
       500: {
         headers: {
@@ -4434,7 +4617,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The key may be updated but required audit history failed. */
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
       503: {
         headers: {
           [name: string]: unknown
@@ -4492,6 +4675,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description API key revocation failed. */
       500: {
         headers: {
@@ -4501,7 +4701,7 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
-      /** @description The key may be revoked but required audit history failed. */
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
       503: {
         headers: {
           [name: string]: unknown
@@ -4550,8 +4750,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The workspace operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -4619,8 +4845,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The workspace operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -4677,8 +4929,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The workspace operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -4735,8 +5013,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The workspace operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -4815,8 +5119,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The workspace operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -4875,8 +5205,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The document operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -4946,8 +5302,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The document operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5017,8 +5399,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The document operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5088,8 +5496,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The document operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5159,8 +5593,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The document operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5239,8 +5699,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The document operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5319,8 +5805,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The document operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5399,8 +5911,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The document operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5460,8 +5998,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The document operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5528,8 +6092,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The evidence operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5588,8 +6178,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The evidence operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5648,8 +6264,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The evidence operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5708,8 +6350,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The evidence operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5769,8 +6437,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The evidence operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5849,8 +6543,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The evidence operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5929,8 +6649,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The evidence operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -5989,8 +6735,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The export operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6058,6 +6830,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The export operation failed unexpectedly. */
       500: {
         headers: {
@@ -6069,6 +6858,15 @@ export interface operations {
       }
       /** @description The export storage operation failed. */
       502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6127,8 +6925,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The export operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6207,8 +7031,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The export operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6287,8 +7137,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The export operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6347,8 +7223,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6413,8 +7315,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6491,8 +7419,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6549,8 +7503,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6616,8 +7596,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6696,8 +7702,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6776,8 +7808,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6856,8 +7914,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -6936,8 +8020,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7016,8 +8126,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7096,8 +8232,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7176,8 +8338,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7256,8 +8444,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The agent operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7325,6 +8539,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The AI operation failed unexpectedly. */
       500: {
         headers: {
@@ -7336,6 +8567,15 @@ export interface operations {
       }
       /** @description The AI provider operation failed. */
       502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7396,8 +8636,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7456,8 +8722,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7514,8 +8806,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7581,8 +8899,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7661,8 +9005,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7719,8 +9089,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7799,8 +9195,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7879,8 +9301,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -7959,8 +9407,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8039,8 +9513,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8120,8 +9620,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8201,8 +9727,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8269,8 +9821,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The chat operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8330,8 +9908,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The connector operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8399,8 +10003,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The connector operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8459,8 +10089,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The connector operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8539,6 +10195,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The connector operation failed unexpectedly. */
       500: {
         headers: {
@@ -8550,6 +10223,15 @@ export interface operations {
       }
       /** @description The connector provider operation failed. */
       502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8628,6 +10310,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The connector operation failed unexpectedly. */
       500: {
         headers: {
@@ -8639,6 +10338,15 @@ export interface operations {
       }
       /** @description The connector provider operation failed. */
       502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8699,8 +10407,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The connector operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8779,6 +10513,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The connector operation failed unexpectedly. */
       500: {
         headers: {
@@ -8790,6 +10541,15 @@ export interface operations {
       }
       /** @description The connector provider operation failed. */
       502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8868,6 +10628,23 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The connector materialization failed. A recovery object id is returned when reconciliation is required. */
       500: {
         headers: {
@@ -8879,6 +10656,15 @@ export interface operations {
       }
       /** @description The connector provider operation failed. */
       502: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -8955,8 +10741,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The payments operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -9013,8 +10825,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The payments operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -9059,8 +10897,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description The payments operation failed unexpectedly. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
@@ -9106,8 +10970,34 @@ export interface operations {
           "application/json": components["schemas"]["ErrorResponse"]
         }
       }
+      /** @description The ingress rate limit was exceeded. */
+      429: {
+        headers: {
+          /** @description Maximum requests allowed in the current window. */
+          "RateLimit-Limit"?: number
+          /** @description Requests remaining in the current window. */
+          "RateLimit-Remaining"?: number
+          /** @description Seconds until the current window resets. */
+          "RateLimit-Reset"?: number
+          /** @description Seconds to wait before retrying the request. */
+          "Retry-After"?: number
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
       /** @description Dashboard data could not be read. */
       500: {
+        headers: {
+          [name: string]: unknown
+        }
+        content: {
+          "application/json": components["schemas"]["ErrorResponse"]
+        }
+      }
+      /** @description The shared ingress rate-limit store is temporarily unavailable. */
+      503: {
         headers: {
           [name: string]: unknown
         }
