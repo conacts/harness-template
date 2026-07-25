@@ -934,13 +934,15 @@ describe("chat service lifecycle package tests", () => {
         organizationId: context.organizationId,
       })
 
+      const failingRepository = createMemoryChatRepository()
       const failingService = createChatService({
         audit: createAuditService({
           getRepository: () => Promise.reject(new Error("audit unavailable")),
         }),
         createChatId: () => "chat_audit_failure",
-        getRepository: () => createMemoryChatRepository(),
+        getRepository: () => failingRepository,
         now: () => chatTestDate,
+        persistenceMode: "direct",
       })
       const auditError = yield* Effect.flip(
         failingService.createChatEffect(createTestContext(), {
@@ -1006,6 +1008,7 @@ function createTestChatService(
     getRepository: () => repository,
     linkedResources: createAllowAllLinkedResourceValidator(),
     now: () => chatTestDate,
+    persistenceMode: "direct",
   })
 
   return {

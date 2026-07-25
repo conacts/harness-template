@@ -23,6 +23,9 @@ import type { ChatServiceError } from "../errors.js"
 import type { ChatRepository } from "../repository/index.js"
 import type { ChatExecutionLinkValidator } from "./execution-links.js"
 import type { ChatLinkedResourceValidator } from "./resource-validation.js"
+import type { RunChatLifecycleTransactionEffect } from "./transactions/types.js"
+
+export type { RunChatLifecycleTransactionEffect } from "./transactions/types.js"
 
 export type ChatHealth = {
   readonly ok: true
@@ -189,8 +192,11 @@ export type ChatService = {
   ) => ChatServiceEffect<ChatStreamRecord>
 }
 
-export type CreateChatServiceOptions = {
-  readonly audit?: AuditService
+export type ChatPersistenceMode = "custom-transaction" | "database" | "direct"
+
+export type ChatRepositoryResolver = () => ChatRepository | Promise<ChatRepository>
+
+type CreateChatServiceCommonOptions = {
   readonly createAttachmentId?: () => string
   readonly createCitationId?: () => string
   readonly createChatId?: () => string
@@ -198,8 +204,35 @@ export type CreateChatServiceOptions = {
   readonly createParticipantId?: () => string
   readonly createStreamId?: () => string
   readonly executionLinks?: ChatExecutionLinkValidator
-  readonly getRepository?: () => Promise<ChatRepository> | ChatRepository
   readonly linkedResources?: ChatLinkedResourceValidator
   readonly now?: () => Date
   readonly packageName?: string
 }
+
+type CreateDatabaseChatServiceOptions = {
+  readonly audit?: never
+  readonly getRepository?: never
+  readonly persistenceMode?: "database"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateDirectChatServiceOptions = {
+  readonly audit?: AuditService
+  readonly getRepository?: ChatRepositoryResolver
+  readonly persistenceMode: "direct"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateCustomTransactionChatServiceOptions = {
+  readonly audit?: never
+  readonly getRepository: ChatRepositoryResolver
+  readonly persistenceMode: "custom-transaction"
+  readonly runLifecycleTransactionEffect: RunChatLifecycleTransactionEffect
+}
+
+export type CreateChatServiceOptions = CreateChatServiceCommonOptions &
+  (
+    | CreateCustomTransactionChatServiceOptions
+    | CreateDatabaseChatServiceOptions
+    | CreateDirectChatServiceOptions
+  )

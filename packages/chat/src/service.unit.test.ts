@@ -647,6 +647,7 @@ describe("createChatService", () => {
         createChatId: () => "chat_test_1",
         getRepository: () => repository,
         now: () => chatTestDate,
+        persistenceMode: "direct",
       })
       const error = yield* Effect.flip(
         service.createChatEffect(createTestContext(), {
@@ -684,6 +685,7 @@ function createTestChatService() {
     getRepository: () => repository,
     linkedResources: createAllowAllLinkedResourceValidator(),
     now: () => chatTestDate,
+    persistenceMode: "direct",
   })
 
   return {
@@ -730,6 +732,7 @@ function createTestChatServiceWithOwnerResources(
       evidence,
     }),
     now: () => chatTestDate,
+    persistenceMode: "direct",
   })
 
   return {

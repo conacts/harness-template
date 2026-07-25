@@ -47,6 +47,7 @@ describe("createChatsApiService", () => {
         getRepository: () => repository,
         linkedResources: createAllowAllLinkedResourceValidator(),
         now: () => chatTestDate,
+        persistenceMode: "direct",
       })
       const service = createChatsApiService({
         chat: chatService,
@@ -128,9 +129,11 @@ describe("createChatsApiService", () => {
 
   it.effect("requires an organization-scoped API key", () =>
     Effect.gen(function* () {
+      const repository = createMemoryChatRepository()
       const service = createChatsApiService({
         chat: createChatService({
-          getRepository: () => createMemoryChatRepository(),
+          getRepository: () => repository,
+          persistenceMode: "direct",
         }),
       })
       const error = yield* Effect.flip(
@@ -156,6 +159,7 @@ describe("createChatsApiService", () => {
       const service = createChatsApiService({
         chat: createChatService({
           getRepository: () => repository,
+          persistenceMode: "direct",
         }),
       })
       const error = yield* Effect.flip(

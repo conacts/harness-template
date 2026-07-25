@@ -8,9 +8,12 @@ import type {
 export function createChatLifecycleTransactionRunner(
   input: ChatLifecycleTransactionRunnerInput
 ): RunChatLifecycleTransactionEffect {
-  if (input.useDefaultTransaction) {
-    return createDatabaseChatLifecycleTransactionRunner()
+  switch (input.mode) {
+    case "custom-transaction":
+      return input.runLifecycleTransactionEffect
+    case "database":
+      return createDatabaseChatLifecycleTransactionRunner()
+    case "direct":
+      return createDirectChatLifecycleTransactionRunner(input)
   }
-
-  return createDirectChatLifecycleTransactionRunner(input)
 }

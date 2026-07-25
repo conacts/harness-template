@@ -17,6 +17,10 @@ import type { ChatRepository } from "../repository/index.js"
 import type { ChatOrganizationContext } from "./types.js"
 import type { ChatAccessAuthorizationInput } from "../access.js"
 
+type ChatRecordReader = Pick<ChatRepository, "getChatEffect">
+type ChatMessageRecordReader = Pick<ChatRepository, "getChatMessageEffect">
+type ChatStreamRecordReader = Pick<ChatRepository, "getChatStreamEffect">
+
 export type NormalizedChatContext = {
   readonly actor: ChatActor
   readonly auditContext: ChatOrganizationContext["context"]
@@ -29,7 +33,7 @@ const defaultChatListLimit = 100
 export const maxChatListLimit = 500
 
 export const getChatRecordEffect = Effect.fn("chat.service.getChatRecord")(function* (
-  repository: ChatRepository,
+  repository: ChatRecordReader,
   input: {
     readonly chatId: string
     readonly organizationId: string
@@ -55,7 +59,7 @@ export const getChatRecordEffect = Effect.fn("chat.service.getChatRecord")(funct
 })
 
 export const getChatMessageRecordEffect = Effect.fn("chat.service.getMessageRecord")(function* (
-  repository: ChatRepository,
+  repository: ChatMessageRecordReader,
   input: {
     readonly chatId: string
     readonly chatMessageId: string
@@ -84,7 +88,7 @@ export const getChatMessageRecordEffect = Effect.fn("chat.service.getMessageReco
 })
 
 export const getChatStreamRecordEffect = Effect.fn("chat.service.getStreamRecord")(function* (
-  repository: ChatRepository,
+  repository: ChatStreamRecordReader,
   input: {
     readonly chatId: string
     readonly organizationId: string
@@ -115,7 +119,7 @@ export const getChatStreamRecordEffect = Effect.fn("chat.service.getStreamRecord
 export const failInvalidStreamTransitionEffect = Effect.fn(
   "chat.service.failInvalidStreamTransition"
 )(function* (
-  repository: ChatRepository,
+  repository: ChatStreamRecordReader,
   input: {
     readonly chatId: string
     readonly organizationId: string

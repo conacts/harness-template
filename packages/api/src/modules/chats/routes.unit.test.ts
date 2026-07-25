@@ -398,6 +398,7 @@ describe("chat routes", () => {
       getRepository: () => repository,
       linkedResources: createOwnerPackageChatLinkedResourceValidator({ evidence }),
       now: () => chatTestDate,
+      persistenceMode: "direct",
     })
     const service = createChatsApiService({ chat })
     const createdChat = await Effect.runPromise(
@@ -482,6 +483,7 @@ describe("chat routes", () => {
       }),
       getRepository: () => repository,
       now: () => chatTestDate,
+      persistenceMode: "direct",
     })
     const service = createChatsApiService({ chat })
     const createdChat = await Effect.runPromise(
