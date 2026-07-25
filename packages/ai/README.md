@@ -51,17 +51,87 @@ wrong.
 
 Live or recorded model operations should never bypass the operation ledger.
 
+For a lightweight package trial, use explicit direct persistence with the
+public service and testing roots:
+
+```ts
+import { Effect } from "effect"
+
+import { createAiService } from "@repo/ai"
+import {
+  createAiAuthorization,
+  createMemoryAiGenerationRepository,
+} from "@repo/ai/testing"
+import { createAuditTestHarness } from "@repo/audit/testing"
+
+const repository = createMemoryAiGenerationRepository()
+const audit = createAuditTestHarness()
+const ai = createAiService({
+  audit: audit.auditService,
+  getRepository: () => repository,
+  persistenceMode: "direct",
+})
+
+const result = await Effect.runPromise(
+  ai.generateTextEffect({
+    authorization: createAiAuthorization("org_example"),
+    organizationId: "org_example",
+    prompt: "Summarize this package boundary.",
+  })
+)
+```
+
+The default fake provider keeps this example provider-free. Run the returned
+Effect at an application, test, CLI, or process edge.
+
 ## Transaction Matrix
 
-| Transition | Service Method | Mode | Atomic Writes | External Work |
+Persistence selection is explicit whenever a caller changes the default
+database dependencies:
+
+| Persistence Mode | Selection | Dependency Contract | Lifecycle Guarantee |
+|---|---|---|---|
+| Database | omit `persistenceMode` or set `"database"` | no repository, audit, or runner overrides | each generation/audit transition is atomic in a DB transaction |
+| Direct | set `"direct"` | optional `getRepository` and `audit`; no transaction runner | ordered writes with no rollback; an audit failure can retain the preceding generation write |
+| Custom transaction | set `"custom-transaction"` | required root `getRepository` and `runLifecycleTransactionEffect`; callback supplies its audit service and repository | caller-defined atomicity for each lifecycle transition |
+
+Custom mode uses the root repository for preflight reads and the
+callback-scoped repository for the authoritative workspace recheck and
+lifecycle writes. Those adapters must address the same logical store and
+ownership rules. Direct mode is deliberately useful for memory tests and
+learning applications, but its retained-write behavior is part of the contract,
+not a transaction substitute.
+
+Successful caller-supplied repository resolution is memoized for the service
+lifetime. Concurrent operations share one in-flight resolution, then reuse the
+same resolved root adapter.
+
+Every mode uses the same transition phases:
+
+| Transition | Service Method | Phase | Lifecycle Writes | External Work |
 |---|---|---|---|---|
-| Start text generation | `generateTextEffect` | transactional start phase | `ai_generation`, `audit_event` | none before commit |
-| Complete text generation | `generateTextEffect` | external work + transactional completion | `ai_generation`, `audit_event` | provider call and output normalization before completion transaction |
-| Fail text generation | `generateTextEffect` | external work + transactional failure | `ai_generation`, `audit_event` | provider/validation failure captured before failure transaction |
-| Start object generation | `generateObjectEffect` | transactional start phase | `ai_generation`, `audit_event` | none before commit |
-| Complete object generation | `generateObjectEffect` | external work + transactional completion | `ai_generation`, `audit_event` | provider call and schema validation before completion transaction |
-| Fail object generation | `generateObjectEffect` | external work + transactional failure | `ai_generation`, `audit_event` | provider/validation failure captured before failure transaction |
+| Start text generation | `generateTextEffect` | lifecycle start | `ai_generation`, `audit_event` through the selected persistence mode | none before lifecycle persistence |
+| Complete text generation | `generateTextEffect` | lifecycle completion | `ai_generation`, `audit_event` through the selected persistence mode | provider call and output normalization before completion |
+| Fail text generation | `generateTextEffect` | lifecycle failure | `ai_generation`, `audit_event` through the selected persistence mode | provider/validation failure captured before failure persistence |
+| Start object generation | `generateObjectEffect` | lifecycle start | `ai_generation`, `audit_event` through the selected persistence mode | none before lifecycle persistence |
+| Complete object generation | `generateObjectEffect` | lifecycle completion | `ai_generation`, `audit_event` through the selected persistence mode | provider call and schema validation before completion |
+| Fail object generation | `generateObjectEffect` | lifecycle failure | `ai_generation`, `audit_event` through the selected persistence mode | provider/validation failure captured before failure persistence |
 | Runtime/config health | `checkHealthEffect`, `getRuntimeConfigEffect` | read-only | none | env/config reads only |
+
+The callback surface exposes only workspace ownership recheck plus generation
+create/complete/fail persistence and the transaction-scoped audit service.
+Provider resolution and calls, model selection, output schema validation,
+provider identity access, lifecycle clocks, and generation-id creation stay
+outside lifecycle callbacks. The service captures Audit actor/context before
+injected provider, model, repository, clock, or id work; recursively copies
+JSON-safe caller and provider metadata; and clones lifecycle dates before
+callback entry. Mutating the original objects or dates from a custom runner
+cannot change the repository inputs.
+
+Invalid caller metadata fails with `AiInputError` before lifecycle persistence.
+Invalid provider metadata fails with `AiProviderError` outside the callback and
+uses the normal audited failed-generation transition without persisting the
+invalid metadata.
 
 ## Audit Events
 

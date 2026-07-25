@@ -21,6 +21,7 @@ import {
   type AiServiceError,
 } from "./errors.js"
 import { createSha256Hash, createUnknownHash } from "./hash.js"
+import { snapshotAiGenerationMetadata } from "./metadata.js"
 import type { AiOperationMode } from "./operations.js"
 import type {
   AiObjectSchema,
@@ -32,7 +33,10 @@ import type {
 import { createFakeAiProvider } from "./providers/fake.js"
 import type { AiGenerationRecord, AiGenerationRepository } from "./repository.js"
 import { createDefaultAiGenerationRepositoryEffect } from "./repository.js"
-import { createAiLifecycleTransactionRunner } from "./service/transactions/index.js"
+import {
+  createAiLifecycleTransactionRunner,
+  type RunAiLifecycleTransactionEffect,
+} from "./service/transactions/index.js"
 
 export type AiHealth = {
   readonly defaultMode: AiOperationMode
@@ -93,24 +97,59 @@ export type AiService = {
   readonly getRuntimeConfigEffect: () => Effect.Effect<AiRuntimeConfig>
 }
 
-export type CreateAiServiceOptions = {
+export type AiPersistenceMode = "custom-transaction" | "database" | "direct"
+
+export type AiRepositoryResolver = () => Promise<AiGenerationRepository> | AiGenerationRepository
+
+type CreateAiServiceCommonOptions = {
   readonly aiEnv?: AiEnv
-  readonly audit?: AuditService
   readonly createGenerationId?: () => string
-  readonly getRepository?: () => Promise<AiGenerationRepository> | AiGenerationRepository
   readonly now?: () => Date
   readonly packageName?: string
   readonly provider?: AiProvider
 }
 
+type CreateDatabaseAiServiceOptions = {
+  readonly audit?: never
+  readonly getRepository?: never
+  readonly persistenceMode?: "database"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateDirectAiServiceOptions = {
+  readonly audit?: AuditService
+  readonly getRepository?: AiRepositoryResolver
+  readonly persistenceMode: "direct"
+  readonly runLifecycleTransactionEffect?: never
+}
+
+type CreateCustomTransactionAiServiceOptions = {
+  readonly audit?: never
+  readonly getRepository: AiRepositoryResolver
+  readonly persistenceMode: "custom-transaction"
+  readonly runLifecycleTransactionEffect: RunAiLifecycleTransactionEffect
+}
+
+export type CreateAiServiceOptions = CreateAiServiceCommonOptions &
+  (
+    | CreateCustomTransactionAiServiceOptions
+    | CreateDatabaseAiServiceOptions
+    | CreateDirectAiServiceOptions
+  )
+
+export type { RunAiLifecycleTransactionEffect }
+
 export function createAiService(options: CreateAiServiceOptions = {}): AiService {
+  validateAiPersistenceOptions(options)
+
   const aiEnv = options.aiEnv ?? env
-  const auditService = options.audit ?? createAuditService()
   const packageName = options.packageName ?? "@repo/ai"
   const createGenerationId = options.createGenerationId ?? createDefaultAiGenerationId
-  const getRepository = options.getRepository
+  const persistenceMode = options.persistenceMode ?? "database"
+  const getRepository = persistenceMode === "database" ? undefined : options.getRepository
   const now = options.now ?? (() => new Date())
   let resolvedCustomRepository: AiGenerationRepository | null = null
+  let resolvingCustomRepository: Promise<AiGenerationRepository> | null = null
   const runtimeConfig = {
     defaultMode: aiEnv.AI_MODE,
     defaultModelProfile: aiEnv.AI_MODEL_PROFILE,
@@ -124,8 +163,29 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       return resolvedCustomRepository
     }
 
+    if (!resolvingCustomRepository) {
+      const resolution = Promise.resolve().then(() => getRepository())
+
+      resolvingCustomRepository = resolution
+      void resolution.then(
+        (repository) => {
+          resolvedCustomRepository = repository
+
+          if (resolvingCustomRepository === resolution) {
+            resolvingCustomRepository = null
+          }
+        },
+        () => {
+          if (resolvingCustomRepository === resolution) {
+            resolvingCustomRepository = null
+          }
+        }
+      )
+    }
+
+    const resolution = resolvingCustomRepository
     const repository = yield* Effect.tryPromise({
-      try: () => Promise.resolve(getRepository()),
+      try: () => resolution,
       catch: (cause) =>
         new AiRepositoryError({
           cause,
@@ -137,11 +197,26 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
 
     return repository
   })
-  const runLifecycleTransactionEffect = createAiLifecycleTransactionRunner({
-    auditService,
-    resolveRepositoryEffect,
-    useDefaultTransaction: !getRepository && !options.audit,
-  })
+  const runLifecycleTransactionEffect = (() => {
+    switch (options.persistenceMode) {
+      case undefined:
+      case "database":
+        return createAiLifecycleTransactionRunner({
+          mode: "database",
+        })
+      case "direct":
+        return createAiLifecycleTransactionRunner({
+          auditService: options.audit ?? createAuditService(),
+          mode: "direct",
+          resolveRepositoryEffect,
+        })
+      case "custom-transaction":
+        return createAiLifecycleTransactionRunner({
+          mode: "custom-transaction",
+          runLifecycleTransactionEffect: options.runLifecycleTransactionEffect,
+        })
+    }
+  })()
   const resolveProviderEffect = Effect.fn("ai.service.resolveProvider")(function* () {
     if (options.provider) {
       return options.provider
@@ -176,6 +251,7 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
   const generateTextEffect = Effect.fn("ai.service.generateText")(function* (
     input: GenerateTextInput
   ) {
+    const auditContext = snapshotAiAuditContext(input)
     const normalized = yield* normalizeGenerationInputEffect({
       defaultModelProfile: runtimeConfig.defaultModelProfile,
       input,
@@ -187,6 +263,7 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       workspaceId: normalized.workspaceId,
     })
     const provider = yield* resolveProviderEffect()
+    const providerIdentity = yield* snapshotAiProviderIdentityEffect(provider)
     const model = yield* provider.selectModelEffect({
       modelProfile: normalized.modelProfile,
     })
@@ -198,7 +275,7 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       GenerateTextResult,
       AiProviderGenerateTextResult
     >({
-      auditContext: input,
+      auditContext,
       createCompletionEffect: (providerResult) =>
         Effect.succeed({
           createResult: (generation) =>
@@ -209,7 +286,6 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
             }) satisfies GenerateTextResult,
           outputHash: createSha256Hash(providerResult.text),
           outputMetadata: createTextOutputMetadata(providerResult.text),
-          providerMetadata: providerResult.metadata ?? null,
           usage: providerResult.usage,
         } satisfies AiGenerationLifecycleCompletion<GenerateTextResult>),
       generationId,
@@ -218,7 +294,7 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       model,
       now,
       operationKind: "generate_text",
-      provider,
+      providerIdentity,
       runLifecycleTransactionEffect,
       runProviderEffect: ({ generation }) =>
         provider.generateTextEffect({
@@ -232,6 +308,7 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
   const generateObjectEffect = Effect.fn("ai.service.generateObject")(function* <TOutput>(
     input: GenerateObjectInput<TOutput>
   ) {
+    const auditContext = snapshotAiAuditContext(input)
     const normalized = yield* normalizeGenerationInputEffect({
       defaultModelProfile: runtimeConfig.defaultModelProfile,
       input,
@@ -243,6 +320,7 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       workspaceId: normalized.workspaceId,
     })
     const provider = yield* resolveProviderEffect()
+    const providerIdentity = yield* snapshotAiProviderIdentityEffect(provider)
     const model = yield* provider.selectModelEffect({
       modelProfile: normalized.modelProfile,
     })
@@ -254,7 +332,7 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       GenerateObjectResult<TOutput>,
       AiProviderGenerateObjectResult
     >({
-      auditContext: input,
+      auditContext,
       createCompletionEffect: (providerResult) => {
         const parsed = input.schema.safeParse(providerResult.value)
 
@@ -276,7 +354,6 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
             }) satisfies GenerateObjectResult<TOutput>,
           outputHash: createUnknownHash(parsed.data),
           outputMetadata: createObjectOutputMetadata(parsed.data),
-          providerMetadata: providerResult.metadata ?? null,
           usage: providerResult.usage,
         } satisfies AiGenerationLifecycleCompletion<GenerateObjectResult<TOutput>>)
       },
@@ -286,7 +363,7 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
       model,
       now,
       operationKind: "generate_object",
-      provider,
+      providerIdentity,
       runLifecycleTransactionEffect,
       runProviderEffect: ({ generation }) =>
         provider.generateObjectEffect({
@@ -306,6 +383,78 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
     getRuntimeConfigEffect,
   }
 }
+
+function validateAiPersistenceOptions(options: CreateAiServiceOptions): void {
+  const persistenceMode = options.persistenceMode
+
+  switch (persistenceMode) {
+    case undefined:
+    case "database":
+      if (
+        options.audit !== undefined ||
+        options.getRepository !== undefined ||
+        options.runLifecycleTransactionEffect !== undefined
+      ) {
+        throw new TypeError(
+          "AI database persistence does not accept audit, repository, or lifecycle transaction runner overrides. Select direct or custom-transaction persistence explicitly."
+        )
+      }
+      return
+    case "direct":
+      if (options.runLifecycleTransactionEffect !== undefined) {
+        throw new TypeError(
+          "AI direct persistence does not accept a lifecycle transaction runner. Select custom-transaction persistence explicitly."
+        )
+      }
+      if (options.getRepository !== undefined && typeof options.getRepository !== "function") {
+        throw new TypeError(
+          "AI direct persistence getRepository must be a repository resolver function."
+        )
+      }
+      return
+    case "custom-transaction":
+      if (options.audit !== undefined) {
+        throw new TypeError(
+          "AI custom-transaction persistence does not accept an audit override. The lifecycle transaction runner must provide its transaction-scoped audit service."
+        )
+      }
+      if (typeof options.runLifecycleTransactionEffect !== "function") {
+        throw new TypeError(
+          "AI custom-transaction persistence requires runLifecycleTransactionEffect."
+        )
+      }
+      if (typeof options.getRepository !== "function") {
+        throw new TypeError(
+          "AI custom-transaction persistence requires getRepository for workspace ownership preflight outside lifecycle transactions."
+        )
+      }
+      return
+    default:
+      throw new TypeError(`Unsupported AI persistence mode: ${String(persistenceMode)}.`)
+  }
+}
+
+function snapshotAiAuditContext(input: AiAuditContext): AiAuditContext {
+  return {
+    actor: input.actor ? { ...input.actor } : undefined,
+    context: input.context ? { ...input.context } : undefined,
+  }
+}
+
+const snapshotAiProviderIdentityEffect = Effect.fn("ai.service.snapshotProviderIdentity")(
+  function* (provider: AiProvider) {
+    return yield* Effect.try({
+      try: () => ({
+        mode: provider.mode,
+        name: provider.name,
+      }),
+      catch: () =>
+        new AiConfigurationError({
+          reason: "provider identity could not be resolved",
+        }),
+    })
+  }
+)
 
 function createDefaultAiGenerationId(): string {
   return `ai_gen_${randomUUID()}`
@@ -348,6 +497,9 @@ const normalizeGenerationInputEffect = Effect.fn("ai.service.normalizeGeneration
       args.input.modelProfile ?? args.defaultModelProfile
     )
     const inputHash = createSha256Hash(prompt)
+    const redactedInputMetadata = yield* snapshotAiInputMetadataEffect(
+      args.input.redactedInputMetadata ?? null
+    )
 
     return {
       correlationId: normalizeOptionalText(args.input.correlationId),
@@ -359,17 +511,26 @@ const normalizeGenerationInputEffect = Effect.fn("ai.service.normalizeGeneration
       prompt,
       promptId: normalizeOptionalText(args.input.promptId),
       promptVersion: normalizeOptionalText(args.input.promptVersion),
-      redactedInputJson: createInputMetadata(
-        args.input.redactedInputMetadata,
-        inputHash,
-        prompt.length
-      ),
+      redactedInputJson: createInputMetadata(redactedInputMetadata, inputHash, prompt.length),
       requestId: normalizeOptionalText(args.input.requestId),
       workflowRunId: normalizeOptionalText(args.input.workflowRunId),
       workspaceId: normalizeOptionalText(args.input.workspaceId),
     } satisfies NormalizedGenerationInput
   }
 )
+
+const snapshotAiInputMetadataEffect = Effect.fn("ai.service.snapshotInputMetadata")(function* (
+  metadata: AiGenerationMetadata | null
+) {
+  return yield* Effect.try({
+    try: () => snapshotAiGenerationMetadata(metadata),
+    catch: () =>
+      new AiInputError({
+        field: "redactedInputMetadata",
+        message: "redactedInputMetadata must contain only JSON-safe values.",
+      }),
+  })
+})
 
 const requireWorkspaceOwnedByOrganizationEffect = Effect.fn(
   "ai.service.requireWorkspaceOwnedByOrganization"

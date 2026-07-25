@@ -167,6 +167,37 @@ checksum mismatch without invoking the Storage service or a provider. This
 keeps mutable eligibility race-free without widening lifecycle transaction
 ownership.
 
+AI uses the standard three modes. Omitting `persistenceMode` selects `database`,
+whose runner constructs AI generation and Audit repositories from the same
+transaction executor. Explicit `direct` mode is fail-loud but non-atomic, so a
+generation write can remain when required Audit fails. Explicit
+`custom-transaction` mode requires a stable root AI repository resolver and a
+caller-owned lifecycle runner that supplies callback-scoped AI and Audit
+dependencies.
+
+Direct and custom composition must observe one aligned logical AI generation
+store and workspace-ownership policy, although root and callback adapters need
+not be the same object. Lifecycle callbacks are limited to authoritative
+workspace ownership plus generation create, complete, and fail writes. Provider
+resolution and identity, model selection and execution, output validation,
+recorded replay lookup, clocks, generation ids, root resolution, and caller
+input traversal remain outside the callback in every mode.
+
+Payments uses the standard three modes. Omitting `persistenceMode` selects
+`database`, whose runner constructs Payments and Audit repositories from the
+same transaction executor. Explicit `direct` mode is fail-loud but non-atomic,
+so a billing write can remain when required Audit fails. Explicit
+`custom-transaction` mode requires a stable root Payments repository resolver
+and a caller-owned lifecycle runner that supplies callback-scoped Payments and
+Audit dependencies.
+
+Direct and custom composition must observe one aligned logical Payments store,
+although root and callback adapters need not be the same object. Lifecycle
+callbacks are narrowed to the reads and writes required by customer, checkout,
+completion, and subscription transitions. Organization preflight, input
+preparation, Stripe calls, provider-attempt claim/release, provider identity
+attachment, and recovery remain outside the callback in every mode.
+
 Chat uses the standard three modes. Omitting `persistenceMode` selects
 `database`, where the package runner constructs Chat and Audit repositories
 from one transaction executor. Explicit `direct` mode is fail-loud but
@@ -475,6 +506,14 @@ first, then returns the original provider or validation error to the caller.
 If the required failed audit write fails, the failed ledger state rolls back and
 the service returns the audit failure.
 
+The zero-option AI service selects the package-owned database runner. Explicit
+direct mode preserves typed fail-loud behavior without promising rollback.
+Explicit custom-transaction mode delegates atomicity to the caller's runner and
+requires an aligned root repository for preflight authorization and recorded
+replay reads. The callback repository exposes only authoritative workspace
+ownership and generation lifecycle persistence; provider/model work, output
+validation, clocks, ids, and root reads stay outside.
+
 ## Example: Workspaces
 
 Workspace mutations are short app-owned state transitions:
@@ -509,6 +548,13 @@ Stripe provider calls, webhook verification, customer portal sessions, and
 checkout-session creation against Stripe must not run inside these
 transactions. The transaction runner persists safe local billing state and
 required audit events only.
+
+The zero-option Payments service selects the package-owned database runner.
+Explicit direct mode retains typed fail-loud behavior without promising
+rollback. Explicit custom-transaction mode delegates atomicity to the caller's
+runner and requires an aligned root repository for preflight and post-commit
+provider recovery. Callback repositories expose only lifecycle persistence;
+input preparation, Stripe, and recovery stay outside.
 
 ## Example: Chat
 

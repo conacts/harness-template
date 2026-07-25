@@ -5,9 +5,12 @@ import type { AiLifecycleTransactionRunnerInput, RunAiLifecycleTransactionEffect
 export function createAiLifecycleTransactionRunner(
   input: AiLifecycleTransactionRunnerInput
 ): RunAiLifecycleTransactionEffect {
-  if (input.useDefaultTransaction) {
-    return createDatabaseAiLifecycleTransactionRunner()
+  switch (input.mode) {
+    case "custom-transaction":
+      return input.runLifecycleTransactionEffect
+    case "database":
+      return createDatabaseAiLifecycleTransactionRunner()
+    case "direct":
+      return createDirectAiLifecycleTransactionRunner(input)
   }
-
-  return createDirectAiLifecycleTransactionRunner(input)
 }

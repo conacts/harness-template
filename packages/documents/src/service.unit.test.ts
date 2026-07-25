@@ -1335,6 +1335,7 @@ describe("createDocumentsService", () => {
         createGenerationId: () => "aigen_document_parse_1",
         audit: audit.auditService,
         getRepository: () => aiRepository,
+        persistenceMode: "direct",
         now: () => documentsTestDate,
         provider: createFakeAiProvider({
           text: "Extracted security controls.",
@@ -1467,6 +1468,7 @@ describe("createDocumentsService", () => {
         createGenerationId: () => "aigen_document_parse_failure_1",
         audit: audit.auditService,
         getRepository: () => aiRepository,
+        persistenceMode: "direct",
         now: () => documentsTestDate,
         provider: createFakeAiProvider({
           text: () => {
