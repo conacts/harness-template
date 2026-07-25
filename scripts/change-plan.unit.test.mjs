@@ -218,10 +218,33 @@ test("top-level workspace manifests include repository shape documentation valid
       baseRef: "origin/main",
       headRef: "HEAD",
     })
+    const commands = recommendations.focusedChecks.map((check) => check.command)
+
+    assert.ok(commands.includes("pnpm docs:check"), `${file} should recommend pnpm docs:check`)
+    assert.ok(
+      commands.includes("pnpm registry:validate"),
+      `${file} should recommend pnpm registry:validate`
+    )
+  }
+})
+
+test("distribution policy inputs include focused policy validation", () => {
+  for (const file of [
+    "distribution.json",
+    "LICENSE",
+    "package.json",
+    "SECURITY.md",
+    "packages/actions/source-provenance.json",
+    "registry/packs/source-provenance.json",
+  ]) {
+    const recommendations = createRecommendations([file], {
+      baseRef: "origin/main",
+      headRef: "HEAD",
+    })
 
     assert.ok(
-      recommendations.focusedChecks.some((check) => check.command === "pnpm docs:check"),
-      `${file} should recommend pnpm docs:check`
+      recommendations.focusedChecks.some((check) => check.command === "pnpm registry:validate"),
+      `${file} should recommend pnpm registry:validate`
     )
   }
 })
@@ -269,7 +292,10 @@ test("distribution and registry paths include the ordered strict invariant hando
         "pnpm invariants:check:strict",
       ],
     ],
-    ["distribution.json", ["pnpm registry:check", "pnpm invariants:check:strict"]],
+    [
+      "distribution.json",
+      ["pnpm registry:validate", "pnpm registry:check", "pnpm invariants:check:strict"],
+    ],
   ]
 
   for (const [file, expectedCommands] of cases) {

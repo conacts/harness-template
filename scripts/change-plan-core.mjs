@@ -94,6 +94,14 @@ const isRegistryDistributionPath = pathMatcher({
 const isRegistryPilotPath = pathMatcher({
   prefixes: ["packages/actions/", "packages/logger/", "packages/queues/"],
 })
+const matchesDistributionPolicyInputPath = pathMatcher({
+  exact: ["distribution.json", "LICENSE", "package.json", "SECURITY.md"],
+  suffixes: ["/source-provenance.json"],
+})
+const isDistributionPolicyInputPath = (file) =>
+  isTopLevelWorkspaceManifestPath(file) || matchesDistributionPolicyInputPath(file)
+const isRegistryValidationPath = (file) =>
+  isDistributionPolicyInputPath(file) || isRegistryPilotPath(file)
 const isRegistryVerificationPath = (file) =>
   isRegistryDistributionPath(file) || isRegistryPilotPath(file)
 const isDeploymentContainerPath = pathMatcher({
@@ -171,10 +179,10 @@ const FOCUSED_CHECK_RULES = [
     documentationSafe: true,
   },
   {
-    matches: isRegistryPilotPath,
+    matches: isRegistryValidationPath,
     command: "pnpm registry:validate",
     reason:
-      "A registry pilot package changed; validate its regenerated manifest and distribution policy.",
+      "A distribution policy input or registry pilot package changed; validate its metadata and generated manifest.",
     documentationSafe: true,
   },
   {

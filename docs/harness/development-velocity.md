@@ -93,8 +93,12 @@ generator templates recommend `pnpm workspace:check`. Changes under the
 `pnpm invariants:check:strict` sequence because those source-derived
 inventories include package documentation. Distribution records, registry
 fixtures, package-local registry manifests, and changesets also retain the
-strict invariant handoff proof. Strict mode remains explicit because the normal
-PR gate intentionally does not fail on advisory dependency-direction findings.
+strict invariant handoff proof. The root license and security policy, root and
+top-level workspace manifests, distribution record, and source provenance
+records additionally recommend `pnpm registry:validate` because the
+distribution policy report reads those files directly. Strict mode remains
+explicit because the normal PR gate intentionally does not fail on advisory
+dependency-direction findings.
 
 The working-tree overlay preserves both the source and destination of detected
 renames. The planner compares workspace manifests from the merge base, the
