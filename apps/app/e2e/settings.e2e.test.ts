@@ -8,11 +8,12 @@ import {
 } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { createProxyServer } from "next/experimental/testmode/proxy"
-import { afterEach, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { z } from "zod"
 
 import { env as appEnv } from "../env"
 import { createBrowserSession } from "../test-support/browser-session"
+import { createRetryableCleanupSlot } from "../test-support/retryable-cleanup"
 
 const settingsE2eEnvSchema = z.object({
   HARNESS_API_URL: z.url(),
@@ -25,7 +26,8 @@ type AuthTestingModule = typeof import("@repo/auth/testing")
 
 let dbClient: DbClientModule
 let authTesting: AuthTestingModule
-let referenceOrganizationCleanup: (() => Promise<void>) | undefined
+let settingsE2eSetupComplete = false
+const referenceOrganizationCleanup = createRetryableCleanupSlot()
 const organizationIds: string[] = []
 const userIds: string[] = []
 
@@ -35,21 +37,11 @@ beforeAll(async () => {
     import("@repo/db/client"),
     import("@repo/auth/testing"),
   ])
+  settingsE2eSetupComplete = true
 })
 
-afterEach(async () => {
-  try {
-    await referenceOrganizationCleanup?.()
-  } finally {
-    referenceOrganizationCleanup = undefined
-    await cleanupTestDatabaseResources(dbClient.pool, {
-      organizationIds,
-      userIds,
-    })
-    organizationIds.length = 0
-    userIds.length = 0
-  }
-})
+afterEach(cleanupSettingsE2eResources)
+afterAll(cleanupSettingsE2eResources)
 
 describe("application settings", () => {
   it("persists settings, organization access, and API-key lifecycle changes", async () => {
@@ -58,7 +50,7 @@ describe("application settings", () => {
     const scenario = await authTesting.createReferenceOrganizationScenarioForTesting({
       scopeId: suffix,
     })
-    referenceOrganizationCleanup = scenario.cleanup
+    referenceOrganizationCleanup.register(scenario.cleanup)
     const { admin, member, organization } = scenario
     const adminCookie = await admin.getBrowserSessionCookie()
     const memberCookie = await member.getBrowserSessionCookie()
@@ -443,6 +435,35 @@ function readSettingsE2eEnv() {
   }
 
   throw new Error("App settings e2e requires HARNESS_APP_URL and HARNESS_API_URL.")
+}
+
+async function cleanupSettingsE2eResources(): Promise<void> {
+  if (!settingsE2eSetupComplete) {
+    return
+  }
+
+  const failures: unknown[] = []
+
+  try {
+    await referenceOrganizationCleanup.run()
+  } catch (cause) {
+    failures.push(cause)
+  }
+
+  try {
+    await cleanupTestDatabaseResources(dbClient.pool, {
+      organizationIds,
+      userIds,
+    })
+    organizationIds.length = 0
+    userIds.length = 0
+  } catch (cause) {
+    failures.push(cause)
+  }
+
+  if (failures.length > 0) {
+    throw new AggregateError(failures, "Settings e2e cleanup could not complete.")
+  }
 }
 
 function insertBillingCustomer(input: {

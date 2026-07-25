@@ -5,9 +5,9 @@ import {
   type CleanupTestDatabaseResourcesInput,
 } from "@repo/db/testing"
 import { env as databaseEnv } from "@repo/db/env"
-import { assertLocalPostgresUrlOrThrow } from "@repo/harness"
+import { assertLocalPostgresUrlOrThrow, readHarnessRuntimeEnv } from "@repo/harness"
+import { findResolvedHarnessEnvPath } from "@repo/harness/testing/env"
 
-import { env as authEnv } from "../../env.js"
 import {
   createBrowserSessionCookieForTesting,
   getOrganizationTestHelpersForTesting,
@@ -164,7 +164,7 @@ export async function createReferenceOrganizationScenarioWithRuntimeForTesting(
     const [cleanupResult] = await Promise.allSettled([cleanup()])
 
     if (cleanupResult?.status === "rejected") {
-      activeReferenceOrganizationScopes.delete(input.scopeId)
+      releaseReferenceOrganizationScope(input.scopeId)
       throw new AggregateError(
         [cause, cleanupResult.reason],
         "Reference organization acquisition failed and cleanup could not complete.",
@@ -200,6 +200,10 @@ function reserveReferenceOrganizationScope(scopeId: string): void {
   activeReferenceOrganizationScopes.add(scopeId)
 }
 
+function releaseReferenceOrganizationScope(scopeId: string): void {
+  activeReferenceOrganizationScopes.delete(scopeId)
+}
+
 function createScenarioCleanup(
   scopeId: string,
   resources: CreatedResourceIds,
@@ -214,7 +218,7 @@ function createScenarioCleanup(
       await Promise.allSettled(lifecycle.pendingSessionCookies)
       await runtime.cleanupResources(resources)
       lifecycle.state = "cleaned"
-      activeReferenceOrganizationScopes.delete(scopeId)
+      releaseReferenceOrganizationScope(scopeId)
     })().catch((cause: unknown) => {
       cleanupPromise = undefined
       throw cause
@@ -224,23 +228,77 @@ function createScenarioCleanup(
   }
 }
 
-function assertReferenceOrganizationDatabaseTarget(): void {
-  let databaseUrl: URL
+export function assertReferenceOrganizationDatabaseTarget(
+  options: {
+    readonly cwd?: string
+    readonly databaseUrl?: string
+  } = {}
+): void {
+  const resolvedEnvPath = findResolvedHarnessEnvPath(options.cwd ?? process.cwd())
+  let currentTarget: LocalDatabaseTarget
 
   try {
-    databaseUrl = assertLocalPostgresUrlOrThrow(databaseEnv.DATABASE_URL)
+    currentTarget = readLocalDatabaseTarget(options.databaseUrl ?? databaseEnv.DATABASE_URL)
   } catch {
     throw new Error(
       "Reference organization fixtures require the current worktree's local Postgres database."
     )
   }
 
-  const databaseName = decodeURIComponent(databaseUrl.pathname.replace(/^\//, ""))
+  if (!resolvedEnvPath) {
+    throwReferenceOrganizationDatabaseTargetMismatch()
+  }
 
-  if (!authEnv.HARNESS_DATABASE_NAME || databaseName !== authEnv.HARNESS_DATABASE_NAME) {
-    throw new Error(
-      "Reference organization fixtures require the harness-selected worktree database. Run `pnpm db:setup` before DB-backed tests."
-    )
+  let resolvedTarget: LocalDatabaseTarget
+  let resolvedHarnessDatabaseName: string | undefined
+
+  try {
+    const resolvedEnv = readHarnessRuntimeEnv({
+      paths: {
+        resolvedEnv: resolvedEnvPath,
+      },
+    })
+    const resolvedDatabaseUrl = resolvedEnv.DATABASE_URL
+    resolvedHarnessDatabaseName = resolvedEnv.HARNESS_DATABASE_NAME
+
+    if (!resolvedDatabaseUrl || !resolvedHarnessDatabaseName) {
+      throw new Error("Current worktree resolved harness database target is unavailable.")
+    }
+
+    resolvedTarget = readLocalDatabaseTarget(resolvedDatabaseUrl)
+  } catch {
+    throwReferenceOrganizationDatabaseTargetMismatch()
+  }
+
+  if (
+    resolvedHarnessDatabaseName !== resolvedTarget.databaseName ||
+    currentTarget.databaseName !== resolvedTarget.databaseName ||
+    currentTarget.hostname !== resolvedTarget.hostname ||
+    currentTarget.port !== resolvedTarget.port
+  ) {
+    throwReferenceOrganizationDatabaseTargetMismatch()
+  }
+}
+
+function throwReferenceOrganizationDatabaseTargetMismatch(): never {
+  throw new Error(
+    "Reference organization fixtures require the harness-selected worktree database. Run `pnpm db:setup` before DB-backed tests."
+  )
+}
+
+type LocalDatabaseTarget = {
+  readonly databaseName: string
+  readonly hostname: string
+  readonly port: string
+}
+
+function readLocalDatabaseTarget(databaseUrl: string): LocalDatabaseTarget {
+  const url = assertLocalPostgresUrlOrThrow(databaseUrl)
+
+  return {
+    databaseName: decodeURIComponent(url.pathname.replace(/^\//, "")),
+    hostname: url.hostname.toLowerCase(),
+    port: url.port || "5432",
   }
 }
 

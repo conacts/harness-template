@@ -290,6 +290,23 @@ describe("reference organization testing scenario", () => {
           collidingUser.id,
         ])
       ).resolves.toMatchObject({ rows: [{ name: "Cleanup Collision" }] })
+
+      const blockedRetry = await captureFailure(() =>
+        authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
+      )
+      expect(blockedRetry).toBeInstanceOf(Error)
+      expect(String(blockedRetry)).not.toContain("already active")
+      await expect(
+        dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
+          organizationId,
+        ])
+      ).resolves.toMatchObject({ rows: [{ name: "Harness Reference Organization" }] })
+      await expect(
+        dbClient.pool.query<{ count: string }>(
+          `select count(*)::text as "count" from "user" where "id" = any($1::text[])`,
+          [referenceUserIdsForScope(scopeId)]
+        )
+      ).resolves.toMatchObject({ rows: [{ count: "1" }] })
     } finally {
       await cleanupTestDatabaseResources(dbClient.pool, {
         organizationIds: [organizationId],
@@ -334,6 +351,36 @@ describe("reference organization testing scenario", () => {
     const retry = await authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
     scenarioToCleanup = retry
     expect(retry.owner.user.id).toBe(collidingUserId)
+  })
+
+  it("rejects a stale sibling database even when the inherited database name agrees", () => {
+    const currentDatabaseUrl = process.env.DATABASE_URL
+
+    if (!currentDatabaseUrl) {
+      throw new Error("Reference organization integration test requires DATABASE_URL.")
+    }
+
+    const staleDatabaseName = "harness_stale_sibling"
+    const staleDatabaseUrl = new URL(currentDatabaseUrl)
+    staleDatabaseUrl.pathname = `/${staleDatabaseName}`
+    const previousHarnessDatabaseName = process.env.HARNESS_DATABASE_NAME
+    process.env.HARNESS_DATABASE_NAME = staleDatabaseName
+
+    try {
+      expect(() =>
+        referenceOrganizationModule.assertReferenceOrganizationDatabaseTarget({
+          databaseUrl: staleDatabaseUrl.toString(),
+        })
+      ).toThrow(
+        "Reference organization fixtures require the harness-selected worktree database. Run `pnpm db:setup` before DB-backed tests."
+      )
+    } finally {
+      if (previousHarnessDatabaseName === undefined) {
+        delete process.env.HARNESS_DATABASE_NAME
+      } else {
+        process.env.HARNESS_DATABASE_NAME = previousHarnessDatabaseName
+      }
+    }
   })
 
   it("rejects unsafe or ambiguous scope identifiers before acquiring resources", async () => {

@@ -9,10 +9,12 @@ current worktree test database and requires explicit cleanup. It is not a
 persistent development seed, a demo account, an `@repo/examples` graph, or an
 example materializer.
 
-Before acquisition, the helper verifies that `DATABASE_URL` selects the local
-database named by the current harness runtime and that the current schema is
-ready. A missing or mismatched target fails with `pnpm db:setup` guidance
-instead of writing to a shared or stale database.
+Before acquisition, the helper reads the current checkout's nearest
+`.harness/local/resolved.env`, verifies that `DATABASE_URL` selects that exact
+local host, port, and database, and checks that the current schema is ready. An
+inherited `HARNESS_DATABASE_NAME` is not evidence of ownership. A missing or
+mismatched target fails with `pnpm db:setup` guidance instead of writing to a
+shared or stale database.
 
 ## Public Contract
 
@@ -149,11 +151,17 @@ is a no-op, while a failed cleanup can be retried. If acquisition fails after a
 partial write, the helper attempts bounded cleanup before returning the original
 failure. If both acquisition and that cleanup fail, it reports both failures so
 stranded test data cannot be mistaken for a clean rollback, then releases the
-process-local reservation. It does not replay that failed cleanup: after external
-reconciliation, the deterministic identifiers could belong to another process.
-A later acquisition contends on the deterministic organization claim without
-deleting it. The claim blocks unsafe reuse while it exists, and removing
-stranded rows allows the same test process to retry the scope.
+process-local reservation without deleting additional data. It does not replay
+that failed cleanup: after external reconciliation, the deterministic
+identifiers could belong to another process. A later acquisition contends on
+the deterministic organization claim without deleting it. The claim blocks
+unsafe reuse while it exists, and removing stranded rows allows the same test
+process to retry the scope.
+
+When an e2e suite retains `cleanup` outside the test body, clear that callback
+only after cleanup succeeds. Keep a failed callback for a bounded final
+`afterAll` attempt so Vitest continuing after a failed `afterEach` cannot turn a
+retryable teardown into stranded state.
 
 Do not retain a scenario as a reusable module-global fixture, share it across
 independently scheduled tests, or depend on another test to clean it. Do not use
