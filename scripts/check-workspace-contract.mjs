@@ -195,8 +195,8 @@ function checkWorkspacePackage(relativePackagePath) {
   const portlessServiceName = portlessServiceScripts.get(relativeDir)
   if (deployableAppName) {
     const dependencies = Object.keys({
-      ...(pkg.dependencies ?? {}),
-      ...(pkg.devDependencies ?? {}),
+      ...pkg.dependencies,
+      ...pkg.devDependencies,
     })
     const hasWorkspaceDependencies = dependencies.some((dependency) =>
       dependency.startsWith("@repo/")
@@ -359,7 +359,7 @@ function checkRootDevScripts() {
   const lintScript = scripts.lint
   if (
     lintScript !==
-    "oxlint . --report-unused-disable-directives-severity=warn --max-warnings=161 && pnpm file-lines:check"
+    "oxlint . --report-unused-disable-directives-severity=warn --max-warnings=104 && pnpm file-lines:check"
   ) {
     failures.push(
       'root package script "lint" must enforce the standard Oxlint warning ratchet before the file-line advisory.'
@@ -369,7 +369,7 @@ function checkRootDevScripts() {
   const typeAwareLintScript = scripts["lint:type-aware"]
   if (
     typeAwareLintScript !==
-    "oxlint --type-aware . --report-unused-disable-directives-severity=warn --max-warnings=397"
+    "oxlint --type-aware . --report-unused-disable-directives-severity=warn --max-warnings=297"
   ) {
     failures.push(
       'root package script "lint:type-aware" must enforce the combined standard and type-aware Oxlint warning ratchet.'

@@ -43,7 +43,7 @@ describe("createApiOperationsClient", () => {
       target: "https://api.example.test/workspaces?organizationId=org_123",
     })
     expect(requestInit?.method).toBe("GET")
-    expect((requestInit?.headers as Headers).get("x-api-key")).toBe("test-key")
+    expect(new Headers(requestInit?.headers).get("x-api-key")).toBe("test-key")
   })
 
   it("creates document text versions without callers rebuilding paths or bodies", async () => {

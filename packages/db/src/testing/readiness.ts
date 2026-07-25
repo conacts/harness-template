@@ -2,10 +2,6 @@ type Queryable = {
   query: (sql: string, values: unknown[]) => Promise<unknown>
 }
 
-type MissingTableRow = {
-  table_name: string
-}
-
 const currentTestDatabaseSchemaTableNames = [
   "account",
   "agent_approval_request",
