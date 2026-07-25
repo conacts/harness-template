@@ -72,13 +72,36 @@ test("database migrations require isolated setup and integration coverage", () =
   assert.ok(commands.includes("pnpm test:int"))
 })
 
-test("API changes include OpenAPI contract validation", () => {
+test("API changes include OpenAPI and action coverage validation", () => {
   const recommendations = createRecommendations(["packages/api/src/modules/widgets/routes.ts"], {
     baseRef: "origin/main",
     headRef: "HEAD",
   })
+  const commands = recommendations.focusedChecks.map((check) => check.command)
 
-  assert.ok(recommendations.focusedChecks.some((check) => check.command === "pnpm openapi:check"))
+  assert.ok(commands.includes("pnpm openapi:check"))
+  assert.ok(commands.includes("pnpm actions:check"))
+})
+
+test("catalog-backed action sources include action coverage validation", () => {
+  for (const file of [
+    "packages/api-client/src/openapi.json",
+    "apps/cli/src/commands.documents.ts",
+    "packages/agents/src/action-surfaces.ts",
+    "packages/exports/src/tools/create-markdown-export.ts",
+    "scripts/actions/coverage-catalog.ts",
+    "repository.classification.json",
+  ]) {
+    const recommendations = createRecommendations([file], {
+      baseRef: "origin/main",
+      headRef: "HEAD",
+    })
+
+    assert.ok(
+      recommendations.focusedChecks.some((check) => check.command === "pnpm actions:check"),
+      `${file} should recommend pnpm actions:check`
+    )
+  }
 })
 
 test("documentation-only changes skip affected package checks", () => {

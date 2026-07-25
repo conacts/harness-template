@@ -45,6 +45,17 @@ const isActionContractPath = pathMatcher({
   prefixes: ["packages/journeys/"],
   suffixes: ["/src/actions.ts"],
 })
+const isActionCatalogSourcePath = pathMatcher({
+  exact: ["repository.classification.json", "scripts/actions/coverage-catalog.ts"],
+  prefixes: ["apps/cli/src/"],
+  suffixes: ["/src/action-surfaces.ts"],
+})
+const isProductToolPath = (file) => /^packages\/[^/]+\/src\/tools\//u.test(file)
+const isActionVerificationPath = (file) =>
+  isActionContractPath(file) ||
+  isApiContractPath(file) ||
+  isActionCatalogSourcePath(file) ||
+  isProductToolPath(file)
 const isDatabasePath = pathMatcher({
   prefixes: ["packages/db/src/schema/", "packages/db/src/migrations/", "packages/db/drizzle/"],
   includes: ["/migrations/"],
@@ -125,9 +136,10 @@ const FOCUSED_CHECK_RULES = [
     reason: "API routes, schemas, or generated client contracts may have changed.",
   },
   {
-    matches: isActionContractPath,
+    matches: isActionVerificationPath,
     command: "pnpm actions:check",
-    reason: "A capability manifest or action-to-journey contract changed.",
+    reason:
+      "A capability manifest, public invocation surface, action coverage catalog, or action-to-journey contract changed.",
   },
   {
     matches: isDatabasePath,

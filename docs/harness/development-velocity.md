@@ -76,6 +76,12 @@ transaction layouts, and package-local `src/audit/` or `src/queues/` capability
 folders. These conservative recommendations keep content-sensitive mechanical
 rules visible without putting source-code parsing inside the planner.
 
+Action verification is similarly catalog-aware. Capability manifests,
+journeys, API and generated OpenAPI surfaces, product CLI sources, action
+surface catalogs, product tool descriptors, and the repository action coverage
+catalog inputs recommend `pnpm actions:check`. This keeps the focused loop's
+reverse API and CLI coverage aligned with the sources consumed by the checker.
+
 Documentation-only changes skip the affected package check and broad
 behavior-prefix checks. They retain only documentation-safe owning risk checks;
 for example, Markdown inside a capability folder still recommends architecture
