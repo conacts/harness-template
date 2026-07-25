@@ -331,7 +331,9 @@ must be resolved or deliberately deferred before proceeding.
 - raw `process.env` reads must live in owner `env.ts` files or documented
   infrastructure exceptions;
 - shared database transaction runner imports are limited to package transaction
-  runners, `packages/db/src/transaction`, and tests.
+  runners, `packages/db/src/transaction`, and tests; and
+- resolvable runtime import cycles are rejected across the repository while
+  type-only imports remain exempt.
 
 Large file shape, module depth, dependency-role appropriateness, and whether a
 service/repository should split remain architecture-review concerns instead of
@@ -360,9 +362,10 @@ shape improvements belong in review and follow-up refactors.
 
 ## Workspace Command Contract
 
-Run `pnpm workspace:check` after changing package scripts, Turbo tasks, or
-generators. The check keeps the command surface deterministic without forcing
-fake scripts into thin workspaces:
+Run `pnpm workspace:check` after changing package scripts, dependency versions,
+the workspace or lockfile, Turbo tasks, or generators. The check keeps the
+command and dependency surfaces deterministic without forcing fake scripts into
+thin workspaces:
 
 - every app and package must expose `clean`, `format`, and `format:check`;
 - workspaces with `tsconfig.json` must expose `typecheck`;
@@ -370,7 +373,17 @@ fake scripts into thin workspaces:
 - workspaces with Vitest configs or test files must expose the standard test
   scripts;
 - `turbo.json` must define every shared workspace task the repo expects Turbo
-  to orchestrate.
+  to orchestrate;
+- Sherif must accept workspace manifests, including dependency version
+  consistency and deterministic dependency ordering; and
+- `pnpm dedupe --check` must confirm that the committed lockfile cannot be
+  simplified further.
+
+The root TypeScript version-specifier difference is an intentional Sherif
+exception while TypeScript remains pinned at `5.9.3`. The docs-only
+`packages/observability` directory is explicitly excluded from
+`pnpm-workspace.yaml`; new unmatched package directories remain visible to
+Sherif.
 
 Run `pnpm generators:check` after changing generator internals, registrations,
 or templates. The generator snapshot is a dry-run contract for prompt/action

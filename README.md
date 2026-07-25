@@ -103,6 +103,8 @@ work.
   audit, queue, and test helpers.
 - `knip.json`: unused-file, unused-export, and dependency hygiene checks.
 - `.oxlintrc.json`: root Oxlint configuration.
+- `package.json`: Sherif workspace-manifest consistency and the canonical
+  `pnpm dedupe --check` wiring through `pnpm workspace:check`.
 - `lefthook.yml`: local git hook configuration.
 - `lint-staged.config.mjs`: staged-file formatting configuration.
 - `skills-lock.json`: repository-pinned agent skill manifest. Restore installed
@@ -164,6 +166,7 @@ pnpm db:migrate
 pnpm db:studio
 pnpm lint
 pnpm knip
+pnpm manifests:check
 pnpm actions:check
 pnpm docs:check
 pnpm generators:check

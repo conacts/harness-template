@@ -46,7 +46,7 @@ Each harness artifact has a specific job:
 | `.env.example` and app `.env.example` files | Configuration schema and safe local defaults. |
 | `packages/harness` | Runtime derivation, resource isolation, diagnostics, and operator commands. |
 | `turbo.json` | Task graph, task cache behavior, persistent dev tasks, and output declarations. |
-| `scripts/check-workspace-contract.mjs` | Mechanical package-script and Turbo task drift check. |
+| `scripts/check-workspace-contract.mjs` and `pnpm workspace:check` | Mechanical package-script, Turbo task, Sherif manifest-consistency, and lockfile-deduplication gate. |
 | `scripts/check-architecture-contract.mjs` | Mechanical package-boundary, capability-folder, and env-read drift check. |
 | `repository.classification.json`, `pnpm invariants:report`, and invariant checks | Declared distribution intent, source-derived workspace shape, selected low-ambiguity enforcement, and a zero-finding strict handoff gate. |
 | Package-local `registry.json` files and root registry checks | Canonical-source inventories, schema validation, and disposable source-install proof without duplicated mirrors or overwrite. |
@@ -101,7 +101,8 @@ Red flags:
 Expected:
 
 - `pnpm verify` runs the heavier local confidence path;
-- workspace contract check;
+- workspace contract check, including manifest consistency and lockfile
+  deduplication;
 - architecture contract check;
 - source-registry manifest and schema validation;
 - database setup and migrations;
@@ -123,7 +124,8 @@ Expected:
 - correct `dependsOn`, cache, outputs, and persistent settings;
 - package-level commands work independently;
 - agents can run scoped feedback with Turbo filters;
-- `pnpm workspace:check` catches script and task drift.
+- `pnpm workspace:check` catches script, task, manifest, and dedupable-lockfile
+  drift.
 
 Red flags:
 

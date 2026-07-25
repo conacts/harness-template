@@ -87,7 +87,9 @@ behavior-prefix checks. They retain only documentation-safe owning risk checks;
 for example, Markdown inside a capability folder still recommends architecture
 validation and a changeset still recommends registry validation. Top-level
 app/package manifests also recommend `pnpm docs:check`, and package-producing
-generator templates recommend `pnpm workspace:check`. Changes under the
+generator templates recommend `pnpm workspace:check`. That workspace check also
+enforces Sherif manifest consistency and rejects a lockfile that
+`pnpm dedupe --check` can still simplify. Changes under the
 `actions`, `logger`, or `queues` registry pilots preserve the required
 `pnpm registry:sync` → `pnpm registry:validate` → `pnpm registry:check` →
 `pnpm invariants:check:strict` sequence because those source-derived

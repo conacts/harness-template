@@ -306,6 +306,29 @@ function checkRootDevScripts() {
     return scriptFailures
   })
 
+  const manifestCheckScript = scripts["manifests:check"]
+  if (manifestCheckScript !== "sherif --fail-on-warnings") {
+    failures.push(
+      'root package script "manifests:check" must run "sherif --fail-on-warnings" so manifest warnings cannot bypass the workspace gate.'
+    )
+  }
+
+  const workspaceCheckScript = scripts["workspace:check"]
+  for (const requiredFragment of [
+    "node scripts/check-workspace-contract.mjs",
+    "pnpm manifests:check",
+    "pnpm dedupe --check",
+  ]) {
+    if (
+      typeof workspaceCheckScript !== "string" ||
+      !workspaceCheckScript.includes(requiredFragment)
+    ) {
+      failures.push(
+        `root package script "workspace:check" must include ${JSON.stringify(requiredFragment)}.`
+      )
+    }
+  }
+
   const portlessProxyScript = scripts["portless:proxy:start"]
 
   if (

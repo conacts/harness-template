@@ -180,7 +180,10 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   refreshing the baseline alongside a Skills CLI/tooling update.
 - Use `pnpm` and Turbo for workspace commands.
 - Run `pnpm workspace:check` after changing workspace package scripts,
-  `turbo.json`, or generator templates that create workspaces.
+  dependency versions, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `turbo.json`,
+  or generator templates that create workspaces. The check includes the
+  workspace script/Turbo contract, Sherif manifest consistency, and
+  `pnpm dedupe --check`.
 - Run `pnpm docs:check` after changing the README shape map or adding/removing
   top-level `apps/*` or `packages/*` workspaces.
 - Run `pnpm generators:check` after changing generator internals, generator
@@ -263,7 +266,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
   `.oxlintrc.json` configuration. `pnpm lint` also runs the non-failing file
   line-count advisory for non-test files above 800 lines; use
   `pnpm file-lines:check:tests` when you explicitly want to include tests in
-  that advisory.
+  that advisory. Keep `import/no-cycle` enabled so runtime dependency cycles
+  fail the lint gate while type-only imports remain exempt.
 - Use Knip through `pnpm knip` when doing dependency, export, or dead-file
   cleanup. Keep `knip.json` focused on intentional workspace entrypoints and
   documented false positives.

@@ -57,6 +57,7 @@
     "lint-staged": "lint-staged",
     "logs": "node scripts/read-evlog-logs.mjs --limit 100",
     "logs:errors": "node scripts/read-evlog-logs.mjs --errors --limit 100",
+    "manifests:check": "sherif --fail-on-warnings",
     "openapi:check": "pnpm --filter @repo/api-client openapi:check",
     "openapi:generate": "pnpm --filter @repo/api-client openapi:generate",
     "payments:setup:stripe": "pnpm --filter @repo/payments stripe:setup",
@@ -98,7 +99,7 @@
     "vercel:link:web": "pnpm --dir apps/web exec vercel link",
     "verify": "pnpm workspace:check && pnpm docs:check && pnpm generators:check && pnpm architecture:check && pnpm registry:validate && pnpm actions:check && pnpm db:setup && pnpm openapi:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test",
     "verify:full": "pnpm verify && pnpm test:e2e",
-    "workspace:check": "node scripts/check-workspace-contract.mjs"
+    "workspace:check": "node scripts/check-workspace-contract.mjs && pnpm manifests:check && pnpm dedupe --check"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
@@ -111,11 +112,17 @@
     "oxlint": "^1.74.0",
     "portless": "^0.15.4",
     "shadcn": "^4.13.1",
+    "sherif": "^1.13.0",
     "turbo": "^2.10.5",
     "typescript": "5.9.3"
   },
   "packageManager": "pnpm@10.33.4",
   "engines": {
     "node": "24.x"
+  },
+  "sherif": {
+    "ignoreDependency": [
+      "typescript"
+    ]
   }
 }

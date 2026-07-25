@@ -27,8 +27,8 @@
     }
   },
   "dependencies": {
-    "@repo/api-client": "workspace:*",
     "@repo/api": "workspace:*",
+    "@repo/api-client": "workspace:*",
     "@repo/auth": "workspace:*",
     "@repo/db": "workspace:*",
     "@repo/exports": "workspace:*",
