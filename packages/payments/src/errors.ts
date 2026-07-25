@@ -2,16 +2,19 @@ import { Schema } from "effect"
 
 import type { AccessError } from "@repo/access"
 
+const paymentsErrorCauseRedacted = "redacted" as const
+const paymentsErrorCauseSchema = Schema.Literal(paymentsErrorCauseRedacted)
+
 export class PaymentsAuditRecordError extends Schema.TaggedErrorClass<PaymentsAuditRecordError>()(
   "PaymentsAuditRecordError",
   {
-    cause: Schema.Unknown,
+    cause: paymentsErrorCauseSchema,
     message: Schema.String,
   }
 ) {
-  constructor(args: { readonly cause: unknown }) {
+  constructor(_args: { readonly cause: unknown }) {
     super({
-      ...args,
+      cause: paymentsErrorCauseRedacted,
       message: "Payments audit event recording failed.",
     })
   }
@@ -90,15 +93,16 @@ export class PaymentsStateError extends Schema.TaggedErrorClass<PaymentsStateErr
 export class PaymentsRepositoryError extends Schema.TaggedErrorClass<PaymentsRepositoryError>()(
   "PaymentsRepositoryError",
   {
-    cause: Schema.Unknown,
+    cause: paymentsErrorCauseSchema,
     message: Schema.String,
     operation: Schema.String,
   }
 ) {
   constructor(args: { readonly cause: unknown; readonly operation: string }) {
     super({
-      ...args,
+      cause: paymentsErrorCauseRedacted,
       message: `Payments repository operation failed: ${args.operation}.`,
+      operation: args.operation,
     })
   }
 }
@@ -106,7 +110,7 @@ export class PaymentsRepositoryError extends Schema.TaggedErrorClass<PaymentsRep
 export class PaymentsProviderError extends Schema.TaggedErrorClass<PaymentsProviderError>()(
   "PaymentsProviderError",
   {
-    cause: Schema.Unknown,
+    cause: paymentsErrorCauseSchema,
     message: Schema.String,
     operation: Schema.String,
     provider: Schema.String,
@@ -120,10 +124,11 @@ export class PaymentsProviderError extends Schema.TaggedErrorClass<PaymentsProvi
     readonly providerCode?: string | null
   }) {
     super({
-      ...args,
+      cause: paymentsErrorCauseRedacted,
+      message: `Payments provider operation failed: ${args.operation}.`,
+      operation: args.operation,
       provider: args.provider ?? "stripe",
       providerCode: args.providerCode ?? null,
-      message: `Payments provider operation failed: ${args.operation}.`,
     })
   }
 }
@@ -131,16 +136,16 @@ export class PaymentsProviderError extends Schema.TaggedErrorClass<PaymentsProvi
 export class PaymentsWebhookVerificationError extends Schema.TaggedErrorClass<PaymentsWebhookVerificationError>()(
   "PaymentsWebhookVerificationError",
   {
-    cause: Schema.Unknown,
+    cause: paymentsErrorCauseSchema,
     message: Schema.String,
     provider: Schema.String,
   }
 ) {
   constructor(args: { readonly cause: unknown; readonly provider?: string }) {
     super({
-      ...args,
-      provider: args.provider ?? "stripe",
+      cause: paymentsErrorCauseRedacted,
       message: "Stripe webhook verification failed.",
+      provider: args.provider ?? "stripe",
     })
   }
 }

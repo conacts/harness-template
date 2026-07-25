@@ -1,7 +1,11 @@
 import { OpenAPIHono } from "@hono/zod-openapi"
 import { AccessDeniedError } from "@repo/access"
 import type { ApiActorContext, UserActorContext } from "@repo/auth"
-import { PaymentsStateError } from "@repo/payments"
+import {
+  PaymentsProviderError,
+  PaymentsStateError,
+  PaymentsWebhookVerificationError,
+} from "@repo/payments"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
@@ -235,6 +239,44 @@ describe("payments routes", () => {
     expect(response.status).toBe(409)
   })
 
+  it("maps provider failures without exposing their foreign cause", async () => {
+    const providerSecret = "sk_test_har148_api_response_must_not_log"
+    const service = createPaymentsServiceStub({
+      createCheckoutSessionEffect: vi.fn<PaymentsApiService["createCheckoutSessionEffect"]>(() =>
+        Effect.fail(
+          new PaymentsProviderError({
+            cause: new Error(providerSecret),
+            operation: "stripe.checkout.sessions.create",
+          })
+        )
+      ),
+    })
+    const app = createTestPaymentsApp({
+      service,
+      verifyApiKey: async () => validActor,
+    })
+    const response = await app.request("/checkout-sessions", {
+      body: JSON.stringify({
+        cancelUrl: "https://app.example.com/billing/cancel",
+        organizationId: "org_123",
+        successUrl: "https://app.example.com/billing/success",
+      }),
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+        "content-type": "application/json",
+      },
+      method: "POST",
+    })
+    const body = await response.json()
+
+    expect(body).toEqual({
+      code: "PAYMENTS_PROVIDER_FAILED",
+      error: "Payments provider operation failed: stripe.checkout.sessions.create.",
+    })
+    expect(response.status).toBe(500)
+    expect(JSON.stringify(body)).not.toContain(providerSecret)
+  })
+
   it("maps payments action access denials to JSON responses", async () => {
     const service = createPaymentsServiceStub({
       createCheckoutSessionEffect: vi.fn<PaymentsApiService["createCheckoutSessionEffect"]>(() =>
@@ -354,6 +396,44 @@ describe("payments routes", () => {
       payload,
       signature: "test-signature",
     })
+  })
+
+  it("maps webhook verification failures without exposing provider inputs", async () => {
+    const webhookSecret = "whsec_har148_api_response_must_not_log"
+    const payload = '{"secret":"har148_api_webhook_body_must_not_log"}'
+    const signature = "Bearer har148_api_signature_must_not_log"
+    const service = createPaymentsServiceStub({
+      syncStripeWebhookEffect: vi.fn<PaymentsApiService["syncStripeWebhookEffect"]>(() =>
+        Effect.fail(
+          new PaymentsWebhookVerificationError({
+            cause: Object.assign(new Error(webhookSecret), {
+              payload,
+              signature,
+            }),
+          })
+        )
+      ),
+    })
+    const app = createTestPaymentWebhookApp({ service })
+    const response = await app.request("/stripe", {
+      body: payload,
+      headers: {
+        "content-type": "application/json",
+        "stripe-signature": signature,
+      },
+      method: "POST",
+    })
+    const body = await response.json()
+    const serializedBody = JSON.stringify(body)
+
+    expect(body).toEqual({
+      code: "PAYMENTS_WEBHOOK_INVALID",
+      error: "Stripe webhook verification failed.",
+    })
+    expect(response.status).toBe(400)
+    expect(serializedBody).not.toContain(webhookSecret)
+    expect(serializedBody).not.toContain(payload)
+    expect(serializedBody).not.toContain(signature)
   })
 })
 

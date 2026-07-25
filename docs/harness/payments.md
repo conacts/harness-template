@@ -111,6 +111,16 @@ Do not call the Stripe SDK from API routes, product packages, workflows, or the
 payments repository. Provider code should return safe provider identifiers and
 sanitized error summaries only.
 
+Payments errors never retain a raw lower-layer `cause`. Audit, repository,
+Stripe provider, and webhook-verification wrappers accept the foreign cause
+only at construction and replace it with the same fixed, schema-safe redaction
+marker. Public errors may retain a controlled operation, provider name, and a
+public provider code obtained from an actual Stripe SDK error. Arbitrary
+`Error.code` values, provider messages, request payloads, signatures, secrets,
+card data, and database diagnostics must not enter JSON, structured logs, or
+Effect Cause rendering. Add a stable package-owned diagnostic code when a new
+failure distinction is operationally necessary; do not restore the raw cause.
+
 ## Durable Billing Records
 
 The template starts with a thin durable billing foundation:

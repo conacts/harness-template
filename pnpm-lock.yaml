@@ -1463,6 +1463,9 @@ importers:
       '@repo/harness':
         specifier: workspace:*
         version: link:../harness
+      '@repo/logger':
+        specifier: workspace:*
+        version: link:../logger
       '@repo/typescript-config':
         specifier: workspace:*
         version: link:../typescript-config

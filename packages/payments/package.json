@@ -60,6 +60,7 @@
   },
   "devDependencies": {
     "@repo/harness": "workspace:*",
+    "@repo/logger": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^24.13.3",

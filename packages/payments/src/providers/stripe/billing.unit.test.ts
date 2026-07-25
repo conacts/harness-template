@@ -1,9 +1,18 @@
-import { Effect } from "effect"
+import { Cause, Effect, Exit } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
 import type { StripeWebhookSecret } from "../../env.js"
+import { PaymentsProviderError, PaymentsWebhookVerificationError } from "../../errors.js"
 import { createStripeBillingProvider } from "./billing.js"
-import { createStripeClient } from "./client.js"
+import { createStripeClient, Stripe } from "./client.js"
+
+const sensitiveValues = [
+  "sk_test_har148_provider_must_not_log",
+  "4242424242424242",
+  "whsec_har148_webhook_must_not_log",
+  "Bearer har148_provider_must_not_log",
+  '{"secret":"har148_provider_body_must_not_log"}',
+] as const
 
 describe("createStripeBillingProvider", () => {
   it("pins the provider Checkout expiration to the durable retry cutoff", async () => {
@@ -99,4 +108,134 @@ describe("createStripeBillingProvider", () => {
     expect(constructEvent).not.toHaveBeenCalled()
     expect(constructEventAsync).toHaveBeenCalledWith(payload, signature, webhookSecret)
   })
+
+  it("discards foreign provider causes and arbitrary foreign error codes", async () => {
+    const client = createStripeClient("sk_test_har148_provider_client")
+    const foreignCause = createSensitiveCause()
+
+    vi.spyOn(client.customers, "create").mockRejectedValue(foreignCause)
+
+    const provider = createStripeBillingProvider({
+      getClient: () => client,
+    })
+    const exit = await Effect.runPromiseExit(
+      provider.createCustomerEffect({
+        idempotencyKey: "har148-customer-create",
+        organizationId: "org_har148",
+      })
+    )
+    const error = findFailedError(exit)
+
+    expect(error).toBeInstanceOf(PaymentsProviderError)
+
+    if (!(error instanceof PaymentsProviderError)) {
+      throw new Error("Expected a PaymentsProviderError.")
+    }
+
+    expect(error).toMatchObject({
+      cause: "redacted",
+      operation: "stripe.customers.create",
+      provider: "stripe",
+      providerCode: null,
+    })
+    expectSensitiveValuesAbsent(JSON.stringify(error))
+    expectSensitiveValuesAbsent(Cause.pretty(Cause.fail(error)))
+  })
+
+  it("retains public codes only from actual Stripe SDK errors", async () => {
+    const client = createStripeClient("sk_test_har148_stripe_error")
+    const stripeError = new Stripe.errors.StripeInvalidRequestError({
+      code: "resource_missing",
+      message: sensitiveValues.join(" | "),
+      type: "invalid_request_error",
+    })
+
+    vi.spyOn(client.subscriptions, "retrieve").mockRejectedValue(stripeError)
+
+    const provider = createStripeBillingProvider({
+      getClient: () => client,
+    })
+    const exit = await Effect.runPromiseExit(
+      provider.retrieveSubscriptionEffect({
+        providerSubscriptionId: "sub_har148",
+      })
+    )
+    const error = findFailedError(exit)
+
+    expect(error).toBeInstanceOf(PaymentsProviderError)
+
+    if (!(error instanceof PaymentsProviderError)) {
+      throw new Error("Expected a PaymentsProviderError.")
+    }
+
+    expect(error).toMatchObject({
+      cause: "redacted",
+      operation: "stripe.subscriptions.retrieve",
+      provider: "stripe",
+      providerCode: "resource_missing",
+    })
+    expectSensitiveValuesAbsent(JSON.stringify(error))
+    expectSensitiveValuesAbsent(Cause.pretty(Cause.fail(error)))
+  })
+
+  it("discards webhook payload, signature, and secret failures", async () => {
+    const client = createStripeClient("sk_test_har148_webhook_client")
+    const payload = sensitiveValues[4]
+    const signature = sensitiveValues[3]
+    const webhookSecret = sensitiveValues[2] as StripeWebhookSecret
+    const foreignCause = createSensitiveCause()
+
+    vi.spyOn(client.webhooks, "constructEventAsync").mockRejectedValue(foreignCause)
+
+    const provider = createStripeBillingProvider({
+      getClient: () => client,
+      getWebhookSecret: () => webhookSecret,
+    })
+    const exit = await Effect.runPromiseExit(
+      provider.constructWebhookEventEffect({
+        payload,
+        signature,
+      })
+    )
+    const error = findFailedError(exit)
+
+    expect(error).toBeInstanceOf(PaymentsWebhookVerificationError)
+
+    if (!(error instanceof PaymentsWebhookVerificationError)) {
+      throw new Error("Expected a PaymentsWebhookVerificationError.")
+    }
+
+    expect(error).toMatchObject({
+      cause: "redacted",
+      provider: "stripe",
+    })
+    expectSensitiveValuesAbsent(JSON.stringify(error))
+    expectSensitiveValuesAbsent(Cause.pretty(Cause.fail(error)))
+  })
 })
+
+function createSensitiveCause(): Error {
+  return Object.assign(new Error(sensitiveValues.join(" | ")), {
+    authorization: sensitiveValues[3],
+    cardNumber: sensitiveValues[1],
+    code: sensitiveValues[0],
+    request: {
+      body: sensitiveValues[4],
+    },
+    webhookSecret: sensitiveValues[2],
+  })
+}
+
+function expectSensitiveValuesAbsent(output: string): void {
+  for (const sensitiveValue of sensitiveValues) {
+    expect(output).not.toContain(sensitiveValue)
+  }
+}
+
+function findFailedError(exit: Exit.Exit<unknown, unknown>): unknown {
+  if (Exit.isSuccess(exit)) {
+    return undefined
+  }
+
+  return exit.cause.reasons.find(Cause.isFailReason)?.error
+}

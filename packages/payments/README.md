@@ -20,6 +20,16 @@ This package owns:
 This package does not own product plan policy, entitlements, pricing-page UI,
 invoice history, customer-portal behavior, or subscription mutation APIs.
 
+## Error Boundary
+
+Public Payments errors never retain foreign causes from Stripe, webhook
+verification, Audit, repositories, or database transactions. Their constructors
+accept those causes only to replace them with one fixed schema-safe redaction
+marker. Keep diagnostics to controlled operation names, provider names, and
+public codes from actual Stripe SDK errors. Never add raw causes, provider
+messages, request bodies, signatures, secrets, or card data back to an error
+that can reach JSON, structured logging, or Effect Cause rendering.
+
 ## Distribution And CLI Contract
 
 Payments is an optional source-distributed capability, not a kernel dependency.

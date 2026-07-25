@@ -563,11 +563,12 @@ describe("PaymentsService", () => {
     const repository = createMemoryPaymentsRepository()
     const audit = createMemoryAuditService()
     const claimCheckoutRecord = vi.spyOn(repository, "claimPendingCheckoutSessionRecordEffect")
+    const providerFailureSecret = "sk_test_har148_durable_summary_must_not_log"
     const stripe = createStripeBillingProviderStub({
       createCheckoutSessionEffect: vi.fn<StripeBillingProvider["createCheckoutSessionEffect"]>(() =>
         Effect.fail(
           new PaymentsProviderError({
-            cause: new Error("stripe unavailable"),
+            cause: new Error(providerFailureSecret),
             operation: "stripe.checkout.sessions.create",
           })
         )
@@ -603,11 +604,13 @@ describe("PaymentsService", () => {
     expect(findFailedError(exit)).toBeInstanceOf(PaymentsProviderError)
     expect(claimCheckoutRecord).toHaveBeenCalledTimes(1)
     expect(persistedCheckout).toMatchObject({
+      errorSummary: "Hosted Checkout provider attempt requires idempotent retry.",
       id: "billing_checkout_provider_failed",
       expiresAt: hostedCheckoutExpiresAt,
       providerCheckoutSessionId: null,
       status: "pending",
     })
+    expect(JSON.stringify(persistedCheckout)).not.toContain(providerFailureSecret)
     expect(audit.events.map((event) => event.action)).toEqual([
       paymentsAuditActions.customerCreated,
       paymentsAuditActions.checkoutStarted,
