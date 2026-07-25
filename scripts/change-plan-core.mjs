@@ -142,6 +142,7 @@ const FOCUSED_CHECK_RULES = [
     command: "pnpm architecture:check",
     reason:
       "Package boundaries, generator templates, transaction layout, audit behavior, or capability folders changed.",
+    documentationSafe: true,
   },
   {
     matches: isBrowserPath,
@@ -153,18 +154,21 @@ const FOCUSED_CHECK_RULES = [
     matches: isRegistryPilotPath,
     command: "pnpm registry:sync",
     reason: "A registry pilot package changed; regenerate its source-derived file inventory first.",
+    documentationSafe: true,
   },
   {
     matches: isRegistryPilotPath,
     command: "pnpm registry:validate",
     reason:
       "A registry pilot package changed; validate its regenerated manifest and distribution policy.",
+    documentationSafe: true,
   },
   {
     matches: (file) => isRegistryDistributionPath(file) || isRegistryPilotPath(file),
     command: "pnpm registry:check",
     reason:
       "Registry inventory, distribution policy, or pilot source changed and needs the disposable consumer proof.",
+    documentationSafe: true,
   },
   {
     matches: isDeploymentContainerPath,
@@ -278,6 +282,27 @@ export function selectDirtyWorkspaces(changedFiles, workspaceOwners) {
   return sortUniqueStrings(workspaceOwners.map((workspace) => workspace.name))
 }
 
+export function selectSurvivingWorkspacesForRemovedOwners(
+  changedFiles,
+  workspaceOwners,
+  previousWorkspaceDirectories
+) {
+  const files = sortUniqueStrings(changedFiles.map(normalizeRepositoryPath))
+  const currentDirectories = new Set(
+    workspaceOwners.map((workspace) => normalizeRepositoryPath(workspace.directory))
+  )
+  const removedOwnerChanged = previousWorkspaceDirectories.some((previousDirectory) => {
+    const directory = normalizeRepositoryPath(previousDirectory)
+    return (
+      !currentDirectories.has(directory) && files.some((file) => file.startsWith(`${directory}/`))
+    )
+  })
+
+  return removedOwnerChanged
+    ? sortUniqueStrings(workspaceOwners.map((workspace) => workspace.name))
+    : []
+}
+
 export function collectWorkingTreeOverlayPaths(gitChangeSet) {
   if (!gitChangeSet.workingTreeOverlayIncluded) {
     return []
@@ -353,7 +378,7 @@ export function createRecommendations(changedFiles, { baseRef, headRef }) {
   }
 
   for (const rule of FOCUSED_CHECK_RULES) {
-    if (files.some(rule.matches)) {
+    if ((!docsOnly || rule.documentationSafe === true) && files.some(rule.matches)) {
       addRecommendation(focusedChecks, rule.command, rule.reason)
     }
   }

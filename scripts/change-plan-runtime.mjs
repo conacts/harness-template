@@ -11,6 +11,7 @@ import {
   parseNulSeparatedPaths,
   parseTurboDryRun,
   selectDirtyWorkspaces,
+  selectSurvivingWorkspacesForRemovedOwners,
   sortUniqueStrings,
 } from "./change-plan-core.mjs"
 
@@ -117,6 +118,15 @@ export function discoverWorkspaceOwners(repositoryRoot) {
     (left, right) =>
       compareStrings(left.directory, right.directory) || compareStrings(left.name, right.name)
   )
+}
+
+export function discoverWorkspaceDirectoriesAtRef(repositoryRoot, ref, runGit = runGitCommand) {
+  const git = (args) => runGit(args, repositoryRoot)
+  return parseNulSeparatedPaths(
+    git(["ls-tree", "-r", "--name-only", "-z", ref, "--", ...WORKSPACE_PARENTS])
+  )
+    .filter((manifestPath) => /^(?:apps|packages)\/[^/]+\/package\.json$/u.test(manifestPath))
+    .map((manifestPath) => path.posix.dirname(manifestPath))
 }
 
 export function createChangePlan({
@@ -278,7 +288,21 @@ function resolveChangeContext({ repositoryRoot, baseRef, headRef, runGit }) {
     collectWorkingTreeOverlayPaths(gitChangeSet),
     workspaceOwners
   )
-  return { gitChangeSet, workspaceOwners, dirtyWorkspaces }
+  const previousWorkspaceDirectories = discoverWorkspaceDirectoriesAtRef(
+    repositoryRoot,
+    gitChangeSet.mergeBase,
+    runGit
+  )
+  const removedOwnerFallbacks = selectSurvivingWorkspacesForRemovedOwners(
+    gitChangeSet.committed,
+    workspaceOwners,
+    previousWorkspaceDirectories
+  )
+  return {
+    gitChangeSet,
+    workspaceOwners,
+    dirtyWorkspaces: sortUniqueStrings([...dirtyWorkspaces, ...removedOwnerFallbacks]),
+  }
 }
 
 function assertRequestedHeadIsCheckedOut(gitChangeSet, headRef) {

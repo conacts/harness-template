@@ -119,6 +119,43 @@ test("documentation-only changes retain risk-specific architecture and registry 
   assert.ok(changesetCommands.includes("pnpm docs:check"))
   assert.ok(changesetCommands.includes("pnpm registry:check"))
   assert.ok(!changesetCommands.some((command) => command.startsWith("pnpm change:check")))
+
+  const registryPilot = createRecommendations(["packages/actions/README.md"], {
+    baseRef: "origin/main",
+    headRef: "HEAD",
+  })
+  const registryPilotCommands = registryPilot.focusedChecks.map((check) => check.command)
+
+  assert.deepEqual(registryPilotCommands, [
+    "pnpm docs:check",
+    "pnpm registry:sync",
+    "pnpm registry:validate",
+    "pnpm registry:check",
+  ])
+})
+
+test("documentation-only behavior paths do not recommend behavior checks", () => {
+  for (const file of [
+    "apps/app/README.md",
+    "packages/journeys/README.md",
+    "packages/deployment/README.md",
+  ]) {
+    const recommendations = createRecommendations([file], {
+      baseRef: "origin/main",
+      headRef: "HEAD",
+    })
+
+    assert.deepEqual(
+      recommendations.focusedChecks,
+      [
+        {
+          command: "pnpm docs:check",
+          reason: "Documentation or repository shape guidance changed.",
+        },
+      ],
+      `${file} should retain the fast documentation-only plan`
+    )
+  }
 })
 
 test("generator changes include the deterministic generator proof", () => {
@@ -493,6 +530,36 @@ test("deleted dirty workspaces conservatively select every remaining workspace",
     })
 
     assert.deepEqual(plan.dirtyWorkspaces, ["@repo/consumer", "@repo/unrelated"])
+    assert.equal(invocations.length, 2)
+    assert.deepEqual(
+      invocations[1].arguments_.filter((argument) => argument.startsWith("--filter=")),
+      ["--filter=...@repo/consumer", "--filter=...@repo/unrelated"]
+    )
+  } finally {
+    rmSync(repositoryRoot, { recursive: true, force: true })
+  }
+})
+
+test("clean committed workspace deletions conservatively check every remaining workspace", () => {
+  const repositoryRoot = createWorkspaceRepository(["removed", "consumer", "unrelated"])
+
+  try {
+    git(repositoryRoot, ["rm", "-r", "packages/removed"])
+    git(repositoryRoot, ["commit", "-m", "remove workspace"])
+    assert.equal(git(repositoryRoot, ["status", "--porcelain"]), "")
+
+    const invocations = []
+    const status = executeChangeChecks({
+      repositoryRoot,
+      baseRef: "HEAD^",
+      headRef: "HEAD",
+      runTurbo(command, arguments_, options) {
+        invocations.push({ command, arguments_, options })
+        return { status: 0 }
+      },
+    })
+
+    assert.equal(status, 0)
     assert.equal(invocations.length, 2)
     assert.deepEqual(
       invocations[1].arguments_.filter((argument) => argument.startsWith("--filter=")),

@@ -76,20 +76,24 @@ transaction layouts, and package-local `src/audit/` or `src/queues/` capability
 folders. These conservative recommendations keep content-sensitive mechanical
 rules visible without putting source-code parsing inside the planner.
 
-Documentation-only changes skip the affected package check, but they retain
-owning risk checks; for example, Markdown inside a capability folder still
-recommends architecture validation and a changeset still recommends registry
-validation. Top-level app/package manifests also recommend `pnpm docs:check`,
-and package-producing generator templates recommend `pnpm workspace:check`.
-Changes under the `actions`, `logger`, or `queues` registry pilots preserve the
-required `pnpm registry:sync` → `pnpm registry:validate` →
-`pnpm registry:check` sequence.
+Documentation-only changes skip the affected package check and broad
+behavior-prefix checks. They retain only documentation-safe owning risk checks;
+for example, Markdown inside a capability folder still recommends architecture
+validation and a changeset still recommends registry validation. Top-level
+app/package manifests also recommend `pnpm docs:check`, and package-producing
+generator templates recommend `pnpm workspace:check`. Changes under the
+`actions`, `logger`, or `queues` registry pilots preserve the required
+`pnpm registry:sync` → `pnpm registry:validate` → `pnpm registry:check`
+sequence because those source-derived inventories include package
+documentation.
 
 The working-tree overlay preserves both the source and destination of detected
-renames. When a dirty path has no current workspace owner, including root
-configuration and a removed workspace, the dirty pass conservatively selects
-every remaining workspace so an uncommitted change cannot produce a false
-green check.
+renames. The planner uses workspace manifests from the merge base as well as
+the current graph. When a dirty path has no current workspace owner, or a
+committed path belonged to a workspace that no longer exists, the supplemental
+explicit-filter pass conservatively selects every remaining workspace. This
+prevents both uncommitted and clean committed workspace deletions from
+producing a false green check.
 
 Add the smallest risk-specific proof needed by the change. Database,
 transaction, auth, provider, API, journey, browser, deployment, distribution,
