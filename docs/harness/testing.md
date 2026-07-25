@@ -228,6 +228,14 @@ The full ladder is:
 builder -> factory -> scenario -> example -> future seed/materializer
 ```
 
+The auth-owned reference organization is the canonical persisted scenario for
+tests that compare owner, admin, member, and authenticated non-member behavior.
+Use its public `@repo/auth/testing` boundary instead of hand-inserting a shared
+identity graph, and follow its scope, lazy-session, and cleanup contract in
+[`reference-organization.md`](./reference-organization.md). It remains an
+ephemeral scenario at the `scenario` rung of this ladder; do not treat it as a
+persistent seed or example materializer.
+
 `docs/harness/generator-contract.md` defines how generators express this ladder.
 Generated packages should create only the helper levels that are valid for the
 package status. Do not add empty scenario, example, or seed/materializer rails
