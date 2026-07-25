@@ -32,6 +32,7 @@ const forbiddenDependencyAccessors = new Set([
   "markExportStorageCleanupRequestRetryableEffect",
   "renderer",
   "renderEffect",
+  "require",
   "requestUploadedExportStorageCleanupEffect",
   "reserveStorageObjectEffect",
   "sourceResourceValidator",
@@ -45,7 +46,7 @@ const forbiddenLocalPathSegment =
 const typescriptSourceExtension = /\.(?:cts|mts|ts|tsx)$/
 const typescriptTestSource = /(?:^|\.)(?:spec|test)(?:\.d)?\.(?:cts|mts|ts|tsx)$/
 const typescriptOrJavaScriptTestTarget =
-  /(?:^|\.)(?:spec|test)(?:\.d)?\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/
+  /(?:^|\.)(?:spec|test)(?:(?:\.d)?\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx))?$/
 
 describe("exports service transaction import boundary", () => {
   it("keeps source validation, rendering, Storage, and cleanup outside transaction runners", () => {
@@ -161,8 +162,19 @@ describe("exports service transaction import boundary", () => {
       "void dependencies.createExportCompletionStorageObjectEligibilityPredicate",
       "createExportCompletionStorageObjectEligibilityPredicate",
     ],
+    ["bare CommonJS require", 'void require("@repo/storage")', "require"],
+    ["module CommonJS require", 'void module.require("@repo/storage")', "require"],
+    ["element CommonJS require", 'void module["require"]("@repo/storage")', "require"],
+    ["aliased CommonJS require", "const load = require\nvoid load", "require"],
   ])("collects the forbidden accessor from %s structurally", (_name, source, accessor) => {
     expect(collectForbiddenAccessorUses(source)).toEqual([accessor])
+  })
+
+  it("keeps import-equals structural without treating it as ordinary require syntax", () => {
+    const source = 'import loadedModule = require("@repo/storage")'
+
+    expect(collectImportSpecifiers(source)).toEqual(["@repo/storage"])
+    expect(collectForbiddenAccessorUses(source)).toEqual([])
   })
 
   it("recursively scans TypeScript source extensions while ignoring test and spec files", () => {
@@ -265,15 +277,23 @@ describe("exports service transaction import boundary", () => {
     }
   })
 
-  it("rejects unresolved CommonJS require specifiers with fail-closed diagnostics", () => {
+  it("rejects CommonJS require syntax with fail-closed diagnostics", () => {
     const temporaryTransactionDirectory = mkdtempSync(
       join(tmpdir(), "exports-transaction-boundary-")
     )
 
     try {
       writeFileSync(
+        join(temporaryTransactionDirectory, "alias.cts"),
+        "const load = require\nvoid load\n"
+      )
+      writeFileSync(
         join(temporaryTransactionDirectory, "call.cts"),
         "declare function resolveTarget(): string\nvoid require(resolveTarget())\n"
+      )
+      writeFileSync(
+        join(temporaryTransactionDirectory, "element.cts"),
+        'void module["require"]("@repo/storage")\n'
       )
       writeFileSync(
         join(temporaryTransactionDirectory, "identifier.cts"),
@@ -284,6 +304,10 @@ describe("exports service transaction import boundary", () => {
         'void require("@repo/storage")\n'
       )
       writeFileSync(join(temporaryTransactionDirectory, "missing.cts"), "void require()\n")
+      writeFileSync(
+        join(temporaryTransactionDirectory, "module.cts"),
+        'void module.require("@repo/storage")\n'
+      )
       writeFileSync(
         join(temporaryTransactionDirectory, "template.cts"),
         'const target = "runtime"\nvoid require(`./${target}.cjs`)\n'
@@ -298,7 +322,16 @@ describe("exports service transaction import boundary", () => {
         "missing.cts: <unresolved require: missing specifier>",
         "template.cts: <unresolved require: template expression>",
       ])
-      expect(violations.forbiddenAccessorUses).toEqual([])
+      expect(violations.forbiddenAccessorUses).toEqual([
+        "alias.cts: require",
+        "call.cts: require",
+        "element.cts: require",
+        "identifier.cts: require",
+        "literal.cts: require",
+        "missing.cts: require",
+        "module.cts: require",
+        "template.cts: require",
+      ])
     } finally {
       rmSync(temporaryTransactionDirectory, {
         force: true,
@@ -315,7 +348,7 @@ describe("exports service transaction import boundary", () => {
     try {
       writeFileSync(
         join(temporaryTransactionDirectory, "factory.ts"),
-        'import "./bridge.test.js"\nexport * from "./forwarder.spec.js"\nvoid import("./lazy.unit.test.js")\n'
+        'import "./bridge.test.js"\nimport "./extensionless-bridge.spec"\nexport * from "./forwarder.spec.js"\nvoid import("./lazy.unit.test.js")\nvoid import("./extensionless-lazy.test")\nvoid require("./extensionless-common.spec")\n'
       )
       writeFileSync(
         join(temporaryTransactionDirectory, "bridge.test.ts"),
@@ -329,15 +362,30 @@ describe("exports service transaction import boundary", () => {
         join(temporaryTransactionDirectory, "lazy.unit.test.ts"),
         'import "@repo/storage"\n'
       )
+      writeFileSync(
+        join(temporaryTransactionDirectory, "extensionless-bridge.spec.ts"),
+        'import "@repo/storage"\n'
+      )
+      writeFileSync(
+        join(temporaryTransactionDirectory, "extensionless-lazy.test.ts"),
+        'import "@repo/storage"\n'
+      )
+      writeFileSync(
+        join(temporaryTransactionDirectory, "extensionless-common.spec.cts"),
+        'void require("@repo/storage")\n'
+      )
 
       const violations = collectTransactionBoundaryViolations(temporaryTransactionDirectory)
 
       expect(violations.forbiddenImports).toEqual([
         "factory.ts: ./bridge.test.js",
+        "factory.ts: ./extensionless-bridge.spec",
         "factory.ts: ./forwarder.spec.js",
         "factory.ts: ./lazy.unit.test.js",
+        "factory.ts: ./extensionless-lazy.test",
+        "factory.ts: ./extensionless-common.spec",
       ])
-      expect(violations.forbiddenAccessorUses).toEqual([])
+      expect(violations.forbiddenAccessorUses).toEqual(["factory.ts: require"])
     } finally {
       rmSync(temporaryTransactionDirectory, {
         force: true,
