@@ -94,7 +94,24 @@ export function mergeHarnessExecEnv(options: {
 }
 
 export function shouldUseHarnessRuntimeEnv(env: NodeJS.ProcessEnv): boolean {
-  return !(env.VERCEL || env.VERCEL_ENV || env.VERCEL_RELATED_PROJECTS || env.VERCEL_URL)
+  // Keep this small classifier aligned with packages/deployment/src/runtime.ts.
+  // The harness kernel cannot depend on the optional deployment package.
+  const configuredRuntime = env.DEPLOYMENT_RUNTIME?.trim()
+
+  switch (configuredRuntime) {
+    case "local":
+      return true
+    case "self-hosted":
+    case "vercel":
+      return false
+    case "":
+    case undefined:
+      return !(env.VERCEL || env.VERCEL_ENV || env.VERCEL_RELATED_PROJECTS || env.VERCEL_URL)
+    default:
+      throw new Error(
+        `Invalid DEPLOYMENT_RUNTIME "${configuredRuntime}". Expected local, self-hosted, or vercel.`
+      )
+  }
 }
 
 function usageError(output: string): Effect.Effect<never, HarnessUsageError> {

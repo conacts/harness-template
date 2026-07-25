@@ -64,6 +64,32 @@ configuration. Browser, certificate-trust, and portless port `1355` workflows
 are still expected to run on the host unless a specific task documents a
 container-compatible path.
 
+## Application Runtime Images
+
+The root `Dockerfile` is separate from `Dockerfile.agent`. It builds the
+production application artifacts and exposes named `api`, `app`, and `web`
+targets for self-hosted staging. Each final image uses Node 24 on Debian
+Bookworm, runs as the image's unprivileged `node` user, and contains only its
+traced runtime output.
+
+Build all three targets through the root command after exporting the stable
+public staging origins:
+
+```bash
+export NEXT_PUBLIC_API_URL=http://STAGING_HOST:4101
+export NEXT_PUBLIC_APP_URL=http://STAGING_HOST:4100
+export NEXT_PUBLIC_WEB_URL=http://STAGING_HOST:4102
+pnpm container:build
+```
+
+The Docker build uses the repository root as its context, prunes the workspace
+to the three deployable applications, installs with the frozen lockfile, and
+shares those dependency layers between targets. It does not replace the host
+worktree harness or make containers the local development path.
+
+See [`dokploy-staging.md`](./dokploy-staging.md) for target names, runtime
+variables, ports, and Dokploy configuration.
+
 ## Expected Agent Tooling
 
 - Codex CLI (`npm i -g @openai/codex`) or another coding agent that can run

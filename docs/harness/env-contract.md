@@ -49,6 +49,8 @@ worktree.
 | --------------------------------------- | ---------------------- | ----------------------- | ----------------------------------------------------------------------------- |
 | `HARNESS_POSTGRES_URL`                  | Root harness bootstrap | `.env.example`          | Base server URL used to derive per-worktree databases.                        |
 | `HARNESS_WORKSPACE`                     | Root harness bootstrap | `.env.example`          | Optional override; otherwise derived from the worktree path.                  |
+| `DEPLOYMENT_RUNTIME`                    | Deployable app         | app `.env.example`      | Selects local, self-hosted, or Vercel runtime behavior.                        |
+| `HOST`                                  | API app                | `apps/api/.env.example` | Must be `0.0.0.0` for self-hosted container ingress.                           |
 | `DATABASE_URL`                          | Harness or API project | `apps/api/.env.example` | Per-worktree local URL from harness; Vercel deployment URL from Neon.         |
 | `BETTER_AUTH_URL`                       | Harness or API project | `apps/api/.env.example` | Derived locally from the API service URL; explicit fallback in deployment.    |
 | `BETTER_AUTH_SECRET`                    | Harness or API project | `apps/api/.env.example` | Generated stable local secret; explicit in API deployment env.                |

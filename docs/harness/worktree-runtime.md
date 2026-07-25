@@ -198,6 +198,9 @@ development should retain the defaults.
 artifacts for the API, product app, and marketing web app on direct loopback
 ports, so it should be used for production-style local checks instead of
 browser, auth, cookie, or portless-routing workflows.
+The app and web process wrappers preserve an operator-supplied `PORT` for
+self-hosted runtimes and use the generated `HARNESS_*_PORT` only as the local
+fallback.
 
 ## Package Boundary
 

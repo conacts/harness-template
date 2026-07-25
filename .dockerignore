@@ -1,6 +1,8 @@
 .git
+.agents
 .clawpatch
 .codex
+.evlog
 .harness
 .repos
 .turbo
@@ -11,6 +13,8 @@ node_modules
 
 .env
 .env.*
+**/.env
+**/.env.*
 !.env.example
 !**/.env.example
 
@@ -18,10 +22,23 @@ node_modules
 .nitro
 .output
 .react-email
+.vercel
+**/.next
+**/.nitro
+**/.output
+**/.react-email
+**/.turbo
+**/.vercel
 coverage
 dist
 build
 out
+**/coverage
+**/dist
+**/build
+**/out
+playwright-report
+test-results
 
 *.log
 *.pem

@@ -69,7 +69,8 @@ work.
 - `packages/db`: Drizzle schema, migrations, and database client.
 - `packages/examples`: local/development example contracts, resolved-example
   output, and future example composition.
-- `packages/deployment`: Vercel/local URL resolution helpers.
+- `packages/deployment`: local, self-hosted, and Vercel runtime classification
+  plus deployment URL resolution helpers.
 - `packages/documents`: document, version, parse-run, chunk, and source-span
   records for artifact workflows.
 - `packages/email`: React Email templates plus typed local-capture and opt-in
@@ -117,6 +118,8 @@ work.
   Vercel's guidance.
 - `Dockerfile.agent`: optional buildable machine baseline for agent shell
   tooling. It documents expected tools and is not the app runtime.
+- `Dockerfile`: root-context multi-stage application build with independent
+  `api`, `app`, and `web` runtime targets for self-hosted staging.
 - `.repos`: gitignored external repository checkouts used for local source
   inspection and comparison.
 - `.experiments`: gitignored one-off scripts, package API trials, temporary
@@ -132,6 +135,7 @@ cp .env.example .env.local
 pnpm codex:setup
 # Optional: start Codex with .codex/.env.local loaded for repo MCP servers
 pnpm codex:start
+pnpm container:build
 pnpm runtime:setup
 pnpm run doctor
 pnpm cli health

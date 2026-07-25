@@ -1,31 +1,19 @@
 import { relatedProjects, type VercelRelatedProject } from "@vercel/related-projects"
 
-type DeploymentEnv = Record<string, string | undefined>
-
-export type DeploymentRuntime = {
-  kind: "local" | "vercel"
-}
+import type { DeploymentEnv, DeploymentRuntime } from "./runtime.js"
 
 export type ResolveRelatedProjectUrlOptions = {
   fallbackUrl?: string
   projectName: string
   projects?: VercelRelatedProject[]
+  runtime: DeploymentRuntime
   vercelEnv?: string
 }
 
 export type ResolveVercelSelfUrlOptions = {
   env?: DeploymentEnv
   fallbackUrl?: string
-}
-
-export function isVercelRuntime(env: DeploymentEnv = process.env) {
-  return Boolean(env.VERCEL || env.VERCEL_ENV || env.VERCEL_RELATED_PROJECTS || env.VERCEL_URL)
-}
-
-export function getDeploymentRuntime(env: DeploymentEnv = process.env): DeploymentRuntime {
-  return {
-    kind: isVercelRuntime(env) ? "vercel" : "local",
-  }
+  runtime: DeploymentRuntime
 }
 
 export function resolveRelatedProjectUrl(options: ResolveRelatedProjectUrlOptions) {
@@ -34,6 +22,11 @@ export function resolveRelatedProjectUrl(options: ResolveRelatedProjectUrlOption
 
 export function resolveRelatedProjectUrls(options: ResolveRelatedProjectUrlOptions) {
   const fallbackUrls = options.fallbackUrl ? [options.fallbackUrl] : []
+
+  if (options.runtime.kind !== "vercel") {
+    return fallbackUrls
+  }
+
   const project = (options.projects ?? readRelatedProjects()).find(
     (candidate) => candidate.project.name === options.projectName
   )
@@ -63,7 +56,11 @@ export function resolveRelatedProjectUrls(options: ResolveRelatedProjectUrlOptio
   return fallbackUrls
 }
 
-export function resolveVercelSelfUrl(options: ResolveVercelSelfUrlOptions = {}) {
+export function resolveVercelSelfUrl(options: ResolveVercelSelfUrlOptions) {
+  if (options.runtime.kind !== "vercel") {
+    return options.fallbackUrl
+  }
+
   const env = options.env ?? process.env
 
   return options.fallbackUrl ?? toVercelHttpsUrl(env.VERCEL_URL)

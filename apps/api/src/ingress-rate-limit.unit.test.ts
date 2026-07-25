@@ -13,15 +13,12 @@ const sharedStore = {
 } satisfies IngressRateLimitStore
 
 describe("API ingress rate-limit configuration", () => {
-  it.each([
-    { isDeploymentRuntime: true, nodeEnv: "development" as const },
-    { isDeploymentRuntime: false, nodeEnv: "production" as const },
-  ])("injects a shared store in hosted or production runtimes", async (runtime) => {
+  it("injects a shared store when required by runtime policy", async () => {
     const createSharedStore = vi.fn<() => Promise<IngressRateLimitStore>>(async () => sharedStore)
     const ingressRateLimit = await createApiIngressRateLimitOptions({
-      ...runtime,
       createSharedStore,
       identitySecret,
+      requireSharedStore: true,
     })
 
     expect(ingressRateLimit).toEqual({
@@ -44,8 +41,7 @@ describe("API ingress rate-limit configuration", () => {
     const ingressRateLimit = await createApiIngressRateLimitOptions({
       createSharedStore,
       identitySecret,
-      isDeploymentRuntime: false,
-      nodeEnv: "test",
+      requireSharedStore: false,
     })
 
     expect(ingressRateLimit.trustedIdentitySecret).toBe(identitySecret)
@@ -67,8 +63,7 @@ describe("API ingress rate-limit configuration", () => {
           throw new Error("PostgreSQL is unavailable")
         },
         identitySecret,
-        isDeploymentRuntime: true,
-        nodeEnv: "production",
+        requireSharedStore: true,
       })
     ).rejects.toThrow("PostgreSQL is unavailable")
   })

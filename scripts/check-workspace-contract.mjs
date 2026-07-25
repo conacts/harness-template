@@ -17,6 +17,8 @@ const ignoredScanDirectories = new Set([
   "out",
 ])
 const testScripts = ["test", "test:unit", "test:int", "test:watch"]
+const requiredTurboGlobalEnv = ["DEPLOYMENT_RUNTIME"]
+const requiredTurboGlobalPassThroughEnv = ["HOST"]
 const turboScriptTasks = [
   "build",
   "clean",
@@ -209,6 +211,19 @@ function checkWorkspacePackage(relativePackagePath) {
         `${pkg.name} (${relativeDir}) dev:next must explicitly use Turbopack so local development matches the supported Next.js default.`
       )
     }
+
+    if (["app", "web"].includes(deployableAppName)) {
+      const harnessPortVariable = `HARNESS_${deployableAppName.toUpperCase()}_PORT`
+      const expectedPortFallback = `PORT="\${PORT:-\${${harnessPortVariable}:-3000}}"`
+
+      for (const scriptName of ["dev", "start"]) {
+        if (!scripts[scriptName]?.includes(expectedPortFallback)) {
+          failures.push(
+            `${pkg.name} (${relativeDir}) ${scriptName} must preserve an operator-supplied PORT and use ${harnessPortVariable} only as its local fallback.`
+          )
+        }
+      }
+    }
   }
 
   if (portlessServiceName) {
@@ -233,9 +248,27 @@ function checkTurboTasks(workspaces) {
     )
   )
 
-  return [...workspaceScripts]
+  const failures = [...workspaceScripts]
     .filter((script) => !turboTasks[script])
     .map((script) => `turbo.json is missing task "${script}" used by one or more workspaces.`)
+
+  for (const variable of requiredTurboGlobalEnv) {
+    if (!turbo.globalEnv?.includes(variable)) {
+      failures.push(
+        `turbo.json globalEnv must include "${variable}" so root tasks receive and hash the deployment runtime contract.`
+      )
+    }
+  }
+
+  for (const variable of requiredTurboGlobalPassThroughEnv) {
+    if (!turbo.globalPassThroughEnv?.includes(variable)) {
+      failures.push(
+        `turbo.json globalPassThroughEnv must include "${variable}" so root tasks receive runtime-only process configuration.`
+      )
+    }
+  }
+
+  return failures
 }
 
 function checkRootDevScripts() {
