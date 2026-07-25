@@ -34,7 +34,7 @@ cat >"$fixture_dir/node-24/bin/node" <<'EOF'
 #!/bin/sh
 case "${1:-}" in
   --version)
-    printf 'v24.18.0\n'
+    printf 'v24.15.0\n'
     exit 0
     ;;
   */scripts/repository-health.mjs)
@@ -43,7 +43,7 @@ case "${1:-}" in
     exit 0
     ;;
 esac
-printf 'v24.18.0\n'
+printf 'v24.15.0\n'
 EOF
 
 cat >"$fixture_dir/node-24/bin/pnpm" <<'EOF'
@@ -175,7 +175,7 @@ run_setup_case() {
 
   expected_nvm_use=""
   if [ -n "$expected_nvm_source" ]; then
-    expected_nvm_use="use --silent 24.18.0"
+    expected_nvm_use="use --silent 24.15.0"
   fi
   actual_nvm_use="$(test -f "$nvm_use_log" && cat "$nvm_use_log" || true)"
   if [ "$actual_nvm_use" != "$expected_nvm_use" ]; then
@@ -238,7 +238,7 @@ run_partial_effect_checkout_case() {
   (
     cd "$case_worktree"
     env -i \
-      AMBIENT_NODE_VERSION="24.18.0" \
+      AMBIENT_NODE_VERSION="24.15.0" \
       AMBIENT_PNPM_MODE="working" \
       GIT_LOG="$git_log" \
       HEALTH_RECORD_LOG="$health_record_log" \
@@ -289,7 +289,7 @@ run_node_unavailable_case() {
     exit 1
   fi
 
-  if ! grep -q 'requires Node.js v24.18.0' "$case_output"; then
+  if ! grep -q 'requires Node.js v24.15.0' "$case_output"; then
     printf 'Expected the unavailable Node.js diagnostic\n' >&2
     exit 1
   fi
@@ -300,12 +300,12 @@ run_node_unavailable_case() {
   fi
 }
 
-run_setup_case "direct-node24" "24.18.0" "working" "broken" ""
+run_setup_case "direct-node24" "24.15.0" "working" "broken" ""
 run_setup_case "older-node24" "24.14.1" "working" "broken" "sourced"
 run_setup_case "ambient-pnpm" "26.5.0" "working" "broken" "sourced"
 run_setup_case "nvm-pnpm" "26.5.0" "broken" "working" "sourced"
 run_setup_case "wrong-version-pnpm" "26.5.0" "wrong-version" "working" "sourced"
-run_setup_case "legacy-entrypoint" "24.18.0" "working" "broken" "" \
+run_setup_case "legacy-entrypoint" "24.15.0" "working" "broken" "" \
   "$repository_root/scripts/codex/setup-worktree.sh"
 run_partial_effect_checkout_case
 run_node_unavailable_case

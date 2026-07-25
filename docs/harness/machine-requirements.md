@@ -7,7 +7,7 @@ tools automatically.
 ## Required Baseline
 
 - Git
-- Node.js 24.18.0 (selected with NVM from the tracked `.nvmrc`)
+- Node.js 24.15.0 (selected with NVM from the tracked `.nvmrc`)
 - Corepack with pnpm 10.33.4
 - GitHub CLI (`gh`) authenticated for repository work
 - The reviewed `basecamp/gh-signoff` GitHub CLI extension, installed explicitly
@@ -41,7 +41,7 @@ Run it with the repository mounted when a disposable shell is useful:
 docker run --rm -it -v "$PWD:/workspace" -w /workspace harness-template-agent
 ```
 
-The image pins Node.js 24.18.0, pnpm 10.33.4 through Corepack, Codex CLI
+The image pins Node.js 24.15.0, pnpm 10.33.4 through Corepack, Codex CLI
 0.132.0, Skills CLI 1.5.19, and Vercel CLI 54.2.0. It also includes Git, GitHub
 CLI, `psql`, and common native build tools.
 

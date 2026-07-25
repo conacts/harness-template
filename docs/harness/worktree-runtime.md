@@ -90,7 +90,7 @@ automatically when it creates a new worktree at the start of a worktree-backed
 thread.
 
 The tracked setup points to `.codex/setup-worktree.sh`. The script reads the
-exact Node.js version from the tracked `.nvmrc` (currently 24.18.0). When the
+exact Node.js version from the tracked `.nvmrc` (currently 24.15.0). When the
 ambient Codex process selected another Node version, it preserves an
 already-working pnpm executable matching the
 `packageManager` version pinned in `package.json` before using an installed
