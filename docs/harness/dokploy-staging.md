@@ -177,46 +177,30 @@ pnpm container:build
 The service-specific forms are `pnpm container:build:api`,
 `pnpm container:build:app`, and `pnpm container:build:web`.
 
-### Temporary Dokploy Image Validation
+### Pre-Compose Image Validation
 
 The repository-owned Compose stack is the canonical staging bootstrap
 boundary. Do not create three long-lived Dokploy Applications as a substitute:
 independent Applications cannot enforce one migration, service ordering, or a
 same-revision rollout across the app, API, and web targets.
 
-Before that Compose stack exists, an operator may create three temporary
-Dokploy Applications from the same Git repository and `main` branch solely to
-validate the image targets. Configure each one with:
+Before that Compose stack exists, validate the three image targets with the
+local build commands above. This proof is intentionally build-only: do not
+start the API image without a database because its `/ready` health check
+requires a reachable, migrated Postgres service.
 
-```txt
-Build type: Dockerfile
-Dockerfile path: Dockerfile
-Docker context path: .
-Docker build stage: app | api | web
-```
-
-Use the same three `NEXT_PUBLIC_*_URL` build arguments for every target.
-Dokploy treats build-time arguments separately from runtime environment
-variables; configure both sets explicitly. Build-time secrets are not needed.
-
-Set the target port in Dokploy to the stage's default port. Prefer a Dokploy
-domain/Traefik route without a published host port. If direct IP access is
-temporarily required, publish the port only behind the existing LAN/VPN
-firewall policy.
-
-These temporary Applications must not receive the persistent staging database,
-enable automatic deployment, or be treated as the staging topology. Stop or
-remove them after image validation. The repository-owned Compose stack replaces
-this procedure for the first real staging deployment.
+Do not create temporary Dokploy Applications for this check. The first Dokploy
+resources should implement the repository-owned Compose topology with its
+persistent staging database and migration boundary.
 
 The repository intentionally does not include Compose orchestration yet.
 Database persistence, migrations, service ordering, rollback, and the final
 Dokploy stack belong to the next deployment slice after these images are
 accepted.
 
-### Runtime Environment
+### Compose Runtime Environment
 
-Set these common values on all three applications:
+Set these common values on all three application services:
 
 ```txt
 DEPLOYMENT_RUNTIME=self-hosted
