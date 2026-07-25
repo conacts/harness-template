@@ -242,8 +242,9 @@ describe("reference organization testing scenario", () => {
     expect(retry.owner.user.id).toBe(collidingUserId)
   })
 
-  it("surfaces both acquisition and cleanup failures without deleting the collision", async () => {
+  it("surfaces both failures and preserves a foreign replacement claim", async () => {
     const scopeId = createScope("cleanup-fail")
+    const organizationId = `authref_org_${scopeId}`
     const collidingUserId = `authref_user_owner_${scopeId}`
     const collidingUser = await userBuilder()
       .id(collidingUserId)
@@ -252,7 +253,7 @@ describe("reference organization testing scenario", () => {
       .emailVerified()
       .insert(dbClient.db)
     const cleanupFailure = new Error("simulated cleanup failure")
-    let reconciliationComplete = false
+    let failedCleanupCanRetry = false
 
     try {
       const failure = await captureFailure(() =>
@@ -260,7 +261,7 @@ describe("reference organization testing scenario", () => {
           { scopeId },
           {
             cleanupResources: async (resources) => {
-              if (!reconciliationComplete) {
+              if (!failedCleanupCanRetry) {
                 throw cleanupFailure
               }
 
@@ -281,12 +282,9 @@ describe("reference organization testing scenario", () => {
       expect(aggregate.cause).toBe(aggregate.errors[0])
       await expect(
         dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
-          `authref_org_${scopeId}`,
+          organizationId,
         ])
       ).resolves.toMatchObject({ rows: [{ name: "Harness Reference Organization" }] })
-      await expect(
-        authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
-      ).rejects.toBe(cleanupFailure)
       await expect(
         dbClient.pool.query<{ name: string }>(`select "name" from "user" where "id" = $1`, [
           collidingUser.id,
@@ -294,10 +292,43 @@ describe("reference organization testing scenario", () => {
       ).resolves.toMatchObject({ rows: [{ name: "Cleanup Collision" }] })
     } finally {
       await cleanupTestDatabaseResources(dbClient.pool, {
-        organizationIds: [`authref_org_${scopeId}`],
+        organizationIds: [organizationId],
         userIds: [collidingUser.id],
       })
-      reconciliationComplete = true
+      failedCleanupCanRetry = true
+    }
+
+    const replacementOrganization = await organizationBuilder()
+      .id(organizationId)
+      .name("Foreign Replacement Claim")
+      .slug(`foreign-replacement-${scopeId}`)
+      .insert(dbClient.db)
+    let replacementAttempt: ReferenceOrganizationScenario | undefined
+
+    try {
+      const replacementFailure = await captureFailure(async () => {
+        replacementAttempt = await authTesting.createReferenceOrganizationScenarioForTesting({
+          scopeId,
+        })
+      })
+
+      expect(replacementFailure).toBeInstanceOf(Error)
+      await expect(
+        dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
+          replacementOrganization.id,
+        ])
+      ).resolves.toMatchObject({ rows: [{ name: "Foreign Replacement Claim" }] })
+      await expect(
+        dbClient.pool.query<{ count: string }>(
+          `select count(*)::text as "count" from "user" where "id" = any($1::text[])`,
+          [referenceUserIdsForScope(scopeId)]
+        )
+      ).resolves.toMatchObject({ rows: [{ count: "0" }] })
+    } finally {
+      await replacementAttempt?.cleanup()
+      await cleanupTestDatabaseResources(dbClient.pool, {
+        organizationIds: [replacementOrganization.id],
+      })
     }
 
     const retry = await authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })

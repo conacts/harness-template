@@ -148,12 +148,12 @@ Concurrent cleanup calls share one attempt. Calling cleanup again after success
 is a no-op, while a failed cleanup can be retried. If acquisition fails after a
 partial write, the helper attempts bounded cleanup before returning the original
 failure. If both acquisition and that cleanup fail, it reports both failures so
-stranded test data cannot be mistaken for a clean rollback. The process retains
-that failed cleanup attempt for the scope. A later acquisition with the same
-scope retries cleanup before reserving a new graph, so an operator can reconcile
-the stranded rows and retry without restarting the test process. Until cleanup
-succeeds, the process-local reservation and deterministic database claim continue
-to prevent unsafe reuse.
+stranded test data cannot be mistaken for a clean rollback, then releases the
+process-local reservation. It does not replay that failed cleanup: after external
+reconciliation, the deterministic identifiers could belong to another process.
+A later acquisition contends on the deterministic organization claim without
+deleting it. The claim blocks unsafe reuse while it exists, and removing
+stranded rows allows the same test process to retry the scope.
 
 Do not retain a scenario as a reusable module-global fixture, share it across
 independently scheduled tests, or depend on another test to clean it. Do not use
