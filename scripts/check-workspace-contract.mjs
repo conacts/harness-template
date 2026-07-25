@@ -4,7 +4,15 @@ import { fileURLToPath } from "node:url"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const workspaceRoots = ["apps", "packages"]
+const dependencyFields = [
+  "dependencies",
+  "devDependencies",
+  "optionalDependencies",
+  "peerDependencies",
+]
 const commonScripts = ["clean", "format", "format:check"]
+const rootTypeScriptSpecifier = "5.9.3"
+const workspaceTypeScriptSpecifier = "^5.9.3"
 const ignoredScanDirectories = new Set([
   ".cache",
   ".next",
@@ -118,6 +126,16 @@ function checkWorkspacePackage(relativePackagePath) {
 
   if (pkg.private !== true) {
     failures.push(`${pkg.name} (${relativeDir}) must be private.`)
+  }
+
+  for (const dependencyField of dependencyFields) {
+    const typeScriptSpecifier = pkg[dependencyField]?.typescript
+
+    if (typeScriptSpecifier !== undefined && typeScriptSpecifier !== workspaceTypeScriptSpecifier) {
+      failures.push(
+        `${pkg.name} (${relativeDir}) ${dependencyField}.typescript must use "${workspaceTypeScriptSpecifier}"; only the root manifest may use the exact "${rootTypeScriptSpecifier}" pin.`
+      )
+    }
   }
 
   requireScripts({
@@ -305,6 +323,90 @@ function checkRootDevScripts() {
 
     return scriptFailures
   })
+
+  const manifestCheckScript = scripts["manifests:check"]
+  if (manifestCheckScript !== "sherif --fail-on-warnings") {
+    failures.push(
+      'root package script "manifests:check" must run "sherif --fail-on-warnings" so manifest warnings cannot bypass the workspace gate.'
+    )
+  }
+
+  if (pkg.devDependencies?.typescript !== rootTypeScriptSpecifier) {
+    failures.push(
+      `root devDependencies.typescript must stay pinned to "${rootTypeScriptSpecifier}".`
+    )
+  }
+
+  const typeScriptSherifIgnore = `typescript@${rootTypeScriptSpecifier}`
+  const sherifIgnoreDependencies = pkg.sherif?.ignoreDependency
+  const typeScriptIgnoreDependencies = Array.isArray(sherifIgnoreDependencies)
+    ? sherifIgnoreDependencies.filter(
+        (dependency) =>
+          typeof dependency === "string" &&
+          (dependency === "typescript" || dependency.startsWith("typescript@"))
+      )
+    : []
+
+  if (
+    typeScriptIgnoreDependencies.length !== 1 ||
+    typeScriptIgnoreDependencies[0] !== typeScriptSherifIgnore
+  ) {
+    failures.push(
+      `root sherif.ignoreDependency must scope the TypeScript exception to "${typeScriptSherifIgnore}" instead of ignoring TypeScript consistency globally.`
+    )
+  }
+
+  const lintScript = scripts.lint
+  if (
+    lintScript !==
+    "oxlint . --report-unused-disable-directives-severity=warn --max-warnings=161 && pnpm file-lines:check"
+  ) {
+    failures.push(
+      'root package script "lint" must enforce the standard Oxlint warning ratchet before the file-line advisory.'
+    )
+  }
+
+  const typeAwareLintScript = scripts["lint:type-aware"]
+  if (
+    typeAwareLintScript !==
+    "oxlint --type-aware . --report-unused-disable-directives-severity=warn --max-warnings=397"
+  ) {
+    failures.push(
+      'root package script "lint:type-aware" must enforce the combined standard and type-aware Oxlint warning ratchet.'
+    )
+  }
+
+  const allLintScript = scripts["lint:all"]
+  if (allLintScript !== "pnpm lint && pnpm lint:type-aware") {
+    failures.push(
+      'root package script "lint:all" must run both the standard and type-aware Oxlint warning ratchets.'
+    )
+  }
+
+  for (const gatingScriptName of ["ci:pr", "verify"]) {
+    const gatingScript = scripts[gatingScriptName]
+    if (typeof gatingScript !== "string" || !gatingScript.includes("pnpm lint:all")) {
+      failures.push(
+        `root package script "${gatingScriptName}" must include "pnpm lint:all" so both Oxlint warning ratchets run during full verification.`
+      )
+    }
+  }
+
+  const workspaceCheckScript = scripts["workspace:check"]
+  for (const requiredFragment of [
+    "node scripts/check-workspace-contract.mjs",
+    "pnpm manifests:check",
+    "pnpm dedupe --check",
+  ]) {
+    if (
+      typeof workspaceCheckScript !== "string" ||
+      !workspaceCheckScript.includes(requiredFragment)
+    ) {
+      failures.push(
+        `root package script "workspace:check" must include ${JSON.stringify(requiredFragment)}.`
+      )
+    }
+  }
 
   const portlessProxyScript = scripts["portless:proxy:start"]
 

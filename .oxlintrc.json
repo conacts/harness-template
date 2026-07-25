@@ -36,6 +36,7 @@
   },
   "rules": {
     "eqeqeq": "error",
+    "import/no-cycle": "error",
     "no-alert": "error",
     "no-implicit-coercion": "error",
     "no-restricted-imports": [

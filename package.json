@@ -9,7 +9,7 @@
     "bootstrap": "pnpm install --frozen-lockfile && pnpm build",
     "change:check": "node scripts/change-plan.mjs check",
     "change:plan": "node scripts/change-plan.mjs plan",
-    "ci:pr": "pnpm workspace:check && pnpm docs:check && pnpm generators:check && pnpm architecture:check && pnpm registry:validate && pnpm lint && pnpm actions:check && pnpm openapi:check && pnpm codex:worktree-setup:test && pnpm test:unit",
+    "ci:pr": "pnpm workspace:check && pnpm docs:check && pnpm generators:check && pnpm architecture:check && pnpm registry:validate && pnpm lint:all && pnpm actions:check && pnpm openapi:check && pnpm codex:worktree-setup:test && pnpm test:unit",
     "architecture:check": "node scripts/check-architecture-contract.mjs && pnpm --silent invariants:check",
     "build": "turbo build",
     "clean": "turbo clean --filter='./apps/*' --filter='./packages/*' && git clean -xdf .cache .turbo .next .nitro .output .react-email coverage dist build out node_modules",
@@ -52,11 +52,14 @@
     "lefthook:install": "lefthook install",
     "file-lines:check": "node scripts/check-file-line-count.mjs",
     "file-lines:check:tests": "node scripts/check-file-line-count.mjs --include-tests",
-    "lint": "oxlint . --report-unused-disable-directives-severity=warn && pnpm file-lines:check",
+    "lint": "oxlint . --report-unused-disable-directives-severity=warn --max-warnings=161 && pnpm file-lines:check",
+    "lint:all": "pnpm lint && pnpm lint:type-aware",
     "lint:fix": "oxlint --fix . --report-unused-disable-directives-severity=warn && pnpm file-lines:check",
+    "lint:type-aware": "oxlint --type-aware . --report-unused-disable-directives-severity=warn --max-warnings=397",
     "lint-staged": "lint-staged",
     "logs": "node scripts/read-evlog-logs.mjs --limit 100",
     "logs:errors": "node scripts/read-evlog-logs.mjs --errors --limit 100",
+    "manifests:check": "sherif --fail-on-warnings",
     "openapi:check": "pnpm --filter @repo/api-client openapi:check",
     "openapi:generate": "pnpm --filter @repo/api-client openapi:generate",
     "payments:setup:stripe": "pnpm --filter @repo/payments stripe:setup",
@@ -96,9 +99,9 @@
     "vercel:link:app": "pnpm --dir apps/app exec vercel link",
     "vercel:link:api": "pnpm --dir apps/api exec vercel link",
     "vercel:link:web": "pnpm --dir apps/web exec vercel link",
-    "verify": "pnpm workspace:check && pnpm docs:check && pnpm generators:check && pnpm architecture:check && pnpm registry:validate && pnpm actions:check && pnpm db:setup && pnpm openapi:check && pnpm format:check && pnpm lint && pnpm typecheck && pnpm build && pnpm test",
+    "verify": "pnpm workspace:check && pnpm docs:check && pnpm generators:check && pnpm architecture:check && pnpm registry:validate && pnpm actions:check && pnpm db:setup && pnpm openapi:check && pnpm format:check && pnpm lint:all && pnpm typecheck && pnpm build && pnpm test",
     "verify:full": "pnpm verify && pnpm test:e2e",
-    "workspace:check": "node scripts/check-workspace-contract.mjs"
+    "workspace:check": "node scripts/check-workspace-contract.mjs && pnpm manifests:check && pnpm dedupe --check"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
@@ -108,14 +111,21 @@
     "lefthook": "^2.1.10",
     "lint-staged": "^17.1.0",
     "oxfmt": "^0.59.0",
-    "oxlint": "^1.74.0",
+    "oxlint": "^1.75.0",
+    "oxlint-tsgolint": "^7.0.2001",
     "portless": "^0.15.4",
     "shadcn": "^4.13.1",
+    "sherif": "^1.13.0",
     "turbo": "^2.10.5",
     "typescript": "5.9.3"
   },
   "packageManager": "pnpm@10.33.4",
   "engines": {
     "node": ">=24.18.0 <25"
+  },
+  "sherif": {
+    "ignoreDependency": [
+      "typescript@5.9.3"
+    ]
   }
 }

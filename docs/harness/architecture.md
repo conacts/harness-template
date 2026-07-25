@@ -331,7 +331,9 @@ must be resolved or deliberately deferred before proceeding.
 - raw `process.env` reads must live in owner `env.ts` files or documented
   infrastructure exceptions;
 - shared database transaction runner imports are limited to package transaction
-  runners, `packages/db/src/transaction`, and tests.
+  runners, `packages/db/src/transaction`, and tests; and
+- resolvable runtime import cycles are rejected across the repository while
+  type-only imports remain exempt.
 
 Large file shape, module depth, dependency-role appropriateness, and whether a
 service/repository should split remain architecture-review concerns instead of
@@ -343,6 +345,27 @@ smaller cohesive modules, not as a hard rule. Generated artifacts, migrations,
 snapshots, local build output, archived thread docs, and tests are excluded from
 the default advisory; run `pnpm file-lines:check:tests` when test size is the
 specific question.
+
+`pnpm lint` is the fast standard-rule loop. `pnpm lint:type-aware` runs Oxlint
+with the separately installed `oxlint-tsgolint` backend, builds the TypeScript
+project graphs, and runs both the standard rules and type-aware rules such as
+floating-promise and unsafe-stringification checks. Keeping the commands
+separate gives developers a fast inner loop even though type-aware mode is a
+rule superset.
+
+`pnpm lint:all` runs both warning ratchets and is part of `ci:pr`, `verify`, and
+exact-head signoff. The standard pass permits at most 161 warnings; the
+type-aware superset permits at most 397, including 236 additional type-aware
+findings. Any increase fails full verification. When a change removes warnings,
+lower the corresponding cap in `package.json` in the same change. Promote
+high-signal rules to errors as their backlogs reach zero, then replace both
+caps with zero-warning enforcement once the repository is clean.
+
+Type-aware linting does not pass `--type-check`; the existing TypeScript 5.9
+compiler commands remain authoritative until a deliberate TypeScript 7
+migration. Type-aware discovery uses each file's nearest `tsconfig.json`, so
+those configs must avoid TypeScript 7-removed compatibility options such as
+`baseUrl`.
 
 ## Architecture Review Habit
 
@@ -360,9 +383,10 @@ shape improvements belong in review and follow-up refactors.
 
 ## Workspace Command Contract
 
-Run `pnpm workspace:check` after changing package scripts, Turbo tasks, or
-generators. The check keeps the command surface deterministic without forcing
-fake scripts into thin workspaces:
+Run `pnpm workspace:check` after changing package scripts, dependency versions,
+the workspace or lockfile, Turbo tasks, or generators. The check keeps the
+command and dependency surfaces deterministic without forcing fake scripts into
+thin workspaces:
 
 - every app and package must expose `clean`, `format`, and `format:check`;
 - workspaces with `tsconfig.json` must expose `typecheck`;
@@ -370,7 +394,20 @@ fake scripts into thin workspaces:
 - workspaces with Vitest configs or test files must expose the standard test
   scripts;
 - `turbo.json` must define every shared workspace task the repo expects Turbo
-  to orchestrate.
+  to orchestrate;
+- Sherif must accept workspace manifests, including dependency version
+  consistency and deterministic dependency ordering; and
+- `pnpm dedupe --check` must confirm that the committed lockfile cannot be
+  simplified further.
+
+The root TypeScript version-specifier difference is an intentional,
+specifier-scoped Sherif exception while TypeScript remains pinned at `5.9.3`.
+The workspace contract independently requires the root manifest to use exactly
+`5.9.3` and every workspace TypeScript declaration to use `^5.9.3`, so the
+Sherif exception cannot hide later workspace drift. The docs-only
+`packages/observability` directory is explicitly excluded from
+`pnpm-workspace.yaml`; new unmatched package directories remain visible to
+Sherif.
 
 Run `pnpm generators:check` after changing generator internals, registrations,
 or templates. The generator snapshot is a dry-run contract for prompt/action

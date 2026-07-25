@@ -70,6 +70,11 @@ pnpm signoff:status
 There is no force or skip-check path. A later commit does not inherit the prior
 status; push it and run `pnpm signoff:ci` again.
 
+The `ci:pr` gate includes `pnpm lint:all`, so exact-head signoff always runs the
+fast standard Oxlint pass and the slower type-aware project-graph pass. Their
+warning caps are regression ratchets: existing cleanup can land incrementally,
+but a larger warning baseline cannot receive successful signoff.
+
 ### Detached Worktrees
 
 Exact-head signoff requires a named branch whose configured push target resolves
