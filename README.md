@@ -69,7 +69,8 @@ work.
 - `packages/db`: Drizzle schema, migrations, and database client.
 - `packages/examples`: local/development example contracts, resolved-example
   output, and future example composition.
-- `packages/deployment`: Vercel/local URL resolution helpers.
+- `packages/deployment`: local, self-hosted, and Vercel runtime classification
+  plus deployment URL resolution helpers.
 - `packages/documents`: document, version, parse-run, chunk, and source-span
   records for artifact workflows.
 - `packages/email`: React Email templates plus typed local-capture and opt-in

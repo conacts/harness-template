@@ -1,11 +1,16 @@
 export {
-  getDeploymentRuntime,
-  isVercelRuntime,
   resolveRelatedProjectUrl,
   resolveRelatedProjectUrls,
   resolveVercelSelfUrl,
   toVercelHttpsUrl,
-  type DeploymentRuntime,
   type ResolveRelatedProjectUrlOptions,
   type ResolveVercelSelfUrlOptions,
 } from "./vercel.js"
+export {
+  deploymentRuntimeKinds,
+  getDeploymentRuntime,
+  getDeploymentRuntimeSetupHint,
+  type DeploymentEnv,
+  type DeploymentRuntime,
+  type DeploymentRuntimeKind,
+} from "./runtime.js"

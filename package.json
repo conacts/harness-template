@@ -28,6 +28,7 @@
     "dev:services": "pnpm portless:proxy:start && LOGGER_DRAIN=\"${LOGGER_DRAIN:-fs}\" LOGGER_FS_DIRECTORY=\"${LOGGER_FS_DIRECTORY:-$PWD/.evlog/logs}\" turbo dev:services --filter=app --filter=web --filter=api",
     "dev:services:all": "pnpm portless:proxy:start && LOGGER_DRAIN=\"${LOGGER_DRAIN:-fs}\" LOGGER_FS_DIRECTORY=\"${LOGGER_FS_DIRECTORY:-$PWD/.evlog/logs}\" turbo dev:services --filter=app --filter=web --filter=api --filter=studio --filter=email",
     "distribution:check": "pnpm --dir packages/harness exec tsx ../../scripts/check-distribution-policy.ts",
+    "deployment:smoke:self-hosted": "pnpm harness exec -- node scripts/smoke-self-hosted-runtime.mjs",
     "docs:check": "node scripts/check-doc-shape.mjs",
     "examples:materialize": "pnpm cli examples materialize-artifact-workflow",
     "examples:cleanup": "pnpm cli examples cleanup-artifact-workflow",

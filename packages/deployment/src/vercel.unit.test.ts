@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest"
 
 import {
-  getDeploymentRuntime,
-  isVercelRuntime,
   resolveRelatedProjectUrl,
   resolveRelatedProjectUrls,
   resolveVercelSelfUrl,
@@ -33,23 +31,6 @@ describe("toVercelHttpsUrl", () => {
   })
 })
 
-describe("isVercelRuntime", () => {
-  it("recognizes Vercel system env", () => {
-    expect(isVercelRuntime({})).toBe(false)
-    expect(isVercelRuntime({ VERCEL: "1" })).toBe(true)
-    expect(isVercelRuntime({ VERCEL_ENV: "preview" })).toBe(true)
-    expect(isVercelRuntime({ VERCEL_RELATED_PROJECTS: "[]" })).toBe(true)
-    expect(isVercelRuntime({ VERCEL_URL: "example.vercel.app" })).toBe(true)
-  })
-})
-
-describe("getDeploymentRuntime", () => {
-  it("classifies local and Vercel runtimes", () => {
-    expect(getDeploymentRuntime({})).toEqual({ kind: "local" })
-    expect(getDeploymentRuntime({ VERCEL: "1" })).toEqual({ kind: "vercel" })
-  })
-})
-
 describe("resolveRelatedProjectUrl", () => {
   it("uses the production alias for production deployments", () => {
     expect(
@@ -57,6 +38,7 @@ describe("resolveRelatedProjectUrl", () => {
         fallbackUrl: "https://api-fallback.example.com",
         projectName: "harness-template-api",
         projects: relatedProjects,
+        runtime: { kind: "vercel" },
         vercelEnv: "production",
       })
     ).toBe("https://api.example.com")
@@ -68,6 +50,7 @@ describe("resolveRelatedProjectUrl", () => {
         fallbackUrl: "https://api-fallback.example.com",
         projectName: "harness-template-api",
         projects: relatedProjects,
+        runtime: { kind: "vercel" },
         vercelEnv: "preview",
       })
     ).toBe("https://api-staging.example.com")
@@ -79,9 +62,22 @@ describe("resolveRelatedProjectUrl", () => {
         fallbackUrl: "api-fallback.example.com",
         projectName: "missing-api",
         projects: relatedProjects,
+        runtime: { kind: "vercel" },
         vercelEnv: "preview",
       })
     ).toBe("api-fallback.example.com")
+  })
+
+  it("does not read Vercel project metadata outside the Vercel runtime", () => {
+    expect(
+      resolveRelatedProjectUrl({
+        fallbackUrl: "http://staging.local:4101",
+        projectName: "harness-template-api",
+        projects: relatedProjects,
+        runtime: { kind: "self-hosted" },
+        vercelEnv: "preview",
+      })
+    ).toBe("http://staging.local:4101")
   })
 })
 
@@ -103,6 +99,7 @@ describe("resolveRelatedProjectUrls", () => {
         fallbackUrl: "https://api-fallback.example.com",
         projectName: "harness-template-api",
         projects: [...relatedProjects, unrelatedProject],
+        runtime: { kind: "vercel" },
         vercelEnv: "preview",
       })
     ).toEqual([
@@ -118,6 +115,7 @@ describe("resolveRelatedProjectUrls", () => {
         fallbackUrl: "https://api-staging.example.com",
         projectName: "harness-template-api",
         projects: relatedProjects,
+        runtime: { kind: "vercel" },
         vercelEnv: "preview",
       })
     ).toEqual([
@@ -136,6 +134,7 @@ describe("resolveVercelSelfUrl", () => {
           VERCEL_URL: "api-git-feature.vercel.app",
         },
         fallbackUrl: "api-staging.example.com",
+        runtime: { kind: "vercel" },
       })
     ).toBe("api-staging.example.com")
   })
@@ -147,7 +146,20 @@ describe("resolveVercelSelfUrl", () => {
           VERCEL_ENV: "preview",
           VERCEL_URL: "api-git-feature.vercel.app",
         },
+        runtime: { kind: "vercel" },
       })
     ).toBe("https://api-git-feature.vercel.app")
+  })
+
+  it("does not use VERCEL_URL outside the Vercel runtime", () => {
+    expect(
+      resolveVercelSelfUrl({
+        env: {
+          VERCEL_URL: "stale-api.vercel.app",
+        },
+        fallbackUrl: "http://staging.local:4101",
+        runtime: { kind: "self-hosted" },
+      })
+    ).toBe("http://staging.local:4101")
   })
 })

@@ -1,9 +1,14 @@
 # Deployment Runbook
 
-This repository is designed for local worktree isolation first and Vercel
-deployment second. Local agent work should keep using `pnpm runtime:setup` and the
-machine-local Postgres harness. Vercel projects own Preview and Production
-provider configuration.
+This repository supports isolated local worktrees, a bounded self-hosted
+staging runtime, and Vercel deployments. Local agent work should keep using
+`pnpm runtime:setup` and the machine-local Postgres harness. Vercel projects own
+Preview and Production provider configuration.
+
+For the LAN/VPN-only Dokploy staging contract, use
+[`dokploy-staging.md`](./dokploy-staging.md). That runbook intentionally stops
+short of recreating Vercel: it defines one stable deployment of `main`, one
+Postgres service, explicit URLs, and conservative provider behavior.
 
 Use [`../production-checklist.md`](../production-checklist.md) before launch to
 review operational excellence, security, reliability, performance, and cost
@@ -52,8 +57,11 @@ apps/api/vercel.json      Vercel crons, queue triggers, and related projects.
 
 `apps/api/src/server.ts` wires workflow starters to Workflow DevKit only when an
 `enabled-product` cron job exists, and wires API project events to Vercel Queues
-only in the Vercel runtime. Local worktree and e2e runs should only use hosted
-provider credentials when that behavior is explicitly under test.
+only in the Vercel runtime. Self-hosted deployments are treated as deployed for
+environment validation, local-dev tool exclusion, shared ingress rate limits,
+and in-memory storage exclusion, but do not enable Vercel Queues. Local
+worktree and e2e runs should only use hosted provider credentials when that
+behavior is explicitly under test.
 
 `apps/api/vercel.json` is the source of truth for API project cron and queue
 trigger configuration. `apps/api/nitro.config.ts` copies cron definitions into

@@ -39,4 +39,35 @@ describe("auth environment", () => {
       "https://harness-template-app-git-feature.vercel.app",
     ])
   })
+
+  it("uses only the explicit trusted origin in a self-hosted runtime", async () => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "test-secret-at-least-thirty-two-characters")
+    vi.stubEnv("BETTER_AUTH_URL", "http://staging.local:4101")
+    vi.stubEnv("DATABASE_URL", "postgresql://user:password@postgres:5432/auth_staging")
+    vi.stubEnv("DEPLOYMENT_RUNTIME", "self-hosted")
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "http://staging.local:4100")
+    vi.stubEnv("NODE_ENV", "production")
+    vi.stubEnv("VERCEL_APP_PROJECT_NAME", "harness-template-app")
+    vi.stubEnv("VERCEL_ENV", "preview")
+    vi.stubEnv(
+      "VERCEL_RELATED_PROJECTS",
+      JSON.stringify([
+        {
+          project: {
+            id: "prj_app",
+            name: "harness-template-app",
+          },
+          production: {},
+          preview: {
+            branch: "stale-app.vercel.app",
+          },
+        },
+      ])
+    )
+
+    const { env, trustedAppOrigins } = await import("./env.js")
+
+    expect(env.NEXT_PUBLIC_APP_URL).toBe("http://staging.local:4100")
+    expect(trustedAppOrigins).toEqual(["http://staging.local:4100"])
+  })
 })
