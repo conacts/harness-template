@@ -42,7 +42,7 @@ export type ManagedApiKey = {
   expiresAt: string | null
   id: string
   lastRequest: string | null
-  metadata: unknown | null
+  metadata: unknown
   name: string | null
   permissions: ApiPermissionSet | null
   prefix: string | null
@@ -716,7 +716,7 @@ function serializeNullableDate(value: Date | string | null): string | null {
   return value ? serializeDate(value) : null
 }
 
-function normalizeJson(value: unknown): unknown | null {
+function normalizeJson(value: unknown): unknown {
   if (value === null || value === undefined) {
     return null
   }

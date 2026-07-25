@@ -8,6 +8,7 @@ import {
 import { getTrustedRequestOrigin } from "../../../lib/trusted-request-origin"
 import { getRequestCorrelationId } from "../../../lib/request-correlation"
 import { createServerApiRequestHeaders } from "../../../lib/server-api-headers.server"
+import { readFormDataString } from "../form-data"
 
 const passwordSchema = z.string().min(8).max(128)
 const passwordAuthInputSchema = z.discriminatedUnion("mode", [
@@ -117,15 +118,16 @@ async function parsePasswordAuthInput(request: Request) {
   try {
     const formData = await request.formData()
     const mode = formData.get("mode")
+    const returnToValue = formData.get("returnTo")
 
     const input = passwordAuthInputSchema.safeParse({
-      email: String(formData.get("email") ?? "").trim(),
+      email: readFormDataString(formData.get("email")).trim(),
       mode,
-      ...(mode === "sign-up" ? { name: String(formData.get("name") ?? "").trim() } : {}),
-      password: String(formData.get("password") ?? ""),
-      returnTo: String(formData.get("returnTo") ?? "") || undefined,
+      ...(mode === "sign-up" ? { name: readFormDataString(formData.get("name")).trim() } : {}),
+      password: readFormDataString(formData.get("password")),
+      returnTo: readFormDataString(returnToValue) || undefined,
     }).data
-    const returnTo = getPasswordAuthReturnTo(formData.get("returnTo"))
+    const returnTo = getPasswordAuthReturnTo(returnToValue)
 
     return {
       input,

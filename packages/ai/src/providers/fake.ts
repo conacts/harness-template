@@ -14,7 +14,7 @@ export type FakeAiObjectResolver = (input: AiProviderGenerateObjectInput<unknown
 
 export type CreateFakeAiProviderOptions = {
   readonly model?: string
-  readonly object?: FakeAiObjectResolver | unknown
+  readonly object?: unknown
   readonly text?: FakeAiTextResolver | string
 }
 
@@ -88,10 +88,7 @@ function resolveText(
   return `Fake AI response (${input.modelProfile}): ${createSha256Hash(input.prompt).slice(0, 19)}`
 }
 
-function resolveObject(
-  object: FakeAiObjectResolver | unknown,
-  input: AiProviderGenerateObjectInput<unknown>
-) {
+function resolveObject(object: unknown, input: AiProviderGenerateObjectInput<unknown>) {
   if (typeof object === "function") {
     return object(input)
   }

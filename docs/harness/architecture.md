@@ -355,9 +355,12 @@ rule superset.
 
 `pnpm lint:all` runs both warning ratchets and is part of `ci:pr`, `verify`, and
 exact-head signoff. The standard pass permits zero warnings. The type-aware
-superset currently permits at most 193 type-driven findings. Any increase fails
-full verification. When a change removes warnings, lower the corresponding cap
-in `package.json` in the same change. Promote high-signal rules to errors as
+superset currently permits at most 146 test-only type-driven findings. The
+unsafe-stringification, redundant-union, sort-comparator, template-expression,
+and unbound-method rules are errors for production code; tests retain explicit
+warning baselines for the categories they have not cleaned up yet. Any increase
+fails full verification. When a change removes warnings, lower the corresponding
+cap in `package.json` in the same change. Promote high-signal rules to errors as
 their backlogs reach zero, then replace the remaining type-aware cap with
 zero-warning enforcement once the repository is clean.
 

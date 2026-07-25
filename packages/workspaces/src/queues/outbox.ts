@@ -420,7 +420,9 @@ function parseWorkspaceOutboxEventPayloadEffect(
   if (event.eventName !== "workspace.created") {
     return Effect.fail(
       new WorkspaceOutboxPayloadError({
-        cause: new Error(`Unsupported workspace outbox event: ${event.eventName}`),
+        cause: new Error(
+          `Unsupported workspace outbox event: ${formatOutboxEventName(event.eventName)}`
+        ),
         outboxEventId: event.id,
       })
     )
@@ -434,6 +436,10 @@ function parseWorkspaceOutboxEventPayloadEffect(
         outboxEventId: event.id,
       }),
   })
+}
+
+function formatOutboxEventName(value: unknown): string {
+  return typeof value === "string" ? value : "unknown"
 }
 
 function markOutboxEventDeliveredEffect(

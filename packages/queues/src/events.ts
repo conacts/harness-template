@@ -58,7 +58,7 @@ export type CreateQueueEventEnvelopeInput = {
 }
 
 export type CreateQueueEventEnvelopeOptions = {
-  readonly createId?: () => QueueEventId | string
+  readonly createId?: () => string
   readonly now?: () => Date
 }
 

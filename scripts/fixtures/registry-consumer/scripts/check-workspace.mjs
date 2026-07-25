@@ -19,7 +19,11 @@ if (
   packageNames.length !== expectedPackages.size ||
   packageNames.some((packageName) => !expectedPackages.has(packageName))
 ) {
-  throw new Error(`Unexpected fixture workspaces: ${packageNames.sort().join(", ")}`)
+  throw new Error(
+    `Unexpected fixture workspaces: ${packageNames
+      .sort((left, right) => left.localeCompare(right))
+      .join(", ")}`
+  )
 }
 
 process.stdout.write(`Workspace fixture check passed for ${packageNames.length} packages.\n`)

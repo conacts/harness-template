@@ -369,7 +369,7 @@ function checkRootDevScripts() {
   const typeAwareLintScript = scripts["lint:type-aware"]
   if (
     typeAwareLintScript !==
-    "oxlint --type-aware . --report-unused-disable-directives-severity=warn --max-warnings=193"
+    "oxlint --type-aware . --report-unused-disable-directives-severity=warn --max-warnings=146"
   ) {
     failures.push(
       'root package script "lint:type-aware" must enforce the combined standard and type-aware Oxlint warning ratchet.'

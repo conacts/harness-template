@@ -311,7 +311,7 @@ function normalizeForHash(value: unknown, seen: WeakSet<object> = new WeakSet())
     return normalized
   }
 
-  return String(value)
+  return null
 }
 
 function isSensitiveHashKey(key: string): boolean {
@@ -344,7 +344,7 @@ function summarizeUnknownError(error: unknown): string | null {
 
   const serialized = JSON.stringify(normalizeForHash(error))
 
-  return serialized ?? String(error)
+  return serialized ?? "Unknown tool error"
 }
 
 function redactSensitiveText(value: string): string {

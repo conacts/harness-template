@@ -28,7 +28,10 @@ function formatError(error: unknown): {
     return {
       code: "code" in error ? String(error.code) : "DISTRIBUTION_POLICY_CHECK_FAILED",
       filePath: "filePath" in error && typeof error.filePath === "string" ? error.filePath : null,
-      message: "message" in error ? String(error.message) : String(error),
+      message:
+        "message" in error
+          ? String(error.message)
+          : "Distribution policy check failed without a message.",
     }
   }
 

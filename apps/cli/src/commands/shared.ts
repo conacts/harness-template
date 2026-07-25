@@ -229,7 +229,7 @@ const requestApiEffect = Effect.fn("cli.commands.requestApi")(function* <T>(
   }
 })
 
-function readErrorBody(error: unknown): unknown | undefined {
+function readErrorBody(error: unknown): unknown {
   if (!isRecord(error) || !("body" in error)) {
     return undefined
   }

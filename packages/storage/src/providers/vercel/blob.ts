@@ -763,7 +763,7 @@ function getFilesErrorCode(cause: unknown): string | null {
   return code
 }
 
-function getErrorCause(cause: unknown): unknown | null {
+function getErrorCause(cause: unknown): unknown {
   if (typeof cause !== "object" || cause === null || !("cause" in cause)) {
     return null
   }

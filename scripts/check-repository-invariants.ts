@@ -66,7 +66,10 @@ function formatError(error: unknown): {
     return {
       cause: "cause" in error ? String(error.cause) : null,
       code: "code" in error ? String(error.code) : "REPOSITORY_INVARIANT_CHECK_FAILED",
-      message: "message" in error ? String(error.message) : String(error),
+      message:
+        "message" in error
+          ? String(error.message)
+          : "Repository invariant check failed without a message.",
     }
   }
 
