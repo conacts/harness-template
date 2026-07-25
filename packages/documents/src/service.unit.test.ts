@@ -32,7 +32,6 @@ import {
 } from "./parsers/ai-extraction.js"
 import {
   createDocumentsService as createDocumentsServiceBase,
-  requireDocumentAccessEffect,
   type CreateDocumentsServiceOptions,
   type DocumentsAccessAuthorizationInput,
   type DocumentsService,
@@ -1009,14 +1008,18 @@ describe("createDocumentsService", () => {
     })
   )
 
-  it.effect("retains the runtime guard for untyped missing authorization", () =>
+  it.effect("fails closed when untyped document action authorization is omitted", () =>
     Effect.gen(function* () {
+      const repository = createMemoryDocumentsRepository()
+      const service = createDocumentsServiceBase({
+        getRepository: () => repository,
+      })
       const error = yield* Effect.flip(
-        requireDocumentAccessEffect({
-          actionId: "documents.create",
-          authorization: undefined,
+        // @ts-expect-error Public Documents actions require authorization at the type boundary.
+        service.createDocumentEffect({
           organizationId: "org_1",
-          resourceType: "document",
+          sourceType: "fixture",
+          title: "Security Policy",
         })
       )
 

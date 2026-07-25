@@ -57,13 +57,6 @@ const validCreateDocumentInput = {
   title: "Security Policy",
 } satisfies CreateDocumentInput
 
-// @ts-expect-error Public Documents actions require authorization at the type boundary.
-const invalidCreateDocumentInput: CreateDocumentInput = {
-  organizationId: "org_1",
-  sourceType: "fixture",
-  title: "Security Policy",
-}
-
 const validGetDocumentInput = {
   documentId: "doc_1",
   organizationId: "org_1",
@@ -97,6 +90,5 @@ describe("document service access classifications", () => {
     expectTypeOf<ResourceReaderWithAuthorization>().toEqualTypeOf<never>()
     expectTypeOf(validCreateDocumentInput).toMatchTypeOf<CreateDocumentInput>()
     expectTypeOf(validGetDocumentInput).toMatchTypeOf<GetDocumentInput>()
-    expect(invalidCreateDocumentInput.authorization).toBeUndefined()
   })
 })
