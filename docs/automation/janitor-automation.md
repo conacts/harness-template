@@ -283,6 +283,11 @@ that happens to succeed before the full-reset time does not prove recovery.
 
 ## Queue Promotion
 
+When program control is active, resolve every release page and validate the
+complete release graph before inspecting promotion candidates. Any graph drift
+or truncated cohort stops promotion and cohort formation while leaving
+reconciliation and circuit-breaker recovery available.
+
 Inspect direct successors of newly completed issues first. Only when that set is
 empty, inspect at most 25 older `Backlog` issues in active projects. Keep the
 Linear calls serial and hydrate relations for one promotion candidate at a
@@ -338,10 +343,11 @@ must not claim work while formation is incomplete or inconsistent. A cohort of
 fewer than six is valid; capacity is a ceiling, not a quota.
 
 When program control is active, every candidate must belong to the active
-release and reach its terminal issue. When it is shadow, preserve current
-selection and use the program only for comparison. Missing or invalid active
-program control stops promotion and cohort formation but does not prevent
-reconciliation of existing branches, PRs, leases, or blockers.
+release and reach its terminal issue, and the complete release graph must
+already be clean. When it is shadow, preserve current selection and use the
+program only for comparison. Missing or invalid required active program control
+stops promotion and cohort formation but does not prevent reconciliation of
+existing branches, PRs, leases, or blockers.
 
 Open cohort membership is immutable except when an issue leaves delivery before
 useful work can be claimed because it enters `Has Questions`, `Needs Human

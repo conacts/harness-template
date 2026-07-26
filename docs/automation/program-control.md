@@ -58,8 +58,12 @@ The initiative's Linear state must be `Active` while the marker is `shadow` or
 `active`. A completed marker requires the terminal issue and release to be
 complete before the initiative is marked `Completed`.
 
-Automation must find at most one marker with `status: active` in the HAR
-workspace. Missing, duplicate, ambiguous, or malformed active control fails
+Every governed initiative must contain exactly one well-formed marker.
+Automation may discover any number of valid `shadow` or `completed` markers;
+they are non-selecting, and the absence of an active marker in that case is not
+an error. At most one marker may have `status: active` in the HAR workspace.
+When deployed selectors require a `program_key`, a missing expected marker,
+duplicate marker, multiple active markers, or malformed active control fails
 closed for new program-scoped claims, promotions, and cohort formation. It does
 not abandon an already pushed branch or open pull request.
 
@@ -170,8 +174,11 @@ does not grant new mutation rights.
   security, tenant, durable-data, or delivery risk warrants it. During an
   active program it prefers surfaces on the terminal path. A scout finding
   starts outside the program in `Backlog` until planning explicitly admits it.
-- **Program auditor:** reads program state and records findings. It never edits
-  issues, relations, releases, source, branches, or PRs.
+- **Program auditor:** reads program state and records findings. Its only
+  mutation authority is creating or updating the deduplicated run record in the
+  Linear Harness Automation Operations Ledger, with GitHub issue #9 as fallback
+  only while Linear is unavailable. It never changes program work issues,
+  relations, releases, initiatives, source, branches, or PRs.
 
 Human-only gates do not stop unrelated engineering roots. They block only their
 actual successors and final certification.
@@ -183,7 +190,7 @@ When the marker is active, a role applies gates in this order:
 1. complete common repository, provider, and circuit-breaker preflight;
 2. resolve and validate the unique active program marker;
 3. resolve the exact release cohort and terminal issue;
-4. validate graph invariants relevant to the candidate;
+4. validate every graph invariant across the complete release cohort;
 5. apply the role's state and readiness filter;
 6. require open-cycle membership for a new builder claim;
 7. apply priority and age ordering; and
@@ -192,6 +199,12 @@ When the marker is active, a role applies gates in this order:
 No later step may compensate for a failed earlier gate. In particular, cycle
 membership, assignment, priority, or an existing local checkout cannot make an
 out-of-program or blocked issue selectable.
+
+The graph gate is global, not candidate-local. A healthy candidate is not
+selectable while any part of the active release has a cycle, unreachable active
+issue, active external blocker, blocked `Todo`, or other graph-invariant
+failure. Resolve every release page and required relation before declaring the
+gate clean; a truncated cohort is an invalid preflight result.
 
 ## Audit Contract
 
@@ -205,9 +218,14 @@ The program auditor is a bounded, read-only control-plane check. It reports:
 - active issues that cannot reach the terminal;
 - active external blockers;
 - `Todo` issues with unresolved blockers;
+- canceled or duplicate issues without a durable disposition and, when their
+  outcome remains required, a release-owned replacement;
 - human-only gates and their direct successors;
 - in-flight branches or PRs outside the active program; and
 - a final `clean`, `drift`, or `invalid` result.
+
+The auditor must not report `clean` while any required release outcome can
+disappear through an unexplained cancellation or duplicate disposition.
 
 Routine reads stay inside the shared Linear request budget. Record newly opened,
 changed, or resolved material findings in the Linear Harness Automation
@@ -227,6 +245,8 @@ Change `shadow` to `active` only when all of the following are true:
 - planner, janitor, and builder shadow selection is recorded;
 - the program auditor reports no cycle, unreachable active issue, active
   external blocker, blocked `Todo`, or malformed marker;
+- every canceled or duplicate release issue has a durable disposition and any
+  still-required outcome has a release-owned replacement;
 - every human-only gate is classified and connected to its true successors;
 - the existing cycle and every in-flight branch or PR have a safe recorded
   disposition;

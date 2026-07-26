@@ -131,17 +131,22 @@ Before selecting work, every role must:
 1. read the root and role-specific repository contracts;
 2. confirm the repository resolves to `conacts/harness-template`;
 3. confirm the active Node major satisfies the repository engine;
-4. inspect GitHub issue #9 for open systemic circuit breakers that match the
-   role or `all`, before making any provider call named by a breaker;
-5. stop without work-state mutation when a matching breaker is open, except
+4. inspect GitHub issue #9 for an open fallback marker that declares Linear
+   unavailable before making the first Linear call;
+5. when Linear is available, inspect the authoritative Linear systemic-blocker
+   issues for open breakers that match the role or `all`, before making any
+   provider call named by a breaker;
+6. stop without work-state mutation when a matching breaker is open, except
    for the janitor's bounded recovery probe below.
-6. confirm required GitHub and Linear reads work only when no matching breaker
+7. confirm required GitHub and Linear reads work only when no matching breaker
    is open;
-7. resolve release-scoped program control as defined in
-   `program-control.md`; `shadow` has no selection effect, while a missing,
-   ambiguous, or invalid active marker fails closed for new claims, promotions,
-   and cohort formation; and
-8. stop when any required preflight fails.
+8. resolve release-scoped program control as defined in
+   `program-control.md`; valid `shadow` and `completed` markers have no selection
+   effect, while required-but-missing, ambiguous, or invalid active control
+   fails closed for new claims, promotions, and cohort formation;
+9. when program control is active, validate every graph invariant across the
+   complete release cohort before applying any candidate filter; and
+10. stop when any required preflight fails.
 
 The janitor must not treat a matching breaker, including `scope: all`, as a
 reason to skip the recovery probe that owns that breaker. It may bypass the

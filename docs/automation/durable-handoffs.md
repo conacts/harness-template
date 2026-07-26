@@ -139,7 +139,8 @@ healthy, the owning builder or responder must:
 3. push the normal commit to the already-owned remote branch immediately;
 4. verify the remote head equals the local commit;
 5. leave a parseable partial handoff on the issue or PR and summarize it on
-   GitHub issue #9; and
+   the Linear Harness Automation Operations Ledger, using GitHub issue #9 only
+   while Linear is unavailable; and
 6. stop without claiming signoff, review readiness, thread resolution, label
    cleanup, merge readiness, or a forward Linear transition.
 

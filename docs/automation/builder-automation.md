@@ -10,8 +10,9 @@ ready-for-review pull request. Read this with
 
 ## Authority
 
-Linear is the queue and claim database. The remote branch is the hard lock.
-GitHub is the PR, exact-SHA status, and ledger surface.
+Linear is the queue, claim database, and automation-operations ledger. The
+remote branch is the hard lock. GitHub owns PRs and exact-SHA status; GitHub
+issue #9 is a ledger fallback only while Linear is unavailable.
 
 The builder owns only these forward transitions:
 
@@ -27,8 +28,10 @@ Follow the common preflight and systemic circuit-breaker protocol before
 selecting work. Confirm Node, Linear reads, GitHub authentication, repository
 identity, remote fetch, branch writes, and the reviewed gh-signoff extension.
 Resolve the program marker before the candidate query. `shadow` leaves the
-current cycle selector unchanged; an invalid active marker is a fail-closed
-no-work result for new claims.
+current cycle selector unchanged. When the program is active, resolve every
+release page and validate the complete release graph before applying the
+candidate query. Any graph drift, truncated cohort, or invalid active marker is
+a fail-closed no-work result for new claims.
 
 If a matching systemic blocker is open, make no work-state changes and stop.
 If preflight discovers a new systemic failure, open or update the deduplicated

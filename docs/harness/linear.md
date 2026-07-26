@@ -94,10 +94,12 @@ Track:
 - follow-up work from code review; and
 - automation-generated findings that still require human triage.
 
-GitHub issues are reserved for public reports, external contributors, the
-maintenance review ledger required by `AGENTS.md`, or workflows that must stay
-next to repository-hosted discussion. Link Linear work from the PR instead of
-creating two live backlogs for the same outcome.
+GitHub issues are reserved for public reports, external contributors, or
+workflows that must stay next to repository-hosted discussion. The Linear
+Harness Automation Operations Ledger is authoritative for recurring automation
+runs and blocker transitions; GitHub issue #9 is an emergency fallback only
+while Linear is unavailable. Link Linear work from the PR instead of creating
+two live backlogs for the same outcome.
 
 ## Issue Shape
 
