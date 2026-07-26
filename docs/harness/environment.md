@@ -103,7 +103,9 @@ Use T3 Env for typed environment variable contracts.
 - Email delivery belongs to the API app. Development and tests default to
   process-local capture. Hosted provider delivery must set
   `EMAIL_DELIVERY_MODE=resend`, `RESEND_API_KEY`, and `RESEND_FROM`; production
-  without an explicit delivery mode fails at the send boundary.
+  without an explicit delivery mode fails at the send boundary. A hosted
+  Preview that intentionally uses provider-free capture must set
+  `EMAIL_DELIVERY_MODE=capture` explicitly.
 - Stripe server-side values belong to the deployable API app project. Use
   `pnpm payments:setup:stripe` to create or reuse the fixed monthly Price, then
   store `STRIPE_FIXED_MONTHLY_PRICE_ID` with the API env. Use `stripe listen`

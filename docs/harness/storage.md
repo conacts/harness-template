@@ -281,6 +281,13 @@ as `pnpm test:e2e` prove storage-backed document, connector, and export flows
 without hosted credentials. Vercel deployments and local runs with a real Blob
 token continue to use the Vercel Blob adapter.
 
+The current object-key contract begins with an organization, user, or system
+owner prefix; it does not include deployment or pull-request identity. Keep
+`BLOB_READ_WRITE_TOKEN` unset in Vercel Preview so isolated Preview databases
+cannot address colliding keys in a shared Blob store. Enabling Preview Blob
+requires a deterministic pull-request namespace plus lifecycle cleanup for
+that namespace.
+
 Blob writes must be boring and deterministic:
 
 - object keys must come from reserved storage object metadata or an equivalent

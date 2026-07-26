@@ -65,6 +65,10 @@ Template preview and local capture do not require Resend credentials.
 - `resend`: provider delivery through the Resend SDK; and
 - unset in production: fail the send with a typed configuration error.
 
+Vercel Preview uses production-mode Node semantics. A provider-free Preview
+must therefore set `EMAIL_DELIVERY_MODE=capture` explicitly; leaving it unset
+does not select the development/test capture default.
+
 Provider sending requires:
 
 - `RESEND_API_KEY`: Resend API key provisioned by the Vercel Marketplace
