@@ -63,5 +63,5 @@ describe("setup-fixed-subscription script", () => {
 })
 
 async function loadSetupModule(): Promise<SetupModule> {
-  return (await import("./setup-fixed-subscription.mjs")) as SetupModule
+  return import("./setup-fixed-subscription.mjs")
 }

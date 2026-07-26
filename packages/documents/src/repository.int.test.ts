@@ -234,7 +234,9 @@ describe("Drizzle documents repository", () => {
       )
     )
 
-    expect(versions.map((record) => record.versionNumber).sort()).toEqual([1, 2, 3, 4, 5])
+    expect(
+      versions.map((record) => record.versionNumber).sort((left, right) => left - right)
+    ).toEqual([1, 2, 3, 4, 5])
   })
 
   it("guards parse-run updates with the expected current status", async () => {

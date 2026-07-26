@@ -61,7 +61,7 @@ function createDefaultEmailTransport(): EmailTransport {
   }
 }
 
-async function runEmailEffectOrThrow<A, E>(effect: Effect.Effect<A, E>): Promise<A> {
+async function runEmailEffectOrThrow<A, E extends Error>(effect: Effect.Effect<A, E>): Promise<A> {
   const exit = await Effect.runPromiseExit(effect)
 
   if (Exit.isSuccess(exit)) {
@@ -71,14 +71,20 @@ async function runEmailEffectOrThrow<A, E>(effect: Effect.Effect<A, E>): Promise
   const failedReason = exit.cause.reasons.find(Cause.isFailReason)
 
   if (failedReason) {
-    throw failedReason.error
+    throw normalizeEffectThrownValue(failedReason.error)
   }
 
   const defectReason = exit.cause.reasons.find(Cause.isDieReason)
 
   if (defectReason) {
-    throw defectReason.defect
+    throw normalizeEffectThrownValue(defectReason.defect)
   }
 
   throw new Error(Cause.pretty(exit.cause))
+}
+
+function normalizeEffectThrownValue(value: unknown): Error {
+  return value instanceof Error
+    ? value
+    : new Error("Effect terminated with a non-Error value.", { cause: value })
 }

@@ -12,10 +12,14 @@ void Effect.runPromise(createDistributionPolicyReportEffect(root)).then(
     if (!report.ok) {
       process.exitCode = 1
     }
+
+    return undefined
   },
   (error: unknown) => {
     process.stderr.write(`${JSON.stringify(formatError(error), null, 2)}\n`)
     process.exitCode = 1
+
+    return undefined
   }
 )
 
@@ -28,7 +32,10 @@ function formatError(error: unknown): {
     return {
       code: "code" in error ? String(error.code) : "DISTRIBUTION_POLICY_CHECK_FAILED",
       filePath: "filePath" in error && typeof error.filePath === "string" ? error.filePath : null,
-      message: "message" in error ? String(error.message) : String(error),
+      message:
+        "message" in error
+          ? String(error.message)
+          : "Distribution policy check failed without a message.",
     }
   }
 

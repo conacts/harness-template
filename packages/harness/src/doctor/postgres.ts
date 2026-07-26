@@ -5,11 +5,11 @@ import { Effect } from "effect"
 import { redactUrl } from "../env.js"
 import { HarnessFileSystem, HarnessPostgres, provideHarnessPlatform } from "../platform.js"
 import { isLocalPostgresHost } from "../postgres-url.js"
-import {
-  type MigrationDoctorReport,
-  type MigrationDoctorStatus,
-  type PostgresConnectionReport,
-  type PostgresDoctorStatus,
+import type {
+  MigrationDoctorReport,
+  MigrationDoctorStatus,
+  PostgresConnectionReport,
+  PostgresDoctorStatus,
 } from "./types.js"
 import { getErrorCode, isPostgresUrl } from "./utils.js"
 

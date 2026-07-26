@@ -119,36 +119,36 @@ export function createResourceOperations(
       const resourceId = yield* normalizeRequiredTextEffect("resourceId", input.resourceId)
       const resourceType = yield* normalizeRequiredTextEffect("resourceType", input.resourceType)
 
-      const repository = yield* dependencies.resolveRepositoryEffect()
-      const chat = yield* getChatRecordEffect(repository, {
+      const resolvedRepository = yield* dependencies.resolveRepositoryEffect()
+      const currentChat = yield* getChatRecordEffect(resolvedRepository, {
         chatId: input.chatId,
         organizationId: normalizedContext.organizationId,
       })
-      yield* ensureChatInContextEffect(normalizedContext, chat)
-      yield* ensureChatActiveEffect(chat, "record citation on")
-      const message = yield* getChatMessageRecordEffect(repository, {
+      yield* ensureChatInContextEffect(normalizedContext, currentChat)
+      yield* ensureChatActiveEffect(currentChat, "record citation on")
+      const currentMessage = yield* getChatMessageRecordEffect(resolvedRepository, {
         chatId: input.chatId,
         chatMessageId: input.chatMessageId,
         organizationId: normalizedContext.organizationId,
       })
       yield* validateMessagePartIndexEffect({
-        message,
+        message: currentMessage,
         partIndex,
       })
-      const workspaceId = yield* resolveWorkspaceIdEffect(
+      const resolvedWorkspaceId = yield* resolveWorkspaceIdEffect(
         normalizedContext,
         input.workspaceId,
-        message
+        currentMessage
       )
       yield* dependencies.linkedResources.validateCitationEffect({
         authorization: normalizedContext.authorization,
         documentChunkId,
         documentId,
         documentSourceSpanId,
-        organizationId: message.organizationId,
+        organizationId: currentMessage.organizationId,
         resourceId,
         resourceType,
-        workspaceId,
+        workspaceId: resolvedWorkspaceId,
       })
 
       const citation = yield* dependencies.runLifecycleTransactionEffect(

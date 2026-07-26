@@ -11,11 +11,7 @@ export class AuditMetadataError extends Schema.TaggedErrorClass<AuditMetadataErr
     message: Schema.String,
     path: Schema.String,
   }
-) {
-  constructor(args: { readonly message: string; readonly path: string }) {
-    super(args)
-  }
-}
+) {}
 
 export class AuditRepositoryError extends Schema.TaggedErrorClass<AuditRepositoryError>()(
   "AuditRepositoryError",

@@ -7,7 +7,7 @@ import {
   organizationBuilder,
   userBuilder,
 } from "@repo/db/testing"
-import { Effect, Scope } from "effect"
+import { Effect, type Scope } from "effect"
 
 import {
   createJourneyApiClient,
@@ -74,6 +74,23 @@ type ScenarioCleanupEnv = {
 type ScenarioStorageObjectResource = {
   readonly organizationId: string
   readonly storageObjectId: string
+}
+
+function createJourneyCleanupAggregateError(
+  storageCleanupError: Error,
+  databaseCleanupError: Error
+): AggregateError {
+  return new AggregateError(
+    [storageCleanupError, databaseCleanupError],
+    "Journey scenario cleanup failed for storage and database resources.",
+    { cause: databaseCleanupError }
+  )
+}
+
+function normalizeJourneyThrownValue(value: unknown): Error {
+  return value instanceof Error
+    ? value
+    : new Error("Journey operation failed with a non-Error value.", { cause: value })
 }
 
 export async function createOrganizationAdminWorkspaceJourney(
@@ -213,7 +230,7 @@ async function acquireOrganizationAdminWorkspaceJourney(
     }
   } catch (error) {
     await cleanup()
-    throw error
+    throw normalizeJourneyThrownValue(error)
   }
 }
 
@@ -230,12 +247,12 @@ function createScenarioCleanup(
     }
 
     cleaned = true
-    let storageCleanupError: unknown
+    let storageCleanupError: Error | undefined
 
     try {
       await cleanupStorageObjects(env, resourceIds.storageObjects)
     } catch (error) {
-      storageCleanupError = error
+      storageCleanupError = normalizeJourneyThrownValue(error)
     }
 
     try {
@@ -248,13 +265,13 @@ function createScenarioCleanup(
       })
     } catch (databaseCleanupError) {
       if (storageCleanupError) {
-        throw new AggregateError(
-          [storageCleanupError, databaseCleanupError],
-          "Journey scenario cleanup failed for storage and database resources."
+        throw createJourneyCleanupAggregateError(
+          storageCleanupError,
+          normalizeJourneyThrownValue(databaseCleanupError)
         )
       }
 
-      throw databaseCleanupError
+      throw normalizeJourneyThrownValue(databaseCleanupError)
     }
 
     if (storageCleanupError) {

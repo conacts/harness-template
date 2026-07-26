@@ -1,3 +1,4 @@
+import { parseOptionalJsonRequestBody, readFetchInputUrl } from "@repo/vitest-config/fetch"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -195,18 +196,18 @@ describe("agent CLI command handlers", () => {
 
       expect(headers.get("x-api-key")).toBe("test-key")
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
-      if (input.toString().endsWith("/profiles")) {
+      if (readFetchInputUrl(input).endsWith("/profiles")) {
         return Response.json(agentProfileResponse, {
           status: 201,
         })
       }
 
-      if (input.toString().endsWith("/runs") && init?.method === "POST") {
+      if (readFetchInputUrl(input).endsWith("/runs") && init?.method === "POST") {
         return Response.json(
           {
             permissionSnapshot,
@@ -218,7 +219,7 @@ describe("agent CLI command handlers", () => {
         )
       }
 
-      if (input.toString().includes("/runs?")) {
+      if (readFetchInputUrl(input).includes("/runs?")) {
         return Response.json({
           runs: [agentRunResponse],
           total: 1,
@@ -379,24 +380,24 @@ describe("agent CLI command handlers", () => {
     }> = []
     const fetch = async (input: string | URL | Request, init?: RequestInit) => {
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
-      if (input.toString().endsWith("/steps")) {
+      if (readFetchInputUrl(input).endsWith("/steps")) {
         return Response.json(stepResponse, {
           status: 201,
         })
       }
 
-      if (input.toString().endsWith("/tool-invocations")) {
+      if (readFetchInputUrl(input).endsWith("/tool-invocations")) {
         return Response.json(toolInvocationResponse, {
           status: 201,
         })
       }
 
-      if (input.toString().endsWith("/tool-approvals")) {
+      if (readFetchInputUrl(input).endsWith("/tool-approvals")) {
         return Response.json(
           {
             approval: approvalResponse,
@@ -408,13 +409,13 @@ describe("agent CLI command handlers", () => {
         )
       }
 
-      if (input.toString().endsWith("/approvals")) {
+      if (readFetchInputUrl(input).endsWith("/approvals")) {
         return Response.json(approvalResponse, {
           status: 201,
         })
       }
 
-      if (input.toString().includes("/approvals/")) {
+      if (readFetchInputUrl(input).includes("/approvals/")) {
         return Response.json(
           {
             ...approvalResponse,
@@ -684,17 +685,17 @@ describe("agent CLI command handlers", () => {
     }> = []
     const fetch = async (input: string | URL | Request, init?: RequestInit) => {
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
       return Response.json({
         ...agentRunResponse,
-        errorMessage: input.toString().endsWith("/complete") ? null : "Provider failed.",
-        status: input.toString().endsWith("/complete")
+        errorMessage: readFetchInputUrl(input).endsWith("/complete") ? null : "Provider failed.",
+        status: readFetchInputUrl(input).endsWith("/complete")
           ? "completed"
-          : input.toString().endsWith("/cancel")
+          : readFetchInputUrl(input).endsWith("/cancel")
             ? "canceled"
             : "failed",
       })

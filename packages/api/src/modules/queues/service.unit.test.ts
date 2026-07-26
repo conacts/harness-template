@@ -1,12 +1,14 @@
-import { queueEventNames } from "@repo/queues"
-import { QueueEventInvalidError } from "@repo/queues"
-import { QueueHandlerError } from "@repo/queues"
+import {
+  queueEventNames,
+  QueueEventInvalidError,
+  type QueueEventHandler,
+  QueueHandlerError,
+} from "@repo/queues"
 import { assert, describe, expect, it, vi } from "@effect/vitest"
 import { Effect } from "effect"
 import { z } from "zod"
 
 import { createApiQueueEventDispatcher } from "./service.js"
-import type { QueueEventHandler } from "@repo/queues"
 
 const metadata = {
   consumerGroup: "workspace-events",
@@ -94,7 +96,7 @@ describe("api queue event dispatcher", () => {
 
     const error = await dispatcher
       .dispatchQueueEvent(createDispatchInput())
-      .catch((caught) => caught)
+      .catch((caught: unknown) => caught)
 
     expect(error).toBeInstanceOf(QueueEventInvalidError)
 

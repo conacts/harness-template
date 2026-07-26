@@ -90,7 +90,7 @@ describe("database transaction helpers", () => {
 
 function createFakeTransactionDatabase(
   transaction: TestTransaction,
-  failBeforeCallback?: unknown
+  failBeforeCallback?: Error
 ): DatabaseExecutor<TestTransaction> & {
   readonly calls: number
   readonly commits: number
@@ -123,7 +123,9 @@ function createFakeTransactionDatabase(
         return result
       } catch (cause) {
         rollbacks += 1
-        throw cause
+        throw cause instanceof Error
+          ? cause
+          : new Error("Transaction callback rejected with a non-Error value.", { cause })
       }
     },
   }

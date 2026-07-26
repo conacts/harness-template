@@ -287,9 +287,7 @@ function readRootLocalOverlayEnv(
   const ignoredKeys = Object.keys(env)
     .filter((key) => !allowedKeys.has(key))
     .sort()
-  const values = Object.fromEntries(
-    Object.entries(env).filter(([key]) => allowedKeys.has(key))
-  ) as EnvRecord
+  const values = Object.fromEntries(Object.entries(env).filter(([key]) => allowedKeys.has(key)))
 
   return {
     exists: true,

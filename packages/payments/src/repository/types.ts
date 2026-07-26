@@ -1,12 +1,12 @@
-import { Effect } from "effect"
+import type { Effect } from "effect"
 
-import {
+import type {
   billingCheckoutSession,
   billingCustomer,
   billingSubscription,
-  type BillingCustomerStatus,
-  type BillingMetadata,
-  type BillingProvider,
+  BillingCustomerStatus,
+  BillingMetadata,
+  BillingProvider,
 } from "@repo/db/schema"
 import type { InferSelectModel } from "drizzle-orm"
 

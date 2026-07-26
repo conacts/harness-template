@@ -23,7 +23,6 @@ import { exportAuditActions } from "../audit/index.js"
 import { createFakeExportStorageService, exportsTestDate } from "../testing/index.js"
 
 describe("exports service persistence", () => {
-  /* oxlint-disable vitest/no-standalone-expect -- @effect/vitest it.effect callbacks are test scopes. */
   it.effect(
     "keeps source validation, rendering, Storage work, and root reads outside a custom runner",
     () =>
@@ -130,7 +129,7 @@ describe("exports service persistence", () => {
 
         expect(runnerCallCount).toBe(2)
         expect(rootRepositoryStates.length).toBeGreaterThan(0)
-        expect(rootRepositoryStates.every((state) => state === false)).toBe(true)
+        expect(rootRepositoryStates.every((state) => !state)).toBe(true)
         expect(sourceValidationStates).toEqual([false])
         expect(rendererStates).toEqual([false])
         expect(storageReserveStates).toEqual([false])
@@ -260,9 +259,9 @@ describe("exports service persistence", () => {
       expect(error).toBe(completionError)
       expect(runnerCallCount).toBe(2)
       expect(rootRepositoryStates.length).toBeGreaterThan(0)
-      expect(rootRepositoryStates.every((state) => state === false)).toBe(true)
+      expect(rootRepositoryStates.every((state) => !state)).toBe(true)
       expect(cleanupStates.map(({ operation }) => operation)).toEqual(["create", "get", "complete"])
-      expect(cleanupStates.every(({ state }) => state === false)).toBe(true)
+      expect(cleanupStates.every(({ state }) => !state)).toBe(true)
       expect(storageDeleteStates).toEqual([false])
       expect(cleanupRequest?.status).toBe("completed")
       expect(storageObjects[0]?.status).toBe("deleted")
@@ -393,7 +392,6 @@ describe("exports service persistence", () => {
       })
   )
 
-  /* oxlint-enable vitest/no-standalone-expect */
   it("rejects invalid untyped persistence combinations at construction", () => {
     const auditRepository = createMemoryAuditEventRepository()
     const auditService = createAuditService({

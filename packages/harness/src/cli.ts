@@ -26,7 +26,7 @@ async function main(): Promise<void> {
   )
 }
 
-void main().catch((error) => {
+void main().catch((error: unknown) => {
   process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
   process.exitCode = 1
 })

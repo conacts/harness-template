@@ -67,14 +67,22 @@ export async function loadBillingSettings(
     return { status: "failure" }
   }
 
-  if (response.status === 401 || response.status === 403) return { status: "unauthorized" }
-  if (response.status === 404) return { status: "unconfigured" }
-  if (!response.ok) return { status: "failure" }
+  if (response.status === 401 || response.status === 403) {
+    return { status: "unauthorized" }
+  }
+  if (response.status === 404) {
+    return { status: "unconfigured" }
+  }
+  if (!response.ok) {
+    return { status: "failure" }
+  }
 
   try {
     const parsed = billingStatusResponseSchema.safeParse(await response.json())
 
-    if (!parsed.success) return { status: "failure" }
+    if (!parsed.success) {
+      return { status: "failure" }
+    }
     if (
       (parsed.data.customer && parsed.data.customer.organizationId !== organizationId) ||
       (parsed.data.subscription && parsed.data.subscription.organizationId !== organizationId)
@@ -91,7 +99,9 @@ export async function loadBillingSettings(
 function toBillingSettingsState(
   data: z.infer<typeof billingStatusResponseSchema>
 ): BillingSettingsState {
-  if (!data.subscription) return { status: "no-subscription" }
+  if (!data.subscription) {
+    return { status: "no-subscription" }
+  }
 
   switch (data.subscription.status) {
     case "active":

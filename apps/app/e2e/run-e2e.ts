@@ -217,6 +217,8 @@ async function stopManagedService(child: ChildProcess): Promise<void> {
       if (child.exitCode === null && child.signalCode === null) {
         child.kill("SIGKILL")
       }
+
+      return undefined
     }),
   ])
 }

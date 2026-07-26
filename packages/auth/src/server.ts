@@ -3,19 +3,19 @@ import { db } from "@repo/db/client"
 
 import { auth } from "./better-auth.js"
 import { runPromiseEffectOrThrow } from "./effect.js"
-import {
-  type CreateManagedApiKeyInput,
-  type GetManagedApiKeyInput,
-  type ListManagedApiKeysInput,
-  type ManagedApiKeyAuthApi,
-  type ManagedApiKeyEffectOptions,
-  type RevokeManagedApiKeyInput,
-  type UpdateManagedApiKeyInput,
+import type {
+  CreateManagedApiKeyInput,
+  GetManagedApiKeyInput,
+  ListManagedApiKeysInput,
+  ManagedApiKeyAuthApi,
+  ManagedApiKeyEffectOptions,
+  RevokeManagedApiKeyInput,
+  UpdateManagedApiKeyInput,
 } from "./api-key/managed.js"
-import {
-  type VerifyApiKeyAuthApi,
-  type VerifyApiKeyEffectOptions,
-  type VerifyApiKeyInput,
+import type {
+  VerifyApiKeyAuthApi,
+  VerifyApiKeyEffectOptions,
+  VerifyApiKeyInput,
 } from "./api-key/verify.js"
 import { createAuthServerService, type AuthServerService } from "./api-key/service.js"
 import {
@@ -25,7 +25,7 @@ import {
   type RevokeOrganizationApiKeyInput,
   type UpdateOrganizationApiKeyInput,
 } from "./api-key/product.js"
-import type { UserActorContext } from "./actor.js"
+import type { SessionActorResolverInput, UserActorContext } from "./actor.js"
 import {
   resolveApplicationSessionContextEffect as resolveApplicationSessionContextBaseEffect,
   type ApplicationContextAuthApi,
@@ -37,7 +37,6 @@ import {
   type SessionMembershipReader,
 } from "./session/resolve.js"
 import { createSessionMembershipReader } from "./session/reader.js"
-import type { SessionActorResolverInput } from "./actor.js"
 
 export { auth }
 export { isTrustedAppRequestOrigin } from "./trusted-request-origin.js"

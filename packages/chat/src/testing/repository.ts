@@ -105,7 +105,7 @@ export function createMemoryChatRepository(
       Effect.sync(() => {
         const existing = findStream(streams, input)
 
-        if (!existing || existing.status !== "streaming") {
+        if (existing?.status !== "streaming") {
           return null
         }
 
@@ -119,7 +119,7 @@ export function createMemoryChatRepository(
       Effect.sync(() => {
         const existing = findStream(streams, input)
 
-        if (!existing || existing.status !== "streaming") {
+        if (existing?.status !== "streaming") {
           return null
         }
 
@@ -141,7 +141,7 @@ export function createMemoryChatRepository(
       Effect.sync(() => {
         const existing = findStream(streams, input)
 
-        if (!existing || existing.status !== "streaming") {
+        if (existing?.status !== "streaming") {
           return null
         }
 

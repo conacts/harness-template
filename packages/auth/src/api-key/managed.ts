@@ -42,7 +42,7 @@ export type ManagedApiKey = {
   expiresAt: string | null
   id: string
   lastRequest: string | null
-  metadata: unknown | null
+  metadata: unknown
   name: string | null
   permissions: ApiPermissionSet | null
   prefix: string | null
@@ -331,7 +331,9 @@ export const getManagedApiKeyEffect = Effect.fn("auth.managedApiKeys.get")(funct
       catch: (cause) => createApiKeyOperationFailedError("getApiKey", cause),
     })
 
-    if (!apiKey) continue
+    if (!apiKey) {
+      continue
+    }
 
     const serialized = yield* serializeManagedApiKeyEffect(apiKey)
 
@@ -543,7 +545,9 @@ const assertListOwnerFiltersEffect = Effect.fn("auth.managedApiKeys.assertListOw
       return yield* Effect.fail(createApiKeyOwnerFilterConflictError())
     }
 
-    if (!configId) return
+    if (!configId) {
+      return
+    }
 
     const referenceType = yield* readApiKeyReferenceTypeEffect(configId)
 
@@ -716,7 +720,7 @@ function serializeNullableDate(value: Date | string | null): string | null {
   return value ? serializeDate(value) : null
 }
 
-function normalizeJson(value: unknown): unknown | null {
+function normalizeJson(value: unknown): unknown {
   if (value === null || value === undefined) {
     return null
   }

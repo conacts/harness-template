@@ -31,9 +31,9 @@ export function createFlag(key: string, options: CreateFeatureFlagOptions = {}) 
         return defaultValue
       }
 
-      const isEnabled = await analytics.isFeatureEnabled(key, actor.key)
+      const flags = await analytics.evaluateFlags(actor.key, { flagKeys: [key] })
 
-      return isEnabled ?? defaultValue
+      return flags.isEnabled(key) ?? defaultValue
     },
   })
 }

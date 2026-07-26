@@ -1,5 +1,5 @@
 export * from "./access.js"
-export * from "./actors.js"
+export type * from "./actors.js"
 export * from "./audit/index.js"
 export * from "./dependencies.js"
 export * from "./errors.js"

@@ -1,8 +1,8 @@
 import { Effect } from "effect"
 
-import { type HarnessContext } from "../context.js"
+import type { HarnessContext } from "../context.js"
 import { HarnessProcess } from "../platform.js"
-import { type ToolChecker, type ToolDoctorReport, type ToolName, type ToolSpec } from "./types.js"
+import type { ToolChecker, ToolDoctorReport, ToolName, ToolSpec } from "./types.js"
 
 const TOOL_SPECS: ToolSpec[] = [
   {

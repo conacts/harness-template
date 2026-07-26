@@ -75,16 +75,14 @@ describe("browser session diagnostics", () => {
 
   it("redacts malformed command output", () => {
     const secret = "session-secret-that-must-not-leak"
-
-    expect(() => parseAgentBrowserCommandOutput(`${secret} invalid-json`, ["cookies"])).toThrow(
-      "Browser cookies command failed. Browser command output is redacted."
+    const error = captureThrownError(() =>
+      parseAgentBrowserCommandOutput(`${secret} invalid-json`, ["cookies"])
     )
 
-    try {
-      parseAgentBrowserCommandOutput(`${secret} invalid-json`, ["cookies"])
-    } catch (error) {
-      expect(String(error)).not.toContain(secret)
-    }
+    expect(error).toEqual(
+      new Error("Browser cookies command failed. Browser command output is redacted.")
+    )
+    expect(String(error)).not.toContain(secret)
   })
 
   it("redacts valid browser failure payloads", () => {
@@ -95,15 +93,12 @@ describe("browser session diagnostics", () => {
       success: false,
     })
 
-    expect(() => parseAgentBrowserCommandOutput(output, ["eval"])).toThrow(
-      "Browser eval command failed. Browser command output is redacted."
-    )
+    const error = captureThrownError(() => parseAgentBrowserCommandOutput(output, ["eval"]))
 
-    try {
-      parseAgentBrowserCommandOutput(output, ["eval"])
-    } catch (error) {
-      expect(String(error)).not.toContain(secret)
-    }
+    expect(error).toEqual(
+      new Error("Browser eval command failed. Browser command output is redacted.")
+    )
+    expect(String(error)).not.toContain(secret)
   })
 
   it("redacts executor failures", async () => {
@@ -114,14 +109,31 @@ describe("browser session diagnostics", () => {
       },
     })
 
-    await expect(browser.open("/")).rejects.toThrow(
-      "Browser open command failed. Browser command output is redacted."
-    )
+    const error = await captureRejectedError(() => browser.open("/"))
 
-    try {
-      await browser.open("/")
-    } catch (error) {
-      expect(String(error)).not.toContain(secret)
-    }
+    expect(error).toEqual(
+      new Error("Browser open command failed. Browser command output is redacted.")
+    )
+    expect(String(error)).not.toContain(secret)
   })
 })
+
+function captureThrownError(operation: () => unknown): unknown {
+  try {
+    operation()
+  } catch (error) {
+    return error
+  }
+
+  throw new Error("Expected operation to throw.")
+}
+
+async function captureRejectedError(operation: () => Promise<unknown>): Promise<unknown> {
+  try {
+    await operation()
+  } catch (error) {
+    return error
+  }
+
+  throw new Error("Expected operation to reject.")
+}

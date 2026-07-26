@@ -23,9 +23,12 @@ export function mapOrganizationApiKeyRouteError(error: unknown): unknown {
     case "AUTH_ORGANIZATION_API_KEY_CONFIG_UNSUPPORTED":
     case "AUTH_ORGANIZATION_API_KEY_INPUT_INVALID":
     case "AUTH_API_KEY_CONFIG_UNKNOWN":
+    case "AUTH_API_KEY_LIMIT_EXCEEDED":
     case "AUTH_API_KEY_OWNER_CONFLICT":
+    case "AUTH_API_KEY_OWNER_FILTER_CONFLICT":
     case "AUTH_API_KEY_OWNER_REQUIRED":
     case "AUTH_API_KEY_OWNER_TYPE_MISMATCH":
+    case "AUTH_API_KEY_PAGINATION_INVALID":
       return new ApiError(400, "ORGANIZATION_API_KEY_VALIDATION_FAILED", error.message)
     case "AUTH_ORGANIZATION_API_KEY_AUDIT_FAILED":
       return new ApiError(
@@ -33,6 +36,9 @@ export function mapOrganizationApiKeyRouteError(error: unknown): unknown {
         "ORGANIZATION_API_KEY_AUDIT_FAILED",
         "API key state may have changed, but required audit history is unavailable. Refresh to confirm persisted state."
       )
+    case "AUTH_API_KEY_OPERATION_FAILED":
+    case "AUTH_API_KEY_RAW_KEY_MISSING":
+    case "AUTH_API_KEY_VERIFICATION_FAILED":
     default:
       return new ApiError(
         500,

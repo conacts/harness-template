@@ -93,7 +93,7 @@ describe("connectors service artifacts", () => {
   it("fetches mock provider artifacts and records fetched artifact metadata", async () => {
     const { service } = createTestConnectorsService()
     const connection = await createConnection(service, { status: "active" })
-    const syncJob = await Effect.runPromise(
+    await Effect.runPromise(
       service.syncConnectionEffect({
         authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,

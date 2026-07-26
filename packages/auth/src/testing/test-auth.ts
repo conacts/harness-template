@@ -40,18 +40,18 @@ export async function createSignedBrowserSessionForTesting(input: {
 export async function getOrganizationTestHelpersForTesting() {
   const testAuth = await getTestAuthForTesting()
   const context = await testAuth.$context
-  const { addMember, createOrganization, saveOrganization } = context.test
+  const testHelpers = context.test
 
-  if (!addMember || !createOrganization || !saveOrganization) {
+  if (!testHelpers.addMember || !testHelpers.createOrganization || !testHelpers.saveOrganization) {
     throw new Error("Better Auth organization test helpers are unavailable.")
   }
 
   return {
-    addMember,
-    createOrganization,
-    createUser: context.test.createUser,
-    saveOrganization,
-    saveUser: context.test.saveUser,
+    addMember: testHelpers.addMember.bind(testHelpers),
+    createOrganization: testHelpers.createOrganization.bind(testHelpers),
+    createUser: testHelpers.createUser.bind(testHelpers),
+    saveOrganization: testHelpers.saveOrganization.bind(testHelpers),
+    saveUser: testHelpers.saveUser.bind(testHelpers),
   }
 }
 
@@ -65,7 +65,7 @@ function getTestAuthForTesting() {
 }
 
 function assertOptionalOrganizationId(organizationId: string | undefined): void {
-  if (organizationId !== undefined && organizationId.length === 0) {
+  if (organizationId?.length === 0) {
     throw new Error("Better Auth test session organizationId must be non-empty when provided.")
   }
 }

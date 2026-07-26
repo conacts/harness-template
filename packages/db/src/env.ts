@@ -2,7 +2,6 @@ import { createEnv } from "@t3-oss/env-core"
 import { z } from "zod"
 
 const postgresUrlSchema = z
-  .string()
   .url()
   .refine((value) => value.startsWith("postgres://") || value.startsWith("postgresql://"), {
     message: "DATABASE_URL must be a Postgres connection string.",
@@ -22,7 +21,10 @@ export const env = createEnv({
         "Invalid database environment.",
         "Run `pnpm runtime:setup` before database, web, or studio commands.",
         ...issues.map((issue) => {
-          const path = issue.path?.join(".") || "environment"
+          const path =
+            issue.path
+              ?.map((segment) => String(typeof segment === "object" ? segment.key : segment))
+              .join(".") || "environment"
 
           return `- ${path}: ${issue.message}`
         }),

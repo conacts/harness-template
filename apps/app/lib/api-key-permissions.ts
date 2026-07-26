@@ -9,7 +9,9 @@ export function composeApiKeyPermissionSet(selected: ReadonlySet<string>): ApiPe
 
   for (const value of selected) {
     const [resource, action] = value.split(":")
-    if (!resource || !action) continue
+    if (!resource || !action) {
+      continue
+    }
 
     addPermission(permissions, resource, action)
   }
@@ -39,10 +41,14 @@ export function haveSameApiKeyPermissionSelection(
   left: ReadonlySet<string>,
   right: ReadonlySet<string>
 ): boolean {
-  if (left.size !== right.size) return false
+  if (left.size !== right.size) {
+    return false
+  }
 
   for (const permission of left) {
-    if (!right.has(permission)) return false
+    if (!right.has(permission)) {
+      return false
+    }
   }
 
   return true

@@ -120,6 +120,24 @@ export type StripeBillingWebhookEvent =
   | StripeSubscriptionWebhookEvent
   | StripeUnhandledWebhookEvent
 
+const handledStripeBillingWebhookEventTypes = [
+  "checkout.session.completed",
+  "customer.subscription.created",
+  "customer.subscription.deleted",
+  "customer.subscription.paused",
+  "customer.subscription.resumed",
+  "customer.subscription.updated",
+] as const
+
+type HandledStripeBillingWebhookEvent = Extract<
+  Stripe.Event,
+  { readonly type: (typeof handledStripeBillingWebhookEventTypes)[number] }
+>
+
+const handledStripeBillingWebhookEventTypeSet: ReadonlySet<string> = new Set(
+  handledStripeBillingWebhookEventTypes
+)
+
 export type StripeCheckoutSessionCompletedWebhookEvent = {
   readonly checkoutSession: StripeCheckoutSessionWebhookSnapshot
   readonly eventCreatedAt: Date
@@ -317,6 +335,15 @@ function createStripeBillingMetadata(input: {
 }
 
 function normalizeStripeWebhookEvent(event: Stripe.Event): StripeBillingWebhookEvent {
+  if (!isHandledStripeBillingWebhookEvent(event)) {
+    return {
+      eventCreatedAt: unixSecondsToDate(event.created) ?? new Date(0),
+      eventId: event.id,
+      eventType: event.type,
+      kind: "unhandled",
+    }
+  }
+
   switch (event.type) {
     case "checkout.session.completed":
       return {
@@ -338,14 +365,13 @@ function normalizeStripeWebhookEvent(event: Stripe.Event): StripeBillingWebhookE
         kind: "subscription_updated",
         subscription: normalizeStripeSubscription(event.data.object),
       }
-    default:
-      return {
-        eventCreatedAt: unixSecondsToDate(event.created) ?? new Date(0),
-        eventId: event.id,
-        eventType: event.type,
-        kind: "unhandled",
-      }
   }
+}
+
+function isHandledStripeBillingWebhookEvent(
+  event: Stripe.Event
+): event is HandledStripeBillingWebhookEvent {
+  return handledStripeBillingWebhookEventTypeSet.has(event.type)
 }
 
 function normalizeCheckoutSession(

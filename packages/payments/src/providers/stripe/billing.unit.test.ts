@@ -23,7 +23,9 @@ describe("createStripeBillingProvider", () => {
       subscription: null,
       url: "https://checkout.stripe.com/cs_test_expiration",
     } as never)
-    const getFixedMonthlyPriceId = vi.fn(() => "price_test_reconfigured" as const)
+    const getFixedMonthlyPriceId = vi.fn<() => "price_test_reconfigured">(
+      () => "price_test_reconfigured"
+    )
     const provider = createStripeBillingProvider({
       getClient: () => client,
       getFixedMonthlyPriceId,

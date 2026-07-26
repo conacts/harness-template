@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-import { type HarnessContext } from "./context.js"
+import type { HarnessContext } from "./context.js"
 import {
   type HarnessDatabaseSetupError,
   HarnessPostgresError,

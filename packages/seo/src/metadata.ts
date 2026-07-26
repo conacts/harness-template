@@ -87,12 +87,12 @@ export function createMetadata({
     },
   }
 
-  const metadata = merge({}, defaultMetadata, properties) as Metadata
+  const metadata = merge({}, defaultMetadata, properties)
 
   if (image) {
     metadata.openGraph = merge({}, metadata.openGraph, {
       images: [normalizeImage(title, image)],
-    }) as Metadata["openGraph"]
+    })
   }
 
   return metadata

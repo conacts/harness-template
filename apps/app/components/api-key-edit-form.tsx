@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useState, type SubmitEvent } from "react"
 import { LoaderCircle } from "lucide-react"
 import { apiKeyConstraints } from "@repo/auth/organization-api-key-policy"
 
@@ -43,7 +43,7 @@ export function ApiKeyEditForm({
   const nameValid = !nameDirty || normalizedName.length >= apiKeyConstraints.name.minimumLength
   const permissionsValid = !permissionsDirty || selectedPermissions.size > 0
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
 
     const updated = await onSave({
@@ -52,7 +52,9 @@ export function ApiKeyEditForm({
       ...(permissionsDirty ? { permissions: composeApiKeyPermissionSet(selectedPermissions) } : {}),
     })
 
-    if (updated) onCancel()
+    if (updated) {
+      onCancel()
+    }
   }
 
   return (
@@ -60,7 +62,9 @@ export function ApiKeyEditForm({
       aria-busy={disabled}
       aria-label={`Edit ${apiKey.name ?? "API key"}`}
       className="grid gap-4 rounded-lg border bg-muted/30 p-4"
-      onSubmit={submit}
+      onSubmit={(event) => {
+        void submit(event)
+      }}
     >
       <div>
         <h4 className="font-medium">Edit {apiKey.name ?? "API key"}</h4>

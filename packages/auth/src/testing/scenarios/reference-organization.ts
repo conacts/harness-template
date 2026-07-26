@@ -76,6 +76,17 @@ type ReferenceUserDefinition = ReferenceOrganizationUser & {
   readonly role: ReferenceOrganizationRole | null
 }
 
+function createReferenceOrganizationAcquisitionError(
+  cause: unknown,
+  cleanupCause: unknown
+): AggregateError {
+  return new AggregateError(
+    [cause, cleanupCause],
+    "Reference organization acquisition failed and cleanup could not complete.",
+    { cause }
+  )
+}
+
 export async function createReferenceOrganizationScenarioForTesting(input: {
   readonly scopeId: string
 }): Promise<ReferenceOrganizationScenario> {
@@ -165,11 +176,7 @@ export async function createReferenceOrganizationScenarioWithRuntimeForTesting(
 
     if (cleanupResult?.status === "rejected") {
       releaseReferenceOrganizationScope(input.scopeId)
-      throw new AggregateError(
-        [cause, cleanupResult.reason],
-        "Reference organization acquisition failed and cleanup could not complete.",
-        { cause }
-      )
+      throw createReferenceOrganizationAcquisitionError(cause, cleanupResult.reason)
     }
 
     throw cause

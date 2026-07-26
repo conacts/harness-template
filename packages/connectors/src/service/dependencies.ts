@@ -6,7 +6,7 @@ import { Effect } from "effect"
 import type { ConnectorProviderId } from "../connectors.js"
 import {
   ConnectorsMaterializationError,
-  ConnectorsProviderError,
+  type ConnectorsProviderError,
   ConnectorsRepositoryError,
 } from "../errors.js"
 import {

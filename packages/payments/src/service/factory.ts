@@ -10,13 +10,13 @@ import {
 import {
   PaymentsLinkMismatchError,
   PaymentsNotFoundError,
-  PaymentsRepositoryError,
+  type PaymentsRepositoryError,
   PaymentsStateError,
 } from "../errors.js"
 import type { StripePriceId } from "../env.js"
-import {
-  type StripeCheckoutSessionCompletedWebhookEvent,
-  type StripeSubscriptionWebhookEvent,
+import type {
+  StripeCheckoutSessionCompletedWebhookEvent,
+  StripeSubscriptionWebhookEvent,
 } from "../providers/stripe/billing.js"
 import {
   createStripeCheckoutSessionIdempotencyKey,
@@ -984,8 +984,7 @@ function resolveResumableCheckoutIntent(
   const priceId = readCheckoutIntentProviderPriceId(checkoutSession)
 
   if (
-    !checkoutSession ||
-    checkoutSession.mode !== "subscription" ||
+    checkoutSession?.mode !== "subscription" ||
     checkoutSession.providerCheckoutSessionId ||
     !checkoutSession.idempotencyKey ||
     !checkoutSession.expiresAt ||

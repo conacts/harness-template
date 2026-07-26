@@ -41,16 +41,12 @@ export type StorageBlobBody = Body
 
 export type UploadStorageObjectBlobInput = UploadStorageProviderObjectInput<
   StorageBlobBody,
-  BlobReadWriteToken,
-  StorageProviderAccess
+  BlobReadWriteToken
 >
 
 export type DeleteStorageObjectBlobInput = DeleteStorageProviderObjectInput<BlobReadWriteToken>
 
-export type ReadStorageObjectBlobTextInput = ReadStorageProviderObjectTextInput<
-  BlobReadWriteToken,
-  StorageProviderAccess
->
+export type ReadStorageObjectBlobTextInput = ReadStorageProviderObjectTextInput<BlobReadWriteToken>
 
 type VercelBlobDownloadOptions = DownloadOptions & {
   readonly useCache?: boolean
@@ -689,7 +685,7 @@ async function downloadVercelBlobWithCacheOption(input: {
     ...(input.options.signal ? { abortSignal: input.options.signal } : {}),
   })
 
-  if (!result || result.statusCode !== 200 || !result.stream) {
+  if (result?.statusCode !== 200 || !result.stream) {
     throw new FilesError("NotFound", `Storage Blob object ${input.objectKey} was not found.`)
   }
 
@@ -763,7 +759,7 @@ function getFilesErrorCode(cause: unknown): string | null {
   return code
 }
 
-function getErrorCause(cause: unknown): unknown | null {
+function getErrorCause(cause: unknown): unknown {
   if (typeof cause !== "object" || cause === null || !("cause" in cause)) {
     return null
   }

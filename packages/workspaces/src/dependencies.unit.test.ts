@@ -57,7 +57,7 @@ describe("workspace dependencies", () => {
 
     const runnerInput = vi.mocked(createWorkspacesLifecycleTransactionRunner).mock.calls[0]?.[0]
 
-    if (!runnerInput || runnerInput.mode !== "direct") {
+    if (runnerInput?.mode !== "direct") {
       return assert.fail("Expected the direct lifecycle transaction runner input.")
     }
 
@@ -80,7 +80,7 @@ describe("workspace dependencies", () => {
       })
       const runnerInput = vi.mocked(createWorkspacesLifecycleTransactionRunner).mock.calls[0]?.[0]
 
-      if (!runnerInput || runnerInput.mode !== "direct") {
+      if (runnerInput?.mode !== "direct") {
         return assert.fail("Expected the direct lifecycle transaction runner input.")
       }
 

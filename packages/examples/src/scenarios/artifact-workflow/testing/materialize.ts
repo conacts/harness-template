@@ -147,7 +147,7 @@ function validateArtifactWorkflowMaterializerTarget(
   if (
     typeof target !== "object" ||
     target === null ||
-    target[artifactWorkflowMaterializerTargetBrand] !== true
+    !target[artifactWorkflowMaterializerTargetBrand]
   ) {
     return new ExampleMaterializerTargetError({
       code: "EXAMPLES_MATERIALIZER_TARGET_UNVALIDATED",

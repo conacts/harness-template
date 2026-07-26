@@ -262,7 +262,9 @@ const workspaceResponseSchema = z.object({ id: z.string().min(1) })
 function readBrowserAuditE2eEnv() {
   const parsed = browserAuditE2eEnvSchema.safeParse(appEnv)
 
-  if (parsed.success) return parsed.data
+  if (parsed.success) {
+    return parsed.data
+  }
 
   throw new Error("Browser audit e2e requires HARNESS_APP_URL and HARNESS_API_URL.")
 }

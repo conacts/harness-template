@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useState, type SubmitEvent } from "react"
 import {
   AlertCircle,
   CheckCircle2,
@@ -71,7 +71,7 @@ export function ApiKeySettings({
   const [editingKeyId, setEditingKeyId] = useState<string | null>(null)
   const editingKey = apiKeys.find((apiKey) => apiKey.id === editingKeyId) ?? null
 
-  async function submitCreate(event: FormEvent<HTMLFormElement>) {
+  async function submitCreate(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
 
     if (oneTimeSecret) {
@@ -110,7 +110,9 @@ export function ApiKeySettings({
   }
 
   async function copySecret() {
-    if (!oneTimeSecret) return
+    if (!oneTimeSecret) {
+      return
+    }
 
     try {
       await navigator.clipboard.writeText(oneTimeSecret)
@@ -137,7 +139,9 @@ export function ApiKeySettings({
       }
 
       setApiKeys((current) => current.map((key) => (key.id === keyId ? result.value : key)))
-      if (editingKeyId === keyId) setEditingKeyId(null)
+      if (editingKeyId === keyId) {
+        setEditingKeyId(null)
+      }
       setNotice({ message: result.message, success: true })
     } finally {
       setPending(false)
@@ -196,7 +200,13 @@ export function ApiKeySettings({
         ) : null}
 
         {canCreate ? (
-          <form aria-busy={pending} className="grid gap-4" onSubmit={submitCreate}>
+          <form
+            aria-busy={pending}
+            className="grid gap-4"
+            onSubmit={(event) => {
+              void submitCreate(event)
+            }}
+          >
             <div className="grid gap-4 md:grid-cols-3">
               <div className="grid gap-2 md:col-span-2">
                 <Label htmlFor="api-key-name">Key name</Label>
@@ -266,7 +276,14 @@ export function ApiKeySettings({
                 {oneTimeSecret}
               </code>
               <div className="flex flex-wrap items-center gap-3">
-                <Button onClick={copySecret} size="sm" type="button" variant="outline">
+                <Button
+                  onClick={() => {
+                    void copySecret()
+                  }}
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                >
                   <Copy aria-hidden="true" /> Copy secret
                 </Button>
                 <div className="flex items-center gap-2">
@@ -348,7 +365,9 @@ export function ApiKeySettings({
                         <RevokeButton
                           apiKey={apiKey}
                           disabled={!canRevoke || pending}
-                          onRevoke={() => revoke(apiKey.id)}
+                          onRevoke={() => {
+                            void revoke(apiKey.id)
+                          }}
                         />
                       </div>
                     </TableCell>
@@ -383,7 +402,9 @@ function RevokeButton({
 }) {
   const [confirming, setConfirming] = useState(false)
 
-  if (!apiKey.enabled || isExpired(apiKey)) return <span className="text-muted-foreground">—</span>
+  if (!apiKey.enabled || isExpired(apiKey)) {
+    return <span className="text-muted-foreground">—</span>
+  }
 
   if (!confirming) {
     return (
@@ -423,8 +444,12 @@ function RevokeButton({
 }
 
 function KeyStatus({ apiKey }: { readonly apiKey: OrganizationApiKey }) {
-  if (!apiKey.enabled) return <Badge variant="secondary">Revoked</Badge>
-  if (isExpired(apiKey)) return <Badge variant="secondary">Expired</Badge>
+  if (!apiKey.enabled) {
+    return <Badge variant="secondary">Revoked</Badge>
+  }
+  if (isExpired(apiKey)) {
+    return <Badge variant="secondary">Expired</Badge>
+  }
   return <Badge>Active</Badge>
 }
 
@@ -433,12 +458,16 @@ function isExpired(apiKey: OrganizationApiKey) {
 }
 
 function formatDate(value: string | null) {
-  if (!value) return "Never"
+  if (!value) {
+    return "Never"
+  }
   return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(
     new Date(value)
   )
 }
 
 function updateConfigId(value: string, update: (configId: "org_live" | "org_test") => void): void {
-  if (value === "org_live" || value === "org_test") update(value)
+  if (value === "org_live" || value === "org_test") {
+    update(value)
+  }
 }

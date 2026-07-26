@@ -51,7 +51,7 @@ process.stdout.write(
 )
 
 function parseArgs(args) {
-  const options = {
+  const parsedOptions = {
     directory: defaultLogDirectory,
     errors: false,
     limit: defaultLimit,
@@ -68,7 +68,7 @@ function parseArgs(args) {
     }
 
     if (arg === "--errors") {
-      options.errors = true
+      parsedOptions.errors = true
       continue
     }
 
@@ -78,31 +78,31 @@ function parseArgs(args) {
     }
 
     if (arg === "--dir") {
-      options.directory = readRequiredValue(args, index, arg)
+      parsedOptions.directory = readRequiredValue(args, index, arg)
       index += 1
       continue
     }
 
     if (arg === "--limit") {
-      options.limit = parseLimit(readRequiredValue(args, index, arg))
+      parsedOptions.limit = parseLimit(readRequiredValue(args, index, arg))
       index += 1
       continue
     }
 
     if (arg === "--path") {
-      options.path = readRequiredValue(args, index, arg)
+      parsedOptions.path = readRequiredValue(args, index, arg)
       index += 1
       continue
     }
 
     if (arg === "--request-id") {
-      options.requestId = readRequiredValue(args, index, arg)
+      parsedOptions.requestId = readRequiredValue(args, index, arg)
       index += 1
       continue
     }
 
     if (arg === "--service") {
-      options.service = readRequiredValue(args, index, arg)
+      parsedOptions.service = readRequiredValue(args, index, arg)
       index += 1
       continue
     }
@@ -110,7 +110,7 @@ function parseArgs(args) {
     fail(`Unknown option: ${arg}`)
   }
 
-  return options
+  return parsedOptions
 }
 
 function readRequiredValue(args, index, flag) {
@@ -143,7 +143,7 @@ async function readEvents(directory) {
     .filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl"))
     .map((entry) => path.join(directory, entry.name))
     .sort()
-  const events = []
+  const collectedEvents = []
 
   for (const file of files) {
     const content = await readFile(file, "utf8")
@@ -156,14 +156,14 @@ async function readEvents(directory) {
       }
 
       try {
-        events.push(JSON.parse(trimmed))
+        collectedEvents.push(JSON.parse(trimmed))
       } catch (error) {
         fail(`Failed to parse ${file}: ${error instanceof Error ? error.message : String(error)}`)
       }
     }
   }
 
-  return events.sort(compareEventsByTimestamp)
+  return collectedEvents.sort(compareEventsByTimestamp)
 }
 
 function compareEventsByTimestamp(left, right) {

@@ -1,3 +1,4 @@
+import { parseOptionalJsonRequestBody, readFetchInputUrl } from "@repo/vitest-config/fetch"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -154,9 +155,9 @@ describe("connector CLI command handlers", () => {
 
       expect(headers.get("x-api-key")).toBe("test-key")
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
       if (init?.method === "POST") {
@@ -166,7 +167,7 @@ describe("connector CLI command handlers", () => {
       }
 
       return Response.json(
-        input.toString().includes("?") && !input.toString().includes("/conn_123?")
+        readFetchInputUrl(input).includes("?") && !readFetchInputUrl(input).includes("/conn_123?")
           ? {
               connections: [connectionResponse],
               total: 1,
@@ -261,25 +262,25 @@ describe("connector CLI command handlers", () => {
     }> = []
     const fetch = async (input: string | URL | Request, init?: RequestInit) => {
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
-      if (input.toString().endsWith("/health-check")) {
+      if (readFetchInputUrl(input).endsWith("/health-check")) {
         return Response.json(connectionResponse)
       }
-      if (input.toString().endsWith("/sync")) {
+      if (readFetchInputUrl(input).endsWith("/sync")) {
         return Response.json(syncJobResponse, {
           status: 201,
         })
       }
-      if (input.toString().endsWith("/artifact")) {
+      if (readFetchInputUrl(input).endsWith("/artifact")) {
         return Response.json(artifactResponse, {
           status: 201,
         })
       }
-      if (input.toString().endsWith("/materialize")) {
+      if (readFetchInputUrl(input).endsWith("/materialize")) {
         return Response.json(materializeResponse, {
           status: 201,
         })

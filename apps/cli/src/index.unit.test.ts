@@ -1,3 +1,4 @@
+import { parseJsonRequestBody, readFetchInputUrl } from "@repo/vitest-config/fetch"
 import { afterEach, describe, expect, it } from "vitest"
 
 import { createProgram } from "./index.js"
@@ -213,10 +214,10 @@ describe("CLI entrypoint", () => {
         fetch: async (input, init) => {
           const headers = init?.headers as Headers
 
-          expect(input.toString()).toBe("https://api.example.test/workspaces")
+          expect(readFetchInputUrl(input)).toBe("https://api.example.test/workspaces")
           expect(headers.get("x-api-key")).toBe("test-key")
           expect(init?.method).toBe("POST")
-          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+          expect(parseJsonRequestBody(init?.body)).toEqual({
             description: "Internal workspace.",
             name: "Control Plane",
             organizationId: "org_123",
@@ -281,10 +282,10 @@ describe("CLI entrypoint", () => {
         fetch: async (input, init) => {
           const headers = init?.headers as Headers
 
-          expect(input.toString()).toBe("https://api.example.test/agents/runs")
+          expect(readFetchInputUrl(input)).toBe("https://api.example.test/agents/runs")
           expect(headers.get("x-api-key")).toBe("test-key")
           expect(init?.method).toBe("POST")
-          expect(JSON.parse(init?.body?.toString() ?? "{}")).toMatchObject({
+          expect(parseJsonRequestBody(init?.body)).toMatchObject({
             allowedToolIds: ["documents.parse"],
             objective: "Draft questionnaire answers.",
             origin: "api",
@@ -401,12 +402,12 @@ describe("CLI entrypoint", () => {
         fetch: async (input, init) => {
           const headers = init?.headers as Headers
 
-          expect(input.toString()).toBe(
+          expect(readFetchInputUrl(input)).toBe(
             "https://api.example.test/agents/runs/agent_run_123/tool-invocations"
           )
           expect(headers.get("x-api-key")).toBe("test-key")
           expect(init?.method).toBe("POST")
-          expect(JSON.parse(init?.body?.toString() ?? "{}")).toMatchObject({
+          expect(parseJsonRequestBody(init?.body)).toMatchObject({
             approvalRequired: false,
             status: "completed",
             toolId: "documents.parse",
@@ -472,7 +473,7 @@ describe("CLI entrypoint", () => {
         env,
         fetch: async (_input, init) => {
           expect(init?.method).toBe("PATCH")
-          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+          expect(parseJsonRequestBody(init?.body)).toEqual({
             description: null,
           })
 
@@ -520,12 +521,12 @@ describe("CLI entrypoint", () => {
         fetch: async (input, init) => {
           const headers = init?.headers as Headers
 
-          expect(input.toString()).toBe(
+          expect(readFetchInputUrl(input)).toBe(
             "https://api.example.test/documents/versions/docver_123/parse/text"
           )
           expect(headers.get("x-api-key")).toBe("test-key")
           expect(init?.method).toBe("POST")
-          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+          expect(parseJsonRequestBody(init?.body)).toEqual({
             contentText: "Plain text source.",
             maxChunkCharacters: 2000,
             organizationId: "org_123",
@@ -595,12 +596,12 @@ describe("CLI entrypoint", () => {
         fetch: async (input, init) => {
           const headers = init?.headers as Headers
 
-          expect(input.toString()).toBe(
+          expect(readFetchInputUrl(input)).toBe(
             "https://api.example.test/connectors/connections/conn_123/sync"
           )
           expect(headers.get("x-api-key")).toBe("test-key")
           expect(init?.method).toBe("POST")
-          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+          expect(parseJsonRequestBody(init?.body)).toEqual({
             mode: "incremental",
             organizationId: "org_123",
           })
@@ -673,12 +674,12 @@ describe("CLI entrypoint", () => {
         fetch: async (input, init) => {
           const headers = init?.headers as Headers
 
-          expect(input.toString()).toBe(
+          expect(readFetchInputUrl(input)).toBe(
             "https://api.example.test/evidence/claims/eclaim_123/citations"
           )
           expect(headers.get("x-api-key")).toBe("test-key")
           expect(init?.method).toBe("POST")
-          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+          expect(parseJsonRequestBody(init?.body)).toEqual({
             organizationId: "org_123",
             quoteHash: "sha256:quote",
             quoteText: "Customer data is encrypted at rest.",
@@ -767,10 +768,10 @@ describe("CLI entrypoint", () => {
         fetch: async (input, init) => {
           const headers = init?.headers as Headers
 
-          expect(input.toString()).toBe("https://api.example.test/exports")
+          expect(readFetchInputUrl(input)).toBe("https://api.example.test/exports")
           expect(headers.get("x-api-key")).toBe("test-key")
           expect(init?.method).toBe("POST")
-          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+          expect(parseJsonRequestBody(init?.body)).toEqual({
             fileName: "evidence-packet.md",
             format: "markdown",
             input: {
@@ -877,10 +878,10 @@ describe("CLI entrypoint", () => {
         fetch: async (input, init) => {
           const headers = init?.headers as Headers
 
-          expect(input.toString()).toBe("https://api.example.test/chats/chat_123/messages")
+          expect(readFetchInputUrl(input)).toBe("https://api.example.test/chats/chat_123/messages")
           expect(headers.get("x-api-key")).toBe("test-key")
           expect(init?.method).toBe("POST")
-          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+          expect(parseJsonRequestBody(init?.body)).toEqual({
             metadata: {
               channel: "entrypoint-test",
             },

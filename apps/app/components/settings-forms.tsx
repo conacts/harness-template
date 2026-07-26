@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useState, type SubmitEvent } from "react"
 import { AlertCircle, CheckCircle2, LoaderCircle, LockKeyhole } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -70,7 +70,7 @@ export function SettingsFormsView({
   const accountDirty = accountName !== savedAccountName
   const organizationDirty = organizationName !== savedOrganizationName
 
-  async function submitAccount(event: FormEvent<HTMLFormElement>) {
+  async function submitAccount(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setAccountPending(true)
     setAccountResult(idleResult)
@@ -89,7 +89,7 @@ export function SettingsFormsView({
     }
   }
 
-  async function submitOrganization(event: FormEvent<HTMLFormElement>) {
+  async function submitOrganization(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setOrganizationPending(true)
     setOrganizationResult(idleResult)
@@ -131,7 +131,12 @@ export function SettingsFormsView({
               This profile follows you across every organization you can access.
             </CardDescription>
           </CardHeader>
-          <form aria-busy={accountPending} onSubmit={submitAccount}>
+          <form
+            aria-busy={accountPending}
+            onSubmit={(event) => {
+              void submitAccount(event)
+            }}
+          >
             <CardContent className="grid gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="account-name">Display name</Label>
@@ -183,7 +188,12 @@ export function SettingsFormsView({
               Changes apply only to the active organization and appear in its audit history.
             </CardDescription>
           </CardHeader>
-          <form aria-busy={organizationPending} onSubmit={submitOrganization}>
+          <form
+            aria-busy={organizationPending}
+            onSubmit={(event) => {
+              void submitOrganization(event)
+            }}
+          >
             <CardContent className="grid gap-4">
               <div className="grid gap-2">
                 <Label htmlFor="organization-name">Organization name</Label>

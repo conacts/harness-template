@@ -25,8 +25,10 @@ export function runDatabaseTransactionWithEffect<TTransaction, A, E, R>(
   database: DatabaseExecutor<TTransaction>,
   run: (transaction: TTransaction) => Effect.Effect<A, E, R>
 ): Effect.Effect<A, E | DatabaseTransactionError, R> {
-  class TransactionEffectFailure {
-    constructor(readonly error: E) {}
+  class TransactionEffectFailure extends Error {
+    constructor(readonly error: E) {
+      super("Transaction Effect failed.")
+    }
   }
 
   return Effect.gen(function* () {

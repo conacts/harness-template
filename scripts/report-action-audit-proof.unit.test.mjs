@@ -8,7 +8,7 @@ const repoRoot = fileURLToPath(new URL("..", import.meta.url))
 const reportScript = fileURLToPath(new URL("./report-action-audit-proof.ts", import.meta.url))
 const tsxCli = resolve(repoRoot, "packages/harness/node_modules/tsx/dist/cli.mjs")
 
-test("source inventory failures stay machine-readable at the operator boundary", () => {
+void test("source inventory failures stay machine-readable at the operator boundary", () => {
   const result = spawnSync(process.execPath, [tsxCli, reportScript], {
     cwd: repoRoot,
     encoding: "utf8",

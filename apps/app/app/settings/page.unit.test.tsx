@@ -10,10 +10,14 @@ const {
   loadOrganizationAccessSettings,
   loadOrganizationApiKeys,
 } = vi.hoisted(() => ({
-  loadApplicationContext: vi.fn(),
-  loadBillingSettings: vi.fn(),
-  loadOrganizationAccessSettings: vi.fn(),
-  loadOrganizationApiKeys: vi.fn(),
+  loadApplicationContext:
+    vi.fn<typeof import("@/lib/application-context").loadApplicationContext>(),
+  loadBillingSettings: vi.fn<typeof import("@/lib/billing-settings").loadBillingSettings>(),
+  loadOrganizationAccessSettings:
+    vi.fn<
+      typeof import("@/lib/organization-access-settings.server").loadOrganizationAccessSettings
+    >(),
+  loadOrganizationApiKeys: vi.fn<typeof import("@/lib/api-keys").loadOrganizationApiKeys>(),
 }))
 
 vi.mock("next/headers", () => ({
@@ -100,6 +104,8 @@ function getApiKeySettings(page: ReactElement<{ readonly children: ReactNode }>)
   const grid = page.props.children as ReactElement<{ readonly children: ReactNode }>
   const children = grid.props.children as readonly ReactElement[]
   const apiKeySettings = children[3]
-  if (!apiKeySettings) throw new Error("Expected API key settings in the settings page")
+  if (!apiKeySettings) {
+    throw new Error("Expected API key settings in the settings page")
+  }
   return apiKeySettings
 }

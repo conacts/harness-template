@@ -117,9 +117,15 @@ export async function loadOrganizationApiKeys(
     headers: mergeServerApiRequestHeaders(cookie, options.trustedHeaders),
   }).catch(() => null)
 
-  if (!response) return { status: "failure" }
-  if (response.status === 401 || response.status === 403) return { status: "authorization" }
-  if (!response.ok) return { status: "failure" }
+  if (!response) {
+    return { status: "failure" }
+  }
+  if (response.status === 401 || response.status === 403) {
+    return { status: "authorization" }
+  }
+  if (!response.ok) {
+    return { status: "failure" }
+  }
 
   try {
     const parsed = organizationApiKeyListSchema.safeParse(await response.json())
@@ -137,7 +143,9 @@ export async function createOrganizationApiKey(
 ): Promise<ApiKeyMutationResult<CreatedOrganizationApiKey>> {
   const parsed = createOrganizationApiKeySchema.safeParse(input)
 
-  if (!parsed.success) return validationFailure(parsed.error.issues[0]?.message)
+  if (!parsed.success) {
+    return validationFailure(parsed.error.issues[0]?.message)
+  }
 
   const response = await request("/api/product/api-keys", {
     body: JSON.stringify(parsed.data),
@@ -157,7 +165,9 @@ export async function revokeOrganizationApiKey(
 ): Promise<ApiKeyMutationResult<OrganizationApiKey>> {
   const normalizedId = keyId.trim()
 
-  if (!normalizedId) return validationFailure("API key id is required.")
+  if (!normalizedId) {
+    return validationFailure("API key id is required.")
+  }
 
   const response = await request(
     `/api/product/api-keys/${encodeURIComponent(normalizedId)}/revoke`,
@@ -176,11 +186,15 @@ export async function updateOrganizationApiKey(
 ): Promise<ApiKeyMutationResult<OrganizationApiKey>> {
   const normalizedId = keyId.trim()
 
-  if (!normalizedId) return validationFailure("API key id is required.")
+  if (!normalizedId) {
+    return validationFailure("API key id is required.")
+  }
 
   const parsed = updateOrganizationApiKeySchema.safeParse(input)
 
-  if (!parsed.success) return validationFailure(parsed.error.issues[0]?.message)
+  if (!parsed.success) {
+    return validationFailure(parsed.error.issues[0]?.message)
+  }
 
   const response = await request(`/api/product/api-keys/${encodeURIComponent(normalizedId)}`, {
     body: JSON.stringify(parsed.data),

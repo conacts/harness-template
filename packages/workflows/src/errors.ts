@@ -20,16 +20,7 @@ export class WorkflowInputInvalidError extends Schema.TaggedErrorClass<WorkflowI
     message: Schema.String,
     workflow: Schema.String,
   }
-) {
-  constructor(args: {
-    readonly cause: unknown
-    readonly issues: WorkflowValidationIssue[]
-    readonly message: string
-    readonly workflow: string
-  }) {
-    super(args)
-  }
-}
+) {}
 
 export class WorkflowResultInvalidError extends Schema.TaggedErrorClass<WorkflowResultInvalidError>()(
   "WorkflowResultInvalidError",
@@ -39,16 +30,7 @@ export class WorkflowResultInvalidError extends Schema.TaggedErrorClass<Workflow
     message: Schema.String,
     workflow: Schema.String,
   }
-) {
-  constructor(args: {
-    readonly cause: unknown
-    readonly issues: WorkflowValidationIssue[]
-    readonly message: string
-    readonly workflow: string
-  }) {
-    super(args)
-  }
-}
+) {}
 
 export class WorkflowStartError extends Schema.TaggedErrorClass<WorkflowStartError>()(
   "WorkflowStartError",

@@ -710,7 +710,7 @@ async function createDocumentVersionFixture(input: {
   readonly organizationId: string
   readonly service: DocumentsTestService
 }) {
-  const document = await Effect.runPromise(
+  const createdDocument = await Effect.runPromise(
     input.service.createDocumentEffect({
       context: {
         requestId: `request_documents_${input.label}_create_document`,
@@ -727,7 +727,7 @@ async function createDocumentVersionFixture(input: {
       context: {
         requestId: `request_documents_${input.label}_create_version`,
       },
-      documentId: document.id,
+      documentId: createdDocument.id,
       organizationId: input.organizationId,
       sourceType: "fixture",
     })

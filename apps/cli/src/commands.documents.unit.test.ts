@@ -1,3 +1,4 @@
+import { parseOptionalJsonRequestBody, readFetchInputUrl } from "@repo/vitest-config/fetch"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -115,13 +116,15 @@ describe("document CLI command handlers", () => {
 
       expect(headers.get("x-api-key")).toBe("test-key")
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
       return Response.json(
-        input.toString().endsWith("/versions/text") ? documentVersionResponse : documentResponse,
+        readFetchInputUrl(input).endsWith("/versions/text")
+          ? documentVersionResponse
+          : documentResponse,
         {
           status: 201,
         }
@@ -189,12 +192,12 @@ describe("document CLI command handlers", () => {
     }> = []
     const fetch = async (input: string | URL | Request, init?: RequestInit) => {
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
-      if (input.toString().endsWith("/reserve")) {
+      if (readFetchInputUrl(input).endsWith("/reserve")) {
         return Response.json(
           {
             storageObject: storageObjectResponse,
@@ -306,9 +309,9 @@ describe("document CLI command handlers", () => {
     }> = []
     const fetch = async (input: string | URL | Request, init?: RequestInit) => {
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
       return Response.json(

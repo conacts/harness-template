@@ -2,9 +2,9 @@ import path from "node:path"
 
 import { Effect } from "effect"
 
-import { type HarnessContext } from "./context.js"
+import type { HarnessContext } from "./context.js"
 import { redactUrl, stringifyEnvFile } from "./env.js"
-import { type HarnessSetupError } from "./errors.js"
+import type { HarnessSetupError } from "./errors.js"
 import { runSyncEffectOrThrow } from "./internal/effect-runtime.js"
 import { HarnessFileSystem, provideHarnessPlatform } from "./platform.js"
 import { createHarnessWorkspaceEnvRecord } from "./runtime-env.js"

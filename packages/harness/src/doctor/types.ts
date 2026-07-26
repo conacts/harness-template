@@ -1,4 +1,4 @@
-import { type HarnessContext } from "../context.js"
+import type { HarnessContext } from "../context.js"
 
 export type ToolName = "git" | "node" | "pnpm" | "portless" | "turbo"
 

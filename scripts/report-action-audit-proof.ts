@@ -63,7 +63,10 @@ function formatError(error: unknown): {
       auditAction: "auditAction" in error ? String(error.auditAction) : null,
       code: "_tag" in error ? String(error._tag) : "ACTION_AUDIT_PROOF_REPORT_FAILED",
       filePath: "filePath" in error ? String(error.filePath) : null,
-      message: "message" in error ? String(error.message) : String(error),
+      message:
+        "message" in error
+          ? String(error.message)
+          : "Action audit proof report failed without a message.",
     }
   }
 

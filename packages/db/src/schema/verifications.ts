@@ -1,4 +1,4 @@
-import { type InferInsertModel, type InferSelectModel } from "drizzle-orm"
+import type { InferInsertModel, InferSelectModel } from "drizzle-orm"
 import { index, text, timestamp, pgTable } from "drizzle-orm/pg-core"
 
 export const verification = pgTable(

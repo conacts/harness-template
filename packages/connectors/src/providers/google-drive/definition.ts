@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 
 import { Effect } from "effect"
 
-import { ConnectorsProviderError } from "../../errors.js"
+import type { ConnectorsProviderError } from "../../errors.js"
 import type { ConnectorProviderDefinition } from "../types.js"
 import {
   createDefaultGoogleDriveCredentialResolver,

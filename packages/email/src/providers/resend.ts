@@ -36,16 +36,17 @@ export function createResendEmailTransport(options: {
 
   return {
     sendEffect: (email) => {
+      const { apiKey, from } = options
       const missingKeys = [
-        ...(options.apiKey ? [] : (["RESEND_API_KEY"] as const)),
-        ...(options.from ? [] : (["RESEND_FROM"] as const)),
+        ...(apiKey ? [] : (["RESEND_API_KEY"] as const)),
+        ...(from ? [] : (["RESEND_FROM"] as const)),
       ]
 
-      if (missingKeys.length > 0) {
+      if (!apiKey || !from) {
         return Effect.fail(new EmailConfigurationError({ missingKeys }))
       }
 
-      const client = createClient(options.apiKey!)
+      const client = createClient(apiKey)
 
       return Effect.tryPromise({
         catch: () =>
@@ -53,7 +54,7 @@ export function createResendEmailTransport(options: {
             providerCode: "transport_error",
             retryable: true,
           }),
-        try: () => sendWithResend(client, options.from!, email),
+        try: () => sendWithResend(client, from, email),
       }).pipe(
         Effect.flatMap((response) => {
           if (response.error) {

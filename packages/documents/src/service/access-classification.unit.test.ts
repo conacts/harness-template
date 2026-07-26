@@ -88,7 +88,7 @@ describe("document service access classifications", () => {
       >
     >().toEqualTypeOf<never>()
     expectTypeOf<ResourceReaderWithAuthorization>().toEqualTypeOf<never>()
-    expectTypeOf(validCreateDocumentInput).toMatchTypeOf<CreateDocumentInput>()
-    expectTypeOf(validGetDocumentInput).toMatchTypeOf<GetDocumentInput>()
+    expectTypeOf(validCreateDocumentInput).toExtend<CreateDocumentInput>()
+    expectTypeOf(validGetDocumentInput).toExtend<GetDocumentInput>()
   })
 })

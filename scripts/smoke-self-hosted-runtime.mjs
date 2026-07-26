@@ -165,7 +165,9 @@ async function waitForHttp(name, url, accepts) {
       lastFailure = error instanceof Error ? error.message : String(error)
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 250))
+    await new Promise((resolve) => {
+      setTimeout(resolve, 250)
+    })
   }
 
   const service = processes.find((candidate) => candidate.name === name)
@@ -199,31 +201,33 @@ async function stopServices() {
   }
 
   await Promise.all(
-    processes.map(
-      ({ child }) =>
-        new Promise((resolve) => {
-          if (child.exitCode !== null) {
-            resolve()
-            return
-          }
+    processes.map(async ({ child }) => {
+      if (child.exitCode !== null) {
+        return
+      }
 
-          const timeout = setTimeout(() => {
-            if (child.exitCode === null) {
-              if (process.platform === "win32") {
-                child.kill("SIGKILL")
-              } else {
-                safelyKillProcessGroup(child.pid, "SIGKILL")
-              }
+      let timeout
+      const timeoutReached = new Promise((resolve) => {
+        timeout = setTimeout(() => {
+          if (child.exitCode === null) {
+            if (process.platform === "win32") {
+              child.kill("SIGKILL")
+            } else {
+              safelyKillProcessGroup(child.pid, "SIGKILL")
             }
-            resolve()
-          }, 5_000)
-
-          child.once("exit", () => {
-            clearTimeout(timeout)
-            resolve()
-          })
+          }
+          resolve()
+        }, 5_000)
+      })
+      const childExited = new Promise((resolve) => {
+        child.once("exit", () => {
+          resolve()
         })
-    )
+      })
+
+      await Promise.race([childExited, timeoutReached])
+      clearTimeout(timeout)
+    })
   )
 
   for (const { child } of processes) {

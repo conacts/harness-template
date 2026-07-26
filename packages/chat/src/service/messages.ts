@@ -56,19 +56,23 @@ export function createMessageOperations(
     const metadata = yield* normalizeMetadataEffect(input.metadata)
     const parts = yield* normalizeMessagePartsEffect(input.parts)
 
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const chat = yield* getChatRecordEffect(repository, {
+    const resolvedRepository = yield* dependencies.resolveRepositoryEffect()
+    const currentChat = yield* getChatRecordEffect(resolvedRepository, {
       chatId: input.chatId,
       organizationId: normalizedContext.organizationId,
     })
-    yield* ensureChatInContextEffect(normalizedContext, chat)
-    yield* ensureChatActiveEffect(chat, "post message to")
-    const workspaceId = yield* resolveWorkspaceIdEffect(normalizedContext, input.workspaceId, chat)
+    yield* ensureChatInContextEffect(normalizedContext, currentChat)
+    yield* ensureChatActiveEffect(currentChat, "post message to")
+    const resolvedWorkspaceId = yield* resolveWorkspaceIdEffect(
+      normalizedContext,
+      input.workspaceId,
+      currentChat
+    )
     yield* dependencies.executionLinks.validateEffect({
       agentRunId,
       aiGenerationId,
-      organizationId: chat.organizationId,
-      workspaceId,
+      organizationId: currentChat.organizationId,
+      workspaceId: resolvedWorkspaceId,
     })
 
     const message = yield* dependencies.runLifecycleTransactionEffect(
