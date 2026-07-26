@@ -1,5 +1,11 @@
 # Deployment Runbook
 
+Read [`deployment-support-policy.md`](./deployment-support-policy.md) before
+changing a deployment target or deciding which environment owns a capability.
+It assigns local development, Vercel previews, Dokploy staging, and Vercel
+production distinct responsibilities and defines the review boundary against
+provider-parity work.
+
 This repository supports isolated local worktrees, a bounded self-hosted
 staging runtime, and Vercel deployments. Local agent work should keep using
 `pnpm runtime:setup` and the machine-local Postgres harness. Vercel projects own

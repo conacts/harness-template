@@ -95,7 +95,9 @@ Keep this file short. Put durable details in `docs/` and point agents there.
     builder, responder, blocker, publication, or handoff behavior.
 38. `docs/harness/linear.md` before creating, triaging, or automating Linear
     issues for this repository.
-39. `docs/harness/deployment.md` before changing Vercel deployment, project
+39. `docs/harness/deployment-support-policy.md` before adding or expanding a
+    deployment target or changing environment capability ownership. Read
+    `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
     Read `docs/harness/cs-box-deployments.md` before changing the `cs-box`
     application trigger, Dokploy control plane, or its boundary with Codex
