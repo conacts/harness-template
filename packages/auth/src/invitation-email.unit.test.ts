@@ -33,6 +33,37 @@ describe("organization invitation email sender", () => {
     })
   })
 
+  it("allows an HTTP acceptance link only when the self-hosted caller opts in", async () => {
+    const sendEmail = vi.fn<SendEmail>().mockResolvedValue(undefined)
+    const sender = createOrganizationInvitationEmailSender({
+      allowInsecureHttp: true,
+      appUrl: "http://staging.local:4100",
+      now: () => new Date("2030-01-01T12:00:00.000Z"),
+      sendEmail,
+    })
+
+    await sender(createInvitationData())
+
+    expect(sendEmail).toHaveBeenCalledWith(
+      expect.objectContaining({
+        acceptUrl: `http://staging.local:4100/accept-invitation?id=${invitationId}`,
+      })
+    )
+  })
+
+  it("rejects an HTTP acceptance link unless the caller explicitly opts in", () => {
+    expect(() =>
+      createOrganizationInvitationEmailSender({
+        appUrl: "http://staging.local:4100",
+      })
+    ).toThrow(
+      expect.objectContaining({
+        boundary: "link",
+        code: "AUTH_INVITATION_EMAIL_BOUNDARY_INVALID",
+      })
+    )
+  })
+
   it("rejects inconsistent tenant data without exposing the invitation token", async () => {
     const sendEmail = vi.fn<SendEmail>().mockResolvedValue(undefined)
     const sender = createOrganizationInvitationEmailSender({

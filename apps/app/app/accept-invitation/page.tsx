@@ -1,13 +1,14 @@
 import { headers } from "next/headers"
 
 import { InvitationAcceptanceCard } from "../../components/invitation-acceptance-card"
-import { env } from "../../env"
+import { deploymentRuntime, env } from "../../env"
 import { loadApplicationContext } from "../../lib/application-context"
 import {
   getInvitationAcceptanceErrorMessage,
   getInvitationId,
 } from "../../lib/invitation-acceptance"
 import { createServerApiRequestHeaders } from "../../lib/server-api-headers.server"
+import { resolveServerRequestClientIp } from "../../lib/request-client-ip.server"
 
 export default async function AcceptInvitationPage({
   searchParams,
@@ -28,6 +29,7 @@ export default async function AcceptInvitationPage({
 
   const requestHeaders = await headers()
   const trustedHeaders = createServerApiRequestHeaders(requestHeaders, {
+    clientIp: resolveServerRequestClientIp(requestHeaders, deploymentRuntime.kind),
     includeCookie: false,
     secret: env.INGRESS_RATE_LIMIT_IDENTITY_SECRET,
   })

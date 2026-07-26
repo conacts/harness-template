@@ -15,7 +15,7 @@ const { env } = vi.hoisted(() => ({
   } as const,
 }))
 
-vi.mock("../../../env", () => ({ env }))
+vi.mock("../../../env", () => ({ deploymentRuntime: { kind: "vercel" }, env }))
 
 afterEach(() => {
   vi.unstubAllGlobals()

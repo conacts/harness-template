@@ -4,6 +4,8 @@ import { isIP } from "node:net"
 export const trustedIngressClientIpHeader = "x-harness-ingress-client-ip"
 export const trustedIngressIssuedAtHeader = "x-harness-ingress-issued-at"
 export const trustedIngressSignatureHeader = "x-harness-ingress-signature"
+export const trustedClientIpHeader = "x-harness-trusted-client-ip"
+export const unknownTrustedClientIp = "0.0.0.0"
 
 const signatureVersion = "v1"
 const defaultMaxAgeMs = 60_000
@@ -19,10 +21,10 @@ export function createTrustedIngressHeaders(input: {
   readonly secret: string
 }): Headers {
   const headers = new Headers()
-  const clientIp = input.clientIp?.trim()
+  const clientIp = normalizeTrustedClientIp(input.clientIp)
   const issuedAt = input.now ?? Date.now()
 
-  if (!clientIp || isIP(clientIp) === 0 || !Number.isSafeInteger(issuedAt)) {
+  if (!clientIp || !Number.isSafeInteger(issuedAt)) {
     return headers
   }
 
@@ -46,17 +48,12 @@ export function getVerifiedTrustedIngressClientIp(
     readonly secret: string
   }
 ): string | undefined {
-  const clientIp = headers.get(trustedIngressClientIpHeader)?.trim()
+  const clientIpValue = headers.get(trustedIngressClientIpHeader)?.trim()
+  const clientIp = normalizeTrustedClientIp(clientIpValue)
   const issuedAtValue = headers.get(trustedIngressIssuedAtHeader)?.trim()
   const signature = headers.get(trustedIngressSignatureHeader)?.trim()
 
-  if (
-    !clientIp ||
-    isIP(clientIp) === 0 ||
-    !issuedAtValue ||
-    !/^\d+$/.test(issuedAtValue) ||
-    !signature
-  ) {
+  if (!clientIpValue || !clientIp || !issuedAtValue || !/^\d+$/.test(issuedAtValue) || !signature) {
     return undefined
   }
 
@@ -74,7 +71,7 @@ export function getVerifiedTrustedIngressClientIp(
     return undefined
   }
 
-  const expected = signTrustedIngressIdentity(clientIp, issuedAtValue, options.secret)
+  const expected = signTrustedIngressIdentity(clientIpValue, issuedAtValue, options.secret)
   const expectedBytes = Buffer.from(expected)
   const providedBytes = Buffer.from(signature)
 
@@ -86,6 +83,33 @@ export function getVerifiedTrustedIngressClientIp(
   }
 
   return clientIp
+}
+
+export function normalizeTrustedClientIp(value: string | null | undefined): string | undefined {
+  const candidate = value?.trim()
+  const zoneSeparator = candidate?.indexOf("%") ?? -1
+  const address = zoneSeparator > 0 ? candidate?.slice(0, zoneSeparator) : candidate
+  const ipVersion = address ? isIP(address) : 0
+
+  if (!address || ipVersion === 0) {
+    return undefined
+  }
+
+  if (ipVersion === 4) {
+    return address
+  }
+
+  const hostname = new URL(`http://[${address}]/`).hostname.slice(1, -1)
+  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i.exec(hostname)
+
+  if (!mapped) {
+    return hostname
+  }
+
+  const high = Number.parseInt(mapped[1] ?? "", 16)
+  const low = Number.parseInt(mapped[2] ?? "", 16)
+
+  return `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`
 }
 
 function signTrustedIngressIdentity(clientIp: string, issuedAt: string, secret: string): string {

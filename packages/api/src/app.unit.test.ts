@@ -1,6 +1,7 @@
 import { createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import type { ApiActorContext } from "@repo/auth"
+import { trustedClientIpHeader } from "@repo/auth/trusted-ingress"
 import { createLoggerEnv, type DrainContext } from "@repo/logger"
 import {
   WorkspaceNotFoundError,
@@ -167,6 +168,18 @@ describe("api app", () => {
     ).not.toThrow()
   })
 
+  it("lets direct HTTP runtimes disable HSTS without trusting forwarded protocol", async () => {
+    const app = createApiTestApp({
+      strictTransportSecurity: false,
+    })
+    const response = await app.request("/health", {
+      headers: { "x-forwarded-proto": "https" },
+    })
+
+    expect(response.status).toBe(200)
+    expect(response.headers.has("strict-transport-security")).toBe(false)
+  })
+
   it("emits structured request logs at the Hono app boundary", async () => {
     const drainEvents: DrainContext[] = []
     const app = createApiTestApp({
@@ -266,7 +279,7 @@ describe("api app", () => {
     const deniedResponse = await deniedApp.request("/ready", {
       headers: {
         "x-request-id": "req_limited",
-        "x-vercel-forwarded-for": "198.51.100.10",
+        [trustedClientIpHeader]: "198.51.100.10",
       },
     })
 
@@ -300,7 +313,7 @@ describe("api app", () => {
     const failedResponse = await failedApp.request("/ready", {
       headers: {
         "x-request-id": "req_limiter_failed",
-        "x-vercel-forwarded-for": "198.51.100.10",
+        [trustedClientIpHeader]: "198.51.100.10",
       },
     })
 

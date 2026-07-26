@@ -1,10 +1,10 @@
-import { isIP } from "node:net"
-
 import {
-  getVerifiedTrustedIngressClientIp,
+  normalizeTrustedClientIp,
+  trustedClientIpHeader,
   trustedIngressClientIpHeader,
   trustedIngressIssuedAtHeader,
   trustedIngressSignatureHeader,
+  unknownTrustedClientIp,
 } from "@repo/auth/trusted-ingress"
 import type { Context, MiddlewareHandler } from "hono"
 
@@ -54,7 +54,6 @@ export type IngressRateLimitOptions = {
   readonly clock?: () => number
   readonly policies?: Partial<Record<IngressRouteClass, IngressRateLimitPolicy>>
   readonly store: IngressRateLimitStore
-  readonly trustedIdentitySecret?: string
 }
 
 type IngressRateLimitDatabaseRow = {
@@ -154,12 +153,7 @@ export function createIngressRateLimitMiddleware(
 
     try {
       result = await options.store.consume({
-        key: await createIngressRateLimitKey(
-          c,
-          policy.routeClass,
-          now,
-          options.trustedIdentitySecret
-        ),
+        key: await createIngressRateLimitKey(c, policy.routeClass),
         limit: policy.max,
         now,
         windowMs: policy.windowMs,
@@ -193,62 +187,46 @@ export function createIngressRateLimitMiddleware(
  */
 async function createIngressRateLimitKey(
   c: Pick<Context, "req">,
-  routeClass: IngressRouteClass,
-  now: number,
-  trustedIdentitySecret?: string
+  routeClass: IngressRouteClass
 ): Promise<string> {
-  const identity = getIngressIdentity(c, now, trustedIdentitySecret)
+  const identity = getIngressIdentity(c)
 
   return `ingress:${routeClass}:${await sha256(identity)}`
 }
 
-function getIngressIdentity(
-  c: Pick<Context, "req">,
-  now: number,
-  trustedIdentitySecret?: string
-): string {
-  const signedClientIp = trustedIdentitySecret
-    ? getVerifiedTrustedIngressClientIp(
-        {
-          get: (name) => c.req.header(name) ?? null,
-        },
-        {
-          now,
-          secret: trustedIdentitySecret,
-        }
-      )
-    : undefined
+function getIngressIdentity(c: Pick<Context, "req">): string {
+  const clientIp =
+    normalizeTrustedClientIp(c.req.header(trustedClientIpHeader)) ?? unknownTrustedClientIp
 
-  return `ip:${signedClientIp ?? getTrustedClientIp(c.req.header("x-vercel-forwarded-for"))}`
+  return `ip:${clientIp}`
 }
 
 /**
  * Better Auth owns `/api/auth/*` rate limiting, so give its handler the same
- * verified browser identity used by the application limiter. Unverified
- * internal headers are stripped and can never replace the platform IP.
+ * normalized process-edge identity used by the application limiter. Raw
+ * forwarding and signed transport headers are stripped before delegation.
  */
-export function createTrustedIngressRequest(
-  request: Request,
-  options: {
-    readonly now?: number
-    readonly secret?: string
-  }
-): Request {
+export function createTrustedIngressRequest(request: Request): Request {
   const headers = new Headers(request.headers)
-  const clientIp = options.secret
-    ? getVerifiedTrustedIngressClientIp(headers, {
-        now: options.now,
-        secret: options.secret,
-      })
-    : undefined
+  const clientIp = normalizeTrustedClientIp(headers.get(trustedClientIpHeader))
+  const untrustedForwardingHeaders: string[] = []
 
+  for (const name of headers.keys()) {
+    if (name === "forwarded" || name.startsWith("x-forwarded-")) {
+      untrustedForwardingHeaders.push(name)
+    }
+  }
+  for (const name of untrustedForwardingHeaders) {
+    headers.delete(name)
+  }
+
+  headers.delete("x-real-ip")
+  headers.delete("x-vercel-forwarded-for")
+  headers.delete(trustedClientIpHeader)
   headers.delete(trustedIngressClientIpHeader)
   headers.delete(trustedIngressIssuedAtHeader)
   headers.delete(trustedIngressSignatureHeader)
-
-  if (clientIp) {
-    headers.set("x-vercel-forwarded-for", clientIp)
-  }
+  headers.set(trustedClientIpHeader, clientIp ?? unknownTrustedClientIp)
 
   const body = request.method === "GET" || request.method === "HEAD" ? undefined : request.body
 
@@ -259,14 +237,6 @@ export function createTrustedIngressRequest(
     signal: request.signal,
     ...(body ? { duplex: "half" as const } : {}),
   })
-}
-
-function getTrustedClientIp(forwardedFor: string | undefined): string {
-  const candidate = forwardedFor?.trim()
-
-  // Vercel overwrites this header with one client IP. Reject forwarded chains
-  // and malformed values rather than allowing caller-selected bucket strings.
-  return candidate && !candidate.includes(",") && isIP(candidate) !== 0 ? candidate : "unknown"
 }
 
 async function sha256(value: string): Promise<string> {

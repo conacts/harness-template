@@ -7,6 +7,7 @@ type HeaderReader = {
 export function createServerApiRequestHeaders(
   incomingHeaders: HeaderReader,
   options: {
+    readonly clientIp?: string
     readonly headers?: HeadersInit
     readonly includeCookie?: boolean
     readonly includeUserAgent?: boolean
@@ -18,7 +19,7 @@ export function createServerApiRequestHeaders(
   const cookie = incomingHeaders.get("cookie")
   const userAgent = incomingHeaders.get("user-agent")?.trim()
   const trustedIngressHeaders = createTrustedIngressHeaders({
-    clientIp: incomingHeaders.get("x-vercel-forwarded-for"),
+    clientIp: options.clientIp,
     now: options.now,
     secret: options.secret,
   })

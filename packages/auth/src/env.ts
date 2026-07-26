@@ -5,6 +5,7 @@ import {
   getDeploymentRuntime,
   getDeploymentRuntimeSetupHint,
 } from "@repo/deployment/runtime"
+import { isHttpUrl } from "@repo/deployment/url"
 import { z } from "zod"
 
 const postgresUrlSchema = z
@@ -13,7 +14,11 @@ const postgresUrlSchema = z
     message: "DATABASE_URL must be a Postgres connection string.",
   })
 
-const deploymentRuntime = getDeploymentRuntime(process.env)
+const httpUrlSchema = z.url().refine(isHttpUrl, {
+  message: "Expected an HTTP or HTTPS URL.",
+})
+
+export const deploymentRuntime = getDeploymentRuntime(process.env)
 const setupHint = getDeploymentRuntimeSetupHint(deploymentRuntime, "auth")
 const trustedAppOriginCandidates = resolveRelatedProjectUrls({
   fallbackUrl: process.env.NEXT_PUBLIC_APP_URL,
@@ -25,11 +30,11 @@ const appUrl = trustedAppOriginCandidates[0]
 export const env = createEnv({
   server: {
     BETTER_AUTH_SECRET: z.string().min(32),
-    BETTER_AUTH_URL: z.url(),
+    BETTER_AUTH_URL: httpUrlSchema,
     DATABASE_URL: postgresUrlSchema,
     DEPLOYMENT_RUNTIME: z.enum(deploymentRuntimeKinds).optional(),
     HARNESS_DATABASE_NAME: z.string().min(1).optional(),
-    NEXT_PUBLIC_APP_URL: z.url(),
+    NEXT_PUBLIC_APP_URL: httpUrlSchema,
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
   },
   runtimeEnvStrict: {
@@ -57,4 +62,4 @@ export const env = createEnv({
   },
 })
 
-export const trustedAppOrigins = z.array(z.url()).min(1).parse(trustedAppOriginCandidates)
+export const trustedAppOrigins = z.array(httpUrlSchema).min(1).parse(trustedAppOriginCandidates)

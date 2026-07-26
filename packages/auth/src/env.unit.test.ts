@@ -70,4 +70,15 @@ describe("auth environment", () => {
     expect(env.NEXT_PUBLIC_APP_URL).toBe("http://staging.local:4100")
     expect(trustedAppOrigins).toEqual(["http://staging.local:4100"])
   })
+
+  it("rejects non-HTTP self-hosted auth origins", async () => {
+    vi.stubEnv("BETTER_AUTH_SECRET", "test-secret-at-least-thirty-two-characters")
+    vi.stubEnv("BETTER_AUTH_URL", "http://staging.local:4101")
+    vi.stubEnv("DATABASE_URL", "postgresql://user:password@postgres:5432/auth_staging")
+    vi.stubEnv("DEPLOYMENT_RUNTIME", "self-hosted")
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "ftp://staging.local:4100")
+    vi.stubEnv("NODE_ENV", "production")
+
+    await expect(import("./env.js")).rejects.toThrow("Expected an HTTP or HTTPS URL.")
+  })
 })

@@ -87,6 +87,7 @@ export type CreateApiAppOptions = {
   paymentsService?: PaymentsApiService
   resolveApplicationSessionContext?: ApplicationSessionContextResolver
   resolveSessionActor?: SessionActorResolver
+  strictTransportSecurity?: boolean
   workspaceQueuePublisher?: WorkspaceQueuePublisher
   workspacesService?: WorkspacesService
   dashboardService?: DashboardService
@@ -130,16 +131,6 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
       "Ingress rate limiting requires a shared IngressRateLimitStore in this runtime."
     )
   }
-  if (
-    options.requireSharedIngressRateLimitStore &&
-    (!options.ingressRateLimit?.trustedIdentitySecret ||
-      options.ingressRateLimit.trustedIdentitySecret.length < 32)
-  ) {
-    throw new Error(
-      "Ingress rate limiting requires a trusted server identity secret in this runtime."
-    )
-  }
-
   const authRequestHandler = options.authRequestHandler ?? defaultAuthRequestHandler
   const verifyApiKey = options.verifyApiKey ?? defaultVerifyApiKey
   const resolveApplicationSessionContext =
@@ -150,7 +141,12 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   })
 
   app.use("*", requestId())
-  app.use("*", secureHeaders())
+  app.use(
+    "*",
+    secureHeaders({
+      strictTransportSecurity: options.strictTransportSecurity ?? true,
+    })
+  )
   if (options.logger !== false) {
     app.use("*", createApiRequestLoggingMiddleware(options.logger))
   }
@@ -284,12 +280,7 @@ export function createApiApp(options: CreateApiAppOptions = {}) {
   )
   // Generator insertion point: API module routes.
   app.on(["GET", "POST"], "/api/auth/*", (c) =>
-    authRequestHandler(
-      createTrustedIngressRequest(c.req.raw, {
-        now: options.ingressRateLimit?.clock?.(),
-        secret: options.ingressRateLimit?.trustedIdentitySecret,
-      })
-    )
+    authRequestHandler(createTrustedIngressRequest(c.req.raw))
   )
   app.openAPIRegistry.registerComponent("securitySchemes", "ApiKeyAuth", {
     in: "header",

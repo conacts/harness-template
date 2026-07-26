@@ -1,5 +1,6 @@
 import {
-  createTrustedIngressHeaders,
+  trustedClientIpHeader,
+  trustedIngressClientIpHeader,
   trustedIngressSignatureHeader,
 } from "@repo/auth/trusted-ingress"
 import { Hono } from "hono"
@@ -19,8 +20,6 @@ type IngressRateLimitTestQuery = (
   text: string,
   values: readonly unknown[]
 ) => Promise<{ rows: Array<{ count: number; windowExpiresAt: string }> }>
-
-const trustedIdentitySecret = "test-trusted-ingress-secret-at-least-32-characters"
 
 describe("ingress route policy", () => {
   it("keeps the Better Auth surface delegated while classifying every ingress class", () => {
@@ -49,7 +48,7 @@ describe("trusted ingress request forwarding", () => {
 
     expect(() => new Request(request)).toThrow(/private member/)
 
-    const forwarded = createTrustedIngressRequest(request, {})
+    const forwarded = createTrustedIngressRequest(request)
 
     expect(forwarded.method).toBe("POST")
     expect(forwarded.url).toBe("http://api.test/api/auth/sign-in/email")
@@ -96,18 +95,6 @@ describe("ingress rate-limit enforcement", () => {
     ).toThrow("Ingress rate limiting requires a shared IngressRateLimitStore in this runtime.")
   })
 
-  it("requires a trusted server identity secret in production", () => {
-    expect(() =>
-      createApiApp({
-        ingressRateLimit: {
-          store: createMemoryIngressRateLimitStore(),
-        },
-        logger: false,
-        requireSharedIngressRateLimitStore: true,
-      })
-    ).toThrow("Ingress rate limiting requires a trusted server identity secret in this runtime.")
-  })
-
   it("allows, limits before a side effect, and recovers after the window", async () => {
     let now = 1_000
     const sideEffect = vi.fn<() => void>()
@@ -128,16 +115,16 @@ describe("ingress rate-limit enforcement", () => {
     })
 
     const allowed = await app.request("http://api.test/ready", {
-      headers: { "x-vercel-forwarded-for": "198.51.100.10" },
+      headers: { [trustedClientIpHeader]: "198.51.100.10" },
       method: "POST",
     })
     const limited = await app.request("http://api.test/ready", {
-      headers: { "x-vercel-forwarded-for": "198.51.100.10" },
+      headers: { [trustedClientIpHeader]: "198.51.100.10" },
       method: "POST",
     })
     now += 1_000
     const recovered = await app.request("http://api.test/ready", {
-      headers: { "x-vercel-forwarded-for": "198.51.100.10" },
+      headers: { [trustedClientIpHeader]: "198.51.100.10" },
       method: "POST",
     })
 
@@ -196,19 +183,19 @@ describe("ingress rate-limit enforcement", () => {
     const first = await app.request("http://api.test/identity", {
       headers: {
         cookie: "better-auth.session_token=unverified_one",
-        "x-vercel-forwarded-for": "198.51.100.10",
+        [trustedClientIpHeader]: "198.51.100.10",
       },
     })
     const rotatedCookie = await app.request("http://api.test/identity", {
       headers: {
         cookie: "__Secure-better-auth.session_token=unverified_two",
-        "x-vercel-forwarded-for": "198.51.100.10",
+        [trustedClientIpHeader]: "198.51.100.10",
       },
     })
     const otherClient = await app.request("http://api.test/identity", {
       headers: {
         cookie: "better-auth.session_token=unverified_two",
-        "x-vercel-forwarded-for": "198.51.100.11",
+        [trustedClientIpHeader]: "198.51.100.11",
       },
     })
 
@@ -217,31 +204,23 @@ describe("ingress rate-limit enforcement", () => {
     expect(otherClient.status).toBe(200)
   })
 
-  it("preserves separate browser buckets across a trusted server-side hop", async () => {
-    const now = 1_750_000_000_000
+  it("preserves separate browser buckets from the normalized process identity", async () => {
     const app = new Hono()
     app.use(
       "*",
       createIngressRateLimitMiddleware({
-        clock: () => now,
         policies: {
           session: { enforcement: "enforce", max: 1, routeClass: "session", windowMs: 1_000 },
         },
         store: createMemoryIngressRateLimitStore(),
-        trustedIdentitySecret,
       })
     )
     app.get("/identity", (c) => c.json({ ok: true }))
 
     const requestFromBrowser = (clientIp: string) => {
-      const headers = createTrustedIngressHeaders({
-        clientIp,
-        now,
-        secret: trustedIdentitySecret,
+      return app.request("http://api.test/identity", {
+        headers: { [trustedClientIpHeader]: clientIp },
       })
-      headers.set("x-vercel-forwarded-for", "203.0.113.50")
-
-      return app.request("http://api.test/identity", { headers })
     }
 
     expect((await requestFromBrowser("198.51.100.10")).status).toBe(200)
@@ -249,57 +228,50 @@ describe("ingress rate-limit enforcement", () => {
     expect((await requestFromBrowser("198.51.100.11")).status).toBe(200)
   })
 
-  it("ignores a tampered server-side identity and retains the platform bucket", async () => {
-    const now = 1_750_000_000_000
+  it("does not let forwarding or signed-payload headers select an ingress bucket", async () => {
     const app = new Hono()
     app.use(
       "*",
       createIngressRateLimitMiddleware({
-        clock: () => now,
         policies: {
           public: { enforcement: "enforce", max: 1, routeClass: "public", windowMs: 1_000 },
         },
         store: createMemoryIngressRateLimitStore(),
-        trustedIdentitySecret,
       })
     )
     app.get("/ready", (c) => c.json({ ok: true }))
 
-    const tampered = createTrustedIngressHeaders({
-      clientIp: "198.51.100.10",
-      now,
-      secret: trustedIdentitySecret,
+    const first = new Headers({
+      [trustedIngressClientIpHeader]: "198.51.100.10",
+      [trustedIngressSignatureHeader]: "attacker-selected-signature",
+      "x-forwarded-for": "198.51.100.11",
+      "x-vercel-forwarded-for": "198.51.100.12",
     })
-    tampered.set(trustedIngressSignatureHeader, "attacker-selected-signature")
-    tampered.set("x-vercel-forwarded-for", "203.0.113.50")
+    const second = new Headers({ "x-vercel-forwarded-for": "203.0.113.50" })
 
-    const unsigned = new Headers({
-      "x-vercel-forwarded-for": "203.0.113.50",
-    })
-
-    expect((await app.request("http://api.test/ready", { headers: tampered })).status).toBe(200)
-    expect((await app.request("http://api.test/ready", { headers: unsigned })).status).toBe(429)
+    expect((await app.request("http://api.test/ready", { headers: first })).status).toBe(200)
+    expect((await app.request("http://api.test/ready", { headers: second })).status).toBe(429)
   })
 
-  it("passes the verified browser IP to Better Auth and removes internal headers", async () => {
-    const now = 1_750_000_000_000
+  it("passes only the normalized client IP to Better Auth", async () => {
     const authRequestHandler = vi.fn<(request: Request) => Promise<Response>>(async (request) => {
-      expect(request.headers.get("x-vercel-forwarded-for")).toBe("198.51.100.10")
+      expect(request.headers.get(trustedClientIpHeader)).toBe("198.51.100.10")
+      expect(request.headers.has("x-forwarded-for")).toBe(false)
+      expect(request.headers.has("x-vercel-forwarded-for")).toBe(false)
       expect(request.headers.has(trustedIngressSignatureHeader)).toBe(false)
       return Response.json({ ok: true })
     })
-    const headers = createTrustedIngressHeaders({
-      clientIp: "198.51.100.10",
-      now,
-      secret: trustedIdentitySecret,
+    const headers = new Headers({
+      [trustedClientIpHeader]: "198.51.100.10",
+      [trustedIngressClientIpHeader]: "198.51.100.11",
+      [trustedIngressSignatureHeader]: "attacker-selected",
+      "x-forwarded-for": "198.51.100.12",
+      "x-vercel-forwarded-for": "198.51.100.13",
     })
-    headers.set("x-vercel-forwarded-for", "203.0.113.50")
     const app = createApiApp({
       authRequestHandler,
       ingressRateLimit: {
-        clock: () => now,
         store: createMemoryIngressRateLimitStore(),
-        trustedIdentitySecret,
       },
       logger: false,
     })
@@ -332,8 +304,8 @@ describe("ingress rate-limit enforcement", () => {
         return c.json({ ok: true })
       })
 
-      const attacker = { "x-vercel-forwarded-for": "198.51.100.20" }
-      const trustedCaller = { "x-vercel-forwarded-for": "198.51.100.21" }
+      const attacker = { [trustedClientIpHeader]: "198.51.100.20" }
+      const trustedCaller = { [trustedClientIpHeader]: "198.51.100.21" }
 
       expect(
         (await app.request(`http://api.test${path}`, { headers: attacker, method: "POST" })).status
@@ -367,13 +339,13 @@ describe("ingress rate-limit enforcement", () => {
     app.get("/ready", (c) => c.json({ ok: true }))
 
     const forwardedChain = await app.request("http://api.test/ready", {
-      headers: { "x-vercel-forwarded-for": "198.51.100.20, 198.51.100.21" },
+      headers: { [trustedClientIpHeader]: "198.51.100.20, 198.51.100.21" },
     })
     const malformed = await app.request("http://api.test/ready", {
-      headers: { "x-vercel-forwarded-for": "caller-selected-bucket" },
+      headers: { [trustedClientIpHeader]: "caller-selected-bucket" },
     })
     const validIp = await app.request("http://api.test/ready", {
-      headers: { "x-vercel-forwarded-for": "2001:db8::1" },
+      headers: { [trustedClientIpHeader]: "2001:db8::1" },
     })
 
     expect(forwardedChain.status).toBe(200)

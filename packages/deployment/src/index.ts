@@ -14,3 +14,4 @@ export {
   type DeploymentRuntime,
   type DeploymentRuntimeKind,
 } from "./runtime.js"
+export { isHttpUrl } from "./url.js"

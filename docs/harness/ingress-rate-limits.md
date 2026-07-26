@@ -30,23 +30,34 @@ trusted provider. Never send raw API keys, session cookies, cron secrets,
 signatures, or webhook payloads to a rate-limit provider, logs, audit records, or
 error responses.
 
-Client-IP resolution accepts only one valid IP from Vercel's platform-overwritten
-`x-vercel-forwarded-for` header. Missing, malformed, and forwarded-chain values
-share the `unknown` bucket instead of becoming caller-selected identities.
-Non-Vercel deployments must put the API behind a proxy that overwrites the same
-header with one validated client IP before enabling public traffic.
+`apps/api` establishes the client identity once at the process edge. It strips
+`Forwarded`, every `X-Forwarded-*` header, Vercel's platform header, common
+real-IP headers, and repository internal identity headers before Hono runs.
+Vercel mode accepts one valid IP from the platform-overwritten
+`x-vercel-forwarded-for` header. Direct self-hosted and local modes ignore it
+and use the Nitro/srvx transport peer. Missing, malformed, and forwarded-chain
+values share the normalized `0.0.0.0` fallback bucket instead of becoming
+caller-selected identities.
+
+The process writes only the normalized result to
+`x-harness-trusted-client-ip`. Hono ingress limiting and Better Auth both read
+that value, so they cannot disagree about which identity was trusted. The
+header is internal process state, not a deploy-time proxy-header setting.
 
 The product app preserves that browser identity across its server-side API
 calls with the server-only `INGRESS_RATE_LIMIT_IDENTITY_SECRET`. It signs the
 single platform-owned browser IP, an issuance timestamp, and a versioned
-payload into dedicated internal headers. The API accepts the browser IP only
-when the HMAC is valid and fresh, strips the internal headers before Better
-Auth, and otherwise retains the API deployment's platform-owned IP. This keeps
+payload into dedicated internal headers. The API process edge accepts the
+browser IP only when the HMAC is valid and fresh, then strips the signed
+payload before Hono and Better Auth. Otherwise it retains the runtime-resolved
+transport or platform identity. This keeps
 unrelated browsers behind one app-server egress address in separate buckets
-without trusting caller-selected forwarding headers. Configure the same random
-secret in the app and API deployment projects, rotate both together, and never
-expose it through `NEXT_PUBLIC_*`, logs, responses, or browser code. Local
-runtime setup derives an isolated value per worktree.
+on Vercel without trusting caller-selected forwarding headers. Direct
+self-hosted app-to-API requests deliberately share the app container's peer
+bucket until a separate trusted-proxy contract exists. Configure the same
+random secret in the app and API deployment projects, rotate both together,
+and never expose it through `NEXT_PUBLIC_*`, logs, responses, or browser code.
+Local runtime setup derives an isolated value per worktree.
 
 Denied requests return `429 RATE_LIMITED`, standard `RateLimit-*` headers, and
 `Retry-After`; `RateLimit-Reset` and `Retry-After` are delay seconds, not epoch

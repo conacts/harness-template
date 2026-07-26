@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest"
 import {
   createTrustedIngressHeaders,
   getVerifiedTrustedIngressClientIp,
+  normalizeTrustedClientIp,
   trustedIngressClientIpHeader,
   trustedIngressIssuedAtHeader,
   trustedIngressSignatureHeader,
@@ -18,6 +19,18 @@ describe("trusted ingress identity", () => {
 
       expect(getVerifiedTrustedIngressClientIp(headers, { now, secret })).toBe(clientIp)
     }
+  })
+
+  it.each([
+    ["198.51.100.10", "198.51.100.10"],
+    ["::ffff:192.0.2.1", "192.0.2.1"],
+    ["::ffff:c000:201", "192.0.2.1"],
+    ["2001:0db8:0000:0000:0000:0000:0000:0001", "2001:db8::1"],
+    ["fe80::1%lo0", "fe80::1"],
+    ["198.51.100.10, 203.0.113.20", undefined],
+    ["not-an-ip", undefined],
+  ])("normalizes the trusted client address %s", (value, expected) => {
+    expect(normalizeTrustedClientIp(value)).toBe(expected)
   })
 
   it("rejects malformed, tampered, expired, and future identities", () => {

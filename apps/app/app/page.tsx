@@ -4,16 +4,18 @@ import { ApplicationStatusCard } from "@/components/application-status-card"
 import { AppFrame } from "@/components/app-frame"
 import { OrganizationDashboard } from "@/components/organization-dashboard"
 import { OrganizationSelection } from "@/components/organization-selection"
-import { env } from "@/env"
+import { deploymentRuntime, env } from "@/env"
 import { loadApplicationContext } from "@/lib/application-context"
 import { loadDashboard } from "@/lib/dashboard"
 
+import { resolveServerRequestClientIp } from "../lib/request-client-ip.server"
 import { createServerApiRequestHeaders } from "../lib/server-api-headers.server"
 
 export default async function Page(): Promise<React.JSX.Element> {
   const requestHeaders = await headers()
   const cookie = requestHeaders.get("cookie") ?? ""
   const trustedHeaders = createServerApiRequestHeaders(requestHeaders, {
+    clientIp: resolveServerRequestClientIp(requestHeaders, deploymentRuntime.kind),
     includeCookie: false,
     secret: env.INGRESS_RATE_LIMIT_IDENTITY_SECRET,
   })

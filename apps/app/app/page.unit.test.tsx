@@ -26,6 +26,7 @@ vi.mock("@/components/app-frame", () => ({ AppFrame: () => null }))
 vi.mock("@/components/organization-dashboard", () => ({ OrganizationDashboard: () => null }))
 vi.mock("@/components/organization-selection", () => ({ OrganizationSelection: () => null }))
 vi.mock("@/env", () => ({
+  deploymentRuntime: { kind: "vercel" },
   env: {
     INGRESS_RATE_LIMIT_IDENTITY_SECRET: "test-trusted-ingress-secret-at-least-32-characters",
     NEXT_PUBLIC_API_URL: "https://api.dashboard.example.test",

@@ -21,6 +21,7 @@ describe("server API request headers", () => {
     })
 
     const headers = createServerApiRequestHeaders(incoming, {
+      clientIp: "198.51.100.10",
       headers: { origin: "https://app.example.test" },
       includeUserAgent: true,
       now,
@@ -43,6 +44,7 @@ describe("server API request headers", () => {
         "x-vercel-forwarded-for": "198.51.100.10, 203.0.113.20",
       }),
       {
+        clientIp: "198.51.100.10, 203.0.113.20",
         includeCookie: false,
         now,
         secret,

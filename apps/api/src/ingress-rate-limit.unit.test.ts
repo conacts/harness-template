@@ -3,7 +3,6 @@ import { describe, expect, it, vi } from "vitest"
 
 import { createApiIngressRateLimitOptions } from "./ingress-rate-limit.js"
 
-const identitySecret = "test-trusted-ingress-secret-at-least-32-characters"
 const sharedStore = {
   consume: vi.fn<IngressRateLimitStore["consume"]>(async () => ({
     allowed: true,
@@ -17,14 +16,10 @@ describe("API ingress rate-limit configuration", () => {
     const createSharedStore = vi.fn<() => Promise<IngressRateLimitStore>>(async () => sharedStore)
     const ingressRateLimit = await createApiIngressRateLimitOptions({
       createSharedStore,
-      identitySecret,
       requireSharedStore: true,
     })
 
-    expect(ingressRateLimit).toEqual({
-      store: sharedStore,
-      trustedIdentitySecret: identitySecret,
-    })
+    expect(ingressRateLimit).toEqual({ store: sharedStore })
     expect(createSharedStore).toHaveBeenCalledOnce()
     expect(() =>
       createApiApp({
@@ -35,16 +30,14 @@ describe("API ingress rate-limit configuration", () => {
     ).not.toThrow()
   })
 
-  it("uses a local memory store while still verifying trusted browser identity", async () => {
+  it("uses a local memory store without creating a shared provider", async () => {
     const createSharedStore = vi.fn<() => Promise<IngressRateLimitStore>>(async () => sharedStore)
 
     const ingressRateLimit = await createApiIngressRateLimitOptions({
       createSharedStore,
-      identitySecret,
       requireSharedStore: false,
     })
 
-    expect(ingressRateLimit.trustedIdentitySecret).toBe(identitySecret)
     await expect(
       ingressRateLimit.store.consume({
         key: "test",
@@ -62,7 +55,6 @@ describe("API ingress rate-limit configuration", () => {
         createSharedStore: async () => {
           throw new Error("PostgreSQL is unavailable")
         },
-        identitySecret,
         requireSharedStore: true,
       })
     ).rejects.toThrow("PostgreSQL is unavailable")

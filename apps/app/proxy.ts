@@ -7,7 +7,7 @@ import {
   isRequestId,
 } from "@repo/next-config"
 
-import { env } from "./env"
+import { deploymentRuntime, env } from "./env"
 
 export function proxy(request: NextRequest): NextResponse {
   const requestHeaders = new Headers(request.headers)
@@ -42,7 +42,8 @@ export function proxy(request: NextRequest): NextResponse {
 
 function isHttpsRequest(request: NextRequest): boolean {
   return (
-    request.nextUrl.protocol === "https:" || request.headers.get("x-forwarded-proto") === "https"
+    request.nextUrl.protocol === "https:" ||
+    (deploymentRuntime.kind === "vercel" && request.headers.get("x-forwarded-proto") === "https")
   )
 }
 

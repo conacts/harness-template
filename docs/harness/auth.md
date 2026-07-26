@@ -133,11 +133,20 @@ still take precedence over the 100-request, 60-second baseline. HTTP requests
 are rate limited; trusted server-side `auth.api` calls remain outside that
 boundary as defined by Better Auth.
 
-Client-IP resolution is pinned to Vercel's `x-vercel-forwarded-for` header.
-Vercel overwrites that header at ingress, so public clients cannot select their
-own rate-limit bucket. Non-Vercel deployments must provide an equivalently
-trusted, proxy-overwritten header and update the auth configuration rather than
-accepting arbitrary forwarded chains.
+The API process edge resolves one trusted client identity before Hono or Better
+Auth runs. It removes caller forwarding headers and internal identity headers,
+then writes the normalized result to one repository-owned internal header.
+Hono ingress limiting and Better Auth read only that normalized header. Missing
+or malformed identity maps to the single non-routable `0.0.0.0` fallback bucket
+instead of becoming a caller-selected value.
+
+Vercel mode derives the normalized identity from Vercel's platform-overwritten
+single-IP `x-vercel-forwarded-for` header. Direct self-hosted and local modes do
+not trust any forwarding header; the Nitro/srvx process edge uses the transport
+peer. IPv4-mapped IPv6 addresses and equivalent IPv6 spellings are normalized
+before bucketing. A future trusted-proxy mode must identify trusted proxy peers
+and define header overwrite behavior explicitly. Configuring a header name is
+not, by itself, a trust boundary.
 
 The default browser entry flow uses Better Auth email and password credentials.
 `/sign-in` and `/sign-up` post to a same-origin app route that requires the
@@ -148,16 +157,23 @@ it does not trust caller-controlled forwarding metadata. The route therefore
 supports the app's Vercel preview aliases without accepting a foreign origin.
 It forwards that validated origin and the credential body once to the canonical Better Auth API, copies
 only Better Auth's session cookie, and redirects on the same validated origin
-to the server-rendered application context. That adapter forwards the browser
-user agent and signs Vercel's platform-owned `x-vercel-forwarded-for` value
-with the shared server-only ingress identity secret when the value is one valid
-IP. The API verifies the short-lived signature before mapping that browser IP
-into Better Auth's client-IP input. It never trusts an incoming
-`x-forwarded-for` chain or forwards browser cookies, authorization or API-key
-headers, or unrelated request metadata. Non-Vercel deployments must define an
-equivalent trusted single-IP boundary; they must not copy a caller-controlled
-forwarding chain. Credentials never enter a URL, client storage, application
-props, or error messages. Open account creation is intentional for the
+to the server-rendered application context. The adapter receives a
+runtime-resolved client identity rather than discovering a forwarding header
+inside the API-header helper. On Vercel it signs the platform-owned single IP
+with the shared server-only ingress identity secret. In direct self-hosted mode
+the Next.js request API does not expose a trustworthy transport peer, so the
+adapter signs no browser identity and the API safely uses the app container's
+transport peer as a shared bucket. The API verifies any short-lived signature
+at its process edge and strips the signed payload before Hono and Better Auth.
+The adapter never copies caller forwarding chains, authorization, API-key
+headers, or unrelated request metadata.
+
+Better Auth keeps origin and CSRF checks enabled, accepts only the explicit app
+origin in self-hosted mode, and derives cookie security from the static
+`BETTER_AUTH_URL`: HTTP staging receives host-only non-`Secure` cookies, while
+HTTPS deployments receive `Secure` cookies. Forwarded protocol metadata cannot
+change the base URL or cookie policy. Credentials never enter a URL, client
+storage, application props, or error messages. Open account creation is intentional for the
 product-neutral template; new accounts enter the existing no-organization
 state until an owner invites them. Organization invitations support both
 existing and new accounts: signed-out recipients may sign in or create an
@@ -181,7 +197,10 @@ email callback. The auth adapter validates that the callback's organization,
 inviter, invitee email, role, pending status, and expiration agree with the
 persisted invitation before any provider call. It constructs the acceptance URL
 only from `NEXT_PUBLIC_APP_URL` and the fixed `/accept-invitation` path; request
-headers and caller-provided redirect URLs cannot change the target origin.
+headers and caller-provided redirect URLs cannot change the target origin. The
+link remains HTTPS-only unless `DEPLOYMENT_RUNTIME=self-hosted` explicitly opts
+the adapter into the configured HTTP staging origin. Local and Vercel runtimes
+cannot use that exception.
 
 `@repo/email` renders and sends the message. Development defaults to
 process-local capture, while hosted Resend delivery requires the explicit

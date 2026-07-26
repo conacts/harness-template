@@ -1,11 +1,12 @@
 import { describe, expect, it } from "vitest"
 
+import { trustedClientIpHeader } from "./trusted-ingress.js"
 import { betterAuthIpAddressOptions, betterAuthRateLimitOptions } from "./rate-limit.js"
 
 describe("Better Auth rate limiting", () => {
-  it("uses Vercel's overwrite-protected client IP header", () => {
+  it("uses the process-edge normalized client IP header", () => {
     expect(betterAuthIpAddressOptions).toEqual({
-      ipAddressHeaders: ["x-vercel-forwarded-for"],
+      ipAddressHeaders: [trustedClientIpHeader],
     })
   })
 

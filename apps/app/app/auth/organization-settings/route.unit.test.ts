@@ -13,7 +13,7 @@ const { env, invitationId, invitationReference, resolution } = vi.hoisted(() => 
   resolution: { error: null as Error | null },
 }))
 
-vi.mock("../../../env", () => ({ env }))
+vi.mock("../../../env", () => ({ deploymentRuntime: { kind: "vercel" }, env }))
 vi.mock("../../../lib/organization-access-settings.server", () => ({
   OrganizationInvitationResolutionError: class OrganizationInvitationResolutionError extends Error {
     constructor(readonly reason: "authorization" | "failure") {
