@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-import { type HarnessContext } from "../context.js"
+import type { HarnessContext } from "../context.js"
 import { redactUrl } from "../env.js"
 import { HarnessDoctorCheckError } from "../errors.js"
 import { provideHarnessPlatform } from "../platform.js"
@@ -14,14 +14,14 @@ import { checkPortlessStateEffect } from "./portless.js"
 import { checkDrizzleMigrationsEffect, checkPostgresConnectionEffect } from "./postgres.js"
 import { checkDirectServices, checkDirectServicesEffect, checkTcpPort } from "./services.js"
 import { checkRequiredTools, checkRequiredToolsEffect } from "./tools.js"
-import {
-  type HarnessDoctorReport,
-  type MigrationsChecker,
-  type PortlessChecker,
-  type PostgresChecker,
-  type PostgresDoctorStatus,
-  type TcpPortChecker,
-  type ToolChecker,
+import type {
+  HarnessDoctorReport,
+  MigrationsChecker,
+  PortlessChecker,
+  PostgresChecker,
+  PostgresDoctorStatus,
+  TcpPortChecker,
+  ToolChecker,
 } from "./types.js"
 import { isPostgresUrl } from "./utils.js"
 

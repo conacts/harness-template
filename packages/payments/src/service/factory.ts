@@ -14,9 +14,9 @@ import {
   PaymentsStateError,
 } from "../errors.js"
 import type { StripePriceId } from "../env.js"
-import {
-  type StripeCheckoutSessionCompletedWebhookEvent,
-  type StripeSubscriptionWebhookEvent,
+import type {
+  StripeCheckoutSessionCompletedWebhookEvent,
+  StripeSubscriptionWebhookEvent,
 } from "../providers/stripe/billing.js"
 import {
   createStripeCheckoutSessionIdempotencyKey,

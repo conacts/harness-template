@@ -9,7 +9,7 @@ import {
   HarnessRuntimeEnvMissingError,
 } from "./errors.js"
 import { HarnessFileSystem, provideHarnessPlatform } from "./platform.js"
-import { type HarnessResources } from "./resources.js"
+import type { HarnessResources } from "./resources.js"
 
 const portSchema = z.string().refine(
   (value) => {

@@ -7,7 +7,7 @@ import { createConnectorsApiService } from "../service.js"
 import { registerConnectorConnectionRoutes } from "./connections.js"
 import { registerConnectorExternalArtifactRoutes } from "./external-artifacts.js"
 import { registerConnectorExternalResourceRoutes } from "./external-resources.js"
-import { type ConnectorsRouteApp, type CreateConnectorsRoutesOptions } from "./shared.js"
+import type { ConnectorsRouteApp, CreateConnectorsRoutesOptions } from "./shared.js"
 import { registerConnectorSyncJobRoutes } from "./sync-jobs.js"
 
 export function createConnectorsRoutes(options: CreateConnectorsRoutesOptions) {

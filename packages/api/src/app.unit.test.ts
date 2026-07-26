@@ -13,7 +13,7 @@ import { describe, expect, it, vi } from "vitest"
 import { createApiApp, type CreateApiAppOptions } from "./app.js"
 import { apiKeyHeaderName } from "./middleware/api-key-auth.js"
 import type { AiApiService, GenerateAiTextResponse } from "./modules/ai/index.js"
-import { type DocumentResponse, type DocumentsApiService } from "./modules/documents/index.js"
+import type { DocumentResponse, DocumentsApiService } from "./modules/documents/index.js"
 import type {
   BillingCheckoutSessionResponse,
   PaymentsApiService,

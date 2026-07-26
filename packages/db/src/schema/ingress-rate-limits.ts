@@ -1,4 +1,4 @@
-import { type InferInsertModel, type InferSelectModel } from "drizzle-orm"
+import type { InferInsertModel, InferSelectModel } from "drizzle-orm"
 import { bigint, index, integer, pgTable, text } from "drizzle-orm/pg-core"
 
 export const ingressRateLimit = pgTable(

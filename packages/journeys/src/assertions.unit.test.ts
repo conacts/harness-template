@@ -46,7 +46,7 @@ describe("journey response decoders", () => {
     expect(error).toBeInstanceOf(JourneyDecodeError)
 
     if (!(error instanceof JourneyDecodeError)) {
-      throw error
+      throw new Error("Expected a JourneyDecodeError.")
     }
 
     expect(error.field).toBe("id")

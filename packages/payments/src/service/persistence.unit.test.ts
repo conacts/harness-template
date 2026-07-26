@@ -362,7 +362,7 @@ describe("payments service persistence", () => {
         assert.isTrue(lifecycleStates.every(({ state }) => state))
         assert.deepStrictEqual(auditStates, [true, true])
         assert.isTrue(rootResolverStates.length > 0)
-        assert.isTrue(rootResolverStates.every((state) => state === false))
+        assert.isTrue(rootResolverStates.every((state) => !state))
         assert.deepStrictEqual(
           rootStates.map(({ operation }) => operation),
           [
@@ -373,14 +373,14 @@ describe("payments service persistence", () => {
             "attachCheckoutSessionProvider",
           ]
         )
-        assert.isTrue(rootStates.every(({ state }) => state === false))
+        assert.isTrue(rootStates.every(({ state }) => !state))
         assert.deepStrictEqual(
           providerStates.map(({ operation }) => operation),
           ["createCustomer", "getFixedMonthlyPriceId", "createCheckoutSession"]
         )
-        assert.isTrue(providerStates.every(({ state }) => state === false))
+        assert.isTrue(providerStates.every(({ state }) => !state))
         assert.isTrue(clockStates.length > 0)
-        assert.isTrue(clockStates.every((state) => state === false))
+        assert.isTrue(clockStates.every((state) => !state))
         assert.deepStrictEqual(idStates, [false, false])
         assert.strictEqual(hosted.checkoutSession.id, "billing_checkout_custom_boundary")
         assert.strictEqual(hosted.checkoutSession.providerCheckoutSessionId, "cs_custom_boundary")

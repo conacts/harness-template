@@ -1,4 +1,4 @@
-import { type InferInsertModel, type InferSelectModel } from "drizzle-orm"
+import type { InferInsertModel, InferSelectModel } from "drizzle-orm"
 import { boolean, index, integer, text, timestamp, uniqueIndex, pgTable } from "drizzle-orm/pg-core"
 
 export const apikey = pgTable(

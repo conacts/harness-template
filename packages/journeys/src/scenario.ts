@@ -77,14 +77,20 @@ type ScenarioStorageObjectResource = {
 }
 
 function createJourneyCleanupAggregateError(
-  storageCleanupError: unknown,
-  databaseCleanupError: unknown
+  storageCleanupError: Error,
+  databaseCleanupError: Error
 ): AggregateError {
   return new AggregateError(
     [storageCleanupError, databaseCleanupError],
     "Journey scenario cleanup failed for storage and database resources.",
     { cause: databaseCleanupError }
   )
+}
+
+function normalizeJourneyThrownValue(value: unknown): Error {
+  return value instanceof Error
+    ? value
+    : new Error("Journey operation failed with a non-Error value.", { cause: value })
 }
 
 export async function createOrganizationAdminWorkspaceJourney(
@@ -224,7 +230,7 @@ async function acquireOrganizationAdminWorkspaceJourney(
     }
   } catch (error) {
     await cleanup()
-    throw error
+    throw normalizeJourneyThrownValue(error)
   }
 }
 
@@ -241,12 +247,12 @@ function createScenarioCleanup(
     }
 
     cleaned = true
-    let storageCleanupError: unknown
+    let storageCleanupError: Error | undefined
 
     try {
       await cleanupStorageObjects(env, resourceIds.storageObjects)
     } catch (error) {
-      storageCleanupError = error
+      storageCleanupError = normalizeJourneyThrownValue(error)
     }
 
     try {
@@ -259,10 +265,13 @@ function createScenarioCleanup(
       })
     } catch (databaseCleanupError) {
       if (storageCleanupError) {
-        throw createJourneyCleanupAggregateError(storageCleanupError, databaseCleanupError)
+        throw createJourneyCleanupAggregateError(
+          storageCleanupError,
+          normalizeJourneyThrownValue(databaseCleanupError)
+        )
       }
 
-      throw databaseCleanupError
+      throw normalizeJourneyThrownValue(databaseCleanupError)
     }
 
     if (storageCleanupError) {

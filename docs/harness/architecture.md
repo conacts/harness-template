@@ -372,13 +372,17 @@ explicit generic defaults cannot be used when normal control-flow narrowing or
 inference already provides the required type. Redundant constructors and
 verbose null guards are rejected, while returned promises follow the configured
 `return-await` policy. Imports and exports must identify type-only edges, and
-duplicate declarations from the same module are rejected. Dynamic `import(...)`
-type annotations remain available for module shapes that are loaded dynamically
-at runtime. Type-aware lint also rejects unsafe enum comparisons, invalid
-spreads, and ambiguous `+` operands. Deprecated APIs are rejected so library
-migrations cannot silently accumulate. Switches over repository-owned unions
-must enumerate every member; adapters for open external unions should narrow
-the supported subset before switching so newly added provider variants remain
+duplicate declarations from the same module are rejected. Type-only imports
+cannot leave a runtime side-effect import behind, local bindings cannot shadow
+an outer declaration, and redundant boolean-literal comparisons are simplified.
+Throwing boundaries must emit `Error` objects, including adapters that unwrap
+typed Effect failures or foreign defects. Dynamic `import(...)` type annotations
+remain available for module shapes that are loaded dynamically at runtime.
+Type-aware lint also rejects unsafe enum comparisons, invalid spreads, and
+ambiguous `+` operands. Deprecated APIs are rejected so library migrations
+cannot silently accumulate. Switches over repository-owned unions must
+enumerate every member; adapters for open external unions should narrow the
+supported subset before switching so newly added provider variants remain
 explicitly unhandled. The sole deprecated-API exception is the
 `@ai-sdk/workflow` 1.0 approval bridge in
 `packages/agents/src/sdk/ai-sdk/workflow-tool-approval-compat.ts`; remove the

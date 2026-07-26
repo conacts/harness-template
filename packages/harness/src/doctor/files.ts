@@ -1,10 +1,10 @@
 import { Cause, Effect } from "effect"
 
-import { type HarnessContext } from "../context.js"
+import type { HarnessContext } from "../context.js"
 import { parseEnvFile, redactUrl } from "../env.js"
 import { HarnessFileSystem } from "../platform.js"
 import { REQUIRED_RUNTIME_ENV_KEYS, createHarnessRuntimeEnvEffect } from "../runtime-env.js"
-import { type HarnessDoctorReport } from "./types.js"
+import type { HarnessDoctorReport } from "./types.js"
 
 export const inspectRuntimeFilesEffect = Effect.fn("harness.doctor.inspectRuntimeFiles")(function* (
   context: HarnessContext

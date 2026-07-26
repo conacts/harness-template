@@ -3,17 +3,17 @@ import path from "node:path"
 
 import { Effect } from "effect"
 
-import { type HarnessContext } from "../context.js"
+import type { HarnessContext } from "../context.js"
 import { HarnessFileSystem, HarnessHttpHead, HarnessProcess, HarnessTcpPort } from "../platform.js"
 import { mapServices, mapServicesEffect } from "./service-map.js"
-import {
-  type PortlessDoctorReport,
-  type PortlessRouteDoctorReport,
-  type PortlessProxyStatus,
-  type ServiceUrlChecker,
-  type ServiceUrlDoctorReport,
-  type TcpPortChecker,
-  type TcpPortReport,
+import type {
+  PortlessDoctorReport,
+  PortlessRouteDoctorReport,
+  PortlessProxyStatus,
+  ServiceUrlChecker,
+  ServiceUrlDoctorReport,
+  TcpPortChecker,
+  TcpPortReport,
 } from "./types.js"
 
 export const checkPortlessStateEffect = Effect.fn("harness.doctor.checkPortlessState")(function* (

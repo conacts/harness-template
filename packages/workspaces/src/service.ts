@@ -182,9 +182,9 @@ const deleteWorkspaceEffect = Effect.fn("workspaces.service.delete")(function* (
 ) {
   const organizationId = yield* requireOrganizationActorEffect(actor)
   const repositoryProvider = yield* WorkspacesRepositoryProvider
-  const repository = yield* repositoryProvider.getRepositoryEffect()
+  const resolvedRepository = yield* repositoryProvider.getRepositoryEffect()
 
-  const targetWorkspace = yield* repository.findWorkspaceByIdEffect({
+  const targetWorkspace = yield* resolvedRepository.findWorkspaceByIdEffect({
     organizationId,
     workspaceId: input.workspaceId,
   })
@@ -350,9 +350,9 @@ const updateWorkspaceEffect = Effect.fn("workspaces.service.update")(function* (
 
   const organizationId = yield* requireOrganizationActorEffect(actor)
   const repositoryProvider = yield* WorkspacesRepositoryProvider
-  const repository = yield* repositoryProvider.getRepositoryEffect()
+  const resolvedRepository = yield* repositoryProvider.getRepositoryEffect()
 
-  const targetWorkspace = yield* repository.findWorkspaceByIdEffect({
+  const targetWorkspace = yield* resolvedRepository.findWorkspaceByIdEffect({
     organizationId,
     workspaceId: input.workspaceId,
   })

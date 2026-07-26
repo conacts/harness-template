@@ -1,4 +1,4 @@
-import { type SessionActorResolver } from "@repo/auth"
+import type { SessionActorResolver } from "@repo/auth"
 import { createRoute, OpenAPIHono } from "@hono/zod-openapi"
 import {
   createWorkspacesService,

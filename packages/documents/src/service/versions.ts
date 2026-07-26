@@ -34,8 +34,8 @@ export function createDocumentVersionOperations(
       resourceType: "document_version",
     })
 
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const document = yield* getDocumentRecordEffect(repository, {
+    const resolvedRepository = yield* dependencies.resolveRepositoryEffect()
+    const document = yield* getDocumentRecordEffect(resolvedRepository, {
       documentId: input.documentId,
       organizationId: input.organizationId,
     })
@@ -74,8 +74,8 @@ export function createDocumentVersionOperations(
       resourceType: "document_version",
     })
 
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const document = yield* getDocumentRecordEffect(repository, {
+    const resolvedRepository = yield* dependencies.resolveRepositoryEffect()
+    const document = yield* getDocumentRecordEffect(resolvedRepository, {
       documentId: input.documentId,
       organizationId: input.organizationId,
     })

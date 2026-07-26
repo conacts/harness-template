@@ -56,12 +56,12 @@ export function createEvidenceClaimOperations(
       input,
       now: dependencies.now,
     })
-    const repository = yield* dependencies.resolveRepositoryEffect()
+    const resolvedRepository = yield* dependencies.resolveRepositoryEffect()
 
     yield* requireCreateClaimAccessEffect({
       authorization: input.authorization,
       organizationId: recordInput.organizationId,
-      repository,
+      repository: resolvedRepository,
       resource: evidenceClaimScopeAccessResource({
         organizationId: recordInput.organizationId,
         workspaceId: recordInput.workspaceId,
@@ -69,7 +69,7 @@ export function createEvidenceClaimOperations(
       workspaceId: recordInput.workspaceId ?? null,
     })
 
-    yield* requireWorkspaceOwnedByOrganizationEffect(repository, {
+    yield* requireWorkspaceOwnedByOrganizationEffect(resolvedRepository, {
       organizationId: recordInput.organizationId,
       workspaceId: recordInput.workspaceId ?? null,
     })
