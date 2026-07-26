@@ -2,10 +2,11 @@
 
 This document defines the state machine for unattended work in Linear team
 `HAR`. Linear owns work state and dependencies. GitHub owns branch locks, pull
-requests, exact-SHA signoff, review decisions, and merge history. The
-Maintenance Review Ledger (GitHub issue 9) records automation runs. Local
-automation memory may suppress duplicate
-messages, but it is never authoritative work state.
+requests, exact-SHA signoff, review decisions, and merge history. The Linear
+Harness Automation Operations Ledger records material automation runs and
+blocker transitions; GitHub issue 9 is an emergency fallback only while Linear
+is unavailable. Local automation memory may suppress duplicate messages, but it
+is never authoritative work state.
 
 Implementation roles must also follow
 [`durable-handoffs.md`](./durable-handoffs.md). It defines the distinction
@@ -16,6 +17,8 @@ The loop is intentionally a small pipeline of independent roles:
 
 The schedules and portfolio controls around that pipeline are defined in
 [`factory-cadence.md`](./factory-cadence.md).
+Release-scoped selection and terminal-path invariants are defined in
+[`program-control.md`](./program-control.md).
 
 ```text
 Backlog --promoter--> Todo --builder--> In Progress --builder--> In Review
@@ -70,6 +73,7 @@ merge itself.
 | Reviewer/merger | One open Codex PR linked to an `In Review` issue. | No. | Requests response, records a blocker, or merges and moves `In Review -> Done`. |
 | Responder | One PR with an actionable review or check signal. | Yes, on the existing PR branch. | Keeps the issue `In Review`; returns the new exact head to reviewer ownership. |
 | Janitor/promoter | Stale leases, merged/closed PRs, ticket/systemic blocker recovery, and newly unblocked issues. | No. | Repairs drift, restores resolved ticket-blocked work to its valid prior state, and promotes `Backlog -> Todo` when the Ready Contract is still true. |
+| Program auditor | One shadow or active program marker and its release graph. | No. | Records read-only graph health; never changes work state. |
 
 Roles define outcomes and forbidden actions, not implementation recipes. A
 builder or responder may choose the smallest sound design and verification set
@@ -132,8 +136,12 @@ Before selecting work, every role must:
 5. stop without work-state mutation when a matching breaker is open, except
    for the janitor's bounded recovery probe below.
 6. confirm required GitHub and Linear reads work only when no matching breaker
-   is open; and
-7. stop when any required preflight fails.
+   is open;
+7. resolve release-scoped program control as defined in
+   `program-control.md`; `shadow` has no selection effect, while a missing,
+   ambiguous, or invalid active marker fails closed for new claims, promotions,
+   and cohort formation; and
+8. stop when any required preflight fails.
 
 The janitor must not treat a matching breaker, including `scope: all`, as a
 reason to skip the recovery probe that owns that breaker. It may bypass the
@@ -418,6 +426,8 @@ issue. The janitor periodically performs the same reconciliation across active
 projects. Promote a `Backlog` successor to `Todo` only when:
 
 - every `blockedBy` relation is `Done`;
+- an active program either does not exist or the successor belongs to its
+  release and reaches its terminal issue;
 - the gap remains confirmed against current `main`;
 - project, scope, acceptance criteria, and verification still satisfy the
   Ready Contract;
@@ -429,9 +439,10 @@ Record why the issue became ready. Leave ambiguous or speculative work in
 
 ## Ledger And Noise Control
 
-GitHub issue #9 records state-changing runs, newly opened or resolved blockers,
-and useful no-work summaries. Detailed implementation and review discussion
-belongs on the Linear issue or PR.
+The Linear Harness Automation Operations Ledger records state-changing runs,
+newly opened or resolved blockers, and useful no-work summaries. GitHub issue
+#9 receives the same marker only when Linear is unavailable. Detailed
+implementation and review discussion belongs on the Linear issue or PR.
 
 - always record claims, PR handoffs, review decisions, merges, recoveries, and
   blocker transitions;
@@ -489,4 +500,5 @@ The loop is healthy when one issue can move from `Todo` to merged `Done`
 without human coordination, a reviewer can reject unsafe work without editing
 it, a responder can return a new signed head for re-review, ticket blockers do
 not stop unrelated work, systemic blockers pause safely without notification
-spam, and newly unblocked ready successors re-enter `Todo` automatically.
+spam, newly unblocked ready successors re-enter `Todo` automatically, and an
+active release cannot select work outside its terminal dependency graph.

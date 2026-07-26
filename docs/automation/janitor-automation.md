@@ -6,6 +6,7 @@ Contract. It does not implement issues, fix PRs, review code, or merge.
 
 Read this with
 [`autonomous-development.md`](./autonomous-development.md),
+[`program-control.md`](./program-control.md),
 [`durable-handoffs.md`](./durable-handoffs.md), and
 [`../harness/linear.md`](../harness/linear.md).
 
@@ -288,6 +289,8 @@ exhausted.
 Move an issue from `Backlog` to `Todo` only when:
 
 - every blocker is `Done`;
+- an active program either does not exist or the issue belongs to its exact
+  release and reaches its terminal issue;
 - the gap is still confirmed against current `main`;
 - the project owns the outcome and is active;
 - one branch and one reviewable PR can complete the scope;
@@ -330,6 +333,12 @@ To form a cohort, precompute one to six ready candidates, write the marker with
 cycle and issue memberships, then change the marker to `status: open`. Builders
 must not claim work while formation is incomplete or inconsistent. A cohort of
 fewer than six is valid; capacity is a ceiling, not a quota.
+
+When program control is active, every candidate must belong to the active
+release and reach its terminal issue. When it is shadow, preserve current
+selection and use the program only for comparison. Missing or invalid active
+program control stops promotion and cohort formation but does not prevent
+reconciliation of existing branches, PRs, leases, or blockers.
 
 Open cohort membership is immutable except when an issue leaves delivery before
 useful work can be claimed because it enters `Has Questions`, `Needs Human

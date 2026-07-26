@@ -10,6 +10,7 @@ backlog.
 
 Use Linear for live:
 
+- initiative outcomes, release cohorts, and terminal completion contracts;
 - project outcomes and completion signals;
 - issue scope, priority, readiness, ownership, and status;
 - blocker, duplicate, and related-work relations;
@@ -40,18 +41,45 @@ outcome, its non-goals, entry conditions, and completion signal. Keep its state
 current:
 
 - [Harness Contract Enforcement](https://linear.app/coldets/project/harness-contract-enforcement-0a6c7a919adc)
-  owns active template hardening, backlog revalidation, contract enforcement,
-  and the final completion gate.
+  owns template hardening, backlog revalidation, contract enforcement, and the
+  generic completion gate.
 - [Generic Application Foundation](https://linear.app/coldets/project/generic-application-foundation-59a314de3d13)
   owns the product-neutral application spine. Its
   [core plan](https://linear.app/coldets/document/generic-application-core-plan-a1b27573ae0d)
   defines the application boundary.
+- [Customer Software Factory](https://linear.app/coldets/project/customer-software-factory-9fd4b4f785a3)
+  owns commercial posture, repeatable customer creation, managed source
+  lifecycle, generated-customer proof, and release certification.
 - Specialist projects own retained access, durability, capability, generator,
   and journey work. Optional capability projects must not block the generic
   application without a concrete shared dependency.
 
 Mark a project Completed when its retained issues and completion signal are
 closed. Do not leave finished project work Planned.
+
+## Initiatives And Releases
+
+Use a Linear initiative to group the project lanes required for one product
+outcome. Use a Linear release to define the exact issue cohort for a supported
+version. Projects and milestones organize scope; they do not replace release
+membership or blocker relations.
+
+The [Customer Software Factory initiative](https://linear.app/coldets/initiative/customer-software-factory-2d2bf20ca544)
+owns the Factory v1 outcome. Its description contains a machine-readable
+`codex-program` marker that resolves one release and one terminal issue. Read
+[`../automation/program-control.md`](../automation/program-control.md) before
+changing that marker, release membership, the terminal issue, or automation
+selection based on them.
+
+Every active issue in a governed release must reach the terminal issue through
+`blocks` relations. The release-owned graph must be acyclic, every active
+blocker must belong to the release, and a `Todo` issue must have no unresolved
+blocker. Completed external prerequisites may remain as historical evidence.
+
+`shadow` program status is audit-only and cannot alter an open fixed cohort.
+`active` status makes release membership and terminal reachability mandatory
+for new planning, promotion, cohort formation, and builder claims. Cycles still
+limit work in progress; they never define the roadmap.
 
 ## What Belongs In Linear
 
@@ -122,6 +150,8 @@ An issue may move to `Todo` only when all of the following are true:
 - focused verification commands and required fixtures are listed;
 - required repository documentation is identified;
 - blocker and duplicate relations are correct; and
+- when program control is active, the issue belongs to its release and reaches
+  its terminal issue; and
 - no unresolved decision would materially change the implementation.
 
 Speculative findings and unverified old review notes stay in `Backlog`.
@@ -252,8 +282,8 @@ with one to six ready issues.
 
 ## Standard Delivery Loop
 
-1. Choose the highest-priority unblocked `Todo` issue in the active project,
-   unless the user directs otherwise.
+1. Choose the highest-priority unblocked `Todo` issue allowed by the active
+   program and open fixed cohort, unless the user directs otherwise.
 2. Create and push `codex/har-123-short-slug` from current `origin/main`; branch
    creation is the hard lock.
 3. Only after the remote branch exists, record the builder lease, re-read the

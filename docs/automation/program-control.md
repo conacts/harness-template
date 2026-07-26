@@ -1,0 +1,255 @@
+# Release-Scoped Program Control
+
+This document defines how Linear initiatives, releases, blocker relations, and
+terminal issues constrain unattended delivery. Read it with
+[`autonomous-development.md`](./autonomous-development.md),
+[`factory-cadence.md`](./factory-cadence.md), and
+[`../harness/linear.md`](../harness/linear.md).
+
+Linear remains the live source of truth. This document defines how automation
+interprets that state; it does not copy a release's issue list into the
+repository.
+
+## Control Model
+
+A governed delivery program has four layers:
+
+1. **Initiative:** owns the product outcome and the machine-readable program
+   marker.
+2. **Release:** names the exact issue cohort that contributes to one supported
+   product release.
+3. **Blocker graph:** defines dependency order and connects every active
+   release issue to one terminal issue.
+4. **Cycle cohort:** limits near-term work in progress without redefining
+   release scope or dependency order.
+
+Projects and milestones organize the release into durable lanes. They do not
+make an issue eligible by themselves. Priority breaks ties between eligible
+issues; it never overrides a blocker, release boundary, or fixed cycle.
+
+## Initiative Marker
+
+The initiative description contains exactly one marker:
+
+```text
+<!-- codex-program
+schema: 1
+program_key: customer-software-factory-v1
+release_id: <linear-release-uuid>
+release: Customer Software Factory v1
+terminal_issue: HAR-N
+status: shadow|active|completed
+-->
+```
+
+Fields have these meanings:
+
+- `schema` selects this contract version. Unknown schemas fail closed.
+- `program_key` is a stable lowercase identifier. Renaming the initiative or
+  release does not change it.
+- `release_id` is the authoritative Linear release identity.
+- `release` is a human-readable cross-check and must match the resolved release.
+- `terminal_issue` is the only issue that certifies the release.
+- `status` controls whether the program may affect unattended selection.
+
+The initiative's Linear state must be `Active` while the marker is `shadow` or
+`active`. A completed marker requires the terminal issue and release to be
+complete before the initiative is marked `Completed`.
+
+Automation must find at most one marker with `status: active` in the HAR
+workspace. Missing, duplicate, ambiguous, or malformed active control fails
+closed for new program-scoped claims, promotions, and cohort formation. It does
+not abandon an already pushed branch or open pull request.
+
+## Program States
+
+### Shadow
+
+`shadow` records and audits a proposed program without changing delivery
+selection. Existing cycle markers, durable branches, pull requests, and role
+handoffs keep their current authority. A shadow issue must not displace, top up,
+or replace an open cycle cohort merely because it belongs to the release.
+
+Shadow validation compares the proposed release-scoped result with current
+selection and reports drift. It may repair Linear metadata when explicitly
+authorized, but it does not deploy selector changes or activate the marker.
+
+### Active
+
+`active` makes the release and terminal path mandatory eligibility gates for
+new builder claims, queue promotion, planning, and cycle formation. Existing
+in-flight work outside the release remains owned by its branch and PR until it
+reaches a safe handoff; program activation must reconcile such work explicitly
+instead of orphaning it.
+
+### Completed
+
+`completed` is terminal and non-selecting. It is valid only after the terminal
+issue is `Done`, the Linear release is completed, all required release evidence
+is durable, and no program-owned PR, lease, or blocker remains open.
+
+## Release Cohort
+
+The release cohort is the set of Linear issues assigned to `release_id`.
+Initiative projects and milestones provide context, but neither expands that
+set.
+
+An issue is active for graph checks unless its state type is completed or
+canceled. Completed historical prerequisites may remain in the release.
+Canceled or duplicate scope must name its disposition and replacement before
+final certification.
+
+Changing program scope requires updating all affected facts together:
+
+- add the issue to the release;
+- place it in the correct project and milestone;
+- add or repair its blocker path to the terminal issue;
+- record bounded acceptance and verification;
+- set `Backlog` unless it already satisfies the Ready Contract and every
+  blocker is complete; and
+- rerun the graph audit before any promotion or cycle commitment.
+
+Removing an issue requires the inverse proof: its outcome is no longer required
+or is owned by a named replacement, downstream relations remain truthful, and
+all remaining active issues still reach the terminal issue.
+
+Release membership is not a permission for implementation. The issue must also
+satisfy its state, readiness, cycle, lock, and role-specific contracts.
+
+## Graph Invariants
+
+For a valid `shadow` or `active` program:
+
+1. The marker resolves one existing release and one terminal issue.
+2. The terminal issue belongs to that release and has no release-owned
+   successor.
+3. Every active release issue reaches the terminal issue by following one or
+   more `blocks` relations through release issues. The terminal reaches itself.
+4. The release-owned blocker graph is acyclic.
+5. Every active blocker of a release issue also belongs to the release.
+   Completed or canceled external prerequisites may remain as historical
+   evidence.
+6. A `Todo` release issue has no unresolved blocker and satisfies the Ready
+   Contract.
+7. A `Backlog` issue may carry future scope or unresolved blockers but is not
+   selectable.
+8. A `Needs Human Assistance` issue may be a legal, credential, approval, or
+   external-action gate. It remains visible in the terminal path but is never
+   selected by an implementation builder.
+9. `Done` means the accepted outcome and required evidence are durable under
+   the normal Linear and GitHub contracts. Merely producing code or a document
+   does not satisfy a release gate.
+
+An active blocker outside the release, an unreachable active issue, a cycle, or
+a blocked `Todo` issue is program drift. New program-scoped claims and
+promotions stop until the graph is repaired and reread. Reviewers, responders,
+and janitors still reconcile already claimed durable work.
+
+## Role Eligibility
+
+All roles keep their existing authority. Program control narrows selection; it
+does not grant new mutation rights.
+
+- **Planner:** may shape scope only inside the active release and terminal
+  graph. Adding, removing, or replacing release scope must preserve the graph
+  invariants. It does not use target dates or cycle assignment as dependency
+  substitutes.
+- **Janitor/promoter:** may promote only an active release issue that can reach
+  the terminal issue when the program is active. It repairs evidence-backed
+  state drift but does not silently admit new release scope or change the
+  terminal issue.
+- **Builder:** may claim only an unblocked `Todo` issue that belongs to both the
+  active release and the open fixed cycle cohort and can reach the terminal
+  issue. Shadow mode adds no builder filter.
+- **Reviewer and responder:** finish or reconcile a valid existing PR
+  regardless of later program membership changes. They must report the mismatch
+  rather than abandon durable work.
+- **Scout:** remains read-only and may investigate outside the release when
+  security, tenant, durable-data, or delivery risk warrants it. During an
+  active program it prefers surfaces on the terminal path. A scout finding
+  starts outside the program in `Backlog` until planning explicitly admits it.
+- **Program auditor:** reads program state and records findings. It never edits
+  issues, relations, releases, source, branches, or PRs.
+
+Human-only gates do not stop unrelated engineering roots. They block only their
+actual successors and final certification.
+
+## Selection Order
+
+When the marker is active, a role applies gates in this order:
+
+1. complete common repository, provider, and circuit-breaker preflight;
+2. resolve and validate the unique active program marker;
+3. resolve the exact release cohort and terminal issue;
+4. validate graph invariants relevant to the candidate;
+5. apply the role's state and readiness filter;
+6. require open-cycle membership for a new builder claim;
+7. apply priority and age ordering; and
+8. acquire the role-specific lock or lease.
+
+No later step may compensate for a failed earlier gate. In particular, cycle
+membership, assignment, priority, or an existing local checkout cannot make an
+out-of-program or blocked issue selectable.
+
+## Audit Contract
+
+The program auditor is a bounded, read-only control-plane check. It reports:
+
+- program key, marker status, initiative ID, release ID, and terminal issue;
+- release issue count and active/completed counts;
+- missing or duplicate markers;
+- unresolved release references or name mismatches;
+- release-owned blocker cycles;
+- active issues that cannot reach the terminal;
+- active external blockers;
+- `Todo` issues with unresolved blockers;
+- human-only gates and their direct successors;
+- in-flight branches or PRs outside the active program; and
+- a final `clean`, `drift`, or `invalid` result.
+
+Routine reads stay inside the shared Linear request budget. Record newly opened,
+changed, or resolved material findings in the Linear Harness Automation
+Operations Ledger. Unchanged clean results and repeated drift are deduplicated
+under the normal ledger noise contract. GitHub issue 9 is an emergency fallback
+only while Linear is unavailable.
+
+An audit finding is evidence, not mutation authority. The planner or human
+repairs scope; the janitor repairs bounded state drift; implementation roles
+repair source through normal issues and PRs.
+
+## Activation Gate
+
+Change `shadow` to `active` only when all of the following are true:
+
+- repository contracts and deployed selector logic implement the same schema;
+- planner, janitor, and builder shadow selection is recorded;
+- the program auditor reports no cycle, unreachable active issue, active
+  external blocker, blocked `Todo`, or malformed marker;
+- every human-only gate is classified and connected to its true successors;
+- the existing cycle and every in-flight branch or PR have a safe recorded
+  disposition;
+- the release terminal issue and completion contract are still correct;
+- the source automation configuration passes its validation and host-diff
+  checks; and
+- the installed automation commit is verified after guarded deployment.
+
+Activation is a deliberate Linear marker change after those facts are durable.
+Deploying automation code alone does not activate a program.
+
+## Factory V1 Boundary
+
+The Customer Software Factory v1 program uses catalog/version identity
+`1.0.0`. An earlier immutable pre-1.0 candidate may support internal creation
+and upgrade proof, but it is not the certified v1 release.
+
+Vercel is the first supported generated-customer deployment target. Self-hosted
+factory operations and LAN staging remain separate unless an issue is
+explicitly admitted to the release and terminal graph.
+
+The representative product proof is a product-neutral service-request or
+work-order workflow with lifecycle status, assignment, authorization,
+persistence, audit, UI, and end-to-end verification.
+
+Counsel-approved customer source-delivery terms are a human-only certification
+gate. Their absence blocks the terminal release issue without preventing
+independent internal engineering roots from advancing.

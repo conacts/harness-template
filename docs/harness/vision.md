@@ -89,6 +89,14 @@ completion:
 It is not a live plan. Repository docs define durable architecture and operating
 rules; Linear project documents, issues, and relations define what happens next.
 
+The
+[Customer Software Factory initiative](https://linear.app/coldets/initiative/customer-software-factory-2d2bf20ca544)
+groups the project lanes required for the first supported factory release.
+Release membership defines its exact scope, blocker relations define order, and
+one terminal issue owns certification. The machine-readable interpretation and
+shadow-to-active control boundary live in
+[`../automation/program-control.md`](../automation/program-control.md).
+
 ## Reference Inputs
 
 - OpenAI's harness engineering article emphasizes repository-local knowledge,
