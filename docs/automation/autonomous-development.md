@@ -177,22 +177,29 @@ as a constrained control-plane resource rather than a polling surface:
 
 Program graph validation is the sole exception to the single candidate query
 and selected-record hydration limits above. Before selecting new work under an
-active marker, read only the marker's exact release cohort through serial cursor pages
-with `limit <= 25`, at most eight pages and 200 issues total. Each page must
-include the issue identity, state type, release membership, blocker relation
-endpoints, and duplicate metadata needed by `program-control.md`; do not make
-per-issue hydration reads for active or completed records.
+active marker, read its bounded scope manifest and exact release cohort through
+serial cursor pages with `limit <= 25`, at most eight pages and 200 issues
+total. Each page must include the issue identity, state type, release
+membership, duplicate metadata, and the complete blocker relation projection
+needed by `program-control.md`. Every blocker relation must project both
+endpoint identities, each endpoint's state type and duplicate state, and each
+endpoint's release identity even when the endpoint is outside the governed
+release. A truncated nested relation connection or endpoint without those
+fields is incomplete. Do not make per-issue hydration reads for active or
+completed records.
 
 Disposition comments are a second bounded part of the same exception. For at
 most 25 canceled or duplicate release records, read comments serially,
 newest-first, with `limit <= 25` and at most two pages or 50 comments per issue.
 Stop reading an issue at the first valid matching `codex-program-disposition`
-marker. Do not read comments for other cohort issues. More than 25 disposition
-records, a missing marker inside that envelope, an incomplete required field or
-relation projection, a ninth cohort page, more than 200 release issues, or any
-rate-limit response is a fail-closed preflight result. Reuse the graph and
-disposition data for candidate eligibility. The later role-specific candidate
-query remains one state-filtered query with `limit <= 25`.
+marker. Do not read comments for other cohort issues. A missing, duplicate,
+unsorted, over-limit, or release-mismatched scope manifest; more than 25
+disposition records; a missing disposition marker inside that envelope; an
+incomplete required field, endpoint-state field, or relation projection; a
+ninth cohort page; more than 200 release issues; or any rate-limit response is
+a fail-closed preflight result. Reuse the graph and disposition data for
+candidate eligibility. The later role-specific candidate query remains one
+state-filtered query with `limit <= 25`.
 
 On a Linear rate-limit response, record the server-provided request limit,
 remaining count, and reset time when available. Open or refresh the shared

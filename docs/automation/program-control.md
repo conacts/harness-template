@@ -38,6 +38,8 @@ program_key: customer-software-factory-v1
 release_id: <linear-release-uuid>
 release: Customer Software Factory v1
 terminal_issue_id: <linear-issue-uuid>
+scope_revision: <positive-integer>
+scope_issue_ids: <sorted-comma-separated-linear-issue-uuids>
 status: shadow|active|completed
 -->
 ```
@@ -52,6 +54,12 @@ Fields have these meanings:
 - `terminal_issue_id` is the immutable Linear identity of the only issue that
   certifies the release. Use the UUID instead of an issue identifier because
   Linear may rewrite identifiers in descriptions as rich issue references.
+- `scope_revision` increases whenever an issue is admitted to the release.
+- `scope_issue_ids` is the sorted, append-only admission manifest for the
+  release. It uses immutable Linear UUIDs, contains at most 200 entries, and
+  must equal the issues currently assigned to `release_id`. An admitted issue
+  is never removed from this field or unassigned from the release; canceled or
+  duplicate scope remains visible and uses the disposition contract below.
 - `status` controls whether the program may affect unattended selection.
 
 The initiative's Linear state must be `Active` while the marker is `shadow` or
@@ -99,9 +107,18 @@ release scope.
 
 ## Release Cohort
 
-The release cohort is the set of Linear issues assigned to `release_id`.
+The release cohort is valid only when the issues assigned to `release_id`
+exactly equal the marker's append-only `scope_issue_ids` admission manifest.
 Initiative projects and milestones provide context, but neither expands that
-set.
+set. A manifest issue missing from the release, an assigned issue missing from
+the manifest, a duplicate manifest entry, an unsorted manifest, or more than
+200 admitted issues is program drift and fails the complete graph preflight.
+
+The manifest makes release-scope loss visible. Once an issue is admitted, it
+stays in both the manifest and the Linear release even when its outcome is
+canceled, duplicated, or replaced. No automation may delete a manifest UUID or
+unassign an admitted issue. The disposition marker below explains why the
+outcome stopped or moved; it never erases the historical membership record.
 
 An issue is active for graph checks unless its state type is completed or
 canceled. Completed historical prerequisites may remain in the release.
@@ -131,7 +148,8 @@ but does not replace the marker.
 
 Changing program scope requires updating all affected facts together:
 
-- add the issue to the release;
+- append the issue UUID to `scope_issue_ids`, increment `scope_revision`, and
+  add the issue to the release;
 - place it in the correct project and milestone;
 - add or repair its blocker path to the terminal issue;
 - record bounded acceptance and verification;
@@ -139,9 +157,11 @@ Changing program scope requires updating all affected facts together:
   blocker is complete; and
 - rerun the graph audit before any promotion or cycle commitment.
 
-Removing an issue requires the inverse proof: its outcome is no longer required
-or is owned by a named replacement, downstream relations remain truthful, and
-all remaining active issues still reach the terminal issue.
+Removing an issue from active delivery does not remove its durable release
+membership. Mark it canceled or duplicate, record whether its outcome is no
+longer required or is owned by a named replacement, keep downstream relations
+truthful, and verify that all remaining active issues still reach the terminal
+issue. Unassigning it from the release or deleting its manifest UUID is invalid.
 
 Release membership is not a permission for implementation. The issue must also
 satisfy its state, readiness, cycle, lock, and role-specific contracts.
@@ -151,23 +171,25 @@ satisfy its state, readiness, cycle, lock, and role-specific contracts.
 For a valid `shadow` or `active` program:
 
 1. The marker resolves one existing release and one terminal issue.
-2. The terminal issue belongs to that release, is neither canceled nor
+2. The assigned release cohort exactly matches the marker's append-only scope
+   manifest.
+3. The terminal issue belongs to that release, is neither canceled nor
    duplicate, and has no release-owned successor.
-3. Every active release issue reaches the terminal issue by following one or
+4. Every active release issue reaches the terminal issue by following one or
    more `blocks` relations through release issues. The terminal reaches itself.
-4. The release-owned blocker graph is acyclic.
-5. Every active blocker of a release issue also belongs to the release.
+5. The release-owned blocker graph is acyclic.
+6. Every active blocker of a release issue also belongs to the release.
    A completed external prerequisite may remain as historical evidence. A
    canceled external blocker relation must be removed or replaced by a
    release-owned prerequisite.
-6. A `Todo` release issue has no unresolved blocker and satisfies the Ready
+7. A `Todo` release issue has no unresolved blocker and satisfies the Ready
    Contract.
-7. A `Backlog` issue may carry future scope or unresolved blockers but is not
+8. A `Backlog` issue may carry future scope or unresolved blockers but is not
    selectable.
-8. A `Needs Human Assistance` issue may be a legal, credential, approval, or
+9. A `Needs Human Assistance` issue may be a legal, credential, approval, or
    external-action gate. It remains visible in the terminal path but is never
    selected by an implementation builder.
-9. `Done` means the accepted outcome and required evidence are durable under
+10. `Done` means the accepted outcome and required evidence are durable under
    the normal Linear and GitHub contracts. Merely producing code or a document
    does not satisfy a release gate.
 
@@ -244,9 +266,12 @@ finishing or reconciling their existing bounded target.
 The program auditor is a bounded, read-only control-plane check. It reports:
 
 - program key, marker status, initiative ID, release ID, and terminal issue;
-- release issue count and active/completed counts;
+- scope revision, manifest count, assigned release issue count, exact
+  manifest-membership equality, and active/completed counts;
 - missing or duplicate markers;
 - unresolved release references or name mismatches;
+- missing, duplicate, unsorted, over-limit, or mismatched scope manifest
+  entries;
 - a missing, canceled, or duplicate terminal issue;
 - release-owned blocker cycles;
 - active issues that cannot reach the terminal;
@@ -290,6 +315,7 @@ Change `shadow` to `active` only when all of the following are true:
   invalid terminal issue, or malformed marker;
 - every canceled or duplicate release issue has a durable disposition and any
   still-required outcome has a release-owned replacement;
+- the append-only scope manifest exactly matches assigned release membership;
 - every human-only gate is classified and connected to its true successors;
 - the existing cycle and every in-flight branch or PR have a safe recorded
   disposition;

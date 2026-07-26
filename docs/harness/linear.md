@@ -71,6 +71,12 @@ owns the Factory v1 outcome. Its description contains a machine-readable
 changing that marker, release membership, the terminal issue, or automation
 selection based on them.
 
+The marker also owns the sorted, append-only UUID manifest of every issue ever
+admitted to the release. Assigned release membership must exactly match that
+manifest. Do not unassign admitted issues or delete manifest entries; canceled,
+duplicate, or replaced scope remains in the release with its machine-readable
+disposition so automation can detect silent scope loss.
+
 Every active issue in a governed release must reach the terminal issue through
 `blocks` relations. The release-owned graph must be acyclic, every active
 blocker must belong to the release, and a `Todo` issue must have no unresolved
