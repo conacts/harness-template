@@ -43,11 +43,15 @@ report with no findings.
 
 ## Source Ownership
 
-Installed capabilities are source distributions. The receiving repository
-controls and may modify its installed copy under the MIT license. Installation
-does not transfer upstream copyright. This follows the shadcn source-copy
-model: installation copies code into the consumer instead of hiding behavior
-behind a separately versioned runtime dependency.
+Installed capabilities are intended to be source distributions only when the
+repository owner has separately approved the recipient's source-use terms. The
+current local installation fixture is an internal pre-publication proof. Its
+canonical `UNLICENSED` marker is not a customer license and does not authorize
+external source delivery. Customer delivery remains blocked until the separate
+license decision is recorded. Installation does not transfer upstream
+copyright. The technical shape follows the shadcn source-copy model:
+installation copies code into the consumer instead of hiding behavior behind a
+separately versioned runtime dependency.
 
 The current distribution mechanism is a shadcn-compatible source registry. It
 can distribute non-UI files, npm dependencies, and composed registry

@@ -16,7 +16,7 @@ describe("distribution policy report", () => {
       const report = yield* createDistributionPolicyReportEffect(repoRoot)
 
       assert.strictEqual(report.catalogVersion, "0.1.0")
-      assert.strictEqual(report.license, "MIT")
+      assert.strictEqual(report.license, "UNLICENSED")
       assert.strictEqual(report.visibility, "private")
       assert.strictEqual(report.workspaces, 40)
       assert.strictEqual(report.registryItems, 4)
@@ -30,7 +30,7 @@ describe("distribution policy report", () => {
       (root) =>
         Effect.gen(function* () {
           writeJson(root, "distribution.json", policyDocument())
-          fs.writeFileSync(path.join(root, "LICENSE"), "MIT License\n")
+          fs.writeFileSync(path.join(root, "LICENSE"), "UNLICENSED\n")
           fs.writeFileSync(
             path.join(root, "SECURITY.md"),
             "Use an issue in the private GitHub repository with the `security` label.\n"
@@ -42,12 +42,13 @@ describe("distribution policy report", () => {
             version: "0.0.0",
           })
           writeJson(root, "apps/app/package.json", {
+            license: "UNLICENSED",
             name: "app",
             private: false,
             version: "0.0.0",
           })
           writeJson(root, "packages/example/package.json", {
-            license: "MIT",
+            license: "PROPRIETARY",
             name: "@repo/example",
             private: true,
             publishConfig: { access: "public" },
@@ -78,12 +79,53 @@ describe("distribution policy report", () => {
       (root) => Effect.sync(() => fs.rmSync(root, { force: true, recursive: true }))
     )
   )
+
+  it.effect("uses the policy declaration instead of a hard-coded license value", () =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "distribution-policy-"))),
+      (root) =>
+        Effect.gen(function* () {
+          const license = "INTERNAL-ONLY"
+          writeJson(root, "distribution.json", policyDocument(license))
+          fs.writeFileSync(path.join(root, "LICENSE"), `${license}\n`)
+          fs.writeFileSync(
+            path.join(root, "SECURITY.md"),
+            "Use an issue in the private GitHub repository with the `security` label.\n"
+          )
+          writeJson(root, "package.json", {
+            license,
+            name: "fixture",
+            private: true,
+            version: "0.1.0",
+          })
+          writeJson(root, "apps/app/package.json", {
+            license,
+            name: "app",
+            private: true,
+            version: "0.0.0",
+          })
+          writeJson(root, "packages/example/package.json", {
+            license,
+            name: "@repo/example",
+            private: true,
+            version: "0.0.0",
+          })
+          writeJson(root, "packages/example/source-provenance.json", provenanceDocument(license))
+
+          const report = yield* createDistributionPolicyReportEffect(root)
+
+          assert.strictEqual(report.license, license)
+          assert.deepStrictEqual(report.findings, [])
+        }),
+      (root) => Effect.sync(() => fs.rmSync(root, { force: true, recursive: true }))
+    )
+  )
 })
 
-function policyDocument() {
+function policyDocument(license = "UNLICENSED") {
   return {
     catalogVersion: "0.1.0",
-    license: "MIT",
+    license,
     registryItems: [
       {
         installedPath: "packages/example/source-provenance.json",
@@ -101,11 +143,11 @@ function policyDocument() {
   }
 }
 
-function provenanceDocument() {
+function provenanceDocument(license = "UNLICENSED") {
   return {
     catalogVersion: "0.1.0",
     itemName: "example",
-    license: "MIT",
+    license,
     releaseTag: "v0.1.0",
     repository: "https://github.com/conacts/harness-template",
     schemaVersion: 1,

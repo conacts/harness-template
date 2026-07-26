@@ -18,7 +18,7 @@
           "target": "~/.harness/registry/pack-runtime-foundation.source.json"
         }
       ],
-      "docs": "This pack composes atomic source items and owns no hidden business logic. Consumers control the installed MIT-licensed copy. Source provenance is installed; automatic upgrades and uninstall remain deferred."
+      "docs": "This pack composes atomic source items and owns no hidden business logic. This private pre-publication source is UNLICENSED; customer delivery remains blocked pending separately approved source-use terms. Source provenance is installed; automatic upgrades and uninstall remain deferred."
     }
   ]
 }

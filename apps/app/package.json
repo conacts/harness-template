@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "type": "module",
   "private": true,
-  "license": "MIT",
+  "license": "UNLICENSED",
   "scripts": {
     "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "dev": "pnpm --dir ../.. harness exec sh -c 'exec env PORT=\"${PORT:-${HARNESS_APP_PORT:-3000}}\" pnpm --filter app dev:next'",

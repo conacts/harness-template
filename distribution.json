@@ -4,7 +4,7 @@
   "releaseTag": "v0.1.0",
   "repository": "https://github.com/conacts/harness-template",
   "visibility": "private",
-  "license": "MIT",
+  "license": "UNLICENSED",
   "releaseOwner": "designated-repository-maintainer",
   "securityReporting": "private-github-issues",
   "support": "latest-minor",

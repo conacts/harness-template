@@ -14,18 +14,23 @@ an anonymously available product or support commitment.
 Changing the repository to public requires a separate readiness decision that
 revalidates licensing, security intake, release support, registry installation,
 and documentation. Repository visibility controls access to GitHub; it does
-not narrow the rights already granted to a recipient by the MIT license.
+not grant source-use, delivery, or redistribution rights.
 
 ## License
 
-The repository and every distributed source-registry item use the MIT license.
-Root and workspace package manifests declare `MIT` while remaining
-`private: true` because the workspaces are copied as source rather than
-published independently to npm.
+The repository and every source-registry item use `UNLICENSED` as the canonical
+private, non-open-source marker. Root and workspace package manifests declare
+`UNLICENSED` and remain `private: true`; provenance records repeat the same
+declaration.
 
-An authorized consumer controls and may modify its installed copy under MIT.
-Copyright is not transferred, and MIT permits redistribution. Do not describe
-source installation as transferring ownership of the upstream copyright.
+`UNLICENSED` is an implementation marker, not the final customer commercial or
+source-use license. It does not authorize external source delivery or
+redistribution. Customer source delivery remains blocked until separately
+approved terms exist; do not draft or infer those terms from this policy.
+Authorized maintainers, contributors, and internal consumers may work with the
+source only under rights granted separately by the repository owner.
+Installation proof, provenance, or access to the private repository does not
+transfer upstream copyright.
 
 ## Catalog Versioning
 
@@ -58,7 +63,7 @@ names:
 - the registry item or pack;
 - the catalog version and immutable release tag;
 - the upstream repository; and
-- the license.
+- the canonical license declaration.
 
 `pnpm distribution:check` rejects root/workspace metadata or provenance that
 disagrees with the canonical record. `pnpm registry:check` reads the provenance

@@ -3,9 +3,10 @@
 A TypeScript starter repository for agent-built applications.
 
 This repository is private during active development. Access is limited to
-authorized maintainers, contributors, and internal consumers. Source is
-licensed under [MIT](LICENSE); private repository visibility does not restrict
-the redistribution rights granted by that license. See
+authorized maintainers, contributors, and internal consumers. The source is
+proprietary and not open source; root, workspace, and registry metadata use the
+[`UNLICENSED`](LICENSE) marker. That marker is not a customer source-use license
+and does not authorize external source delivery. See
 [`docs/harness/distribution-governance.md`](docs/harness/distribution-governance.md)
 for versioning, release, support, provenance, and rollback policy, and
 [`SECURITY.md`](SECURITY.md) for internal security reporting.
