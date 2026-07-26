@@ -109,6 +109,26 @@ Canceled or duplicate scope must name its disposition before final
 certification and must name a release-owned replacement when its outcome
 remains required.
 
+Record that proof in an issue comment before closing:
+
+```text
+<!-- codex-program-disposition
+program_key: <key>
+release_id: <uuid>
+issue_id: <uuid>
+outcome_required: true|false
+replacement_issue_id: <release-owned-uuid-or-none>
+reason: <concise-reason>
+recorded_at: <timestamp>
+-->
+```
+
+Use immutable Linear UUIDs. The newest valid marker matching the exact program,
+release, and issue controls. `outcome_required: true` requires a non-canceled,
+non-duplicate replacement in the same release; `false` requires
+`replacement_issue_id: none`. Free-form closing prose may explain the decision
+but does not replace the marker.
+
 Changing program scope requires updating all affected facts together:
 
 - add the issue to the release;
@@ -241,9 +261,9 @@ The program auditor is a bounded, read-only control-plane check. It reports:
 - in-flight branches or PRs outside the active program; and
 - a final `clean`, `drift`, or `invalid` result.
 
-The auditor uses the same release-scoped pagination, field projection, and
-fail-closed size limits as the common program graph preflight. Its daily run
-does not authorize unbounded Linear reads.
+The auditor uses the same release-scoped pagination, field projection, bounded
+disposition-comment reads, and fail-closed size limits as the common program
+graph preflight. Its daily run does not authorize unbounded Linear reads.
 
 The auditor must not report `clean` while any required release outcome can
 disappear through an unexplained cancellation or duplicate disposition, or

@@ -180,12 +180,19 @@ and selected-record hydration limits above. Before selecting new work under an
 active marker, read only the marker's exact release cohort through serial cursor pages
 with `limit <= 25`, at most eight pages and 200 issues total. Each page must
 include the issue identity, state type, release membership, blocker relation
-endpoints, and canceled or duplicate disposition text needed by
-`program-control.md`; do not make per-issue hydration or comment reads for this
-pass. Reuse that graph data for candidate eligibility. An incomplete required
-field or relation projection, a ninth page, more than 200 release issues, or any
-rate-limit response is a fail-closed preflight result. The later role-specific
-candidate query remains one state-filtered query with `limit <= 25`.
+endpoints, and duplicate metadata needed by `program-control.md`; do not make
+per-issue hydration reads for active or completed records.
+
+Disposition comments are a second bounded part of the same exception. For at
+most 25 canceled or duplicate release records, read comments serially,
+newest-first, with `limit <= 25` and at most two pages or 50 comments per issue.
+Stop reading an issue at the first valid matching `codex-program-disposition`
+marker. Do not read comments for other cohort issues. More than 25 disposition
+records, a missing marker inside that envelope, an incomplete required field or
+relation projection, a ninth cohort page, more than 200 release issues, or any
+rate-limit response is a fail-closed preflight result. Reuse the graph and
+disposition data for candidate eligibility. The later role-specific candidate
+query remains one state-filtered query with `limit <= 25`.
 
 On a Linear rate-limit response, record the server-provided request limit,
 remaining count, and reset time when available. Open or refresh the shared

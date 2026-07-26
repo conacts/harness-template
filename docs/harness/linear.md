@@ -190,7 +190,9 @@ Backlog -> Todo -> In Progress -> In Review -> Done
   Non-code planning work may close after its Linear and repository artifacts
   are verified.
 - `Canceled` or `Duplicate`: no longer valid or owned elsewhere. Record the
-  disposition before closing.
+  disposition before closing. Release-owned program scope uses the
+  machine-readable `codex-program-disposition` comment marker defined in
+  `docs/automation/program-control.md`.
 
 Do not use status as a substitute for blocker relations, and do not move an
 issue to Done because code exists only on an unmerged branch.
