@@ -29,9 +29,11 @@ selecting work. Confirm Node, Linear reads, GitHub authentication, repository
 identity, remote fetch, branch writes, and the reviewed gh-signoff extension.
 Resolve the program marker before the candidate query. `shadow` leaves the
 current cycle selector unchanged. When the program is active, resolve every
-release page and validate the complete release graph before applying the
-candidate query. Any graph drift, truncated cohort, or invalid active marker is
-a fail-closed no-work result for new claims.
+release page through the bounded program graph preflight in
+`autonomous-development.md` and validate the complete release graph before
+applying the candidate query. Any graph drift, truncated or over-limit cohort,
+incomplete relation projection, or invalid active marker is a fail-closed
+no-work result for new claims.
 
 If a matching systemic blocker is open, make no work-state changes and stop.
 If preflight discovers a new systemic failure, open or update the deduplicated

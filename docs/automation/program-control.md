@@ -195,7 +195,8 @@ this order:
 
 1. complete common repository, provider, and circuit-breaker preflight;
 2. resolve and validate the unique active program marker;
-3. resolve the exact release cohort and terminal issue;
+3. resolve the exact release cohort and terminal issue through the bounded
+   program graph preflight in `autonomous-development.md`;
 4. validate every graph invariant across the complete release cohort;
 5. apply the role's state and readiness filter;
 6. require open-cycle membership for a new builder claim;
@@ -210,7 +211,8 @@ The graph gate is global, not candidate-local. A healthy candidate is not
 selectable while any part of the active release has a cycle, unreachable active
 issue, active external blocker, blocked `Todo`, or other graph-invariant
 failure. Resolve every release page and required relation before declaring the
-gate clean; a truncated cohort is an invalid preflight result.
+gate clean. A truncated or over-limit cohort, incomplete relation projection,
+or other breach of the bounded graph preflight is an invalid result.
 
 Reviewer and responder reconciliation, janitor recovery of already claimed
 durable work, and the auditor's read-only inspection do not select new program
@@ -238,6 +240,10 @@ The program auditor is a bounded, read-only control-plane check. It reports:
 - human-only gates and their direct successors;
 - in-flight branches or PRs outside the active program; and
 - a final `clean`, `drift`, or `invalid` result.
+
+The auditor uses the same release-scoped pagination, field projection, and
+fail-closed size limits as the common program graph preflight. Its daily run
+does not authorize unbounded Linear reads.
 
 The auditor must not report `clean` while any required release outcome can
 disappear through an unexplained cancellation or duplicate disposition, or

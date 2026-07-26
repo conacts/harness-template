@@ -175,6 +175,18 @@ as a constrained control-plane resource rather than a polling surface:
   routine reconciliation; and
 - do not retry a rate-limited request in the same run.
 
+Program graph validation is the sole exception to the single candidate query
+and selected-record hydration limits above. Before selecting new work under an
+active marker, read only the marker's exact release cohort through serial cursor pages
+with `limit <= 25`, at most eight pages and 200 issues total. Each page must
+include the issue identity, state type, release membership, blocker relation
+endpoints, and canceled or duplicate disposition text needed by
+`program-control.md`; do not make per-issue hydration or comment reads for this
+pass. Reuse that graph data for candidate eligibility. An incomplete required
+field or relation projection, a ninth page, more than 200 release issues, or any
+rate-limit response is a fail-closed preflight result. The later role-specific
+candidate query remains one state-filtered query with `limit <= 25`.
+
 On a Linear rate-limit response, record the server-provided request limit,
 remaining count, and reset time when available. Open or refresh the shared
 `linear-rate-limit` breaker on GitHub issue #9 with

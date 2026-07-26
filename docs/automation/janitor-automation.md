@@ -283,10 +283,12 @@ that happens to succeed before the full-reset time does not prove recovery.
 
 ## Queue Promotion
 
-When program control is active, resolve every release page and validate the
-complete release graph before inspecting promotion candidates. Any graph drift
-or truncated cohort stops promotion and cohort formation while leaving
-reconciliation and circuit-breaker recovery available.
+When program control is active, resolve every release page through the bounded
+program graph preflight in `autonomous-development.md` and validate the complete
+release graph before inspecting promotion candidates. Any graph drift,
+truncated or over-limit cohort, or incomplete relation projection stops
+promotion and cohort formation while leaving reconciliation and circuit-breaker
+recovery available.
 
 Inspect direct successors of newly completed issues first. Only when that set is
 empty, inspect at most 25 older `Backlog` issues in active projects. Keep the
