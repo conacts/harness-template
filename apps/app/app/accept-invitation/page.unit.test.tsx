@@ -21,6 +21,7 @@ vi.mock("next/headers", () => ({
   headers: async () => new Headers({ cookie: "better-auth.session_token=redacted" }),
 }))
 vi.mock("../../env", () => ({
+  deploymentRuntime: { kind: "vercel" },
   env: {
     INGRESS_RATE_LIMIT_IDENTITY_SECRET: "test-trusted-ingress-secret-at-least-32-characters",
     NEXT_PUBLIC_API_URL: "https://api.invitation.example.test",

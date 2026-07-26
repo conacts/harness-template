@@ -47,12 +47,17 @@ export class InvitationEmailBoundaryError extends Error {
 }
 
 export function createOrganizationInvitationEmailSender(options: {
+  readonly allowInsecureHttp?: boolean
   readonly appUrl: string
   readonly now?: () => Date
   readonly sendEmail?: (input: OrganizationInvitationEmailInput) => Promise<unknown>
 }) {
   const appUrl = new URL(options.appUrl)
-  assertInvitationBoundary(appUrl.protocol === "https:", "link")
+  assertInvitationBoundary(
+    appUrl.protocol === "https:" ||
+      (options.allowInsecureHttp === true && appUrl.protocol === "http:"),
+    "link"
+  )
   const now = options.now ?? (() => new Date())
   const sendEmail = options.sendEmail ?? sendOrganizationInvitationEmail
 

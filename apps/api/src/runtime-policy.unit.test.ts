@@ -10,6 +10,7 @@ describe("resolveApiRuntimePolicy", () => {
         includeHarnessDevTools: true,
         requireSharedIngressRateLimitStore: false,
         startWorkflows: false,
+        strictTransportSecurity: true,
         useInMemoryStorage: true,
         useVercelWorkspaceQueue: false,
       },
@@ -20,6 +21,7 @@ describe("resolveApiRuntimePolicy", () => {
         includeHarnessDevTools: false,
         requireSharedIngressRateLimitStore: true,
         startWorkflows: false,
+        strictTransportSecurity: false,
         useInMemoryStorage: false,
         useVercelWorkspaceQueue: false,
       },
@@ -30,6 +32,7 @@ describe("resolveApiRuntimePolicy", () => {
         includeHarnessDevTools: false,
         requireSharedIngressRateLimitStore: true,
         startWorkflows: true,
+        strictTransportSecurity: true,
         useInMemoryStorage: false,
         useVercelWorkspaceQueue: true,
       },
@@ -40,6 +43,7 @@ describe("resolveApiRuntimePolicy", () => {
         hasBlobStorage: false,
         hasEnabledCronJobs: true,
         nodeEnv: "development",
+        publicApiUrl: "http://staging.local:4101",
         runtime: { kind },
         workflowRuntimeEnabled: false,
       })
@@ -52,6 +56,7 @@ describe("resolveApiRuntimePolicy", () => {
         hasBlobStorage: false,
         hasEnabledCronJobs: false,
         nodeEnv: "production",
+        publicApiUrl: "http://127.0.0.1:4101",
         runtime: { kind: "local" },
         workflowRuntimeEnabled: false,
       })
@@ -66,6 +71,7 @@ describe("resolveApiRuntimePolicy", () => {
     const baseInput = {
       hasBlobStorage: false,
       nodeEnv: "production" as const,
+      publicApiUrl: "http://staging.local:4101",
       runtime: { kind: "self-hosted" as const },
       workflowRuntimeEnabled: true,
     }
@@ -90,9 +96,23 @@ describe("resolveApiRuntimePolicy", () => {
         hasBlobStorage: true,
         hasEnabledCronJobs: false,
         nodeEnv: "development",
+        publicApiUrl: "https://api.localhost:1355",
         runtime: { kind: "local" },
         workflowRuntimeEnabled: false,
       }).useInMemoryStorage
     ).toBe(false)
+  })
+
+  it("preserves HSTS for a configured self-hosted HTTPS origin", () => {
+    expect(
+      resolveApiRuntimePolicy({
+        hasBlobStorage: false,
+        hasEnabledCronJobs: false,
+        nodeEnv: "production",
+        publicApiUrl: "https://api.staging.example.test",
+        runtime: { kind: "self-hosted" },
+        workflowRuntimeEnabled: false,
+      }).strictTransportSecurity
+    ).toBe(true)
   })
 })

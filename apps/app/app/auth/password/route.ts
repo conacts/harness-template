@@ -1,12 +1,13 @@
 import { z } from "zod"
 
-import { env } from "../../../env"
+import { deploymentRuntime, env } from "../../../env"
 import {
   getPasswordAuthReturnTo,
   type PasswordAuthErrorCode,
 } from "../../../lib/password-auth-errors"
 import { getTrustedRequestOrigin } from "../../../lib/trusted-request-origin"
 import { getRequestCorrelationId } from "../../../lib/request-correlation"
+import { resolveServerRequestClientIp } from "../../../lib/request-client-ip.server"
 import { createServerApiRequestHeaders } from "../../../lib/server-api-headers.server"
 import { readFormDataString } from "../form-data"
 
@@ -100,6 +101,7 @@ export async function POST(request: Request): Promise<Response> {
 
 function createBetterAuthHeaders(request: Request, requestOrigin: string): Headers {
   const headers = createServerApiRequestHeaders(request.headers, {
+    clientIp: resolveServerRequestClientIp(request.headers, deploymentRuntime.kind),
     headers: {
       "content-type": "application/json",
       origin: requestOrigin,

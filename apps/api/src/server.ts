@@ -11,18 +11,19 @@ import { createApiAgentsService } from "./agent-service.js"
 import { createApiExportsService } from "./export-service.js"
 import { deploymentRuntime, env } from "./env.js"
 import { createApiIngressRateLimitOptions } from "./ingress-rate-limit.js"
+import { createApiRequestBoundary } from "./request-boundary.js"
 import { resolveApiRuntimePolicy } from "./runtime-policy.js"
 
 const runtimePolicy = resolveApiRuntimePolicy({
   hasBlobStorage: Boolean(env.BLOB_READ_WRITE_TOKEN),
   hasEnabledCronJobs: hasEnabledCronJobs(),
   nodeEnv: env.NODE_ENV,
+  publicApiUrl: env.NEXT_PUBLIC_API_URL,
   runtime: deploymentRuntime,
   workflowRuntimeEnabled: env.WORKFLOW_RUNTIME_ENABLED === "1",
 })
 const workflows = await createApiWorkflowStarter(runtimePolicy.startWorkflows)
 const ingressRateLimit = await createApiIngressRateLimitOptions({
-  identitySecret: env.INGRESS_RATE_LIMIT_IDENTITY_SECRET,
   requireSharedStore: runtimePolicy.requireSharedIngressRateLimitStore,
 })
 const agentsService = await createApiAgentsService({
@@ -42,13 +43,24 @@ const app = createApiApp({
   exportsService: createApiExportsService({ storage: localStorageService }),
   ingressRateLimit,
   requireSharedIngressRateLimitStore: runtimePolicy.requireSharedIngressRateLimitStore,
+  strictTransportSecurity: runtimePolicy.strictTransportSecurity,
   workspaceQueuePublisher: runtimePolicy.useVercelWorkspaceQueue
     ? createVercelWorkspaceQueuePublisher()
     : undefined,
   workflows,
 })
 
-export default app
+export default {
+  fetch(request: Request) {
+    return app.fetch(
+      createApiRequestBoundary({
+        identitySecret: env.INGRESS_RATE_LIMIT_IDENTITY_SECRET,
+        request,
+        runtime: deploymentRuntime.kind,
+      })
+    )
+  },
+}
 
 async function createApiWorkflowStarter(enabled: boolean) {
   if (!enabled) {

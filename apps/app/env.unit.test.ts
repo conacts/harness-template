@@ -27,4 +27,15 @@ describe("app env", () => {
     expect(env.HARNESS_APP_URL).toBeUndefined()
     expect(env.PORT).toBe("4100")
   })
+
+  it("rejects non-HTTP self-hosted origins", async () => {
+    vi.stubEnv("DEPLOYMENT_RUNTIME", "self-hosted")
+    vi.stubEnv("INGRESS_RATE_LIMIT_IDENTITY_SECRET", "self-hosted-ingress-secret-32-characters")
+    vi.stubEnv("NEXT_PUBLIC_API_URL", "http://staging.local:4101")
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "ftp://staging.local:4100")
+    vi.stubEnv("NEXT_PUBLIC_WEB_URL", "http://staging.local:4102")
+    vi.stubEnv("NODE_ENV", "production")
+
+    await expect(import("./env.js")).rejects.toThrow("Expected an HTTP or HTTPS URL.")
+  })
 })

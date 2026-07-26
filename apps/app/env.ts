@@ -5,6 +5,7 @@ import {
   getDeploymentRuntime,
   getDeploymentRuntimeSetupHint,
 } from "@repo/deployment/runtime"
+import { isHttpUrl } from "@repo/deployment/url"
 import { createEnv } from "@t3-oss/env-nextjs"
 import { z } from "zod"
 
@@ -19,7 +20,11 @@ const portSchema = z.string().refine(
   }
 )
 
-const deploymentRuntime = getDeploymentRuntime(process.env)
+const httpUrlSchema = z.url().refine(isHttpUrl, {
+  message: "Expected an HTTP or HTTPS URL.",
+})
+
+export const deploymentRuntime = getDeploymentRuntime(process.env)
 const localOnly = <Schema extends z.ZodType>(schema: Schema) =>
   deploymentRuntime.kind === "local" ? schema : schema.optional()
 const setupHint = getDeploymentRuntimeSetupHint(deploymentRuntime, "harness-template-app")
@@ -44,32 +49,32 @@ export const env = createEnv({
   extends: [createAnalyticsEnv()],
   server: {
     DEPLOYMENT_RUNTIME: z.enum(deploymentRuntimeKinds).optional(),
-    HARNESS_API_DIRECT_URL: localOnly(z.url()),
+    HARNESS_API_DIRECT_URL: localOnly(httpUrlSchema),
     HARNESS_API_HOST: localOnly(z.string().min(1)),
     HARNESS_API_PORT: localOnly(portSchema),
     HARNESS_API_SERVICE_NAME: localOnly(z.string().min(1)),
-    HARNESS_API_URL: localOnly(z.url()),
-    HARNESS_APP_DIRECT_URL: localOnly(z.url()),
+    HARNESS_API_URL: localOnly(httpUrlSchema),
+    HARNESS_APP_DIRECT_URL: localOnly(httpUrlSchema),
     HARNESS_APP_HOST: localOnly(z.string().min(1)),
     HARNESS_APP_PORT: localOnly(portSchema),
     HARNESS_APP_SERVICE_NAME: localOnly(z.string().min(1)),
-    HARNESS_APP_URL: localOnly(z.url()),
+    HARNESS_APP_URL: localOnly(httpUrlSchema),
     HARNESS_BROWSER_PROFILE: localOnly(z.string().min(1)),
     HARNESS_STATE_DIR: localOnly(z.string().min(1)),
-    HARNESS_WEB_DIRECT_URL: localOnly(z.url()),
+    HARNESS_WEB_DIRECT_URL: localOnly(httpUrlSchema),
     HARNESS_WEB_HOST: localOnly(z.string().min(1)),
     HARNESS_WEB_PORT: localOnly(portSchema),
     HARNESS_WEB_SERVICE_NAME: localOnly(z.string().min(1)),
-    HARNESS_WEB_URL: localOnly(z.url()),
+    HARNESS_WEB_URL: localOnly(httpUrlSchema),
     HARNESS_WORKSPACE: localOnly(z.string().min(1)),
     INGRESS_RATE_LIMIT_IDENTITY_SECRET: z.string().min(32),
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     PORT: portSchema.optional(),
   },
   client: {
-    NEXT_PUBLIC_API_URL: z.url(),
-    NEXT_PUBLIC_APP_URL: z.url(),
-    NEXT_PUBLIC_WEB_URL: z.url(),
+    NEXT_PUBLIC_API_URL: httpUrlSchema,
+    NEXT_PUBLIC_APP_URL: httpUrlSchema,
+    NEXT_PUBLIC_WEB_URL: httpUrlSchema,
   },
   runtimeEnv: {
     DEPLOYMENT_RUNTIME: process.env.DEPLOYMENT_RUNTIME,

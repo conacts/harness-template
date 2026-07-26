@@ -144,6 +144,12 @@ The self-hosted API must also set `HOST=0.0.0.0`. Local runs continue to bind
 to loopback by default; the explicit self-hosted binding makes the API reachable
 through its container network without weakening the local default.
 
+Application, API, auth, and web service URL contracts accept only `http://` or
+`https://` values. Self-hosted HTTP is a deliberate LAN/VPN staging option, not
+permission to infer TLS from forwarding headers. The API uses direct transport
+identity in this mode; future trusted-proxy behavior requires a separate
+runtime contract rather than another caller-configurable header name.
+
 ## Service URL Variables
 
 The harness generates both canonical portless URLs and deterministic direct

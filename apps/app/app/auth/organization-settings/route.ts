@@ -1,12 +1,13 @@
 import { z } from "zod"
 
-import { env } from "../../../env"
+import { deploymentRuntime, env } from "../../../env"
 import {
   OrganizationInvitationResolutionError,
   resolveOrganizationInvitationId,
 } from "../../../lib/organization-access-settings.server"
 import { organizationRoleSchema } from "../../../lib/organization-access-settings"
 import { getRequestCorrelationId } from "../../../lib/request-correlation"
+import { resolveServerRequestClientIp } from "../../../lib/request-client-ip.server"
 import { createServerApiRequestHeaders } from "../../../lib/server-api-headers.server"
 
 const organizationIdSchema = z.string().trim().min(1).max(255)
@@ -52,6 +53,7 @@ export async function POST(request: Request): Promise<Response> {
   const cookie = request.headers.get("cookie") ?? ""
   const requestId = getRequestCorrelationId(request.headers)
   const trustedHeaders = createServerApiRequestHeaders(request.headers, {
+    clientIp: resolveServerRequestClientIp(request.headers, deploymentRuntime.kind),
     headers: {
       "content-type": "application/json",
       origin: requestOrigin,

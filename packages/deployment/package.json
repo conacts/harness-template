@@ -32,6 +32,14 @@
       "types": "./src/runtime.ts",
       "default": "./src/runtime.ts"
     },
+    "./url": {
+      "production": {
+        "types": "./dist/url.d.ts",
+        "default": "./dist/url.js"
+      },
+      "types": "./src/url.ts",
+      "default": "./src/url.ts"
+    },
     "./vercel": {
       "production": {
         "types": "./dist/vercel.d.ts",

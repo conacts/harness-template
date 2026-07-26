@@ -11,7 +11,8 @@ import {
   betterAuthApiKeyConfigurations,
   disabledBetterAuthApiKeyManagementPaths,
 } from "./api-key/better-auth-config.js"
-import { env, trustedAppOrigins } from "./env.js"
+import { shouldUseSecureAuthCookies } from "./cookie-security.js"
+import { deploymentRuntime, env, trustedAppOrigins } from "./env.js"
 import { createOrganizationInvitationEmailSender } from "./invitation-email.js"
 import {
   createOrganizationAuditHooks,
@@ -23,6 +24,7 @@ import {
 import { betterAuthIpAddressOptions, betterAuthRateLimitOptions } from "./rate-limit.js"
 
 const sendOrganizationInvitationEmail = createOrganizationInvitationEmailSender({
+  allowInsecureHttp: deploymentRuntime.kind === "self-hosted",
   appUrl: env.NEXT_PUBLIC_APP_URL,
 })
 
@@ -44,6 +46,7 @@ const betterAuthOptions = {
     disableCSRFCheck: false,
     disableOriginCheck: false,
     ipAddress: betterAuthIpAddressOptions,
+    useSecureCookies: shouldUseSecureAuthCookies(env.BETTER_AUTH_URL),
   },
   appName: "Harness Template",
   baseURL: env.BETTER_AUTH_URL,

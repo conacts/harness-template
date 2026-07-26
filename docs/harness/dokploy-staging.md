@@ -87,6 +87,14 @@ network. If direct host ports are temporarily used for IP-based staging, the
 firewall must allow them only from the trusted LAN and VPN networks. Never add
 an unrestricted Docker port publish as a shortcut.
 
+The current self-hosted request mode is `direct-peer`: the API ignores every
+caller forwarding header and derives identity from its immediate transport
+peer. A direct fixed-port request therefore receives its LAN/VPN peer identity.
+If Traefik fronts the API, requests safely share the Traefik peer bucket; do
+not enable a configurable forwarding header merely to recover browser
+granularity. A future trusted-proxy mode must separately allowlist the proxy
+peer and require that proxy to overwrite forwarded identity.
+
 Configure all three stable origins explicitly:
 
 ```txt
@@ -239,11 +247,19 @@ the two secrets independently with at least 32 random characters. The app and
 API must share `INGRESS_RATE_LIMIT_IDENTITY_SECRET`; no browser-visible app
 receives it.
 
-The current Better Auth client-IP boundary trusts Vercel's overwritten
-forwarding header. A self-hosted equivalent must be designed and verified
-before public ingress is considered. Until then, keep the deployment restricted
-to the firewall-approved LAN/VPN boundary and do not trust caller-supplied
-forwarding chains.
+The API process edge owns the self-hosted client-IP boundary. It strips
+forwarding and internal identity headers, uses the direct transport peer, and
+falls back to one bounded `0.0.0.0` bucket when the peer is unavailable. Hono
+and Better Auth receive only the normalized internal identity. The app does not
+invent a browser identity in self-hosted mode; server-side app requests safely
+share the app container's API peer bucket.
+
+All configured app, API, and web URLs must use `http://` or `https://`.
+Self-hosted HTTP is intentional for firewall-restricted staging: Better Auth
+uses host-only non-`Secure` cookies for the static HTTP auth URL. API HSTS is
+derived from `NEXT_PUBLIC_API_URL`, so configured HTTPS origins emit it and
+configured HTTP origins do not; caller-supplied `x-forwarded-proto: https`
+cannot change that decision. Invalid protocols fail environment validation.
 
 ## Provider Defaults
 

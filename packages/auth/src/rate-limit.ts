@@ -1,7 +1,9 @@
 import type { BetterAuthOptions } from "better-auth"
 
+import { trustedClientIpHeader } from "./trusted-ingress.js"
+
 export const betterAuthIpAddressOptions = {
-  ipAddressHeaders: ["x-vercel-forwarded-for"],
+  ipAddressHeaders: [trustedClientIpHeader],
 } as const satisfies NonNullable<NonNullable<BetterAuthOptions["advanced"]>["ipAddress"]>
 
 export const betterAuthRateLimitOptions = {

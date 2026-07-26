@@ -4,6 +4,7 @@ import {
   getDeploymentRuntime,
   getDeploymentRuntimeSetupHint,
 } from "@repo/deployment/runtime"
+import { isHttpUrl } from "@repo/deployment/url"
 import { createFeatureFlagsEnv } from "@repo/feature-flags/keys"
 import { blobReadWriteTokenSchema } from "@repo/storage"
 import { createEnv } from "@t3-oss/env-core"
@@ -25,6 +26,10 @@ const postgresUrlSchema = z
   .refine((value) => value.startsWith("postgres://") || value.startsWith("postgresql://"), {
     message: "Expected a Postgres connection string.",
   })
+
+const httpUrlSchema = z.url().refine(isHttpUrl, {
+  message: "Expected an HTTP or HTTPS URL.",
+})
 
 export const deploymentRuntime = getDeploymentRuntime(process.env)
 const localOnly = <Schema extends z.ZodType>(schema: Schema) =>
@@ -51,16 +56,16 @@ export const env = createEnv({
   extends: [createFeatureFlagsEnv()],
   server: {
     BETTER_AUTH_SECRET: z.string().min(32),
-    BETTER_AUTH_URL: z.url(),
+    BETTER_AUTH_URL: httpUrlSchema,
     BLOB_READ_WRITE_TOKEN: blobReadWriteTokenSchema.optional(),
     CRON_SECRET: z.string().min(32).optional(),
     DATABASE_URL: postgresUrlSchema,
     DEPLOYMENT_RUNTIME: z.enum(deploymentRuntimeKinds).optional(),
-    HARNESS_API_DIRECT_URL: localOnly(z.url()),
+    HARNESS_API_DIRECT_URL: localOnly(httpUrlSchema),
     HARNESS_API_HOST: localOnly(z.string().min(1)),
     HARNESS_API_PORT: localOnly(portSchema),
     HARNESS_API_SERVICE_NAME: localOnly(z.string().min(1)),
-    HARNESS_API_URL: localOnly(z.url()),
+    HARNESS_API_URL: localOnly(httpUrlSchema),
     HARNESS_WORKSPACE: localOnly(z.string().min(1)),
     HOST:
       deploymentRuntime.kind === "self-hosted"
@@ -69,9 +74,9 @@ export const env = createEnv({
           })
         : z.string().min(1).optional(),
     INGRESS_RATE_LIMIT_IDENTITY_SECRET: z.string().min(32),
-    NEXT_PUBLIC_API_URL: z.url(),
-    NEXT_PUBLIC_APP_URL: z.url(),
-    NEXT_PUBLIC_WEB_URL: z.url(),
+    NEXT_PUBLIC_API_URL: httpUrlSchema,
+    NEXT_PUBLIC_APP_URL: httpUrlSchema,
+    NEXT_PUBLIC_WEB_URL: httpUrlSchema,
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
     PORT: portSchema.optional(),
     WORKFLOW_RUNTIME_ENABLED: z.enum(["1"]).optional(),
