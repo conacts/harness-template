@@ -19,7 +19,7 @@ provider credentials or use Dokploy staging resources.
 | ------------------- | ----------- | --------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Postgres            | Neon        | `neon`                | `DATABASE_URL`                                                                                        | `apps/api`             | `packages/db`, `packages/auth` | Production connects only the Production database. Preview automation supplies one branch-specific database value per pull request; there is no shared Preview fallback. |
 | Blob storage        | Vercel Blob | Vercel Storage / Blob | `BLOB_READ_WRITE_TOKEN`                                                                               | `apps/api`             | `packages/storage`             | Use separate Production and non-production stores. Preview objects use deterministic pull-request prefixes and lifecycle expiry within the non-production store. |
-| Email               | Resend      | `resend`              | `RESEND_API_KEY`; manual `EMAIL_DELIVERY_MODE`, `RESEND_FROM`                                         | `apps/api`             | `packages/email`               | Production and Preview provider delivery use separate API keys/resources. Preview defaults to capture until its non-production connection is verified. |
+| Email               | Resend      | `resend`              | `RESEND_API_KEY`; manual `EMAIL_DELIVERY_MODE`, `RESEND_FROM`                                         | `apps/api`             | `packages/email`               | Production and Preview provider delivery use separate API keys/resources. Preview must explicitly select `capture` until its non-production connection is verified. |
 | Analytics           | PostHog     | `posthog`             | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`, `NEXT_PUBLIC_POSTHOG_HOST`                                       | `apps/app`, `apps/web` | `packages/analytics`           | Use a separate non-production PostHog project for Preview or leave analytics disabled there. `NEXT_PUBLIC_POSTHOG_PROXY_PATH` remains an optional repo-owned override. |
 | Operational logs    | PostHog Logs | manual env            | `LOGGER_DRAIN=posthog`, `POSTHOG_LOGS_API_KEY`, `POSTHOG_LOGS_HOST`                                  | `apps/api`             | `packages/logger`              | Server-side operational logs. Keep separate from analytics variables; `POSTHOG_LOGS_API_KEY` should start with `phc_`.                                                         |
 | Feature flags       | Vercel      | Vercel Toolbar / Flags Explorer | `FLAGS_SECRET`                                                                                        | `apps/app`, `apps/web`, `apps/api` | `packages/feature-flags`       | Hand-authored shared secret for Vercel Toolbar and Flags Explorer. Generate with `node -e "console.log(crypto.randomBytes(32).toString('base64url'))"`.                         |
@@ -90,6 +90,14 @@ pnpm --dir apps/web exec vercel env ls preview
 The same variable name may exist in both environments only when it resolves to
 the correct environment-scoped resource. Matching secret values across
 Production and Preview are a misconfiguration, not a sharing mechanism.
+
+Email capture is also an explicit Preview configuration. A hosted Vercel
+Preview runs with production-mode Node semantics, so an unset
+`EMAIL_DELIVERY_MODE` fails invitation delivery instead of selecting capture.
+When Preview has no verified non-production Resend connection, set
+`EMAIL_DELIVERY_MODE=capture` on the `apps/api` Preview environment. Set
+`EMAIL_DELIVERY_MODE=resend` only alongside that environment's
+`RESEND_API_KEY` and `RESEND_FROM`.
 
 ## CLI Setup Shape
 
@@ -170,7 +178,7 @@ Current guidance for the `apps/app`, `apps/web`, and `apps/api` split:
 | `NEXT_PUBLIC_WEB_URL`                | Maybe   | `apps/app`, `apps/web`, `apps/api` | Hand-authored fallback URL. Vercel relatedProjects are preferred for branch previews. |
 | `BETTER_AUTH_URL`                    | Maybe   | `apps/api`              | Production stable-origin fallback. Omit for branch previews so the API uses its deployment URL. |
 | `BLOB_READ_WRITE_TOKEN`              | No      | `apps/api`              | Environment-scoped. Production and Preview connect separate Blob stores; server-side writes stay off browser projects. |
-| `EMAIL_DELIVERY_MODE`                | Maybe   | `apps/api`              | Hand-authored selector. Preview defaults to `capture`; use `resend` only with a verified non-production connection. |
+| `EMAIL_DELIVERY_MODE`                | Maybe   | `apps/api`              | Hand-authored selector. Preview must explicitly use `capture` or use `resend` with a verified non-production connection. |
 | `RESEND_API_KEY`                     | No      | `apps/api`              | Environment-scoped provider secret. Preview uses its non-production key or capture mode. |
 | `RESEND_FROM`                        | Maybe   | `apps/api`              | Hand-authored sender. Can be shared only if multiple projects send from the same address.  |
 

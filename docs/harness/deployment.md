@@ -273,8 +273,12 @@ Production  -> contact@example.com
 
 Replace `example.com` with the product's verified Resend sending domain.
 Set `EMAIL_DELIVERY_MODE=resend` in Preview and Production when invitations
-should leave the process. Local development and tests default to deterministic
-capture; Production without an explicit mode fails at the send boundary.
+should leave the process. When Preview has no verified non-production Resend
+connection, set `EMAIL_DELIVERY_MODE=capture` explicitly in the `apps/api`
+Preview environment. Do not leave it unset: hosted Preview runs with
+production-mode Node semantics and fails invitation delivery without an
+explicit mode. Local development and tests default to deterministic capture;
+Production without an explicit mode fails at the send boundary.
 
 ## apps/app Env
 
