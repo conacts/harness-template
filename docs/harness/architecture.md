@@ -370,7 +370,15 @@ defaults cannot be used when normal control-flow narrowing or inference already
 provides the required type. Imports and exports must identify type-only edges,
 and duplicate declarations from the same module are rejected. Dynamic
 `import(...)` type annotations remain available for module shapes that are
-loaded dynamically at runtime. Start additional type-aware rules with a
+loaded dynamically at runtime. Deprecated APIs are rejected so library
+migrations cannot silently accumulate. Switches over repository-owned unions
+must enumerate every member; adapters for open external unions should narrow
+the supported subset before switching so newly added provider variants remain
+explicitly unhandled. The sole deprecated-API exception is the
+`@ai-sdk/workflow` 1.0 approval bridge in
+`packages/agents/src/sdk/ai-sdk/workflow-tool-approval-compat.ts`; remove the
+file-specific override when WorkflowAgent exposes generation-level
+`toolApproval`. Start additional type-aware rules with a
 documented warning baseline only when the backlog cannot be cleaned up in the
 same change, ratchet it downward as findings are fixed, and promote the rule to
 an error when its backlog reaches zero.

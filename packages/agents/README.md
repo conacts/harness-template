@@ -202,9 +202,12 @@ Vercel AI SDK v7 adapter in `src/sdk/ai-sdk/`:
   tool message needed to resume an approved or denied tool call.
 
 Approval-required tool calls use the existing approval ledger. The adapter
-records a waiting invocation and approval request from `needsApproval`, the
-service resolves the approval, then the AI SDK resume message executes or denies
-the same durable `toolCallId`.
+records a waiting invocation and approval request from the descriptor's
+`needsApproval` policy, the service resolves the approval, then the AI SDK
+resume message executes or denies the same durable `toolCallId`.
+`@ai-sdk/workflow` 1.0 still consumes AI SDK's deprecated per-tool hook, so
+that assignment is isolated in `workflow-tool-approval-compat.ts`; the general
+`@repo/tools` adapter uses AI SDK v7's generation-level `toolApproval` policy.
 
 Pi is available as a local reference at `.repos/pi` for harness/session ideas
 such as compaction, steering, follow-up queues, session trees, and tool event

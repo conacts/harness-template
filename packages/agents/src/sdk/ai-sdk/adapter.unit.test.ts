@@ -18,6 +18,7 @@ import { createAgentsService } from "../../service.js"
 import { createMemoryAgentsRepository } from "../../testing/repository.js"
 import {
   createAgentAiSdkTool,
+  createAgentAiSdkToolApproval,
   createAgentToolApprovalId,
   createAgentToolApprovalResponseMessage,
   createAgentToolExecutionContext,
@@ -305,12 +306,12 @@ describe("AI SDK v7 agents adapter", () => {
     })
   )
 
-  it.effect("records approval requests from AI SDK needsApproval before pausing", () =>
+  it.effect("records approval requests from the AI SDK approval policy before pausing", () =>
     Effect.gen(function* () {
       const definition = createBillingTool()
       const { permissionSnapshot, repository, run, service } =
         yield* createStartedRunEffect(definition)
-      const aiTool = createAgentAiSdkTool(definition, {
+      const approval = createAgentAiSdkToolApproval(definition, {
         agents: service,
         context: testContext,
         run,
@@ -320,15 +321,9 @@ describe("AI SDK v7 agents adapter", () => {
         permissionSnapshot,
         run,
       })
-      const needsApproval = aiTool.needsApproval
-
-      if (typeof needsApproval !== "function") {
-        assert.fail("Expected AI SDK tool approval to be dynamic.")
-      }
-
       const approvalRequired = yield* Effect.promise(() =>
         Promise.resolve(
-          needsApproval(
+          approval(
             { amount: 100 },
             {
               context: {
@@ -375,17 +370,18 @@ describe("AI SDK v7 agents adapter", () => {
         permissionSnapshot,
         run,
       })
-      const needsApproval = aiTool.needsApproval
+      const approvalPolicy = createAgentAiSdkToolApproval(definition, {
+        agents: service,
+        context: testContext,
+        run,
+      })
       const execute = aiTool.execute
 
-      if (typeof needsApproval !== "function") {
-        assert.fail("Expected AI SDK tool approval to be dynamic.")
-      }
       assert.ok(execute)
 
       yield* Effect.promise(() =>
         Promise.resolve(
-          needsApproval(
+          approvalPolicy(
             { amount: 100 },
             {
               context: {
@@ -520,7 +516,7 @@ describe("AI SDK v7 agents adapter", () => {
         )
       )
       yield* Effect.promise(() =>
-        Promise.resolve(callbacks.onStepFinish(createStepFinishEvent(runtimeContext)))
+        Promise.resolve(callbacks.onStepEnd(createStepEndEvent(runtimeContext)))
       )
       const steps = [...repository.listSteps()].sort(
         (left, right) => left.sequence - right.sequence
@@ -567,7 +563,7 @@ describe("AI SDK v7 agents adapter", () => {
 
       const error = yield* Effect.flip(
         Effect.tryPromise({
-          try: () => Promise.resolve(callbacks.onStepFinish(createStepFinishEvent(runtimeContext))),
+          try: () => Promise.resolve(callbacks.onStepEnd(createStepEndEvent(runtimeContext))),
           catch: (cause) => cause,
         })
       )
@@ -699,9 +695,9 @@ describe("AI SDK v7 agents adapter", () => {
   )
 })
 
-function createStepFinishEvent(
+function createStepEndEvent(
   runtimeContext: ReturnType<typeof createAgentWorkflowRuntimeContext>
-): Parameters<ReturnType<typeof createAgentWorkflowCallbacks>["onStepFinish"]>[0] {
+): Parameters<ReturnType<typeof createAgentWorkflowCallbacks>["onStepEnd"]>[0] {
   return {
     callId: "call_1",
     content: [],

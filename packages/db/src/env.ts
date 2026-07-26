@@ -2,7 +2,6 @@ import { createEnv } from "@t3-oss/env-core"
 import { z } from "zod"
 
 const postgresUrlSchema = z
-  .string()
   .url()
   .refine((value) => value.startsWith("postgres://") || value.startsWith("postgresql://"), {
     message: "DATABASE_URL must be a Postgres connection string.",

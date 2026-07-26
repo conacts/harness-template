@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Schema } from "effect"
 import { z } from "zod/v4"
 
-import { toAiSdkTool, toAiSdkTools } from "./ai-sdk.js"
+import { createAiSdkToolApproval, toAiSdkTool, toAiSdkTools } from "./ai-sdk.js"
 import { ToolDefinitionError, ToolExecutionError, ToolInputValidationError } from "./errors.js"
 import { defineTool } from "./tool.js"
 import { buildToolExecutionContext } from "./testing/index.js"
@@ -47,7 +47,7 @@ describe("AI SDK tool adapter", () => {
 
       assert.ok(execute)
       assert.strictEqual(aiTool.description, "Parse a document.")
-      assert.strictEqual(aiTool.needsApproval, true)
+      assert.ok(!("needsApproval" in aiTool))
       assert.strictEqual(aiTool.strict, true)
       assert.deepStrictEqual(aiTool.metadata, {
         package: "@repo/tools",
@@ -87,24 +87,28 @@ describe("AI SDK tool adapter", () => {
         },
         executeEffect: () => Effect.succeed({ approved: true }),
       })
-      const aiTool = toAiSdkTool(definition, {
+      const approval = createAiSdkToolApproval(definition, {
         getExecutionContext: () =>
           buildToolExecutionContext({
             organizationId: "org_from_context_provider",
           }),
       })
-      const needsApproval = aiTool.needsApproval
-
-      assert.strictEqual(typeof needsApproval, "function")
-
-      if (typeof needsApproval === "function") {
-        const approval = yield* Effect.promise(() =>
-          Promise.resolve(needsApproval({ amount: 101 }, toolExecutionOptions))
+      const approvalStatus = yield* Effect.promise(() =>
+        Promise.resolve(
+          approval(
+            { amount: 101 },
+            {
+              messages: [],
+              runtimeContext: undefined,
+              toolCallId: "tool_call_123",
+              toolContext: toolExecutionOptions.context,
+            }
+          )
         )
+      )
 
-        assert.strictEqual(approval, true)
-        assert.strictEqual(approvalOrganizationId, "org_from_context_provider")
-      }
+      assert.strictEqual(approvalStatus, "user-approval")
+      assert.strictEqual(approvalOrganizationId, "org_from_context_provider")
     })
   )
 

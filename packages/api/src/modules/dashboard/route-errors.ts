@@ -12,12 +12,13 @@ export function runDashboardRouteEffect<T>(effect: DashboardServiceEffect<T>): P
 }
 
 export function toDashboardApiError(error: DashboardServiceError): ApiError {
-  switch (error._tag) {
-    case "DashboardOrganizationRequiredError":
-      return new ApiError(403, "DASHBOARD_ORGANIZATION_REQUIRED", error.message)
-    case "DashboardReadError":
-      return new ApiError(500, "DASHBOARD_READ_FAILED", error.message)
-    default:
-      return toWorkspaceApiError(error)
+  if (error._tag === "DashboardOrganizationRequiredError") {
+    return new ApiError(403, "DASHBOARD_ORGANIZATION_REQUIRED", error.message)
   }
+
+  if (error._tag === "DashboardReadError") {
+    return new ApiError(500, "DASHBOARD_READ_FAILED", error.message)
+  }
+
+  return toWorkspaceApiError(error)
 }

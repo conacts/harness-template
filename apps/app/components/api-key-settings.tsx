@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useState, type SubmitEvent } from "react"
 import {
   AlertCircle,
   CheckCircle2,
@@ -71,7 +71,7 @@ export function ApiKeySettings({
   const [editingKeyId, setEditingKeyId] = useState<string | null>(null)
   const editingKey = apiKeys.find((apiKey) => apiKey.id === editingKeyId) ?? null
 
-  async function submitCreate(event: FormEvent<HTMLFormElement>) {
+  async function submitCreate(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
 
     if (oneTimeSecret) {

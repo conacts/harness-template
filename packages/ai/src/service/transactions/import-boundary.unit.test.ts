@@ -912,16 +912,15 @@ function getStaticImportSignature(declaration: ts.ImportDeclaration): string {
   }
 
   const bindings: string[] = []
+  const importIsTypeOnly = importClause.phaseModifier === ts.SyntaxKind.TypeKeyword
 
   if (importClause.name) {
-    bindings.push(
-      `${importClause.isTypeOnly ? "type" : "value"}:default->${importClause.name.text}`
-    )
+    bindings.push(`${importIsTypeOnly ? "type" : "value"}:default->${importClause.name.text}`)
   }
 
   if (importClause.namedBindings && ts.isNamespaceImport(importClause.namedBindings)) {
     bindings.push(
-      `${importClause.isTypeOnly ? "type" : "value"}:namespace->${importClause.namedBindings.name.text}`
+      `${importIsTypeOnly ? "type" : "value"}:namespace->${importClause.namedBindings.name.text}`
     )
   }
 
@@ -931,7 +930,7 @@ function getStaticImportSignature(declaration: ts.ImportDeclaration): string {
       const alias = element.propertyName ? `->${element.name.text}` : ""
 
       bindings.push(
-        `${importClause.isTypeOnly || element.isTypeOnly ? "type" : "value"}:${importedName}${alias}`
+        `${importIsTypeOnly || element.isTypeOnly ? "type" : "value"}:${importedName}${alias}`
       )
     }
   }

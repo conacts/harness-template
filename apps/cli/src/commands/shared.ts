@@ -218,14 +218,15 @@ const requestApiEffect = Effect.fn("cli.commands.requestApi")(function* <T>(
   })
 
   switch (request.method) {
+    case undefined:
+    case "GET":
+      return yield* client.getJsonEffect<T>(path)
     case "DELETE":
       return yield* client.deleteJsonEffect<T>(path)
     case "PATCH":
       return yield* client.patchJsonEffect<T>(path, request.body)
     case "POST":
       return yield* client.postJsonEffect<T>(path, request.body)
-    default:
-      return yield* client.getJsonEffect<T>(path)
   }
 })
 

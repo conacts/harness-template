@@ -1,7 +1,9 @@
 import { Effect } from "effect"
 import {
   tool as aiSdkTool,
+  type SingleToolApprovalFunction,
   type Tool as AiSdkTool,
+  type ToolApprovalStatus,
   type ToolExecutionOptions,
   type ToolSet,
 } from "ai"
@@ -42,14 +44,12 @@ export function toAiSdkTool<TInput, TOutput, TError = never>(
       })),
       toolId: definition.id,
     },
-    needsApproval: createAiSdkNeedsApproval(definition.needsApproval, options),
     onInputAvailable: definition.onInputAvailable,
     onInputDelta: definition.onInputDelta,
     onInputStart: definition.onInputStart,
     outputSchema: definition.outputSchema,
     providerOptions: definition.providerOptions,
     strict: definition.strict,
-    title: definition.title,
     toModelOutput: definition.toModelOutput,
     execute: async (
       input: TInput,
@@ -96,21 +96,30 @@ export function toAiSdkTools<TInput, TOutput, TError = never>(
   return tools
 }
 
-function createAiSdkNeedsApproval<TInput>(
-  needsApproval: ToolNeedsApproval<TInput>,
+export function createAiSdkToolApproval<TInput, TOutput, TError = never>(
+  definition: ToolDefinition<TInput, AiSdkToolOutput<TOutput>, TError>,
   options: ToAiSdkToolOptions<TInput>
-): AiSdkTool<TInput, unknown, ToolExecutionContext>["needsApproval"] {
+): SingleToolApprovalFunction<TInput, ToolExecutionContext, unknown> {
+  const needsApproval: ToolNeedsApproval<TInput> = definition.needsApproval
+
   if (typeof needsApproval !== "function") {
-    return needsApproval
+    const approvalStatus: ToolApprovalStatus = needsApproval ? "user-approval" : "not-applicable"
+
+    return () => approvalStatus
   }
 
-  return async (input, executionOptions) => {
-    const context = await options.getExecutionContext(input, executionOptions)
-
-    return await needsApproval(input, {
-      context,
-      messages: executionOptions.messages,
-      toolCallId: executionOptions.toolCallId,
+  return async (input, approvalOptions) => {
+    const context = await options.getExecutionContext(input, {
+      context: approvalOptions.toolContext,
+      messages: approvalOptions.messages,
+      toolCallId: approvalOptions.toolCallId,
     })
+    const approvalRequired = await needsApproval(input, {
+      context,
+      messages: approvalOptions.messages,
+      toolCallId: approvalOptions.toolCallId,
+    })
+
+    return approvalRequired ? "user-approval" : "not-applicable"
   }
 }

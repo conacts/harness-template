@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useState, type SubmitEvent } from "react"
 import { AlertCircle, CheckCircle2, LoaderCircle, LockKeyhole } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -70,7 +70,7 @@ export function SettingsFormsView({
   const accountDirty = accountName !== savedAccountName
   const organizationDirty = organizationName !== savedOrganizationName
 
-  async function submitAccount(event: FormEvent<HTMLFormElement>) {
+  async function submitAccount(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setAccountPending(true)
     setAccountResult(idleResult)
@@ -89,7 +89,7 @@ export function SettingsFormsView({
     }
   }
 
-  async function submitOrganization(event: FormEvent<HTMLFormElement>) {
+  async function submitOrganization(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setOrganizationPending(true)
     setOrganizationResult(idleResult)

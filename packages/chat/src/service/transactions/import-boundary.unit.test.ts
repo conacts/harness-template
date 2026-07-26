@@ -1014,7 +1014,7 @@ function isExactDependencyTypeImport(node: ts.ImportDeclaration): boolean {
   const namedBindings = importClause?.namedBindings
 
   if (
-    !importClause?.isTypeOnly ||
+    importClause?.phaseModifier !== ts.SyntaxKind.TypeKeyword ||
     importClause.name ||
     !namedBindings ||
     !ts.isNamedImports(namedBindings) ||

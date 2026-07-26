@@ -44,7 +44,7 @@ export const agentWorkflowRuntimeContextSchema = z.object({
     type: z.enum(["user", "api_key", "agent", "system", "workflow"]),
   }),
   authorization: z.object({
-    actor: z.object({ type: z.string().min(1) }).passthrough(),
+    actor: z.object({ type: z.string().min(1) }).loose(),
     allowedActionIds: z.array(z.string().min(1)).optional(),
     permissionGrants: z
       .array(

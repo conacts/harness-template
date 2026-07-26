@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, type FormEvent } from "react"
+import { useState, type SubmitEvent } from "react"
 import { AlertCircle, CheckCircle2, LoaderCircle, LockKeyhole, UserPlus } from "lucide-react"
 import { useRouter } from "next/navigation"
 
@@ -122,7 +122,7 @@ export function OrganizationAccessSettingsView({
     }
   }
 
-  function submitInvitation(event: FormEvent<HTMLFormElement>) {
+  function submitInvitation(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     void runMutation("invite", {
       action: "invite",

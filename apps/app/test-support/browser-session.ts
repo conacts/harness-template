@@ -6,7 +6,7 @@ import { z } from "zod"
 
 const execFileAsync = promisify(execFile)
 const browserCommandResultSchema = z.object({
-  data: z.object({ result: z.unknown().optional() }).passthrough(),
+  data: z.object({ result: z.unknown().optional() }).loose(),
   success: z.boolean(),
 })
 

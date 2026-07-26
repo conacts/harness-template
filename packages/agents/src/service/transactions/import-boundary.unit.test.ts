@@ -995,6 +995,7 @@ function inspectLifecycleHostImports(
     }
 
     const namedBindings = statement.importClause.namedBindings
+    const importIsTypeOnly = statement.importClause.phaseModifier === ts.SyntaxKind.TypeKeyword
 
     if (namedBindings && ts.isNamespaceImport(namedBindings)) {
       addViolation(`lifecycle hosts must not use namespace import "${namedBindings.name.text}"`)
@@ -1008,11 +1009,7 @@ function inspectLifecycleHostImports(
           )
         }
 
-        if (
-          moduleSpecifier.startsWith("@repo/") &&
-          !statement.importClause.isTypeOnly &&
-          !element.isTypeOnly
-        ) {
+        if (moduleSpecifier.startsWith("@repo/") && !importIsTypeOnly && !element.isTypeOnly) {
           addViolation(
             `external import "${moduleSpecifier}" binding "${element.name.text}" must be type-only`
           )
@@ -1020,11 +1017,7 @@ function inspectLifecycleHostImports(
       }
     }
 
-    if (
-      moduleSpecifier.startsWith("@repo/") &&
-      statement.importClause.name &&
-      !statement.importClause.isTypeOnly
-    ) {
+    if (moduleSpecifier.startsWith("@repo/") && statement.importClause.name && !importIsTypeOnly) {
       addViolation(`external import "${moduleSpecifier}" default binding must be type-only`)
     }
   }
@@ -1073,14 +1066,15 @@ function getImportSignature(declaration: ts.ImportDeclaration): string {
   }
 
   const bindings: string[] = []
+  const importIsTypeOnly = importClause.phaseModifier === ts.SyntaxKind.TypeKeyword
 
   if (importClause.name) {
-    bindings.push(`${importClause.isTypeOnly ? "type" : "value"}:default=${importClause.name.text}`)
+    bindings.push(`${importIsTypeOnly ? "type" : "value"}:default=${importClause.name.text}`)
   }
 
   if (importClause.namedBindings && ts.isNamespaceImport(importClause.namedBindings)) {
     bindings.push(
-      `${importClause.isTypeOnly ? "type" : "value"}:namespace=${importClause.namedBindings.name.text}`
+      `${importIsTypeOnly ? "type" : "value"}:namespace=${importClause.namedBindings.name.text}`
     )
   }
 
@@ -1089,7 +1083,7 @@ function getImportSignature(declaration: ts.ImportDeclaration): string {
       const importedName = element.propertyName?.text ?? element.name.text
       const localSuffix = element.propertyName ? `->${element.name.text}` : ""
       bindings.push(
-        `${importClause.isTypeOnly || element.isTypeOnly ? "type" : "value"}:${importedName}${localSuffix}`
+        `${importIsTypeOnly || element.isTypeOnly ? "type" : "value"}:${importedName}${localSuffix}`
       )
     }
   }
