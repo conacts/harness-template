@@ -216,7 +216,9 @@ does not grant new mutation rights.
   issue. Shadow mode adds no builder filter.
 - **Reviewer and responder:** finish or reconcile a valid existing PR
   regardless of later program membership changes. They must report the mismatch
-  rather than abandon durable work.
+  rather than abandon durable work. A reviewer's optional post-merge successor
+  promotion is new-work selection and must pass the complete active-program
+  graph gate independently.
 - **Scout:** remains read-only and may investigate outside the release when
   security, tenant, durable-data, or delivery risk warrants it. During an
   active program it prefers surfaces on the terminal path. A scout finding

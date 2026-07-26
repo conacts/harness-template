@@ -176,8 +176,9 @@ After merge:
 2. record PR URL, reviewed head, merge commit, signoff, verification, and
    acceptance summary on the Linear issue;
 3. move the issue to `Done`;
-4. inspect directly blocked successors and promote only those that satisfy the
-   shared promotion contract; and
+4. inspect directly blocked successors and, under active program control,
+   reapply the complete bounded graph preflight before promoting only those
+   that satisfy the shared promotion contract; and
 5. record the merge and promotions on the Linear Harness Automation Operations
    Ledger, using GitHub issue #9 only when Linear is unavailable.
 

@@ -150,8 +150,10 @@ Before selecting work, every role must:
 10. stop when any required preflight fails.
 
 Reviewers, responders, and janitor reconciliation of already claimed durable
-work do not apply step 9 as a stop gate. They report program drift while
-finishing or reconciling the existing PR, branch, lease, or blocker target.
+work do not apply step 9 as a stop gate while finishing or reconciling the
+existing PR, branch, lease, or blocker target. They report program drift and
+complete that bounded reconciliation. Any later promotion or cohort mutation
+is new-work selection and must pass step 9 independently.
 
 The janitor must not treat a matching breaker, including `scope: all`, as a
 reason to skip the recovery probe that owns that breaker. It may bypass the
@@ -184,9 +186,11 @@ membership, duplicate metadata, and the complete blocker relation projection
 needed by `program-control.md`. Every blocker relation must project both
 endpoint identities, each endpoint's state type and duplicate state, and each
 endpoint's release identity even when the endpoint is outside the governed
-release. A truncated nested relation connection or endpoint without those
-fields is incomplete. Do not make per-issue hydration reads for active or
-completed records.
+release. Request at most 25 blocker relations per release issue in the same
+cohort-page query. A nested relation connection with another page, or an
+endpoint without the required fields, is incomplete and fails closed; do not
+paginate it with per-issue hydration. Do not make per-issue hydration reads for
+active or completed records.
 
 Disposition comments are a second bounded part of the same exception. For at
 most 25 canceled or duplicate release records, read comments serially,
@@ -459,7 +463,11 @@ signals.
 
 After a merge, the reviewer inspects issues directly blocked by the completed
 issue. The janitor periodically performs the same reconciliation across active
-projects. Promote a `Backlog` successor to `Todo` only when:
+projects. This inspection does not inherit the existing PR's graph-gate
+exemption. Under an active program, run the complete bounded program graph
+preflight before promoting any successor; graph drift stops the promotion but
+does not invalidate the completed merge. Promote a `Backlog` successor to
+`Todo` only when:
 
 - every `blockedBy` relation is `Done`;
 - an active program either does not exist or the successor belongs to its
