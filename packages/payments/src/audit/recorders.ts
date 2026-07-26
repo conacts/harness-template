@@ -202,11 +202,11 @@ function mergeAuditContext(
   const merged = {
     ...context,
     ...Object.fromEntries(
-      Object.entries(additions).filter((entry): entry is [string, string] => entry[1] !== null)
+      Object.entries(additions).filter(
+        (entry): entry is [string, string] => typeof entry[1] === "string"
+      )
     ),
   } satisfies AuditContext
 
-  return Object.values(merged).some((value) => value !== undefined && value !== null)
-    ? merged
-    : undefined
+  return Object.values(merged).some((value) => typeof value === "string") ? merged : undefined
 }

@@ -67,9 +67,13 @@ export const updateWorkspaceRequestSchema = z
     }),
     slug: workspaceSlugSchema.optional(),
   })
-  .refine((value) => Object.values(value).some((field) => field !== undefined), {
-    message: "At least one workspace field must be provided.",
-  })
+  .refine(
+    (value) =>
+      value.description !== undefined || value.name !== undefined || value.slug !== undefined,
+    {
+      message: "At least one workspace field must be provided.",
+    }
+  )
   .openapi("UpdateWorkspaceRequest")
 
 export const workspaceParamsSchema = z.object({

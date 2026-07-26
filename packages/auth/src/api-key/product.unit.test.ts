@@ -88,9 +88,6 @@ describe("organization API key service", () => {
       })
       const createdEvent = events[0]
       assert.isDefined(createdEvent)
-      if (!createdEvent) {
-        return
-      }
 
       assert.strictEqual(createdEvent.action, organizationApiKeyAuditActions.created)
       assert.deepStrictEqual(createdEvent.metadataJson, {

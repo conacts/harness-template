@@ -13,9 +13,7 @@ export function createDirectAiLifecycleTransactionRunner(
 
   return (run) =>
     Effect.gen(function* () {
-      if (!resolvedRepository) {
-        resolvedRepository = yield* input.resolveRepositoryEffect()
-      }
+      resolvedRepository ??= yield* input.resolveRepositoryEffect()
 
       return yield* run({
         auditService: input.auditService,

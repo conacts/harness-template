@@ -20,10 +20,11 @@ export function createCliEnv(runtimeEnv: NodeJS.ProcessEnv = process.env) {
           "Invalid CLI environment.",
           "Run `pnpm runtime:setup` before CLI commands.",
           ...issues.map((issue) => {
-            const path =
+            const issuePath =
               issue.path
                 ?.map((segment) => String(typeof segment === "object" ? segment.key : segment))
-                .join(".") || "environment"
+                .join(".") ?? ""
+            const path = issuePath.length > 0 ? issuePath : "environment"
 
             return `- ${path}: ${issue.message}`
           }),
@@ -60,10 +61,11 @@ export function createCliIntegrationTestEnv(runtimeEnv: NodeJS.ProcessEnv = proc
           "Missing CLI integration environment.",
           "Run `pnpm runtime:setup` and `pnpm db:setup` before `pnpm --filter cli test:int`.",
           ...issues.map((issue) => {
-            const path =
+            const issuePath =
               issue.path
                 ?.map((segment) => String(typeof segment === "object" ? segment.key : segment))
-                .join(".") || "environment"
+                .join(".") ?? ""
+            const path = issuePath.length > 0 ? issuePath : "environment"
 
             return `- ${path}: ${issue.message}`
           }),
@@ -96,10 +98,11 @@ export function createCliMaterializerEnv(runtimeEnv: NodeJS.ProcessEnv = process
           "Invalid examples materializer environment.",
           "Run `pnpm runtime:setup` and `pnpm db:setup` before materializing examples.",
           ...issues.map((issue) => {
-            const path =
+            const issuePath =
               issue.path
                 ?.map((segment) => String(typeof segment === "object" ? segment.key : segment))
-                .join(".") || "environment"
+                .join(".") ?? ""
+            const path = issuePath.length > 0 ? issuePath : "environment"
 
             return `- ${path}: ${issue.message}`
           }),

@@ -73,8 +73,7 @@ function formatError(error) {
   return error instanceof Error ? error.message : String(error)
 }
 
-const entryPath =
-  process.argv[1] === undefined ? undefined : pathToFileURL(path.resolve(process.argv[1])).href
+const entryPath = pathToFileURL(path.resolve(process.argv[1])).href
 if (entryPath === import.meta.url) {
   main()
 }

@@ -147,7 +147,7 @@ export function createMemoryConnectorsRepository(
           .slice(0, input.limit)
       ),
     markMissingConnectorExternalResourcesDeletedEffect: (input) =>
-      Effect.sync(() => markMissingExternalResourcesDeleted(resources, input, now())),
+      Effect.sync(() => markMissingExternalResourcesDeleted(resources, input)),
     updateConnectorConnectionHealthEffect: (input) =>
       Effect.sync(() => {
         const existing = connections.get(input.connectionId)
@@ -244,8 +244,7 @@ export function createMemoryConnectorsRepository(
 
 function markMissingExternalResourcesDeleted(
   resources: Map<string, ConnectorExternalResourceRecord>,
-  input: MarkMissingConnectorExternalResourcesDeletedRecordInput,
-  updatedAt: Date
+  input: MarkMissingConnectorExternalResourcesDeletedRecordInput
 ): number {
   const seenProviderResourceIds = new Set(input.seenProviderResourceIds)
   let tombstonedCount = 0
@@ -264,7 +263,7 @@ function markMissingExternalResourcesDeleted(
     resources.set(existing.id, {
       ...existing,
       status: "deleted",
-      updatedAt: input.updatedAt ?? updatedAt,
+      updatedAt: input.updatedAt,
     })
     tombstonedCount++
   }

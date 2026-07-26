@@ -178,7 +178,10 @@ describe("repository invariant report", () => {
             ]
           )
         }),
-      (root) => Effect.sync(() => fs.rmSync(root, { force: true, recursive: true }))
+      (root) =>
+        Effect.sync(() => {
+          fs.rmSync(root, { force: true, recursive: true })
+        })
     )
   )
 })

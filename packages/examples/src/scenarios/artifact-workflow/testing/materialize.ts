@@ -134,7 +134,7 @@ export const materializeArtifactWorkflowExampleEffect = Effect.fn(
 })
 
 export function validateArtifactWorkflowMaterializerTargetEffect(
-  target: ArtifactWorkflowMaterializerTarget
+  target: unknown
 ): Effect.Effect<void, ExampleMaterializerTargetError> {
   const error = validateArtifactWorkflowMaterializerTarget(target)
 
@@ -142,12 +142,12 @@ export function validateArtifactWorkflowMaterializerTargetEffect(
 }
 
 function validateArtifactWorkflowMaterializerTarget(
-  target: ArtifactWorkflowMaterializerTarget
+  target: unknown
 ): ExampleMaterializerTargetError | null {
   if (
-    typeof target !== "object" ||
-    target === null ||
-    !target[artifactWorkflowMaterializerTargetBrand]
+    !isPropertyRecord(target) ||
+    target[artifactWorkflowMaterializerTargetBrand] !== true ||
+    target["safety"] !== "local-development-only"
   ) {
     return new ExampleMaterializerTargetError({
       code: "EXAMPLES_MATERIALIZER_TARGET_UNVALIDATED",
@@ -155,25 +155,26 @@ function validateArtifactWorkflowMaterializerTarget(
     })
   }
 
-  if (target.databaseUrl.trim() === "") {
+  const databaseUrl = target["databaseUrl"]
+  const harnessWorkspace = target["harnessWorkspace"]
+  const nodeEnv = target["nodeEnv"]
+  const vercelEnv = target["vercelEnv"]
+
+  if (typeof databaseUrl !== "string" || databaseUrl.trim() === "") {
     return new ExampleMaterializerTargetError({
       code: "EXAMPLES_MATERIALIZER_TARGET_INVALID",
       message: "Examples materialization target requires a database URL.",
     })
   }
 
-  if (target.harnessWorkspace.trim() === "") {
+  if (typeof harnessWorkspace !== "string" || harnessWorkspace.trim() === "") {
     return new ExampleMaterializerTargetError({
       code: "EXAMPLES_MATERIALIZER_TARGET_INVALID",
       message: "Examples materialization target requires a harness workspace.",
     })
   }
 
-  if (
-    target.nodeEnv === "production" ||
-    target.vercelEnv === "preview" ||
-    target.vercelEnv === "production"
-  ) {
+  if (nodeEnv === "production" || vercelEnv === "preview" || vercelEnv === "production") {
     return new ExampleMaterializerTargetError({
       code: "EXAMPLES_MATERIALIZER_TARGET_UNSAFE",
       message:
@@ -181,7 +182,21 @@ function validateArtifactWorkflowMaterializerTarget(
     })
   }
 
+  if (
+    (nodeEnv !== null && nodeEnv !== "development" && nodeEnv !== "test") ||
+    (vercelEnv !== null && vercelEnv !== "development")
+  ) {
+    return new ExampleMaterializerTargetError({
+      code: "EXAMPLES_MATERIALIZER_TARGET_INVALID",
+      message: "Examples materialization target contains invalid environment metadata.",
+    })
+  }
+
   return null
+}
+
+function isPropertyRecord(value: unknown): value is Record<PropertyKey, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 const requiredSourceResourceTypes = [

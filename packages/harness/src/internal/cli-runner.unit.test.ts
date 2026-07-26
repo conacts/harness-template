@@ -172,6 +172,16 @@ describe("shouldUseHarnessRuntimeEnv", () => {
     assert.strictEqual(shouldUseHarnessRuntimeEnv({ VERCEL_ENV: "preview" }), false)
     assert.strictEqual(shouldUseHarnessRuntimeEnv({ VERCEL_RELATED_PROJECTS: "[]" }), false)
     assert.strictEqual(shouldUseHarnessRuntimeEnv({ VERCEL_URL: "example.vercel.app" }), false)
+    assert.strictEqual(shouldUseHarnessRuntimeEnv({ VERCEL: "", VERCEL_ENV: "preview" }), false)
+    assert.strictEqual(
+      shouldUseHarnessRuntimeEnv({
+        VERCEL: "",
+        VERCEL_ENV: "",
+        VERCEL_RELATED_PROJECTS: "",
+        VERCEL_URL: "",
+      }),
+      true
+    )
   })
 
   it("rejects unsupported deployment runtimes before loading harness state", () => {

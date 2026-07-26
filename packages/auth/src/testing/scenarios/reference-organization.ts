@@ -174,7 +174,7 @@ export async function createReferenceOrganizationScenarioWithRuntimeForTesting(
   } catch (cause) {
     const [cleanupResult] = await Promise.allSettled([cleanup()])
 
-    if (cleanupResult?.status === "rejected") {
+    if (cleanupResult.status === "rejected") {
       releaseReferenceOrganizationScope(input.scopeId)
       throw createReferenceOrganizationAcquisitionError(cause, cleanupResult.reason)
     }

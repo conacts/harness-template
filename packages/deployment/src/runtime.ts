@@ -41,5 +41,5 @@ export function getDeploymentRuntimeSetupHint(
 }
 
 function hasVercelRuntimeMarkers(env: DeploymentEnv) {
-  return Boolean(env.VERCEL || env.VERCEL_ENV || env.VERCEL_RELATED_PROJECTS || env.VERCEL_URL)
+  return [env.VERCEL, env.VERCEL_ENV, env.VERCEL_RELATED_PROJECTS, env.VERCEL_URL].some(Boolean)
 }

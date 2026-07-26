@@ -67,10 +67,6 @@ describe("organization audit hooks", () => {
     const hook = requireAfterUpdateOrganizationHook(createOrganizationAuditHooks())
     const input = createUpdateHookInput()
 
-    if (!input.organization) {
-      throw new Error("Expected the organization update hook input to include an organization.")
-    }
-
     await expect(
       hook({
         ...input,

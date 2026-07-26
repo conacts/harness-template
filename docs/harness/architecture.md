@@ -376,7 +376,19 @@ parameters must relate multiple positions in a signature. The generated OpenAPI
 JSON runtime is the sole temporary exception to that generic-parameter rule
 until its operations generate runtime response decoders. Redundant constructors
 and verbose null guards are rejected, while returned promises follow the
-configured `return-await` policy. Imports and exports must identify type-only
+configured `return-await` policy. `typescript/prefer-nullish-coalescing`
+applies only to missing-value fallback; behavior that deliberately treats blank
+strings, zero, or independent boolean predicates as absent must express that
+policy explicitly. `typescript/no-confusing-void-expression` requires
+void-returning callbacks to use block bodies so they cannot look like
+value-returning expressions. `typescript/no-unnecessary-condition` rejects
+dead conditions, but it must not erase runtime validation: external data,
+dynamically imported configuration, provider responses, JavaScript callers,
+and state that can change across an `await` stay `unknown` or use an honestly
+widened boundary type until decoding or narrowing proves the condition. The
+current baseline needs no exception for these three rules.
+
+Imports and exports must identify type-only
 edges, and duplicate declarations from the same module are rejected. Type-only
 imports cannot leave a runtime side-effect import behind, local bindings cannot
 shadow an outer declaration, and redundant boolean-literal comparisons are

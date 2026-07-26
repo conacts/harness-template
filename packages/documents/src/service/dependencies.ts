@@ -89,7 +89,16 @@ export function createDocumentsServiceDependencies(
   }
 }
 
-function validateDocumentsPersistenceOptions(options: CreateDocumentsServiceOptions): void {
+type DocumentsPersistenceOptionsValidationInput = {
+  readonly audit?: unknown
+  readonly getRepository?: unknown
+  readonly persistenceMode?: unknown
+  readonly runLifecycleTransactionEffect?: unknown
+}
+
+function validateDocumentsPersistenceOptions(
+  options: DocumentsPersistenceOptionsValidationInput
+): void {
   const persistenceMode = options.persistenceMode
 
   switch (persistenceMode) {

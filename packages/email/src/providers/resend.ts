@@ -109,5 +109,7 @@ function normalizeProviderCode(value: string | undefined): string {
     .toLowerCase()
     .replaceAll(/[^a-z0-9_-]/g, "_")
 
-  return normalized?.slice(0, 80) || "provider_error"
+  const truncated = normalized?.slice(0, 80) ?? ""
+
+  return truncated.length > 0 ? truncated : "provider_error"
 }

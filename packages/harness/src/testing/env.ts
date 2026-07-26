@@ -76,7 +76,7 @@ export function assertCurrentWorktreeTestDatabaseTarget(
 export function findResolvedHarnessEnvPath(start = process.cwd()): string | null {
   let current = path.resolve(start)
 
-  while (true) {
+  for (;;) {
     const candidate = path.join(current, ".harness", "local", "resolved.env")
 
     if (fs.existsSync(candidate)) {

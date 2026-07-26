@@ -331,20 +331,20 @@ const HarnessTcpPortLive = Layer.succeed(HarnessTcpPort)({
           }
 
           socket.setTimeout(options.timeoutMs)
-          socket.once("connect", () =>
+          socket.once("connect", () => {
             finish({
               error: null,
               listening: true,
               status: "listening",
             })
-          )
-          socket.once("timeout", () =>
+          })
+          socket.once("timeout", () => {
             finish({
               error: `Timed out after ${options.timeoutMs}ms.`,
               listening: false,
               status: "timeout",
             })
-          )
+          })
           socket.once("error", (error) => {
             const code = readErrorCode(error)
 

@@ -110,10 +110,7 @@ function isPackageSourcePath(relativePath) {
 }
 
 function isPackageAuditImplementationPath(relativePath) {
-  return (
-    relativePath.startsWith("packages/audit/src/") ||
-    /^packages\/[^/]+\/src\/audit\//.test(relativePath)
-  )
+  return /^packages\/(?:audit\/src\/|[^/]+\/src\/audit\/)/.test(relativePath)
 }
 
 function hasRequiredAuditWrite(sourceText) {

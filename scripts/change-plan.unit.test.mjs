@@ -306,9 +306,10 @@ void test("distribution and registry paths include the ordered strict invariant 
     })
     const commands = recommendations.focusedChecks
       .map((check) => check.command)
-      .filter(
-        (command) =>
-          command.startsWith("pnpm registry:") || command === "pnpm invariants:check:strict"
+      .filter((command) =>
+        [command.startsWith("pnpm registry:"), command === "pnpm invariants:check:strict"].some(
+          Boolean
+        )
       )
 
     assert.deepEqual(commands, expectedCommands, `${file} should preserve strict handoff order`)

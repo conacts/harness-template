@@ -50,7 +50,9 @@ describe("cron definitions", () => {
   })
 
   it("accepts matching Vercel cron definitions", () => {
-    expect(() => assertVercelCronDefinitions(createVercelCronDefinitions())).not.toThrow()
+    expect(() => {
+      assertVercelCronDefinitions(createVercelCronDefinitions())
+    }).not.toThrow()
   })
 
   it("keeps apps/api/vercel.json aligned with package definitions", () => {
@@ -60,18 +62,20 @@ describe("cron definitions", () => {
       crons?: ReturnType<typeof createVercelCronDefinitions>
     }
 
-    expect(() => assertVercelCronDefinitions(vercelConfig.crons)).not.toThrow()
+    expect(() => {
+      assertVercelCronDefinitions(vercelConfig.crons)
+    }).not.toThrow()
   })
 
   it("rejects Vercel cron drift", () => {
-    expect(() =>
+    expect(() => {
       assertVercelCronDefinitions([
         {
           path: "/api/cron/organization-digest",
           schedule: "0 9 * * *",
         },
       ])
-    ).toThrow(/does not match @repo\/cron definitions/)
+    }).toThrow(/does not match @repo\/cron definitions/)
   })
 
   it("rejects invalid cron schedules", () => {

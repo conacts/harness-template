@@ -50,7 +50,14 @@ type MutationViewState = SettingsMutationResult | typeof idleResult
 export function SettingsForms(props: Omit<SettingsFormsViewProps, "refresh">): React.JSX.Element {
   const router = useRouter()
 
-  return <SettingsFormsView {...props} refresh={() => router.refresh()} />
+  return (
+    <SettingsFormsView
+      {...props}
+      refresh={() => {
+        router.refresh()
+      }}
+    />
+  )
 }
 
 export function SettingsFormsView({

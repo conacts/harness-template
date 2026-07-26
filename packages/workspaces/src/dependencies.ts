@@ -187,8 +187,16 @@ export function createWorkspacesDependenciesLayer(
   )
 }
 
+type WorkspacesPersistenceOptionsValidationInput = {
+  readonly audit?: unknown
+  readonly getOutboxRepository?: unknown
+  readonly getRepository?: unknown
+  readonly persistenceMode?: unknown
+  readonly runLifecycleTransactionEffect?: unknown
+}
+
 function validateWorkspacesPersistenceOptions(
-  options: CreateWorkspacesDependenciesLayerOptions
+  options: WorkspacesPersistenceOptionsValidationInput
 ): void {
   const persistenceMode = options.persistenceMode
 

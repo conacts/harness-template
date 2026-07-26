@@ -100,7 +100,7 @@ function readStreamBytesEffect(stream: ReadableStream<Uint8Array>): Effect.Effec
     const chunks: Uint8Array[] = []
     let byteLength = 0
 
-    while (true) {
+    for (;;) {
       const result = await reader.read()
 
       if (result.done) {

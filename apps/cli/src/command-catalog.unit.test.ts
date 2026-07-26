@@ -37,9 +37,9 @@ describe("CLI command catalog", () => {
     expect(
       new Set(catalog.filter((entry) => entry.scope !== "product").map((entry) => entry.scope))
     ).toEqual(new Set(["auth-local", "out-of-action-scope", "system"]))
-    expect(catalog.every((entry) => entry.scope === "product" || entry.owner === undefined)).toBe(
-      true
-    )
+    expect(
+      catalog.every((entry) => entry.scope === "product" || !Object.hasOwn(entry, "owner"))
+    ).toBe(true)
   })
 
   it("fails when a registered command has no deliberate classification", () => {

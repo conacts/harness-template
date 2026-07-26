@@ -337,7 +337,7 @@ const openApiHttpMethods = [
 
 function addIngressRateLimitResponses(document: ApiOpenApiDocument): ApiOpenApiDocument {
   for (const [pathname, pathItem] of Object.entries(document.paths)) {
-    if (!pathItem || classifyIngressRoute(pathname) === "liveness") {
+    if (classifyIngressRoute(pathname) === "liveness") {
       continue
     }
 

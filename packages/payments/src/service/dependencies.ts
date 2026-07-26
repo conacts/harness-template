@@ -86,7 +86,16 @@ export function createPaymentsServiceDependencies(
   }
 }
 
-function validatePaymentsPersistenceOptions(options: CreatePaymentsServiceOptions): void {
+type PaymentsPersistenceOptionsValidationInput = {
+  readonly audit?: unknown
+  readonly getRepository?: unknown
+  readonly persistenceMode?: unknown
+  readonly runLifecycleTransactionEffect?: unknown
+}
+
+function validatePaymentsPersistenceOptions(
+  options: PaymentsPersistenceOptionsValidationInput
+): void {
   const persistenceMode = options.persistenceMode
 
   switch (persistenceMode) {

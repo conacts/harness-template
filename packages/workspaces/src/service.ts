@@ -400,17 +400,32 @@ const updateWorkspaceEffect = Effect.fn("workspaces.service.update")(function* (
 
 const assertWorkspaceUpdateValuesEffect = Effect.fn("workspaces.service.assertUpdateValues")(
   function* (values: UpdateWorkspaceInput) {
-    if (Object.values(values).every((field) => field === undefined)) {
+    if (
+      values.description === undefined &&
+      values.name === undefined &&
+      values.slug === undefined
+    ) {
       return yield* Effect.fail(new WorkspaceUpdateEmptyError())
     }
   }
 )
 
 function getUpdatedWorkspaceFields(values: UpdateWorkspaceInput): string[] {
-  return Object.entries(values)
-    .filter(([, value]) => value !== undefined)
-    .map(([field]) => field)
-    .sort()
+  const fields: string[] = []
+
+  if (values.description !== undefined) {
+    fields.push("description")
+  }
+
+  if (values.name !== undefined) {
+    fields.push("name")
+  }
+
+  if (values.slug !== undefined) {
+    fields.push("slug")
+  }
+
+  return fields.sort()
 }
 
 const assertOrganizationAccessEffect = Effect.fn("workspaces.service.assertOrganizationAccess")(
@@ -437,7 +452,7 @@ const requireOrganizationActorEffect = Effect.fn("workspaces.service.requireOrga
 )
 
 function getActorWorkspaceScope(actor: WorkspaceActorContext): string | null {
-  const workspaceId = actor.authorization.actor.workspaceId?.trim()
+  const workspaceId = actor.authorization.actor.workspaceId?.trim() ?? ""
 
-  return workspaceId ? workspaceId : null
+  return workspaceId.length > 0 ? workspaceId : null
 }

@@ -127,9 +127,19 @@ function requireSingleRegistryItem(
   definition: RegistryItemDefinition,
   manifestPath: string
 ) {
+  if (document.items.length !== 1) {
+    return Effect.fail(
+      new RegistryManifestSyncError({
+        cause: { actualItems: document.items.map((candidate) => candidate.name) },
+        message: `${definition.manifestPath} must declare exactly ${definition.itemName}.`,
+        operation: "Validating registry manifest ownership",
+      })
+    )
+  }
+
   const item = document.items[0]
 
-  if (document.items.length !== 1 || item?.name !== definition.itemName) {
+  if (item.name !== definition.itemName) {
     return Effect.fail(
       new RegistryManifestSyncError({
         cause: { actualItems: document.items.map((candidate) => candidate.name) },

@@ -138,7 +138,14 @@ export function createAgentsServiceDependencies(
   }
 }
 
-function validateAgentsPersistenceOptions(options: CreateAgentsServiceOptions): void {
+type AgentsPersistenceOptionsValidationInput = {
+  readonly audit?: unknown
+  readonly getRepository?: unknown
+  readonly persistenceMode?: unknown
+  readonly runLifecycleTransactionEffect?: unknown
+}
+
+function validateAgentsPersistenceOptions(options: AgentsPersistenceOptionsValidationInput): void {
   const persistenceMode = options.persistenceMode
 
   switch (persistenceMode) {

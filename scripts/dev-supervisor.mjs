@@ -48,8 +48,14 @@ async function run(selectedMode) {
   let peakRssMb = 0
   let peakPostcssWorkers = 0
   let finalizing = false
+  const isFinalizing = () => finalizing
   const signalHandlers = new Map(
-    supportedSignals.map((signal) => [signal, () => forwardSignal(signal)])
+    supportedSignals.map((signal) => [
+      signal,
+      () => {
+        forwardSignal(signal)
+      },
+    ])
   )
 
   const forwardSignal = (signal) => {
@@ -61,7 +67,9 @@ async function run(selectedMode) {
     forwardedSignal = signal
     clearInterval(monitorTimer)
     terminateChild(child, signal)
-    forceKillTimer = setTimeout(() => terminateChild(child, "SIGKILL"), 12_000)
+    forceKillTimer = setTimeout(() => {
+      terminateChild(child, "SIGKILL")
+    }, 12_000)
   }
 
   const monitorTimer = setInterval(() => void monitorProcessTree(), monitorIntervalMs)
@@ -100,10 +108,12 @@ async function run(selectedMode) {
         )
         clearInterval(monitorTimer)
         terminateChild(child, "SIGTERM")
-        forceKillTimer = setTimeout(() => terminateChild(child, "SIGKILL"), 2_000)
+        forceKillTimer = setTimeout(() => {
+          terminateChild(child, "SIGKILL")
+        }, 2_000)
       }
     } catch (error) {
-      if (!finalizing && !forwardedSignal && !guardExitCode) {
+      if (!isFinalizing() && !forwardedSignal && !guardExitCode) {
         process.stderr.write(`Unable to inspect dev process usage: ${error.message}\n`)
       }
     } finally {
@@ -131,7 +141,9 @@ async function run(selectedMode) {
     const cleanupExitCode = await runCleanup()
     process.exitCode = forwardedSignal
       ? signalExitCodes[forwardedSignal]
-      : childExitCode || cleanupExitCode
+      : childExitCode === 0
+        ? cleanupExitCode
+        : childExitCode
   }
 }
 
@@ -186,6 +198,8 @@ function runCleanup() {
       process.stderr.write(`Unable to run harness dev cleanup: ${error.message}\n`)
       resolve(1)
     })
-    cleanup.on("close", (code) => resolve(code ?? 1))
+    cleanup.on("close", (code) => {
+      resolve(code ?? 1)
+    })
   })
 }

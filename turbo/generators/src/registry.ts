@@ -17,7 +17,9 @@ export interface GeneratorRegistry {
 
 export function createGeneratorRegistry(plop: PlopTypes.NodePlopAPI): GeneratorRegistry {
   return {
-    setActionType: (name, action) => plop.setActionType(name, action),
+    setActionType: (name, action) => {
+      plop.setActionType(name, action)
+    },
     setGenerator: (name, config) =>
       plop.setGenerator(name, config as Partial<PlopTypes.PlopGeneratorConfig>),
   }

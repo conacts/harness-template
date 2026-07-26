@@ -73,9 +73,15 @@ const updateOrganizationApiKeySchema = z
       .optional(),
     permissions: organizationApiKeyGrantSchema.optional(),
   })
-  .refine((update) => Object.values(update).some((value) => value !== undefined), {
-    message: "Change at least one API key setting.",
-  })
+  .refine(
+    (update) =>
+      update.expiresIn !== undefined ||
+      update.name !== undefined ||
+      update.permissions !== undefined,
+    {
+      message: "Change at least one API key setting.",
+    }
+  )
 const apiErrorSchema = z.object({ error: z.string().optional() })
 
 export type OrganizationApiKey = z.infer<typeof organizationApiKeySchema>

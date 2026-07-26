@@ -213,7 +213,9 @@ export function ApiKeySettings({
                 <Input
                   id="api-key-name"
                   maxLength={apiKeyConstraints.name.maximumLength}
-                  onChange={(event) => setName(event.target.value)}
+                  onChange={(event) => {
+                    setName(event.target.value)
+                  }}
                   placeholder="CI workspace automation"
                   required
                   value={name}
@@ -224,7 +226,9 @@ export function ApiKeySettings({
                 <NativeSelect
                   className="w-full"
                   id="api-key-environment"
-                  onChange={(event) => updateConfigId(event.target.value, setConfigId)}
+                  onChange={(event) => {
+                    updateConfigId(event.target.value, setConfigId)
+                  }}
                   value={configId}
                 >
                   <NativeSelectOption value="org_test">Test</NativeSelectOption>
@@ -237,7 +241,9 @@ export function ApiKeySettings({
               <NativeSelect
                 className="w-full md:w-64"
                 id="api-key-expiry"
-                onChange={(event) => setExpiresIn(Number(event.target.value))}
+                onChange={(event) => {
+                  setExpiresIn(Number(event.target.value))
+                }}
                 value={expiresIn}
               >
                 <NativeSelectOption value={604_800}>7 days</NativeSelectOption>
@@ -290,13 +296,17 @@ export function ApiKeySettings({
                   <Checkbox
                     checked={secretAcknowledged}
                     id="api-key-secret-acknowledged"
-                    onCheckedChange={(checked) => setSecretAcknowledged(checked === true)}
+                    onCheckedChange={(checked) => {
+                      setSecretAcknowledged(checked === true)
+                    }}
                   />
                   <Label htmlFor="api-key-secret-acknowledged">I have copied this secret</Label>
                 </div>
                 <Button
                   disabled={!secretAcknowledged}
-                  onClick={() => setOneTimeSecret(null)}
+                  onClick={() => {
+                    setOneTimeSecret(null)
+                  }}
                   size="sm"
                   type="button"
                 >
@@ -381,7 +391,9 @@ export function ApiKeySettings({
               apiKey={editingKey}
               disabled={pending}
               key={editingKey.id}
-              onCancel={() => setEditingKeyId(null)}
+              onCancel={() => {
+                setEditingKeyId(null)
+              }}
               onSave={(input) => update(editingKey.id, input)}
             />
           ) : null}
@@ -410,7 +422,9 @@ function RevokeButton({
     return (
       <Button
         disabled={disabled}
-        onClick={() => setConfirming(true)}
+        onClick={() => {
+          setConfirming(true)
+        }}
         size="sm"
         type="button"
         variant="destructive"
@@ -425,7 +439,14 @@ function RevokeButton({
       <legend className="sr-only">
         Confirm revocation of {apiKey.name ?? "API key"}. This immediately disables the secret.
       </legend>
-      <Button onClick={() => setConfirming(false)} size="sm" type="button" variant="outline">
+      <Button
+        onClick={() => {
+          setConfirming(false)
+        }}
+        size="sm"
+        type="button"
+        variant="outline"
+      >
         Cancel
       </Button>
       <Button

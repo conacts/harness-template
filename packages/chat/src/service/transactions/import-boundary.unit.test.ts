@@ -872,7 +872,7 @@ function collectSemanticNamedOccurrences(
       const name = evaluateStaticString(expression)
 
       if (name && names.has(name)) {
-        occurrences.add(expression ?? node)
+        occurrences.add(expression)
       }
     }
 
@@ -1190,7 +1190,7 @@ function isExpectedHostDependencyParameter(
 function findNearestFunction(node: ts.Node): ts.Node | undefined {
   let current = node.parent
 
-  while (current) {
+  while (!ts.isSourceFile(current)) {
     if (
       ts.isArrowFunction(current) ||
       ts.isFunctionExpression(current) ||

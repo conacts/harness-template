@@ -126,5 +126,7 @@ function estimateTokens(value: string): number {
 }
 
 function serializeFakeObject(value: unknown): string {
-  return JSON.stringify(value) ?? String(value)
+  const serialized: unknown = JSON.stringify(value)
+
+  return typeof serialized === "string" ? serialized : String(value)
 }

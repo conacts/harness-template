@@ -41,10 +41,11 @@ export function readJourneysEnv(runtimeEnv: JourneysRuntimeEnv = process.env) {
           "Missing journey runtime environment.",
           "Run `pnpm runtime:setup` before `pnpm test:e2e`, and start the API before journey tests.",
           ...issues.map((issue) => {
-            const path =
+            const issuePath =
               issue.path
                 ?.map((segment) => String(typeof segment === "object" ? segment.key : segment))
-                .join(".") || "environment"
+                .join(".") ?? ""
+            const path = issuePath.length > 0 ? issuePath : "environment"
 
             return `- ${path}: ${issue.message}`
           }),

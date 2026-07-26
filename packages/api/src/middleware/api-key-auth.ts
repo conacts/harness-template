@@ -77,7 +77,7 @@ export function getApiActor(c: Context): ApiActorContext {
 }
 
 function readApiKeyHeader(c: Context): string | null {
-  const key = c.req.header(apiKeyHeaderName)?.trim()
+  const key = c.req.header(apiKeyHeaderName)?.trim() ?? ""
 
-  return key ? key : null
+  return key.length > 0 ? key : null
 }
