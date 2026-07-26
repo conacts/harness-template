@@ -178,7 +178,8 @@ After merge:
 3. move the issue to `Done`;
 4. inspect directly blocked successors and promote only those that satisfy the
    shared promotion contract; and
-5. record the merge and promotions on GitHub issue #9.
+5. record the merge and promotions on the Linear Harness Automation Operations
+   Ledger, using GitHub issue #9 only when Linear is unavailable.
 
 If GitHub merges but Linear cannot be updated, record a systemic Linear blocker
 when possible. The janitor must later reconcile the already-merged PR; never

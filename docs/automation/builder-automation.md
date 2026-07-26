@@ -204,7 +204,8 @@ After the PR exists and the head is signed:
 1. move the Linear issue to `In Review`;
 2. comment with the PR URL, branch, signed SHA, verification, and next owner
    `reviewer/merger`; and
-3. record the state-changing run on GitHub issue #9.
+3. record the state-changing run on the Linear Harness Automation Operations
+   Ledger, using GitHub issue #9 only when Linear is unavailable.
 
 The builder is finished at this point. It does not wait for review, edit review
 state, or merge.

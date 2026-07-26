@@ -27,9 +27,11 @@ Inspect a bounded batch of:
 - `Backlog` issues in active projects whose blockers became `Done`.
 
 The janitor may update Linear state and comments, PR labels/comments, systemic
-blocker records, and GitHub issue #9. It may run read-only repository and
-preflight commands. It must not edit tracked files, commit, push code, open an
-implementation PR, resolve a review finding, or perform a merge.
+blocker records, and the Linear Harness Automation Operations Ledger. GitHub
+issue #9 is the ledger fallback only while Linear is unavailable. The janitor
+may run read-only repository and preflight commands. It must not edit tracked
+files, commit, push code, open an implementation PR, resolve a review finding,
+or perform a merge.
 
 ## Orphan Branch Recovery
 
@@ -267,7 +269,8 @@ For each open blocker in the bounded batch:
    materially changes;
 5. when recovery is proven, append a matching marker with `status: resolved`,
    comment with the successful probe, and move the blocker issue to `Done`; and
-6. record the resolution on GitHub issue #9 and end the run without unrelated
+6. record the resolution on the Linear operations ledger, using GitHub issue #9
+   only when Linear is unavailable, and end the run without unrelated
    reconciliation or promotion.
 
 Do not declare recovery because one unrelated role happened to succeed. Do not
