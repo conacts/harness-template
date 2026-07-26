@@ -102,8 +102,9 @@ set.
 
 An issue is active for graph checks unless its state type is completed or
 canceled. Completed historical prerequisites may remain in the release.
-Canceled or duplicate scope must name its disposition and replacement before
-final certification.
+Canceled or duplicate scope must name its disposition before final
+certification and must name a release-owned replacement when its outcome
+remains required.
 
 Changing program scope requires updating all affected facts together:
 
@@ -127,14 +128,15 @@ satisfy its state, readiness, cycle, lock, and role-specific contracts.
 For a valid `shadow` or `active` program:
 
 1. The marker resolves one existing release and one terminal issue.
-2. The terminal issue belongs to that release and has no release-owned
-   successor.
+2. The terminal issue belongs to that release, is neither canceled nor
+   duplicate, and has no release-owned successor.
 3. Every active release issue reaches the terminal issue by following one or
    more `blocks` relations through release issues. The terminal reaches itself.
 4. The release-owned blocker graph is acyclic.
 5. Every active blocker of a release issue also belongs to the release.
-   Completed or canceled external prerequisites may remain as historical
-   evidence.
+   A completed external prerequisite may remain as historical evidence. A
+   canceled external blocker relation must be removed or replaced by a
+   release-owned prerequisite.
 6. A `Todo` release issue has no unresolved blocker and satisfies the Ready
    Contract.
 7. A `Backlog` issue may carry future scope or unresolved blockers but is not
@@ -185,7 +187,8 @@ actual successors and final certification.
 
 ## Selection Order
 
-When the marker is active, a role applies gates in this order:
+When the marker is active, a role selecting new program work applies gates in
+this order:
 
 1. complete common repository, provider, and circuit-breaker preflight;
 2. resolve and validate the unique active program marker;
@@ -206,6 +209,11 @@ issue, active external blocker, blocked `Todo`, or other graph-invariant
 failure. Resolve every release page and required relation before declaring the
 gate clean; a truncated cohort is an invalid preflight result.
 
+Reviewer and responder reconciliation, janitor recovery of already claimed
+durable work, and the auditor's read-only inspection do not select new program
+work and therefore do not stop on this gate. They report the drift while
+finishing or reconciling their existing bounded target.
+
 ## Audit Contract
 
 The program auditor is a bounded, read-only control-plane check. It reports:
@@ -214,9 +222,11 @@ The program auditor is a bounded, read-only control-plane check. It reports:
 - release issue count and active/completed counts;
 - missing or duplicate markers;
 - unresolved release references or name mismatches;
+- a missing, canceled, or duplicate terminal issue;
 - release-owned blocker cycles;
 - active issues that cannot reach the terminal;
 - active external blockers;
+- canceled external blocker relations;
 - `Todo` issues with unresolved blockers;
 - canceled or duplicate issues without a durable disposition and, when their
   outcome remains required, a release-owned replacement;
@@ -244,7 +254,8 @@ Change `shadow` to `active` only when all of the following are true:
 - repository contracts and deployed selector logic implement the same schema;
 - planner, janitor, and builder shadow selection is recorded;
 - the program auditor reports no cycle, unreachable active issue, active
-  external blocker, blocked `Todo`, or malformed marker;
+  external blocker, canceled external blocker relation, blocked `Todo`,
+  invalid terminal issue, or malformed marker;
 - every canceled or duplicate release issue has a durable disposition and any
   still-required outcome has a release-owned replacement;
 - every human-only gate is classified and connected to its true successors;

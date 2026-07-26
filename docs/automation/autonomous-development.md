@@ -144,9 +144,14 @@ Before selecting work, every role must:
    `program-control.md`; valid `shadow` and `completed` markers have no selection
    effect, while required-but-missing, ambiguous, or invalid active control
    fails closed for new claims, promotions, and cohort formation;
-9. when program control is active, validate every graph invariant across the
-   complete release cohort before applying any candidate filter; and
+9. before a new builder claim, promotion, or cohort formation under active
+   program control, validate every graph invariant across the complete release
+   cohort before applying any candidate filter; and
 10. stop when any required preflight fails.
+
+Reviewers, responders, and janitor reconciliation of already claimed durable
+work do not apply step 9 as a stop gate. They report program drift while
+finishing or reconciling the existing PR, branch, lease, or blocker target.
 
 The janitor must not treat a matching breaker, including `scope: all`, as a
 reason to skip the recovery probe that owns that breaker. It may bypass the
