@@ -256,9 +256,10 @@ share the app container's API peer bucket.
 
 All configured app, API, and web URLs must use `http://` or `https://`.
 Self-hosted HTTP is intentional for firewall-restricted staging: Better Auth
-uses host-only non-`Secure` cookies for the static HTTP auth URL, and neither
-the app nor API emits HSTS because a caller supplied `x-forwarded-proto:
-https`. Invalid protocols fail environment validation.
+uses host-only non-`Secure` cookies for the static HTTP auth URL. API HSTS is
+derived from `NEXT_PUBLIC_API_URL`, so configured HTTPS origins emit it and
+configured HTTP origins do not; caller-supplied `x-forwarded-proto: https`
+cannot change that decision. Invalid protocols fail environment validation.
 
 ## Provider Defaults
 

@@ -172,7 +172,10 @@ Better Auth keeps origin and CSRF checks enabled, accepts only the explicit app
 origin in self-hosted mode, and derives cookie security from the static
 `BETTER_AUTH_URL`: HTTP staging receives host-only non-`Secure` cookies, while
 HTTPS deployments receive `Secure` cookies. Forwarded protocol metadata cannot
-change the base URL or cookie policy. Credentials never enter a URL, client
+change the base URL or cookie policy. API HSTS follows the static
+`NEXT_PUBLIC_API_URL`: configured HTTPS self-hosted origins emit it, configured
+HTTP origins do not, and forwarded protocol metadata cannot change that
+decision. Credentials never enter a URL, client
 storage, application props, or error messages. Open account creation is intentional for the
 product-neutral template; new accounts enter the existing no-organization
 state until an owner invites them. Organization invitations support both

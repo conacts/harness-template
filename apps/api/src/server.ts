@@ -18,6 +18,7 @@ const runtimePolicy = resolveApiRuntimePolicy({
   hasBlobStorage: Boolean(env.BLOB_READ_WRITE_TOKEN),
   hasEnabledCronJobs: hasEnabledCronJobs(),
   nodeEnv: env.NODE_ENV,
+  publicApiUrl: env.NEXT_PUBLIC_API_URL,
   runtime: deploymentRuntime,
   workflowRuntimeEnabled: env.WORKFLOW_RUNTIME_ENABLED === "1",
 })
@@ -42,7 +43,7 @@ const app = createApiApp({
   exportsService: createApiExportsService({ storage: localStorageService }),
   ingressRateLimit,
   requireSharedIngressRateLimitStore: runtimePolicy.requireSharedIngressRateLimitStore,
-  strictTransportSecurity: deploymentRuntime.kind !== "self-hosted",
+  strictTransportSecurity: runtimePolicy.strictTransportSecurity,
   workspaceQueuePublisher: runtimePolicy.useVercelWorkspaceQueue
     ? createVercelWorkspaceQueuePublisher()
     : undefined,
