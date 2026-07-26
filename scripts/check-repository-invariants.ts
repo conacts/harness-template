@@ -29,7 +29,7 @@ Effect.runPromise(createRepositoryInvariantReportEffect({ root })).then(
         gateFailures
       )
       process.exitCode = 1
-      return
+      return undefined
     }
 
     process.stdout.write(
@@ -37,10 +37,14 @@ Effect.runPromise(createRepositoryInvariantReportEffect({ root })).then(
         ? `Strict repository invariant check passed. ${repositoryInvariantHardFailureCodes.length} selected drift codes enforced; no advisory findings.\n`
         : `Repository invariant check passed. ${repositoryInvariantHardFailureCodes.length} selected drift codes enforced; ${evaluation.advisories.length} advisory finding(s).\n`
     )
+
+    return undefined
   },
   (error: unknown) => {
     process.stderr.write(`${JSON.stringify(formatError(error), null, 2)}\n`)
     process.exitCode = 1
+
+    return undefined
   }
 )
 

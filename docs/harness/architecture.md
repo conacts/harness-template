@@ -365,12 +365,17 @@ unary negation, non-Error Promise rejections, and mismatched getter/setter
 types. Promise-returning functions cannot be passed to callbacks that discard
 their result, promise executors must settle through a single path, caught errors
 must remain attached when rethrown with new context, and Promise rejection
-callbacks receive `unknown`. Non-null assertions, casts, and explicit generic
-defaults cannot be used when normal control-flow narrowing or inference already
-provides the required type. Imports and exports must identify type-only edges,
-and duplicate declarations from the same module are rejected. Dynamic
-`import(...)` type annotations remain available for module shapes that are
-loaded dynamically at runtime. Deprecated APIs are rejected so library
+callbacks receive `unknown`. Promise handlers must return consistently,
+executors cannot accidentally return timer handles, and functions created in
+loops cannot capture mutable loop state. Non-null assertions, casts, and
+explicit generic defaults cannot be used when normal control-flow narrowing or
+inference already provides the required type. Redundant constructors and
+verbose null guards are rejected, while returned promises follow the configured
+`return-await` policy. Imports and exports must identify type-only edges, and
+duplicate declarations from the same module are rejected. Dynamic `import(...)`
+type annotations remain available for module shapes that are loaded dynamically
+at runtime. Type-aware lint also rejects unsafe enum comparisons, invalid
+spreads, and ambiguous `+` operands. Deprecated APIs are rejected so library
 migrations cannot silently accumulate. Switches over repository-owned unions
 must enumerate every member; adapters for open external unions should narrow
 the supported subset before switching so newly added provider variants remain

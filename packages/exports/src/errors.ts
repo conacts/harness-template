@@ -8,11 +8,7 @@ export class ExportInputError extends Schema.TaggedErrorClass<ExportInputError>(
     field: Schema.String,
     message: Schema.String,
   }
-) {
-  constructor(args: { readonly field: string; readonly message: string }) {
-    super(args)
-  }
-}
+) {}
 
 export class ExportNotFoundError extends Schema.TaggedErrorClass<ExportNotFoundError>()(
   "ExportNotFoundError",

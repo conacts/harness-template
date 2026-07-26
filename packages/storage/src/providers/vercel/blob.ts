@@ -685,7 +685,7 @@ async function downloadVercelBlobWithCacheOption(input: {
     ...(input.options.signal ? { abortSignal: input.options.signal } : {}),
   })
 
-  if (!result || result.statusCode !== 200 || !result.stream) {
+  if (result?.statusCode !== 200 || !result.stream) {
     throw new FilesError("NotFound", `Storage Blob object ${input.objectKey} was not found.`)
   }
 

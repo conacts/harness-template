@@ -6,11 +6,7 @@ export class ExampleInputError extends Schema.TaggedErrorClass<ExampleInputError
     field: Schema.String,
     message: Schema.String,
   }
-) {
-  constructor(args: { readonly field: string; readonly message: string }) {
-    super(args)
-  }
-}
+) {}
 
 export class ExampleNotFoundError extends Schema.TaggedErrorClass<ExampleNotFoundError>()(
   "ExampleNotFoundError",
@@ -66,11 +62,7 @@ export class ExampleMaterializerTargetError extends Schema.TaggedErrorClass<Exam
     code: Schema.String,
     message: Schema.String,
   }
-) {
-  constructor(args: { readonly code: string; readonly message: string }) {
-    super(args)
-  }
-}
+) {}
 
 export class ExampleMaterializationProjectionError extends Schema.TaggedErrorClass<ExampleMaterializationProjectionError>()(
   "ExampleMaterializationProjectionError",
@@ -120,16 +112,7 @@ export class ExampleCleanupResourceError extends Schema.TaggedErrorClass<Example
     message: Schema.String,
     resourceKey: Schema.String,
   }
-) {
-  constructor(args: {
-    readonly cause: unknown
-    readonly code: string
-    readonly message: string
-    readonly resourceKey: string
-  }) {
-    super(args)
-  }
-}
+) {}
 
 export type ExampleError =
   | ExampleCleanupInputError

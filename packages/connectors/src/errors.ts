@@ -38,11 +38,7 @@ export class ConnectorsInputError extends Schema.TaggedErrorClass<ConnectorsInpu
     field: Schema.String,
     message: Schema.String,
   }
-) {
-  constructor(args: { readonly field: string; readonly message: string }) {
-    super(args)
-  }
-}
+) {}
 
 export class ConnectorsNotFoundError extends Schema.TaggedErrorClass<ConnectorsNotFoundError>()(
   "ConnectorsNotFoundError",
@@ -133,16 +129,7 @@ export class ConnectorsStateError extends Schema.TaggedErrorClass<ConnectorsStat
     resourceType: Schema.String,
     state: Schema.String,
   }
-) {
-  constructor(args: {
-    readonly message: string
-    readonly resourceId: string
-    readonly resourceType: string
-    readonly state: string
-  }) {
-    super(args)
-  }
-}
+) {}
 
 export type ConnectorsServiceError =
   | AccessError

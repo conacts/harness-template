@@ -12,10 +12,14 @@ void Effect.runPromise(createDistributionPolicyReportEffect(root)).then(
     if (!report.ok) {
       process.exitCode = 1
     }
+
+    return undefined
   },
   (error: unknown) => {
     process.stderr.write(`${JSON.stringify(formatError(error), null, 2)}\n`)
     process.exitCode = 1
+
+    return undefined
   }
 )
 

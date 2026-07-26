@@ -63,7 +63,7 @@ export function createAgentAiSdkTool<TInput, TOutput, TError>(
         const context = createAgentWorkflowServiceContext(toolContext)
         const executionContext = createAgentToolExecutionContext(toolContext)
 
-        return await Effect.runPromise(
+        return Effect.runPromise(
           executeAgentToolEffect({
             agents: options.agents,
             agentRunId: toolContext.agentRunId,

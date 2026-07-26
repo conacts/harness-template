@@ -57,7 +57,7 @@ export function toAiSdkTool<TInput, TOutput, TError = never>(
     ) => {
       const context = await options.getExecutionContext(input, executionOptions)
 
-      return await Effect.runPromise(
+      return Effect.runPromise(
         executeToolEffect(definition, {
           context,
           input,

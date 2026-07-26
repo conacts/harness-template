@@ -65,7 +65,7 @@ function getTestAuthForTesting() {
 }
 
 function assertOptionalOrganizationId(organizationId: string | undefined): void {
-  if (organizationId !== undefined && organizationId.length === 0) {
+  if (organizationId?.length === 0) {
     throw new Error("Better Auth test session organizationId must be non-empty when provided.")
   }
 }

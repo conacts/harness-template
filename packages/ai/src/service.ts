@@ -174,11 +174,15 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
           if (resolvingCustomRepository === resolution) {
             resolvingCustomRepository = null
           }
+
+          return undefined
         },
         () => {
           if (resolvingCustomRepository === resolution) {
             resolvingCustomRepository = null
           }
+
+          return undefined
         }
       )
     }

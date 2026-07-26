@@ -984,8 +984,7 @@ function resolveResumableCheckoutIntent(
   const priceId = readCheckoutIntentProviderPriceId(checkoutSession)
 
   if (
-    !checkoutSession ||
-    checkoutSession.mode !== "subscription" ||
+    checkoutSession?.mode !== "subscription" ||
     checkoutSession.providerCheckoutSessionId ||
     !checkoutSession.idempotencyKey ||
     !checkoutSession.expiresAt ||

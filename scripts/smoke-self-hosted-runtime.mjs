@@ -165,7 +165,9 @@ async function waitForHttp(name, url, accepts) {
       lastFailure = error instanceof Error ? error.message : String(error)
     }
 
-    await new Promise((resolve) => setTimeout(resolve, 250))
+    await new Promise((resolve) => {
+      setTimeout(resolve, 250)
+    })
   }
 
   const service = processes.find((candidate) => candidate.name === name)

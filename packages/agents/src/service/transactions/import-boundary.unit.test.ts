@@ -1902,71 +1902,68 @@ function collectPropagatedBindings(
   localHelpers: ReadonlyMap<ts.Symbol, FunctionWithBody> = new Map()
 ): Set<ts.Symbol> {
   const bindings = new Set(initialBindings)
-  let changed = true
 
-  while (changed) {
-    changed = false
+  const addBindingName = (name: ts.BindingName): void => {
+    for (const identifier of collectBindingIdentifiers(name)) {
+      const symbol = checker.getSymbolAtLocation(identifier)
 
-    const addBindingName = (name: ts.BindingName): void => {
-      for (const identifier of collectBindingIdentifiers(name)) {
-        const symbol = checker.getSymbolAtLocation(identifier)
-
-        if (symbol && !bindings.has(symbol)) {
-          bindings.add(symbol)
-          changed = true
-        }
+      if (symbol && !bindings.has(symbol)) {
+        bindings.add(symbol)
       }
     }
-
-    const visit = (node: ts.Node): void => {
-      if (
-        ts.isVariableDeclaration(node) &&
-        (isSeedDeclaration(node) ||
-          Boolean(
-            node.initializer &&
-            expressionCarriesBinding(node.initializer, bindings, checker, localHelpers)
-          ))
-      ) {
-        addBindingName(node.name)
-      } else if (
-        ts.isBinaryExpression(node) &&
-        node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-        expressionCarriesBinding(node.right, bindings, checker, localHelpers)
-      ) {
-        if (ts.isIdentifier(node.left)) {
-          addBindingName(node.left)
-        } else if (
-          ts.isPropertyAccessExpression(node.left) ||
-          ts.isElementAccessExpression(node.left)
-        ) {
-          for (const identifier of collectAssignmentOwnerIdentifiers(node.left.expression)) {
-            const symbol = checker.getSymbolAtLocation(identifier)
-
-            if (symbol && !bindings.has(symbol)) {
-              bindings.add(symbol)
-              changed = true
-            }
-          }
-        } else if (
-          ts.isArrayLiteralExpression(node.left) ||
-          ts.isObjectLiteralExpression(node.left)
-        ) {
-          for (const identifier of collectAssignmentTargetIdentifiers(node.left)) {
-            const symbol = checker.getSymbolAtLocation(identifier)
-
-            if (symbol && !bindings.has(symbol)) {
-              bindings.add(symbol)
-              changed = true
-            }
-          }
-        }
-      }
-
-      ts.forEachChild(node, visit)
-    }
-
-    visit(root)
   }
+
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      (isSeedDeclaration(node) ||
+        Boolean(
+          node.initializer &&
+          expressionCarriesBinding(node.initializer, bindings, checker, localHelpers)
+        ))
+    ) {
+      addBindingName(node.name)
+    } else if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      expressionCarriesBinding(node.right, bindings, checker, localHelpers)
+    ) {
+      if (ts.isIdentifier(node.left)) {
+        addBindingName(node.left)
+      } else if (
+        ts.isPropertyAccessExpression(node.left) ||
+        ts.isElementAccessExpression(node.left)
+      ) {
+        for (const identifier of collectAssignmentOwnerIdentifiers(node.left.expression)) {
+          const symbol = checker.getSymbolAtLocation(identifier)
+
+          if (symbol && !bindings.has(symbol)) {
+            bindings.add(symbol)
+          }
+        }
+      } else if (
+        ts.isArrayLiteralExpression(node.left) ||
+        ts.isObjectLiteralExpression(node.left)
+      ) {
+        for (const identifier of collectAssignmentTargetIdentifiers(node.left)) {
+          const symbol = checker.getSymbolAtLocation(identifier)
+
+          if (symbol && !bindings.has(symbol)) {
+            bindings.add(symbol)
+          }
+        }
+      }
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  let previousBindingCount: number
+
+  do {
+    previousBindingCount = bindings.size
+    visit(root)
+  } while (bindings.size > previousBindingCount)
 
   return bindings
 }
@@ -2265,38 +2262,37 @@ function collectRawOperationAliasBindings(
   localHelpers: ReadonlyMap<ts.Symbol, FunctionWithBody>
 ): Map<ts.Symbol, string> {
   const bindings = new Map(initialBindings)
-  let changed = true
 
-  while (changed) {
-    changed = false
-    const visit = (node: ts.Node): void => {
-      if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
-        const rawBinding = getDirectRawBinding(node.initializer, bindings, checker, localHelpers)
-        const symbol = checker.getSymbolAtLocation(node.name)
+  const visit = (node: ts.Node): void => {
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer) {
+      const rawBinding = getDirectRawBinding(node.initializer, bindings, checker, localHelpers)
+      const symbol = checker.getSymbolAtLocation(node.name)
 
-        if (rawBinding && symbol && !bindings.has(symbol)) {
-          bindings.set(symbol, rawBinding)
-          changed = true
-        }
-      } else if (
-        ts.isBinaryExpression(node) &&
-        node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-        ts.isIdentifier(node.left)
-      ) {
-        const rawBinding = getDirectRawBinding(node.right, bindings, checker, localHelpers)
-        const symbol = checker.getSymbolAtLocation(node.left)
-
-        if (rawBinding && symbol && !bindings.has(symbol)) {
-          bindings.set(symbol, rawBinding)
-          changed = true
-        }
+      if (rawBinding && symbol && !bindings.has(symbol)) {
+        bindings.set(symbol, rawBinding)
       }
+    } else if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isIdentifier(node.left)
+    ) {
+      const rawBinding = getDirectRawBinding(node.right, bindings, checker, localHelpers)
+      const symbol = checker.getSymbolAtLocation(node.left)
 
-      ts.forEachChild(node, visit)
+      if (rawBinding && symbol && !bindings.has(symbol)) {
+        bindings.set(symbol, rawBinding)
+      }
     }
 
-    visit(operation)
+    ts.forEachChild(node, visit)
   }
+
+  let previousBindingCount: number
+
+  do {
+    previousBindingCount = bindings.size
+    visit(operation)
+  } while (bindings.size > previousBindingCount)
 
   return bindings
 }

@@ -512,8 +512,8 @@ void test("stacked bases exclude parent-branch commits while retaining dirty and
     assert.deepEqual(foreignHeadChanges.untracked, [])
 
     let turboCalls = 0
-    for (const runCommand of [createChangePlan, executeChangeChecks]) {
-      const error = captureError(() =>
+    const errors = [createChangePlan, executeChangeChecks].map((runCommand) =>
+      captureError(() =>
         runCommand({
           repositoryRoot,
           baseRef: "main",
@@ -524,6 +524,9 @@ void test("stacked bases exclude parent-branch commits while retaining dirty and
           },
         })
       )
+    )
+
+    for (const error of errors) {
       assert.match(error.message, /Switch to or check out that head/u)
       assert.ok(!error.message.includes("git push"))
       assert.ok(!error.message.includes("signoff"))
