@@ -15,11 +15,7 @@ import {
 import { getQueueTopicForEvent, resolveQueueTopicName, type QueueTopicNameInput } from "./topics.js"
 
 export type QueuePublisher = {
-  readonly send: <T = unknown>(
-    topicName: string,
-    payload: T,
-    options?: SendOptions
-  ) => Promise<SendResult>
+  readonly send: (topicName: string, payload: unknown, options?: SendOptions) => Promise<SendResult>
 }
 
 export type PublishQueueEventInput = {
