@@ -1,25 +1,29 @@
 # Vercel Marketplace Integration Map
 
-The deployment target for this template is a Vercel project with Marketplace
-resources connected to the project. Provider integrations should populate their
-own environment variables in Vercel; this repository should consume those names
-directly instead of introducing repo-specific aliases.
+Vercel Preview and Production deployments use the same app projects but
+environment-scoped Marketplace resources. Provider integrations should populate
+their own environment variables in Vercel; this repository should consume those
+names directly instead of introducing repo-specific aliases.
 
 Local worktree development is still harness-owned. `pnpm runtime:setup` generates local
 resource variables such as `DATABASE_URL` from machine-local bootstrap inputs.
 Vercel deployment uses the Marketplace-provisioned values.
 
+Read [`deployment-support-policy.md`](./deployment-support-policy.md) before
+connecting a provider resource. Preview deployments never receive Production
+provider credentials or use Dokploy staging resources.
+
 ## Provisioned Resources
 
 | Capability          | Provider    | Vercel integration    | Variables this repo should consume                                                                    | App env owner          | Package owner                  | Notes                                                                                                                                                                           |
 | ------------------- | ----------- | --------------------- | ----------------------------------------------------------------------------------------------------- | ---------------------- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Postgres            | Neon        | `neon`                | `DATABASE_URL`                                                                                        | `apps/api`             | `packages/db`, `packages/auth` | Build against `DATABASE_URL`. Neon can also expose direct/unpooled and granular `PG*` variables, but those are optional provider extras unless a package explicitly needs them. |
-| Blob storage        | Vercel Blob | Vercel Storage / Blob | `BLOB_READ_WRITE_TOKEN`                                                                               | `apps/api`             | `packages/storage`             | Vercel Blob SDKs default to this token name when the store is connected to the project.                                                                                         |
-| Email               | Resend      | `resend`              | `RESEND_API_KEY`; manual `EMAIL_DELIVERY_MODE`, `RESEND_FROM`                                         | `apps/api`             | `packages/email`               | The Marketplace integration creates the API key. The app explicitly selects provider delivery and supplies a verified sender address.                                          |
-| Analytics           | PostHog     | `posthog`             | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`, `NEXT_PUBLIC_POSTHOG_HOST`                                       | `apps/app`, `apps/web` | `packages/analytics`           | These are Vercel-populated public variables. `NEXT_PUBLIC_POSTHOG_PROXY_PATH` remains an optional repo-owned override.                                                          |
+| Postgres            | Neon        | `neon`                | `DATABASE_URL`                                                                                        | `apps/api`             | `packages/db`, `packages/auth` | Production connects only the Production database. Preview automation supplies one branch-specific database value per pull request; there is no shared Preview fallback. |
+| Blob storage        | Vercel Blob | Vercel Storage / Blob | `BLOB_READ_WRITE_TOKEN`                                                                               | `apps/api`             | `packages/storage`             | Use separate Production and non-production stores. Preview objects use deterministic pull-request prefixes and lifecycle expiry within the non-production store. |
+| Email               | Resend      | `resend`              | `RESEND_API_KEY`; manual `EMAIL_DELIVERY_MODE`, `RESEND_FROM`                                         | `apps/api`             | `packages/email`               | Production and Preview provider delivery use separate API keys/resources. Preview defaults to capture until its non-production connection is verified. |
+| Analytics           | PostHog     | `posthog`             | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`, `NEXT_PUBLIC_POSTHOG_HOST`                                       | `apps/app`, `apps/web` | `packages/analytics`           | Use a separate non-production PostHog project for Preview or leave analytics disabled there. `NEXT_PUBLIC_POSTHOG_PROXY_PATH` remains an optional repo-owned override. |
 | Operational logs    | PostHog Logs | manual env            | `LOGGER_DRAIN=posthog`, `POSTHOG_LOGS_API_KEY`, `POSTHOG_LOGS_HOST`                                  | `apps/api`             | `packages/logger`              | Server-side operational logs. Keep separate from analytics variables; `POSTHOG_LOGS_API_KEY` should start with `phc_`.                                                         |
 | Feature flags       | Vercel      | Vercel Toolbar / Flags Explorer | `FLAGS_SECRET`                                                                                        | `apps/app`, `apps/web`, `apps/api` | `packages/feature-flags`       | Hand-authored shared secret for Vercel Toolbar and Flags Explorer. Generate with `node -e "console.log(crypto.randomBytes(32).toString('base64url'))"`.                         |
-| Payments            | Stripe      | `stripe`              | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_MCP_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_FIXED_MONTHLY_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` | `apps/app`, `apps/web`, `apps/api` | `packages/payments`            | Browser publishable keys belong in `apps/app` or `apps/web`; server-side Stripe keys, the fixed monthly Price id, and webhook signing secrets belong in `apps/api`.            |
+| Payments            | Stripe      | `stripe`              | `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY`, `STRIPE_MCP_KEY`, `STRIPE_PUBLISHABLE_KEY`, `STRIPE_SECRET_KEY`, `STRIPE_FIXED_MONTHLY_PRICE_ID`, `STRIPE_WEBHOOK_SECRET` | `apps/app`, `apps/web`, `apps/api` | `packages/payments`            | Production uses live resources only in Production. Preview uses a separate Stripe sandbox/test connection, Price, and webhook endpoint or remains disabled. |
 
 Vercel Queues is a platform runtime, not a Marketplace integration. The API
 project owns queue publishing and consumers through `packages/queues` and
@@ -44,21 +48,75 @@ turbo build
 Additional deployable apps should get their own Vercel projects and repeat this
 pattern from their app directory.
 
+## Environment Isolation
+
+An integration resource connection must name its allowed Vercel environment.
+The Vercel CLI otherwise connects a newly provisioned resource to Development,
+Preview, and Production by default.
+
+Use these rules for every native Marketplace resource:
+
+- connect Production resources to Production only;
+- connect distinct sandbox, test, or non-production resources to Preview only;
+- do not expose a Production credential to Preview and rely on application
+  code to avoid using it;
+- leave optional Preview providers unconfigured when a separate resource is
+  not available; and
+- audit both environment variable sets after every connection change.
+
+For an existing resource connected to every environment, open the integration
+resource Settings, set **Allowed Environments** to **Production only**, save,
+and rotate its credentials. This removes Development and Preview connections.
+Then create or select a separate non-production resource for Preview if the
+review workflow needs that provider.
+
+The Preview database is stricter than other optional providers. Do not connect
+one database value to all Preview branches. The preview-resource lifecycle
+must create or reuse an isolated database or provider-native branch and set
+`DATABASE_URL` for that specific Git branch. Until that automation exists, a
+database-dependent Preview must fail closed.
+
+Useful audits from each linked app directory are:
+
+```bash
+pnpm --dir apps/api exec vercel env ls production
+pnpm --dir apps/api exec vercel env ls preview
+pnpm --dir apps/app exec vercel env ls production
+pnpm --dir apps/app exec vercel env ls preview
+pnpm --dir apps/web exec vercel env ls production
+pnpm --dir apps/web exec vercel env ls preview
+```
+
+The same variable name may exist in both environments only when it resolves to
+the correct environment-scoped resource. Matching secret values across
+Production and Preview are a misconfiguration, not a sharing mechanism.
+
 ## CLI Setup Shape
 
-For a linked Vercel project, the expected setup flow is:
+For a linked Vercel project, pass `--environment` (`-e`) on every integration
+install. Use stable names so operators can identify the resource boundary:
 
 ```bash
 pnpm vercel:link:app
 pnpm vercel:link:web
 pnpm vercel:link:api
-pnpm --dir apps/api exec vercel integration add neon
-pnpm --dir apps/api exec vercel integration add resend
-pnpm --dir apps/api exec vercel integration add stripe
-pnpm --dir apps/app exec vercel integration add posthog
-pnpm --dir apps/app exec vercel integration add stripe
-pnpm --dir apps/web exec vercel integration add posthog
-pnpm --dir apps/web exec vercel integration add stripe
+
+# Production resources
+pnpm --dir apps/api exec vercel integration add neon --name harness-api-production-db -e production --no-env-pull
+pnpm --dir apps/api exec vercel integration add resend --name harness-api-production-email -e production --no-env-pull
+pnpm --dir apps/api exec vercel integration add stripe --name harness-api-production-payments -e production --no-env-pull
+pnpm --dir apps/app exec vercel integration add posthog --name harness-app-production-analytics -e production --no-env-pull
+pnpm --dir apps/app exec vercel integration add stripe --name harness-app-production-payments -e production --no-env-pull
+pnpm --dir apps/web exec vercel integration add posthog --name harness-web-production-analytics -e production --no-env-pull
+pnpm --dir apps/web exec vercel integration add stripe --name harness-web-production-payments -e production --no-env-pull
+
+# Optional Preview-only provider resources; use sandbox/test resources.
+pnpm --dir apps/api exec vercel integration add resend --name harness-api-preview-email -e preview --no-env-pull
+pnpm --dir apps/api exec vercel integration add stripe --name harness-api-preview-payments -e preview --no-env-pull
+pnpm --dir apps/app exec vercel integration add posthog --name harness-app-preview-analytics -e preview --no-env-pull
+pnpm --dir apps/app exec vercel integration add stripe --name harness-app-preview-payments -e preview --no-env-pull
+pnpm --dir apps/web exec vercel integration add posthog --name harness-web-preview-analytics -e preview --no-env-pull
+pnpm --dir apps/web exec vercel integration add stripe --name harness-web-preview-payments -e preview --no-env-pull
 ```
 
 Install Marketplace integrations on the Vercel project that needs the
@@ -67,7 +125,9 @@ Blob, Resend, and Stripe secrets. `apps/app` and `apps/web` own browser-facing
 analytics and publishable payment values.
 
 Vercel Blob is created from the project Storage tab or the Vercel Blob CLI and
-then connected to the project so `BLOB_READ_WRITE_TOKEN` is injected.
+then connected to the project so `BLOB_READ_WRITE_TOKEN` is injected. Create
+separate Production and non-production stores, and restrict each project
+connection to its owning environment.
 
 ## Shared Environment Variables
 
@@ -93,25 +153,25 @@ Current guidance for the `apps/app`, `apps/web`, and `apps/api` split:
 
 | Variable                             | Shared? | App project owner       | Notes                                                                                      |
 | ------------------------------------ | ------- | ----------------------- | ------------------------------------------------------------------------------------------ |
-| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | No      | `apps/app`, `apps/web`, maybe `api` | Integration-created. Browser-safe; app and web are browser consumers.      |
-| `STRIPE_PUBLISHABLE_KEY`             | No      | `apps/api`              | Integration-created. Server-readable publishable key if provider tooling creates it.       |
-| `STRIPE_SECRET_KEY`                  | No      | `apps/api`              | Server-only. Keep out of browser projects unless a concrete server-side route needs it.    |
-| `STRIPE_FIXED_MONTHLY_PRICE_ID`      | No      | `apps/api`              | Hand-authored or script-created fixed monthly Stripe Price id for hosted Checkout.          |
-| `STRIPE_WEBHOOK_SECRET`              | No      | `apps/api`              | Endpoint-specific Stripe webhook signing secret from `stripe listen` or the hosted webhook endpoint. |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | No      | `apps/app`, `apps/web`, maybe `api` | Environment-scoped. Preview uses the sandbox/test publishable key; Production uses its live key. |
+| `STRIPE_PUBLISHABLE_KEY`             | No      | `apps/api`              | Environment-scoped server-readable publishable key if provider tooling creates it. |
+| `STRIPE_SECRET_KEY`                  | No      | `apps/api`              | Server-only and environment-scoped. Preview uses a Stripe sandbox/test key; Production uses its live key. |
+| `STRIPE_FIXED_MONTHLY_PRICE_ID`      | No      | `apps/api`              | Environment-scoped fixed monthly Stripe Price id; Preview and Production do not share Price resources. |
+| `STRIPE_WEBHOOK_SECRET`              | No      | `apps/api`              | Environment- and endpoint-specific signing secret from the owning Stripe webhook endpoint. |
 | `STRIPE_MCP_KEY`                     | No      | `apps/api`              | Integration-created agent/provider tooling key. Source from `apps/api/.env.local`.         |
-| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`  | No      | `apps/app`, `apps/web`  | Integration-created public capture token. API only needs it if server-side capture exists. |
-| `NEXT_PUBLIC_POSTHOG_HOST`           | No      | `apps/app`, `apps/web`  | Integration-created public PostHog host.                                                   |
-| `POSTHOG_LOGS_API_KEY`               | No      | `apps/api`              | Server-side PostHog project API key for Logs. Keep separate from public analytics env names. |
+| `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`  | No      | `apps/app`, `apps/web`  | Environment-scoped public capture token. Preview uses a non-production project or stays disabled. |
+| `NEXT_PUBLIC_POSTHOG_HOST`           | No      | `apps/app`, `apps/web`  | Environment-scoped public PostHog host. |
+| `POSTHOG_LOGS_API_KEY`               | No      | `apps/api`              | Environment-scoped server-side PostHog project API key for Logs. Keep separate from public analytics env names. |
 | `POSTHOG_LOGS_HOST`                  | Maybe   | `apps/api`              | Explicit PostHog Logs ingest host. Defaults to `https://us.i.posthog.com`.                 |
-| `FLAGS_SECRET`                       | Yes     | `apps/app`, `apps/web`, `apps/api` | Hand-authored. Use the same value for each app that consumes feature flags or exposes the Flags Explorer endpoint. |
-| `DATABASE_URL`                       | No      | `apps/api`              | Integration-created. Keep deployment DB scoped to the API project.                         |
+| `FLAGS_SECRET`                       | Yes     | `apps/app`, `apps/web`, `apps/api` | Hand-authored. Use one distinct value per environment and share it only among consuming apps in that environment. |
+| `DATABASE_URL`                       | No      | `apps/api`              | Production is Production-only. Preview must receive a branch-specific isolated database value, never one shared Preview fallback. |
 | `NEXT_PUBLIC_API_URL`                | Maybe   | `apps/app`, `apps/web`, `apps/api` | Hand-authored fallback URL. Vercel relatedProjects are preferred for branch previews. |
 | `NEXT_PUBLIC_APP_URL`                | Maybe   | `apps/app`, `apps/web`, `apps/api` | Hand-authored fallback URL. Vercel relatedProjects are preferred for branch previews. |
 | `NEXT_PUBLIC_WEB_URL`                | Maybe   | `apps/app`, `apps/web`, `apps/api` | Hand-authored fallback URL. Vercel relatedProjects are preferred for branch previews. |
-| `BETTER_AUTH_URL`                    | Maybe   | `apps/api`              | Stable API origin fallback. If omitted on Vercel, the API app falls back to `VERCEL_URL`.  |
-| `BLOB_READ_WRITE_TOKEN`              | No      | `apps/api`              | Integration-created. Server-side storage writes should stay off the browser project.       |
-| `EMAIL_DELIVERY_MODE`                | Maybe   | `apps/api`              | Hand-authored `capture` or `resend` selector. Preview and Production provider delivery should use `resend`. |
-| `RESEND_API_KEY`                     | No      | `apps/api`              | Provider secret. Server-side email delivery belongs to the API project.                    |
+| `BETTER_AUTH_URL`                    | Maybe   | `apps/api`              | Production stable-origin fallback. Omit for branch previews so the API uses its deployment URL. |
+| `BLOB_READ_WRITE_TOKEN`              | No      | `apps/api`              | Environment-scoped. Production and Preview connect separate Blob stores; server-side writes stay off browser projects. |
+| `EMAIL_DELIVERY_MODE`                | Maybe   | `apps/api`              | Hand-authored selector. Preview defaults to `capture`; use `resend` only with a verified non-production connection. |
+| `RESEND_API_KEY`                     | No      | `apps/api`              | Environment-scoped provider secret. Preview uses its non-production key or capture mode. |
 | `RESEND_FROM`                        | Maybe   | `apps/api`              | Hand-authored sender. Can be shared only if multiple projects send from the same address.  |
 
 Example `RESEND_FROM` values for a verified `example.com` sender domain:
@@ -164,6 +224,10 @@ relevant app `.env.local` file when they need project credentials.
   implemented; fail loudly at the point of use.
 - Keep generated local harness values separate from Vercel-provisioned
   deployment values.
+- Pass `--environment` on every `vercel integration add`; never rely on its
+  all-environment default.
+- Keep Production native resources Production-only. Use distinct
+  non-production resources for Preview or leave the optional capability off.
 - Do not run `vercel` from the repository root for normal app deployments. Link
   and deploy from the app directory that owns the Vercel project.
 - Pull Vercel Development env into the owning app's `.env.local`, for example

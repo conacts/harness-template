@@ -188,20 +188,34 @@ POSTHOG_LOGS_HOST
 `DATABASE_URL` should come from Neon for Preview and Production. Keep Neon out
 of Development unless doing an explicit cloud-parity check.
 
+Preview and Production may share the `apps/api` Vercel project, but they must
+not share provider resources or credentials. Production Marketplace resources
+must be connected to Production only. A Preview provider capability must use a
+separate non-production resource or sandbox connected to Preview only; leave
+the capability disabled, captured, or fake when that boundary is unavailable.
+See [`vercel-marketplace.md`](./vercel-marketplace.md) for the resource
+connection and audit procedure.
+
+Do not configure one default Preview `DATABASE_URL`. Preview database
+provisioning must set a branch-specific value for the pull request's isolated
+logical database or provider-native branch. A missing branch-specific database
+must fail the Preview deployment instead of falling back to Production or
+Dokploy staging.
+
 Do not set `QUEUE_TOPIC_PREFIX` in Vercel project env unless the producer topic
 names and `vercel.json` consumer trigger topics are changed together.
 Vercel Queues authentication should use the SDK's Vercel OIDC flow. Vercel sets
 `VERCEL_REGION` automatically, but local polling tests may provide it explicitly.
 
 `BETTER_AUTH_SECRET` should be a strong random value with at least 32
-characters. Set it in Preview and Production. Keep it out of Development so the
-local harness can generate worktree-specific values.
+characters. Generate distinct Preview and Production values. Keep it out of
+Development so the local harness can generate worktree-specific values.
 
 `INGRESS_RATE_LIMIT_IDENTITY_SECRET` must be a strong random value with at
-least 32 characters. Set the identical server-only value in the API and app
-projects for Preview and Production. It signs the preserved browser rate-limit
-identity on app-to-API requests; never expose it through a `NEXT_PUBLIC_*`
-variable.
+least 32 characters. Generate distinct Preview and Production values. Within
+each environment, set its value identically in the API and app projects. It
+signs the preserved browser rate-limit identity on app-to-API requests; never
+expose it through a `NEXT_PUBLIC_*` variable.
 
 `CRON_SECRET` should be a strong random value with at least 32 characters. Set
 it in Production before promoting a job to `enabled-product`. The default
@@ -209,8 +223,8 @@ organization digest example is disabled, so Preview, Production, and local
 development can omit it unless directly testing the opt-in route module.
 
 `FLAGS_SECRET` should be shared with any app project that consumes feature flags
-or exposes a Flags Explorer endpoint. Generate it once and store it as a shared
-hand-authored value when feature flags are enabled for that environment.
+or exposes a Flags Explorer endpoint. Generate a distinct value per environment
+and share it only among the app projects in that environment.
 
 Set `LOGGER_DRAIN=posthog` only when the API project should send operational
 logs to PostHog Logs. Then set `POSTHOG_LOGS_API_KEY` with a `phc_` PostHog
@@ -411,9 +425,13 @@ pnpm --dir apps/api exec vercel env add BETTER_AUTH_URL production
 pnpm --dir apps/api exec vercel env add BETTER_AUTH_SECRET production
 ```
 
-Repeat for `preview` only when every Preview deployment should target a stable
-staging URL instead of the related API branch URL. For non-secret values,
-piping is acceptable:
+Do not repeat stable Production or Dokploy staging URLs for `preview`. Preview
+deployments use related-project URLs for branch-paired application origins and
+must use preview-scoped data. A missing related-project URL or preview data
+resource is a deployment error, not permission to route review traffic through
+the persistent staging environment.
+
+For non-secret Production values, piping is acceptable:
 
 ```bash
 printf '%s' 'https://api.example.com' | pnpm --dir apps/api exec vercel env add NEXT_PUBLIC_API_URL production
