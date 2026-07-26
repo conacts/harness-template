@@ -14,7 +14,7 @@ function listWorkspaceDirectories(workspaceRoot) {
   return readdirSync(absoluteRoot)
     .map((name) => `${workspaceRoot}/${name}`)
     .filter((relativeDirectory) => existsSync(path.join(root, relativeDirectory, "package.json")))
-    .sort()
+    .sort((left, right) => left.localeCompare(right))
 }
 
 function readCurrentShapeSection() {
@@ -45,7 +45,7 @@ function findDuplicates(values) {
     seen.add(value)
   }
 
-  return [...duplicates].sort()
+  return [...duplicates].sort((left, right) => left.localeCompare(right))
 }
 
 const workspaceShapeEntries = workspaceRoots.flatMap(listWorkspaceDirectories)
@@ -120,7 +120,7 @@ for (const entry of allowedDocOnlyShapeEntries) {
 
 const missingEntries = [...expectedShapeEntries]
   .filter((entry) => !documentedShapeEntrySet.has(entry))
-  .sort()
+  .sort((left, right) => left.localeCompare(right))
 
 if (missingEntries.length > 0) {
   failures.push(`README Current Shape is missing: ${missingEntries.join(", ")}.`)
@@ -128,7 +128,7 @@ if (missingEntries.length > 0) {
 
 const unexpectedEntries = documentedShapeEntries
   .filter((entry) => !expectedShapeEntries.has(entry))
-  .sort()
+  .sort((left, right) => left.localeCompare(right))
 
 if (unexpectedEntries.length > 0) {
   failures.push(`README Current Shape documents unknown entries: ${unexpectedEntries.join(", ")}.`)

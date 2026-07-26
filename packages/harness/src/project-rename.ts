@@ -245,34 +245,10 @@ function replaceIdentityTokens(
   let segments: readonly ReplacementSegment[] = [{ contents, intentional: false }]
 
   for (const [fromToken, toToken] of replacements) {
-    segments = segments.flatMap((segment): readonly ReplacementSegment[] => {
-      if (segment.intentional || !segment.contents.includes(fromToken)) {
-        return [segment]
-      }
+    const replacement = replaceIdentityTokenInSegments(segments, fromToken, toToken)
 
-      const targetProtectedSegments = shouldProtectExistingTarget(fromToken, toToken)
-        ? splitProtectedTargetSegments(segment.contents, toToken)
-        : [segment]
-
-      return targetProtectedSegments.flatMap((targetSegment): readonly ReplacementSegment[] => {
-        if (targetSegment.intentional || !targetSegment.contents.includes(fromToken)) {
-          return [targetSegment]
-        }
-
-        const parts = targetSegment.contents.split(fromToken)
-        count += parts.length - 1
-
-        return parts.flatMap((part, index): readonly ReplacementSegment[] => {
-          const unchanged = { contents: part, intentional: false }
-
-          if (index === parts.length - 1) {
-            return [unchanged]
-          }
-
-          return [unchanged, { contents: toToken, intentional: true }]
-        })
-      })
-    })
+    count += replacement.count
+    segments = replacement.segments
   }
 
   const intentionalRanges: TextRange[] = []
@@ -293,6 +269,50 @@ function replaceIdentityTokens(
     contents: segments.map((segment) => segment.contents).join(""),
     count,
     intentionalRanges,
+  }
+}
+
+function replaceIdentityTokenInSegments(
+  segments: readonly ReplacementSegment[],
+  fromToken: string,
+  toToken: string
+): {
+  readonly count: number
+  readonly segments: readonly ReplacementSegment[]
+} {
+  let count = 0
+  const replacedSegments = segments.flatMap((segment): readonly ReplacementSegment[] => {
+    if (segment.intentional || !segment.contents.includes(fromToken)) {
+      return [segment]
+    }
+
+    const targetProtectedSegments = shouldProtectExistingTarget(fromToken, toToken)
+      ? splitProtectedTargetSegments(segment.contents, toToken)
+      : [segment]
+
+    return targetProtectedSegments.flatMap((targetSegment): readonly ReplacementSegment[] => {
+      if (targetSegment.intentional || !targetSegment.contents.includes(fromToken)) {
+        return [targetSegment]
+      }
+
+      const parts = targetSegment.contents.split(fromToken)
+      count += parts.length - 1
+
+      return parts.flatMap((part, index): readonly ReplacementSegment[] => {
+        const unchanged = { contents: part, intentional: false }
+
+        if (index === parts.length - 1) {
+          return [unchanged]
+        }
+
+        return [unchanged, { contents: toToken, intentional: true }]
+      })
+    })
+  })
+
+  return {
+    count,
+    segments: replacedSegments,
   }
 }
 

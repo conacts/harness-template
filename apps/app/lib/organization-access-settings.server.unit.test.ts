@@ -1,4 +1,5 @@
 import { createOrganizationInvitationReference } from "@repo/auth/invitation-reference"
+import { readFetchInputUrl } from "@repo/vitest-config/fetch"
 import { describe, expect, it, vi } from "vitest"
 
 import {
@@ -13,7 +14,7 @@ const invitationId = "invitation_secret_123"
 describe("organization access settings loader", () => {
   it("loads active-organization members and strips raw invitation identifiers", async () => {
     const request = vi.fn<typeof fetch>(async (input) => {
-      const url = new URL(input.toString())
+      const url = new URL(readFetchInputUrl(input))
 
       return url.pathname.endsWith("/list-members")
         ? Response.json({
@@ -91,7 +92,7 @@ describe("organization access settings loader", () => {
 
   it("loads every member page when the organization exceeds the provider page size", async () => {
     const request = vi.fn<typeof fetch>(async (input) => {
-      const offset = Number(new URL(input.toString()).searchParams.get("offset"))
+      const offset = Number(new URL(readFetchInputUrl(input)).searchParams.get("offset"))
 
       return Response.json({
         members:
@@ -118,7 +119,9 @@ describe("organization access settings loader", () => {
       status: "ready",
     })
     expect(
-      request.mock.calls.map(([input]) => new URL(input.toString()).searchParams.get("offset"))
+      request.mock.calls.map(([input]) =>
+        new URL(readFetchInputUrl(input)).searchParams.get("offset")
+      )
     ).toEqual(["0", "100"])
   })
 

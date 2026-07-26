@@ -71,12 +71,12 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
         ? createDefaultFileName(title, format)
         : yield* normalizeRequiredTextEffect("fileName", input.fileName)
     const workspaceId = yield* normalizeOptionalTextEffect("workspaceId", input.workspaceId)
-    const repository = yield* dependencies.resolveRepositoryEffect()
+    const resolvedRepository = yield* dependencies.resolveRepositoryEffect()
 
     yield* requireCreateExportAccessEffect({
       authorization: input.authorization,
       organizationId,
-      repository,
+      repository: resolvedRepository,
       workspaceId,
     })
 

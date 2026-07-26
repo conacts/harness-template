@@ -131,10 +131,10 @@ async function generateTextWithAiSdk(
       finishReason: result.finishReason,
       outputKind: "text",
       requestedModel: input.model,
-      response: result.response,
+      response: result.finalStep.response,
     }),
     text: result.text,
-    usage: mapUsage(result.totalUsage),
+    usage: mapUsage(result.usage),
   }
 }
 
@@ -154,9 +154,9 @@ async function generateObjectWithAiSdk<TOutput>(
       finishReason: result.finishReason,
       outputKind: "object",
       requestedModel: input.model,
-      response: result.response,
+      response: result.finalStep.response,
     }),
-    usage: mapUsage(result.totalUsage),
+    usage: mapUsage(result.usage),
     value: result.output,
   }
 }

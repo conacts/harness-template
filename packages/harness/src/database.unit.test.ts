@@ -3,7 +3,7 @@ import os from "node:os"
 import path from "node:path"
 
 import { assert, describe, it } from "@effect/vitest"
-import { Context, Effect } from "effect"
+import { type Context, Effect } from "effect"
 
 import { resolveHarnessContextEffect } from "./context.js"
 import { setupHarnessDatabaseEffect } from "./database.js"

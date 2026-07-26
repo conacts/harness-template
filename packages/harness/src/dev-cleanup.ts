@@ -3,7 +3,7 @@ import path from "node:path"
 
 import { Effect } from "effect"
 
-import { type HarnessContext } from "./context.js"
+import type { HarnessContext } from "./context.js"
 import {
   HarnessFileSystem,
   HarnessProcess,

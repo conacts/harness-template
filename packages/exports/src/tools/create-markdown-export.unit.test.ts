@@ -287,7 +287,7 @@ describe("createMarkdownExportToolDefinition", () => {
 
       assert.ok(execute)
       assert.strictEqual(aiTool.strict, true)
-      assert.strictEqual(aiTool.needsApproval, false)
+      assert.ok(!("needsApproval" in aiTool))
 
       const output = yield* Effect.promise(() =>
         Promise.resolve(

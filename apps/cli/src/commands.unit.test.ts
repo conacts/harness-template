@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest"
-
 import { createResolvedExample, type ResolvedExample } from "@repo/examples"
+import { parseOptionalJsonRequestBody, readFetchInputUrl } from "@repo/vitest-config/fetch"
 import { Effect } from "effect"
+import { describe, expect, it } from "vitest"
 
 import {
   runApiKeyContext,
@@ -457,7 +457,9 @@ describe("CLI command handlers", () => {
       fetch: async (input, init) => {
         const headers = init?.headers as Headers
 
-        expect(input.toString()).toBe("https://api.example.test/workspaces?organizationId=org_123")
+        expect(readFetchInputUrl(input)).toBe(
+          "https://api.example.test/workspaces?organizationId=org_123"
+        )
         expect(headers.get("x-api-key")).toBe("test-key")
 
         return Response.json({
@@ -525,9 +527,9 @@ describe("CLI command handlers", () => {
     }> = []
     const fetch = async (input: string | URL | Request, init?: RequestInit) => {
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
       return Response.json(

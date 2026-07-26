@@ -3,7 +3,7 @@ import test from "node:test"
 
 import { parsePositiveInteger, summarizeProcessTree } from "./dev-supervisor-processes.mjs"
 
-test("parsePositiveInteger accepts positive integers and rejects unsafe limits", () => {
+void test("parsePositiveInteger accepts positive integers and rejects unsafe limits", () => {
   assert.equal(parsePositiveInteger("4096", 8192), 4096)
   assert.equal(parsePositiveInteger("0", 8192), 8192)
   assert.equal(parsePositiveInteger("-1", 8192), 8192)
@@ -11,7 +11,7 @@ test("parsePositiveInteger accepts positive integers and rejects unsafe limits",
   assert.equal(parsePositiveInteger(undefined, 8192), 8192)
 })
 
-test("summarizeProcessTree includes nested descendants regardless of process-table order", () => {
+void test("summarizeProcessTree includes nested descendants regardless of process-table order", () => {
   const output = `
     103 102 2048 node .next/dev/build/postcss.js
     999 1 8192 unrelated-service
@@ -28,7 +28,7 @@ test("summarizeProcessTree includes nested descendants regardless of process-tab
   })
 })
 
-test("summarizeProcessTree excludes siblings and their descendants", () => {
+void test("summarizeProcessTree excludes siblings and their descendants", () => {
   const output = `
     200 1 1024 root
     201 200 2048 child

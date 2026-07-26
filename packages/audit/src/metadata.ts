@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect"
+import { Effect, type Schema } from "effect"
 
 import { AuditMetadataError } from "./errors.js"
 

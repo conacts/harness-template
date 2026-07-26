@@ -30,12 +30,12 @@ export type ExamplesCleanupArtifactWorkflowOptions = CommandOptions & {
 type ExamplesLocalAdapter = {
   readonly cleanupEffect?: (
     input: ExamplesCleanupInput
-  ) => Effect.Effect<ExampleCleanupSummary, unknown, never>
-  readonly createSourceExampleEffect?: () => Effect.Effect<ExampleSource, unknown, never>
-  readonly loadDbClientEffect?: () => Effect.Effect<unknown, unknown, never>
+  ) => Effect.Effect<ExampleCleanupSummary, unknown>
+  readonly createSourceExampleEffect?: () => Effect.Effect<ExampleSource, unknown>
+  readonly loadDbClientEffect?: () => Effect.Effect<unknown, unknown>
   readonly materializeEffect?: (
     input: ExamplesMaterializerInput
-  ) => Effect.Effect<MaterializedArtifactWorkflowReceiptSource, unknown, never>
+  ) => Effect.Effect<MaterializedArtifactWorkflowReceiptSource, unknown>
 }
 
 type ExamplesCleanupInput = {

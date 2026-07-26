@@ -202,7 +202,7 @@ async function readOwnedArtifactManifest(outputDirectory: string): Promise<reado
     }
 
     if (cause instanceof SyntaxError) {
-      throw new Error("Email template artifact manifest is invalid.")
+      throw new Error("Email template artifact manifest is invalid.", { cause })
     }
 
     throw cause

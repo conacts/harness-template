@@ -6,7 +6,12 @@ import {
   type ToolApprovalResponse,
 } from "ai"
 
-import { executeToolEffect, type ToolDefinition, type ToolExecutionContext } from "@repo/tools"
+import {
+  executeToolEffect,
+  type ToolApprovalInput,
+  type ToolDefinition,
+  type ToolExecutionContext,
+} from "@repo/tools"
 
 import type { AgentJsonObject, AgentOrganizationContext } from "../../agents.js"
 import { AgentsSdkAdapterError } from "../../errors.js"
@@ -17,6 +22,7 @@ import {
   createAgentToolExecutionContext,
   type AgentWorkflowToolContext,
 } from "./context.js"
+import { withWorkflowToolApproval } from "./workflow-tool-approval-compat.js"
 
 export type AgentAiSdkToolOptions = {
   readonly agents: AgentsService
@@ -24,98 +30,115 @@ export type AgentAiSdkToolOptions = {
   readonly run: { readonly id: string }
 }
 
+export type AgentAiSdkToolApprovalOptions = {
+  readonly context: AgentWorkflowToolContext
+  readonly messages: ModelMessage[]
+  readonly toolCallId: string
+}
+
 export function createAgentAiSdkTool<TInput, TOutput, TError>(
   definition: ToolDefinition<TInput, TOutput, TError>,
   options: AgentAiSdkToolOptions
 ): AiSdkTool<TInput, TOutput, AgentWorkflowToolContext> {
+  const approval = createAgentAiSdkToolApproval(definition, options)
+
+  return withWorkflowToolApproval(
+    aiSdkTool<TInput, TOutput, AgentWorkflowToolContext>({
+      contextSchema: agentWorkflowToolContextSchema,
+      description: definition.description,
+      inputSchema: definition.inputSchema,
+      metadata: {
+        package: "@repo/agents",
+        requiredPermissions: definition.requiredPermissions.map((requirement) => ({
+          permissions: [...requirement.permissions],
+          resource: requirement.resource,
+        })),
+        toolId: definition.id,
+      },
+      outputSchema: definition.outputSchema,
+      strict: definition.strict,
+      type: "function",
+      execute: async (input, executionOptions) => {
+        const toolContext = executionOptions.context
+        const context = createAgentWorkflowServiceContext(toolContext)
+        const executionContext = createAgentToolExecutionContext(toolContext)
+
+        return Effect.runPromise(
+          executeAgentToolEffect({
+            agents: options.agents,
+            agentRunId: toolContext.agentRunId,
+            context,
+            definition,
+            executionContext,
+            input,
+            toolCallId: executionOptions.toolCallId,
+          })
+        )
+      },
+    }),
+    approval
+  )
+}
+
+export function createAgentAiSdkToolApproval<TInput, TOutput, TError>(
+  definition: ToolDefinition<TInput, TOutput, TError>,
+  options: AgentAiSdkToolOptions
+) {
   const needsApproval = definition.needsApproval
 
-  return aiSdkTool<TInput, TOutput, AgentWorkflowToolContext>({
-    contextSchema: agentWorkflowToolContextSchema,
-    description: definition.description,
-    inputSchema: definition.inputSchema,
-    metadata: {
-      package: "@repo/agents",
-      requiredPermissions: definition.requiredPermissions.map((requirement) => ({
-        permissions: [...requirement.permissions],
-        resource: requirement.resource,
-      })),
-      toolId: definition.id,
-    },
-    needsApproval:
-      needsApproval === undefined
-        ? false
-        : async (toolInput, executionOptions) => {
-            const executionContext = createAgentToolExecutionContext(executionOptions.context)
-            const approvalRequired =
-              typeof needsApproval === "function"
-                ? await needsApproval(toolInput, {
-                    context: executionContext,
-                    messages: executionOptions.messages,
-                    toolCallId: executionOptions.toolCallId,
-                  })
-                : needsApproval
+  return async (
+    toolInput: ToolApprovalInput<TInput>,
+    executionOptions: AgentAiSdkToolApprovalOptions
+  ): Promise<boolean> => {
+    const executionContext = createAgentToolExecutionContext(executionOptions.context)
+    const approvalRequired =
+      typeof needsApproval === "function"
+        ? await needsApproval(toolInput, {
+            context: executionContext,
+            messages: executionOptions.messages,
+            toolCallId: executionOptions.toolCallId,
+          })
+        : needsApproval
 
-            if (!approvalRequired) {
-              return false
-            }
+    if (!approvalRequired) {
+      return false
+    }
 
-            const context = createAgentWorkflowServiceContext(executionOptions.context)
+    const context = createAgentWorkflowServiceContext(executionOptions.context)
 
-            await Effect.runPromise(
-              options.agents
-                .requestAgentToolApprovalEffect(context, {
-                  agentRunId: executionOptions.context.agentRunId,
-                  input: toolInput,
-                  metadataJson: createAiSdkApprovalMetadata({
-                    toolCallId: executionOptions.toolCallId,
-                    toolId: definition.id,
-                    toolName: definition.toolName,
-                  }),
-                  reason: `Tool ${definition.id} requires approval before execution.`,
-                  redactedInputJson: createToolRedactionSummary(
-                    definition.id,
-                    executionOptions.toolCallId,
-                    toolInput
-                  ),
-                  toolCallId: executionOptions.toolCallId,
-                  toolId: definition.id,
-                  toolName: definition.toolName,
-                })
-                .pipe(
-                  Effect.mapError(
-                    (cause) =>
-                      new AgentsSdkAdapterError({
-                        cause,
-                        operation: "requestAiSdkToolApproval",
-                      })
-                  )
-                )
-            )
-
-            return true
-          },
-    outputSchema: definition.outputSchema,
-    strict: definition.strict,
-    type: "function",
-    execute: async (input, executionOptions) => {
-      const toolContext = executionOptions.context
-      const context = createAgentWorkflowServiceContext(toolContext)
-      const executionContext = createAgentToolExecutionContext(toolContext)
-
-      return await Effect.runPromise(
-        executeAgentToolEffect({
-          agents: options.agents,
-          agentRunId: toolContext.agentRunId,
-          context,
-          definition,
-          executionContext,
-          input,
+    await Effect.runPromise(
+      options.agents
+        .requestAgentToolApprovalEffect(context, {
+          agentRunId: executionOptions.context.agentRunId,
+          input: toolInput,
+          metadataJson: createAiSdkApprovalMetadata({
+            toolCallId: executionOptions.toolCallId,
+            toolId: definition.id,
+            toolName: definition.toolName,
+          }),
+          reason: `Tool ${definition.id} requires approval before execution.`,
+          redactedInputJson: createToolRedactionSummary(
+            definition.id,
+            executionOptions.toolCallId,
+            toolInput
+          ),
           toolCallId: executionOptions.toolCallId,
+          toolId: definition.id,
+          toolName: definition.toolName,
         })
-      )
-    },
-  })
+        .pipe(
+          Effect.mapError(
+            (cause) =>
+              new AgentsSdkAdapterError({
+                cause,
+                operation: "requestAiSdkToolApproval",
+              })
+          )
+        )
+    )
+
+    return true
+  }
 }
 
 function executeAgentToolEffect<TInput, TOutput, TError>(input: {

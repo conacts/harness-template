@@ -52,7 +52,9 @@ export function resolveOrganizationRolePermissions(role: string): ProductPermiss
     }
 
     for (const [resource, actions] of Object.entries(organizationRoles[roleName].statements)) {
-      permissions[resource] = [...new Set([...(permissions[resource] ?? []), ...actions])].sort()
+      permissions[resource] = [...new Set([...(permissions[resource] ?? []), ...actions])].sort(
+        (left, right) => left.localeCompare(right)
+      )
     }
   }
 

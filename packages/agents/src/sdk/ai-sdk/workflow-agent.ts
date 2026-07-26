@@ -2,7 +2,7 @@ import { Effect } from "effect"
 import {
   WorkflowAgent,
   type WorkflowAgentOptions,
-  type WorkflowAgentOnStepFinishCallback,
+  type WorkflowAgentOnStepEndCallback,
   type WorkflowAgentOnStepStartCallback,
   type WorkflowAgentOnToolExecutionEndCallback,
   type WorkflowAgentOnToolExecutionStartCallback,
@@ -82,10 +82,9 @@ export function createAgentWorkflowCallbacks<TTools extends ToolSet = ToolSet>(
       })
     )
   }
-  const onStepFinish: WorkflowAgentOnStepFinishCallback<
-    TTools,
-    AgentWorkflowRuntimeContext
-  > = async (event) => {
+  const onStepEnd: WorkflowAgentOnStepEndCallback<TTools, AgentWorkflowRuntimeContext> = async (
+    event
+  ) => {
     await Effect.runPromise(
       Effect.gen(function* () {
         const context = createCallbackContext(event.runtimeContext)
@@ -123,9 +122,9 @@ export function createAgentWorkflowCallbacks<TTools extends ToolSet = ToolSet>(
 
   return {
     experimental_onStepStart,
+    onStepEnd,
     onToolExecutionEnd,
     onToolExecutionStart,
-    onStepFinish,
   }
 }
 

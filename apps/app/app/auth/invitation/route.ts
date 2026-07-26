@@ -8,6 +8,7 @@ import {
 import { getTrustedRequestOrigin } from "../../../lib/trusted-request-origin"
 import { getRequestCorrelationId } from "../../../lib/request-correlation"
 import { createServerApiRequestHeaders } from "../../../lib/server-api-headers.server"
+import { readFormDataString } from "../form-data"
 
 const invitationInputSchema = z.object({
   invitationId: z.string().trim().min(1).max(512),
@@ -96,7 +97,7 @@ async function parseInvitationId(request: Request): Promise<string | undefined> 
     const formData = await request.formData()
 
     return invitationInputSchema.safeParse({
-      invitationId: String(formData.get("invitationId") ?? ""),
+      invitationId: readFormDataString(formData.get("invitationId")),
     }).data?.invitationId
   } catch {
     return undefined

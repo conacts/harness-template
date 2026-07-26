@@ -1,3 +1,8 @@
+import {
+  parseJsonRequestBody,
+  parseOptionalJsonRequestBody,
+  readFetchInputUrl,
+} from "@repo/vitest-config/fetch"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -54,9 +59,9 @@ describe("export CLI command handlers", () => {
 
       expect(headers.get("x-api-key")).toBe("test-key")
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
       if (init?.method === "POST") {
@@ -65,7 +70,7 @@ describe("export CLI command handlers", () => {
         })
       }
 
-      if (input.toString().includes("/exports?")) {
+      if (readFetchInputUrl(input).includes("/exports?")) {
         return Response.json({
           exports: [exportResponse],
           total: 1,
@@ -175,8 +180,8 @@ describe("export CLI command handlers", () => {
         apiKey: "test-key",
         env,
         fetch: async (input, init) => {
-          expect(input.toString()).toBe("https://api.example.test/exports")
-          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+          expect(readFetchInputUrl(input)).toBe("https://api.example.test/exports")
+          expect(parseJsonRequestBody(init?.body)).toEqual({
             format: "json",
             input: {
               claims: [
@@ -236,9 +241,9 @@ describe("export CLI command handlers", () => {
     }> = []
     const fetch = async (input: string | URL | Request, init?: RequestInit) => {
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
       return Response.json(exportResponse)

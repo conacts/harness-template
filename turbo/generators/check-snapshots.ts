@@ -133,7 +133,7 @@ function collectGenerators(): RegisteredGenerator[] {
     setGenerator(name, config) {
       generators.push({
         name,
-        config: config as Record<string, unknown>,
+        config,
       })
 
       return config as never

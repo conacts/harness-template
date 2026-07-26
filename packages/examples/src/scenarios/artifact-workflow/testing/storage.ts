@@ -115,11 +115,17 @@ function storageBlobBodyToTextEffect(body: StorageBlobBody): Effect.Effect<strin
     return Effect.succeed(new TextDecoder().decode(body))
   }
 
+  if (ArrayBuffer.isView(body)) {
+    return Effect.succeed(
+      new TextDecoder().decode(new Uint8Array(body.buffer, body.byteOffset, body.byteLength))
+    )
+  }
+
   if (body instanceof Blob) {
     return Effect.promise(() => body.text())
   }
 
-  return Effect.succeed(String(body))
+  return Effect.promise(() => new Response(body).text())
 }
 
 function createStorageTextResult(

@@ -361,5 +361,7 @@ function readErrorCode(cause: unknown): string | undefined {
 }
 
 function delay(milliseconds: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, milliseconds))
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds)
+  })
 }

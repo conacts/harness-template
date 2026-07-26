@@ -223,7 +223,7 @@ describe("public email template fixtures", () => {
         exportName: "InvalidEmail",
         fixture,
         id: "invalid",
-        requiredValues: (fixture) => [fixture.value],
+        requiredValues: (templateFixture) => [templateFixture.value],
       }),
     ]
     const stderr: string[] = []

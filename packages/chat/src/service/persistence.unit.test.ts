@@ -287,9 +287,9 @@ describe("chat service persistence", () => {
       assert.isTrue(lifecycleReadStates.every(({ state }) => state))
       assert.deepStrictEqual(auditStates, [true, true, true])
       assert.isTrue(rootResolverStates.length > 0)
-      assert.isTrue(rootResolverStates.every((state) => state === false))
+      assert.isTrue(rootResolverStates.every((state) => !state))
       assert.isTrue(rootReadStates.length > 0)
-      assert.isTrue(rootReadStates.every(({ state }) => state === false))
+      assert.isTrue(rootReadStates.every(({ state }) => !state))
       assert.deepStrictEqual(executionLinkStates, [false])
       assert.deepStrictEqual(linkedResourceStates, [false])
       assert.deepStrictEqual(citationTraceSnapshot, [

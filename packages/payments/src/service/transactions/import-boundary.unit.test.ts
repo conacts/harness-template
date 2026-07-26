@@ -615,9 +615,11 @@ function collectImportBindingViolations(
       continue
     }
 
+    const importIsTypeOnly = importClause.phaseModifier === ts.SyntaxKind.TypeKeyword
+
     for (const element of bindings.elements) {
       const importedName = element.propertyName?.text ?? element.name.text
-      const kind = importClause.isTypeOnly || element.isTypeOnly ? "type-only" : "runtime"
+      const kind = importIsTypeOnly || element.isTypeOnly ? "type-only" : "runtime"
       const allowedNames = kind === "type-only" ? rule.typeOnly : rule.runtime
 
       if (element.name.text !== importedName) {
@@ -1625,11 +1627,12 @@ function hasExactDatabaseImportSurface(sourceFile: ts.SourceFile): boolean {
     const statement = matches[0]
     const importClause = statement?.importClause
     const bindings = importClause?.namedBindings
+    const importIsTypeOnly = importClause?.phaseModifier === ts.SyntaxKind.TypeKeyword
 
     if (
       matches.length !== 1 ||
       !importClause ||
-      Boolean(importClause.isTypeOnly) !== expected.typeOnly ||
+      importIsTypeOnly !== expected.typeOnly ||
       importClause.name ||
       !bindings ||
       !ts.isNamedImports(bindings) ||

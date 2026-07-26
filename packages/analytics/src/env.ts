@@ -32,7 +32,10 @@ export const createAnalyticsEnv = () =>
         [
           "Invalid analytics environment.",
           ...issues.map((issue) => {
-            const path = issue.path?.join(".") || "environment"
+            const path =
+              issue.path
+                ?.map((segment) => String(typeof segment === "object" ? segment.key : segment))
+                .join(".") || "environment"
 
             return `- ${path}: ${issue.message}`
           }),

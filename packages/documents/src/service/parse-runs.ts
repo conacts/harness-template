@@ -67,7 +67,7 @@ export function createParseRunOperations(
       resourceType: "document_version",
     })
 
-    const repository = yield* dependencies.resolveRepositoryEffect()
+    const resolvedRepository = yield* dependencies.resolveRepositoryEffect()
     const organizationId = yield* normalizeRequiredTextEffect(
       "organizationId",
       input.organizationId
@@ -77,7 +77,7 @@ export function createParseRunOperations(
       input.documentVersionId
     )
     const parserType = yield* normalizeRequiredTextEffect("parserType", input.parserType)
-    const version = yield* getDocumentVersionRecordEffect(repository, {
+    const version = yield* getDocumentVersionRecordEffect(resolvedRepository, {
       documentVersionId,
       organizationId,
     })
@@ -121,14 +121,14 @@ export function createParseRunOperations(
       resourceType: "document_version",
     })
 
-    const repository = yield* dependencies.resolveRepositoryEffect()
+    const resolvedRepository = yield* dependencies.resolveRepositoryEffect()
     const organizationId = yield* normalizeRequiredTextEffect(
       "organizationId",
       input.organizationId
     )
     const parseRunId = yield* normalizeRequiredTextEffect("parseRunId", input.parseRunId)
     const errorMessage = yield* normalizeRequiredTextEffect("errorMessage", input.errorMessage)
-    const parseRun = yield* getDocumentParseRunRecordEffect(repository, {
+    const parseRun = yield* getDocumentParseRunRecordEffect(resolvedRepository, {
       organizationId,
       parseRunId,
     })
@@ -178,14 +178,14 @@ export function createParseRunOperations(
       resourceType: "document_version",
     })
 
-    const repository = yield* dependencies.resolveRepositoryEffect()
+    const resolvedRepository = yield* dependencies.resolveRepositoryEffect()
     const organizationId = yield* normalizeRequiredTextEffect(
       "organizationId",
       input.organizationId
     )
     const parseRunId = yield* normalizeRequiredTextEffect("parseRunId", input.parseRunId)
     const chunks = yield* normalizeCompleteParseRunChunksEffect(input.chunks)
-    const parseRun = yield* getDocumentParseRunRecordEffect(repository, {
+    const parseRun = yield* getDocumentParseRunRecordEffect(resolvedRepository, {
       organizationId,
       parseRunId,
     })

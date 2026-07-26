@@ -100,18 +100,24 @@ describe("evidence service transaction integration", () => {
     })
     const citations = await Effect.runPromise(
       Effect.all(
-        citationGenerationIds.map((aiGenerationId, index) =>
-          citationService.attachCitationEffect({
+        citationGenerationIds.map((aiGenerationId, index) => {
+          const claim = claims[index]
+
+          if (!claim) {
+            throw new Error(`Expected a claim at generation index ${index}.`)
+          }
+
+          return citationService.attachCitationEffect({
             aiGenerationId,
             documentChunkId: citationSource.documentChunkId,
             documentId: citationSource.documentId,
             documentSourceSpanId: citationSource.documentSourceSpanId,
             documentVersionId: citationSource.documentVersionId,
-            evidenceClaimId: claims[index]!.id,
+            evidenceClaimId: claim.id,
             organizationId: organizationRecord.id,
             relation: "supports",
           })
-        ),
+        }),
         { concurrency: "unbounded" }
       )
     )

@@ -90,7 +90,9 @@ describe("payments routes", () => {
 
   it("gets active-organization billing status through a browser session", async () => {
     const service = createPaymentsServiceStub()
-    const resolveSessionActor = vi.fn(async () => validSessionActor)
+    const resolveSessionActor = vi.fn<
+      Parameters<typeof createPaymentRoutes>[0]["resolveSessionActor"]
+    >(async () => validSessionActor)
     const app = createTestPaymentsApp({
       resolveSessionActor,
       service,
@@ -114,7 +116,9 @@ describe("payments routes", () => {
 
   it("rejects a browser-session request for another organization before calling payments", async () => {
     const service = createPaymentsServiceStub()
-    const resolveSessionActor = vi.fn(async ({ organizationId }: { organizationId?: string }) => {
+    const resolveSessionActor = vi.fn<
+      Parameters<typeof createPaymentRoutes>[0]["resolveSessionActor"]
+    >(async ({ organizationId }) => {
       if (organizationId !== validSessionActor.organizationId) {
         throw new ApiError(403, "SESSION_ORGANIZATION_MISMATCH", "Organization mismatch.")
       }

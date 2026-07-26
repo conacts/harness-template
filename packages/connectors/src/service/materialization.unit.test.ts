@@ -207,7 +207,9 @@ describe("connectors service materialization", () => {
       createId: createSequenceIdFactory("obj_test"),
     })
     const provider = createMockConnectorProviderDefinition()
-    const fetchArtifactEffect = vi.fn(provider.fetchArtifactEffect)
+    const fetchArtifactEffect = vi.fn<typeof provider.fetchArtifactEffect>(
+      provider.fetchArtifactEffect
+    )
     const documentsRepository = createMemoryDocumentsRepository()
     const auditService = createAuditService({
       getRepository: () => createMemoryAuditEventRepository(),
@@ -222,13 +224,15 @@ describe("connectors service materialization", () => {
       persistenceMode: "direct",
       storage: storage.service,
     })
-    const reserveStorageObjectEffect = vi.fn(storage.service.reserveStorageObjectEffect)
-    const uploadReservedStorageObjectEffect = vi.fn(
-      storage.service.uploadReservedStorageObjectEffect
+    const reserveStorageObjectEffect = vi.fn<typeof storage.service.reserveStorageObjectEffect>(
+      storage.service.reserveStorageObjectEffect
     )
-    const createStorageBackedDocumentVersionEffect = vi.fn(
-      documents.createStorageBackedDocumentVersionEffect
-    )
+    const uploadReservedStorageObjectEffect = vi.fn<
+      typeof storage.service.uploadReservedStorageObjectEffect
+    >(storage.service.uploadReservedStorageObjectEffect)
+    const createStorageBackedDocumentVersionEffect = vi.fn<
+      typeof documents.createStorageBackedDocumentVersionEffect
+    >(documents.createStorageBackedDocumentVersionEffect)
     const observedStorage = {
       ...storage.service,
       reserveStorageObjectEffect,

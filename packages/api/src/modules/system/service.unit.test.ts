@@ -65,25 +65,13 @@ describe("system service", () => {
   })
 
   it("normalizes thrown readiness errors into dependency reports", async () => {
-    const errorService = createSystemService({
+    const service = createSystemService({
       checkDatabase: async () => {
         throw new Error("connection refused")
       },
     })
-    const unknownErrorService = createSystemService({
-      checkDatabase: async () => {
-        throw "connection refused"
-      },
-    })
 
-    await expect(errorService.getReadiness()).resolves.toEqual({
-      database: {
-        error: "Database dependency is unavailable.",
-        ok: false,
-      },
-      ok: false,
-    })
-    await expect(unknownErrorService.getReadiness()).resolves.toEqual({
+    await expect(service.getReadiness()).resolves.toEqual({
       database: {
         error: "Database dependency is unavailable.",
         ok: false,

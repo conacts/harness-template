@@ -15,7 +15,7 @@ This package should own:
 - input and output schema validation;
 - AI SDK-aligned `toolName`, `needsApproval`, and `strict` metadata;
 - AI SDK `FlexibleSchema` input and output schemas;
-- AI SDK tool pass-through fields such as `title`, `inputExamples`,
+- AI SDK tool pass-through fields such as `inputExamples`,
   input streaming hooks, provider options, and `toModelOutput`;
 - package permission metadata;
 - dynamic registration helpers;
@@ -84,18 +84,24 @@ Use `toAiSdkTool` or `toAiSdkTools` from `@repo/tools/ai-sdk` at the model or
 agent boundary:
 
 ```ts
-import { toAiSdkTools } from "@repo/tools/ai-sdk"
+import { createAiSdkToolApproval, toAiSdkTools } from "@repo/tools/ai-sdk"
 
-const tools = toAiSdkTools([parseDocumentTool], {
+const aiSdkOptions = {
   getExecutionContext: () => ({
     organizationId: "org_123",
     actor: { type: "agent", id: "agent_run_123" },
   }),
-})
+}
+const tools = toAiSdkTools([parseDocumentTool], aiSdkOptions)
+const toolApproval = {
+  [parseDocumentTool.toolName]: createAiSdkToolApproval(parseDocumentTool, aiSdkOptions),
+}
 ```
 
 The adapter returns AI SDK `tool(...)` definitions keyed by each tool's
 `toolName` and rejects duplicate names before building the tool set.
+Pass the matching `toolApproval` map to `generateText` or `streamText`; approval
+policy no longer lives on the AI SDK tool object.
 `packages/tools` owns Effect execution, validation, metadata, and typed tool
 errors. The AI SDK owns model-side tool calling and streaming.
 

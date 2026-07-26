@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { toAiSdkTool } from "@repo/tools/ai-sdk"
+import { createAiSdkToolApproval, toAiSdkTool } from "@repo/tools/ai-sdk"
 import {
   describeTool as describeToolDefinition,
   executeToolEffect,
@@ -63,10 +63,32 @@ describe("{{ toolCamelName }}Tool", () => {
         getExecutionContext: () => toolContext,
       })
       const execute = aiTool.execute
+      const approval = createAiSdkToolApproval({{ toolCamelName }}Tool, {
+        getExecutionContext: () => toolContext,
+      })
 
       assert.ok(execute)
       assert.strictEqual(aiTool.strict, true)
-      assert.strictEqual(aiTool.needsApproval, {{ needsApprovalLiteral }})
+      assert.ok(!("needsApproval" in aiTool))
+
+      const approvalStatus = yield* Effect.promise(() =>
+        Promise.resolve(
+          approval(
+            { value: "ai-sdk-input" },
+            {
+              messages: [],
+              runtimeContext: undefined,
+              toolCallId: "tool_call_test",
+              toolContext,
+            }
+          )
+        )
+      )
+
+      assert.strictEqual(
+        approvalStatus,
+        {{ needsApprovalLiteral }} ? "user-approval" : "not-applicable"
+      )
 
       const output = yield* Effect.promise(() =>
         Promise.resolve(

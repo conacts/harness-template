@@ -32,7 +32,7 @@ export function createEvidenceCitationOperations(
   const attachCitationEffect = Effect.fn("evidence.service.attachCitation")(function* (
     input: AttachEvidenceCitationInput
   ) {
-    const repository = yield* dependencies.resolveRepositoryEffect()
+    const resolvedRepository = yield* dependencies.resolveRepositoryEffect()
     const organizationId = yield* normalizeRequiredTextEffect(
       "organizationId",
       input.organizationId
@@ -41,13 +41,13 @@ export function createEvidenceCitationOperations(
     const accessDecision = yield* requireAttachCitationAccessEffect({
       authorization: input.authorization,
       organizationId,
-      repository,
+      repository: resolvedRepository,
       resource: evidenceCitationScopeAccessResource({ organizationId }),
       workspaceId: null,
     })
     const effectiveWorkspaceId = accessDecision.workspaceId ?? undefined
 
-    const claim = yield* getEvidenceClaimRecordEffect(repository, {
+    const claim = yield* getEvidenceClaimRecordEffect(resolvedRepository, {
       evidenceClaimId: input.evidenceClaimId,
       organizationId: input.organizationId,
       workspaceId: effectiveWorkspaceId,
@@ -56,7 +56,7 @@ export function createEvidenceCitationOperations(
     yield* requireAttachCitationAccessEffect({
       authorization: input.authorization,
       organizationId: claim.organizationId,
-      repository,
+      repository: resolvedRepository,
       resource: evidenceCitationScopeAccessResource({
         organizationId: claim.organizationId,
         workspaceId: claim.workspaceId,

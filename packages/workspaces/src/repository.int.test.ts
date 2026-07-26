@@ -112,8 +112,12 @@ describe("Drizzle workspace repository", () => {
       })
     )
 
-    expect(visibleWorkspaces.map((workspace) => workspace.id)).toContain(primaryWorkspace.id)
-    expect(visibleWorkspaces.map((workspace) => workspace.id)).not.toContain(otherWorkspace.id)
+    expect(visibleWorkspaces.map((workspaceRecord) => workspaceRecord.id)).toContain(
+      primaryWorkspace.id
+    )
+    expect(visibleWorkspaces.map((workspaceRecord) => workspaceRecord.id)).not.toContain(
+      otherWorkspace.id
+    )
 
     await expect(
       Effect.runPromise(

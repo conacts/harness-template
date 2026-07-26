@@ -8,7 +8,7 @@ import {
 
 import {
   connectorJsonObjectSchema,
-  connectorOrganizationQuerySchema,
+  type connectorOrganizationQuerySchema,
   nonBlankStringSchema,
 } from "./shared.js"
 

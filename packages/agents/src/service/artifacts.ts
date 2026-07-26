@@ -39,9 +39,9 @@ export function createAgentArtifactOperations(
     yield* assertNonEmptyStringEffect(preparedInput.resourceType, "resourceType")
     yield* assertNonEmptyStringEffect(preparedInput.resourceId, "resourceId")
 
-    const repository = yield* dependencies.resolveRepositoryEffect()
-    const run = yield* getNonTerminalRunRecordEffect(
-      repository,
+    const resolvedRepository = yield* dependencies.resolveRepositoryEffect()
+    const currentRun = yield* getNonTerminalRunRecordEffect(
+      resolvedRepository,
       preparedContext,
       preparedInput.agentRunId,
       "record artifact"
@@ -50,29 +50,29 @@ export function createAgentArtifactOperations(
     yield* requireAgentActionAccessEffect({
       actionId: "agents.artifact.record",
       context: preparedContext,
-      repository,
+      repository: resolvedRepository,
       resource: agentArtifactAccessResource({
-        organizationId: run.organizationId,
-        workspaceId: run.workspaceId,
+        organizationId: currentRun.organizationId,
+        workspaceId: currentRun.workspaceId,
       }),
-      workspaceId: run.workspaceId,
+      workspaceId: currentRun.workspaceId,
     })
 
     yield* assertChatMessageLinkEffect(
-      repository,
+      resolvedRepository,
       preparedContext,
       preparedInput.chatMessageId ?? null,
-      run.chatId
+      currentRun.chatId
     )
 
     yield* dependencies.artifactLinks.validateEffect({
       authorization: preparedContext.authorization,
       documentId: preparedInput.documentId,
-      organizationId: run.organizationId,
+      organizationId: currentRun.organizationId,
       resourceId: preparedInput.resourceId,
       resourceType: preparedInput.resourceType,
       storageObjectId: preparedInput.storageObjectId,
-      workspaceId: run.workspaceId,
+      workspaceId: currentRun.workspaceId,
     })
 
     const artifactId = dependencies.createArtifactId()

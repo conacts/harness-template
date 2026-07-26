@@ -476,10 +476,10 @@ type FakeStorageBlobClientFactory = {
 
 function createFakeStorageBlobClientFactory(
   options: {
-    readonly deleteError?: unknown
-    readonly downloadError?: unknown
+    readonly deleteError?: Error
+    readonly downloadError?: Error
     readonly textByObjectKey?: ReadonlyMap<string, string>
-    readonly uploadError?: unknown
+    readonly uploadError?: Error
   } = {}
 ): FakeStorageBlobClientFactory {
   const createClientCalls: CreateVercelBlobClientOptions[] = []

@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 
 import {
-  HarnessChildProcessError,
+  type HarnessChildProcessError,
   PostgresMcpDatabaseUrlInvalidError,
   PostgresMcpDatabaseUrlMissingError,
   PostgresMcpRemoteDatabaseUrlError,

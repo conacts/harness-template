@@ -84,5 +84,5 @@ function resolveActionToolMetadata(action: ActionDefinition): AccessActionToolMe
 function isActionToolSurfaceReference(
   surface: ActionSurfaceReference
 ): surface is ActionToolSurfaceReference {
-  return typeof surface === "object" && surface !== null && surface.type === "tool"
+  return typeof surface === "object" && surface?.type === "tool"
 }

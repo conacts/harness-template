@@ -354,12 +354,48 @@ separate gives developers a fast inner loop even though type-aware mode is a
 rule superset.
 
 `pnpm lint:all` runs both warning ratchets and is part of `ci:pr`, `verify`, and
-exact-head signoff. The standard pass permits at most 161 warnings; the
-type-aware superset permits at most 397, including 236 additional type-aware
-findings. Any increase fails full verification. When a change removes warnings,
-lower the corresponding cap in `package.json` in the same change. Promote
-high-signal rules to errors as their backlogs reach zero, then replace both
-caps with zero-warning enforcement once the repository is clean.
+exact-head signoff. The standard and type-aware passes both permit zero
+warnings. Floating promises, unsafe stringification, redundant unions, missing
+sort comparators, unsafe template expressions, and unbound methods are errors
+across production and test code. Control-flow statements require braces, and
+TypeScript suppression comments require a meaningful description while
+`@ts-ignore` and `@ts-nocheck` remain forbidden. The type-aware pass also
+rejects awaiting non-thenables, array deletion and `for-in` iteration, unsafe
+unary negation, non-Error Promise rejections, and mismatched getter/setter
+types. Promise-returning functions cannot be passed to callbacks that discard
+their result, promise executors must settle through a single path, caught errors
+must remain attached when rethrown with new context, and Promise rejection
+callbacks receive `unknown`. Promise handlers must return consistently,
+executors cannot accidentally return timer handles, and functions created in
+loops cannot capture mutable loop state. Non-null assertions, casts, and
+explicit generic defaults cannot be used when normal control-flow narrowing or
+inference already provides the required type. Redundant constructors and
+verbose null guards are rejected, while returned promises follow the configured
+`return-await` policy. Imports and exports must identify type-only edges, and
+duplicate declarations from the same module are rejected. Type-only imports
+cannot leave a runtime side-effect import behind, local bindings cannot shadow
+an outer declaration, and redundant boolean-literal comparisons are simplified.
+Throwing boundaries must emit `Error` objects, including adapters that unwrap
+typed Effect failures or foreign defects. Dynamic `import(...)` type annotations
+remain available for module shapes that are loaded dynamically at runtime.
+Type-aware lint also rejects unsafe enum comparisons, invalid spreads, and
+ambiguous `+` operands. Deprecated APIs are rejected so library migrations
+cannot silently accumulate. Switches over repository-owned unions must
+enumerate every member; adapters for open external unions should narrow the
+supported subset before switching so newly added provider variants remain
+explicitly unhandled. The sole deprecated-API exception is the
+`@ai-sdk/workflow` 1.0 approval bridge in
+`packages/agents/src/sdk/ai-sdk/workflow-tool-approval-compat.ts`; remove the
+file-specific override when WorkflowAgent exposes generation-level
+`toolApproval`. Start additional type-aware rules with a
+documented warning baseline only when the backlog cannot be cleaned up in the
+same change, ratchet it downward as findings are fixed, and promote the rule to
+an error when its backlog reaches zero.
+
+`packages/ui` is regenerated from shadcn/ui and AI Elements sources. Oxlint
+excludes that package rather than asking agents to hand-edit generated
+components solely to satisfy repository lint rules. Type checking and builds
+still validate its integration with the workspace.
 
 Type-aware linting does not pass `--type-check`; the existing TypeScript 5.9
 compiler commands remain authoritative until a deliberate TypeScript 7

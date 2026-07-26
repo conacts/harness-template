@@ -1,4 +1,4 @@
-import { Command, InvalidArgumentError } from "commander"
+import { type Command, InvalidArgumentError } from "commander"
 
 import type { ApiKeyCreateOptions, CommandOptions } from "../commands.js"
 import { exitCodeForResult, formatCliResult, type CliResult } from "../output.js"

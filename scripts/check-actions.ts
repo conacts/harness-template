@@ -30,7 +30,7 @@ function formatActionManifestCheckError(error: unknown): string {
   return String(error)
 }
 
-void main().catch((error) => {
+void main().catch((error: unknown) => {
   process.stderr.write(`${formatActionManifestCheckError(error)}\n`)
   process.exitCode = 1
 })

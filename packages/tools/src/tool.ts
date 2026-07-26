@@ -83,7 +83,6 @@ export type ToolAiSdkOptions<TInput, TOutput> = Pick<
   | "onInputDelta"
   | "onInputStart"
   | "providerOptions"
-  | "title"
   | "toModelOutput"
 >
 
@@ -144,7 +143,6 @@ export function defineTool<TInput, TOutput, TError = never>(
     providerOptions: input.providerOptions,
     requiredPermissions: input.requiredPermissions ?? [],
     strict: input.strict ?? false,
-    title: input.title,
     toModelOutput: input.toModelOutput,
     toolName: input.toolName ?? createToolName(input.id),
   }

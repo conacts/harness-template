@@ -1,3 +1,8 @@
+import {
+  parseJsonRequestBody,
+  parseOptionalJsonRequestBody,
+  readFetchInputUrl,
+} from "@repo/vitest-config/fetch"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -64,9 +69,9 @@ describe("evidence CLI command handlers", () => {
 
       expect(headers.get("x-api-key")).toBe("test-key")
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
       if (init?.method === "POST") {
@@ -75,7 +80,7 @@ describe("evidence CLI command handlers", () => {
         })
       }
 
-      if (input.toString().includes("/bundle?")) {
+      if (readFetchInputUrl(input).includes("/bundle?")) {
         return Response.json({
           citationCount: 0,
           citations: [],
@@ -85,7 +90,7 @@ describe("evidence CLI command handlers", () => {
         })
       }
 
-      if (input.toString().includes("/evidence/claims?")) {
+      if (readFetchInputUrl(input).includes("/evidence/claims?")) {
         return Response.json({
           claims: [evidenceClaimResponse],
           total: 1,
@@ -209,8 +214,8 @@ describe("evidence CLI command handlers", () => {
         claimText: "Vendor encrypts customer data at rest.",
         env,
         fetch: async (input, init) => {
-          expect(input.toString()).toBe("https://api.example.test/evidence/claims")
-          expect(JSON.parse(init?.body?.toString() ?? "{}")).toEqual({
+          expect(readFetchInputUrl(input)).toBe("https://api.example.test/evidence/claims")
+          expect(parseJsonRequestBody(init?.body)).toEqual({
             claimText: "Vendor encrypts customer data at rest.",
             organizationId: "org_123",
             sourceResource: {
@@ -244,9 +249,9 @@ describe("evidence CLI command handlers", () => {
     }> = []
     const fetch = async (input: string | URL | Request, init?: RequestInit) => {
       requests.push({
-        body: init?.body ? JSON.parse(init.body.toString()) : undefined,
+        body: parseOptionalJsonRequestBody(init?.body),
         method: init?.method,
-        target: input.toString(),
+        target: readFetchInputUrl(input),
       })
 
       if (init?.method === "POST") {

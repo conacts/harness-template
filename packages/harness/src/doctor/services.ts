@@ -1,13 +1,13 @@
 import { Effect } from "effect"
 
-import { type HarnessContext } from "../context.js"
+import type { HarnessContext } from "../context.js"
 import { HarnessTcpPort, provideHarnessPlatform } from "../platform.js"
 import { mapServicesAsync, mapServicesEffect } from "./service-map.js"
-import {
-  type DirectServiceDoctorReport,
-  type HarnessDoctorReport,
-  type TcpPortChecker,
-  type TcpPortReport,
+import type {
+  DirectServiceDoctorReport,
+  HarnessDoctorReport,
+  TcpPortChecker,
+  TcpPortReport,
 } from "./types.js"
 
 export async function checkDirectServices(

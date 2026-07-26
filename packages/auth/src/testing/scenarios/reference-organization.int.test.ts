@@ -553,9 +553,9 @@ function createAuthIntegrationCleanupBoundary(
     registerScenarioCleanup(cleanup: () => Promise<void>): void {
       scenarioCleanup.register(cleanup)
     },
-    run: () => runCleanupAttempts([scenarioCleanup.run, directResourceCleanup.run]),
-    runDirectCleanup: directResourceCleanup.run,
-    runScenarioCleanup: scenarioCleanup.run,
+    run: () => runCleanupAttempts([() => scenarioCleanup.run(), () => directResourceCleanup.run()]),
+    runDirectCleanup: () => directResourceCleanup.run(),
+    runScenarioCleanup: () => scenarioCleanup.run(),
   }
 }
 

@@ -91,7 +91,7 @@ describe("cron definitions", () => {
       defineCronJob({
         description: "Invalid test job.",
         id: "organization-digest",
-        routePath: "/api/cron/organization-digest" as never,
+        routePath: "/api/cron/organization-digest",
         schedule: "0 8 * * *",
         status: "disabled-example",
       })

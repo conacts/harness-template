@@ -55,7 +55,7 @@ export function registerConnectorCommands(context: CommandRegistrationContext): 
           },
           displayName: options.displayName,
           externalAccountId: options.externalAccountId,
-          metadata: options.metadata as ConnectorJsonObject | undefined,
+          metadata: options.metadata,
           organizationId: options.organizationId,
           providerId: options.providerId,
         }),
@@ -125,7 +125,7 @@ export function registerConnectorCommands(context: CommandRegistrationContext): 
           ...resolveCommandOptions(commandOptions, program, options),
           connectionId: options.connectionId,
           cursorKey: options.cursorKey,
-          metadata: options.metadata as ConnectorJsonObject | undefined,
+          metadata: options.metadata,
           mode: options.mode,
           organizationId: options.organizationId,
         }),
@@ -194,8 +194,6 @@ export function registerConnectorCommands(context: CommandRegistrationContext): 
       )
     })
 }
-
-type ConnectorJsonObject = Readonly<Record<string, unknown>>
 
 type ConnectorConnectionCreateCommandOptions = ApiOptionValues &
   Pick<

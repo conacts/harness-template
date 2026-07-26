@@ -1,6 +1,6 @@
 import type { AuditService } from "@repo/audit"
 import type { AccessActorInput, AccessPermissionGrant } from "@repo/access"
-import { Effect } from "effect"
+import type { Effect } from "effect"
 
 import type { BillingMetadata, BillingProvider } from "@repo/db/schema"
 

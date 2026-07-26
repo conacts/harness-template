@@ -368,7 +368,7 @@ async function getJson(app: TestAgentApp, path: string): Promise<unknown> {
 
   expect(response.status).toBe(200)
 
-  return await response.json()
+  return response.json()
 }
 
 async function postJson(
@@ -388,7 +388,7 @@ async function postJson(
 
   expect(response.status).toBe(expectedStatus)
 
-  return await response.json()
+  return response.json()
 }
 
 async function postEmpty(app: TestAgentApp, path: string): Promise<unknown> {
@@ -401,7 +401,7 @@ async function postEmpty(app: TestAgentApp, path: string): Promise<unknown> {
 
   expect(response.status).toBe(200)
 
-  return await response.json()
+  return response.json()
 }
 
 function createWeatherToolsService() {

@@ -1,3 +1,4 @@
+import { readFetchInputUrl } from "@repo/vitest-config/fetch"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
@@ -10,7 +11,7 @@ describe("google drive client", () => {
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       requests.push({
         init,
-        url: input.toString(),
+        url: readFetchInputUrl(input),
       })
 
       return new Response(
@@ -82,7 +83,7 @@ describe("google drive client", () => {
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
       requests.push({
         init,
-        url: input.toString(),
+        url: readFetchInputUrl(input),
       })
 
       return new Response("Security policy text", {
