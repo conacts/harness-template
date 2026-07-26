@@ -150,6 +150,11 @@ expiry when preview object storage becomes necessary. Use a separate bucket
 only when an isolation or provider constraint proves that prefixes are
 insufficient.
 
+This is a future enablement boundary, not a claim that Preview object storage
+is currently supported. Until the storage object-key contract incorporates
+pull-request identity and cleanup can expire that namespace, Preview must not
+receive Blob credentials.
+
 Closing a pull request must not depend on successful resource deletion.
 Cleanup failures remain visible and retryable until reconciliation succeeds.
 

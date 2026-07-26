@@ -196,6 +196,12 @@ the capability disabled, captured, or fake when that boundary is unavailable.
 See [`vercel-marketplace.md`](./vercel-marketplace.md) for the resource
 connection and audit procedure.
 
+Keep `BLOB_READ_WRITE_TOKEN` out of Preview. Current storage object keys are
+owner-scoped but not pull-request-scoped, so sharing a non-production Blob
+store would allow isolated Preview databases to address colliding object keys.
+Preview Blob can be enabled only after deterministic pull-request prefixing and
+namespace cleanup are implemented and verified.
+
 Do not configure one default Preview `DATABASE_URL`. Preview database
 provisioning must set a branch-specific value for the pull request's isolated
 logical database or provider-native branch. A missing branch-specific database
