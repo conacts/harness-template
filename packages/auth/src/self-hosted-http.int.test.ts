@@ -2,6 +2,8 @@ import { cleanupTestDatabaseResources, memberBuilder, organizationBuilder } from
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
+import { trustedClientIpHeader } from "./trusted-ingress.js"
+
 type AuthServerModule = typeof import("./server.js")
 type DbClientModule = typeof import("@repo/db/client")
 
@@ -10,6 +12,9 @@ const authOrigin = "http://127.0.0.1:4101"
 const email = `self-hosted-http-${crypto.randomUUID()}@example.test`
 const password = "self-hosted HTTP password 2026"
 const organizationId = `org_${crypto.randomUUID()}`
+const scenarioClientIp = "192.0.2.107"
+const scenarioRateLimitKeyPattern = `${scenarioClientIp}|%`
+const scenarioRateLimitCleanupQuery = 'delete from "rate_limit" where "key" like $1'
 
 let authServer: AuthServerModule
 let dbClient: DbClientModule
@@ -29,7 +34,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  await dbClient.pool.query('delete from "rate_limit"')
+  await dbClient.pool.query(scenarioRateLimitCleanupQuery, [scenarioRateLimitKeyPattern])
   await cleanupTestDatabaseResources(dbClient.pool, {
     organizationIds: [organizationId],
     userIds: userId ? [userId] : [],
@@ -110,6 +115,37 @@ describe("self-hosted HTTP browser authentication", () => {
       code: "AUTH_SESSION_UNAUTHENTICATED",
     })
   })
+
+  it("cleans up only rate-limit rows owned by this scenario", async () => {
+    const client = await dbClient.pool.connect()
+    const suffix = crypto.randomUUID()
+    const ownedId = `rate_limit_self_hosted_${suffix}`
+    const unrelatedId = `rate_limit_unrelated_${suffix}`
+    const ownedKey = `${scenarioClientIp}|/cleanup-${suffix}`
+    const unrelatedKey = `198.51.100.107|/cleanup-${suffix}`
+
+    await client.query("begin")
+
+    try {
+      await client.query(
+        `insert into "rate_limit" ("id", "key", "count", "last_request")
+         values ($1, $2, 1, $3), ($4, $5, 1, $3)`,
+        [ownedId, ownedKey, Date.now(), unrelatedId, unrelatedKey]
+      )
+      await client.query(scenarioRateLimitCleanupQuery, [scenarioRateLimitKeyPattern])
+
+      const remaining = await client.query<{ id: string; key: string }>(
+        `select "id", "key" from "rate_limit"
+         where "id" = any($1::text[])`,
+        [[ownedId, unrelatedId]]
+      )
+
+      expect(remaining.rows).toEqual([{ id: unrelatedId, key: unrelatedKey }])
+    } finally {
+      await client.query("rollback")
+      client.release()
+    }
+  })
 })
 
 function requestAuth(
@@ -120,6 +156,7 @@ function requestAuth(
   const headers = new Headers({
     "content-type": "application/json",
     origin: appOrigin,
+    [trustedClientIpHeader]: scenarioClientIp,
   })
 
   if (options.cookie) {
