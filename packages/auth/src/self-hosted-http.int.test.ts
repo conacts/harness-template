@@ -1,5 +1,13 @@
-import { cleanupTestDatabaseResources, memberBuilder, organizationBuilder } from "@repo/db/testing"
-import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
+import {
+  assertTestDatabaseReady,
+  cleanupTestDatabaseResources,
+  memberBuilder,
+  organizationBuilder,
+} from "@repo/db/testing"
+import {
+  assertCurrentWorktreeTestDatabaseTarget,
+  loadResolvedHarnessEnv,
+} from "@repo/harness/testing/env"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 
 import { trustedClientIpHeader } from "./trusted-ingress.js"
@@ -22,6 +30,11 @@ let userId: string | undefined
 
 beforeAll(async () => {
   loadResolvedHarnessEnv()
+  const { env: databaseEnv } = await import("@repo/db/env")
+  assertCurrentWorktreeTestDatabaseTarget({
+    databaseUrl: databaseEnv.DATABASE_URL,
+  })
+
   process.env.BETTER_AUTH_URL = authOrigin
   process.env.DEPLOYMENT_RUNTIME = "self-hosted"
   process.env.EMAIL_DELIVERY_MODE = "capture"
@@ -31,6 +44,7 @@ beforeAll(async () => {
   delete process.env.VERCEL_RELATED_PROJECTS
 
   ;[authServer, dbClient] = await Promise.all([import("./server.js"), import("@repo/db/client")])
+  await assertTestDatabaseReady(dbClient.pool)
 })
 
 afterAll(async () => {
