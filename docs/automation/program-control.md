@@ -90,9 +90,12 @@ instead of orphaning it.
 
 ### Completed
 
-`completed` is terminal and non-selecting. It is valid only after the terminal
-issue is `Done`, the Linear release is completed, all required release evidence
-is durable, and no program-owned PR, lease, or blocker remains open.
+`completed` is terminal and non-selecting. It is valid only after every
+non-canceled, non-duplicate issue in the release cohort is in a completed state,
+including the terminal issue in `Done`; the Linear release is completed; all
+required release evidence is durable; and no program-owned PR, lease, or blocker
+remains open. A completed terminal issue does not certify unfinished upstream
+release scope.
 
 ## Release Cohort
 
@@ -230,12 +233,15 @@ The program auditor is a bounded, read-only control-plane check. It reports:
 - `Todo` issues with unresolved blockers;
 - canceled or duplicate issues without a durable disposition and, when their
   outcome remains required, a release-owned replacement;
+- when the marker is `completed`, any non-canceled, non-duplicate release issue
+  that is not in a completed state;
 - human-only gates and their direct successors;
 - in-flight branches or PRs outside the active program; and
 - a final `clean`, `drift`, or `invalid` result.
 
 The auditor must not report `clean` while any required release outcome can
-disappear through an unexplained cancellation or duplicate disposition.
+disappear through an unexplained cancellation or duplicate disposition, or
+while a completed marker has unfinished required release scope.
 
 Routine reads stay inside the shared Linear request budget. Record newly opened,
 changed, or resolved material findings in the Linear Harness Automation
