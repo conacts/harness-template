@@ -41,6 +41,10 @@ export function proxy(request: NextRequest): NextResponse {
 }
 
 function isHttpsRequest(request: NextRequest): boolean {
+  if (deploymentRuntime.kind === "self-hosted") {
+    return new URL(env.NEXT_PUBLIC_APP_URL).protocol === "https:"
+  }
+
   return (
     request.nextUrl.protocol === "https:" ||
     (deploymentRuntime.kind === "vercel" && request.headers.get("x-forwarded-proto") === "https")
