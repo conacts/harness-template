@@ -63,9 +63,15 @@ export const updateOrganizationApiKeyRequestSchema = z
     name: organizationApiKeyNameSchema.optional(),
     permissions: organizationApiKeyGrantSchema.optional(),
   })
-  .refine((update) => Object.values(update).some((value) => value !== undefined), {
-    message: "Provide at least one API key field to update.",
-  })
+  .refine(
+    (update) =>
+      update.expiresIn !== undefined ||
+      update.name !== undefined ||
+      update.permissions !== undefined,
+    {
+      message: "Provide at least one API key field to update.",
+    }
+  )
   .openapi("UpdateOrganizationApiKeyRequest")
 
 export const organizationApiKeyParamsSchema = z.object({

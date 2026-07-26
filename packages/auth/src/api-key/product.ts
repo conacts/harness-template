@@ -239,7 +239,7 @@ const listAllOrganizationApiKeysForConfigEffect = Effect.fn(
   let offset = 0
   let reportedTotal = 0
 
-  while (true) {
+  for (;;) {
     const page = yield* managedApiKeys.listManagedApiKeysEffect(
       {
         configId,

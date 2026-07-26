@@ -74,10 +74,6 @@ function createParagraphRanges(sourceText: string): TextRange[] {
   for (const match of sourceText.matchAll(blankLineSeparator)) {
     const separatorStart = match.index
 
-    if (separatorStart === undefined) {
-      continue
-    }
-
     appendTrimmedRange(ranges, sourceText, startOffset, separatorStart)
     startOffset = separatorStart + match[0].length
   }

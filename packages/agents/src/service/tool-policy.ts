@@ -261,7 +261,7 @@ function createToolPermissionKey(resource: string, permission: string): string {
 
 function hashUnknown(value: unknown): string {
   const normalized = normalizeForHash(value)
-  const serialized = JSON.stringify(normalized) ?? "null"
+  const serialized = JSON.stringify(normalized)
   const hash = createHash("sha256").update(serialized).digest("hex")
 
   return `sha256:${hash}`
@@ -344,7 +344,7 @@ function summarizeUnknownError(error: unknown): string | null {
 
   const serialized = JSON.stringify(normalizeForHash(error))
 
-  return serialized ?? "Unknown tool error"
+  return serialized
 }
 
 function redactSensitiveText(value: string): string {

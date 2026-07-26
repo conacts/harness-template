@@ -12,7 +12,7 @@ import {
 } from "./files.js"
 import { checkPortlessStateEffect } from "./portless.js"
 import { checkDrizzleMigrationsEffect, checkPostgresConnectionEffect } from "./postgres.js"
-import { checkDirectServices, checkDirectServicesEffect, checkTcpPort } from "./services.js"
+import { checkDirectServices, checkDirectServicesEffect } from "./services.js"
 import { checkRequiredTools, checkRequiredToolsEffect } from "./tools.js"
 import type {
   HarnessDoctorReport,
@@ -61,7 +61,7 @@ const createDoctorReportProgram = Effect.fn("harness.doctor.createReport.program
     : yield* doctorCheckEffect("required-tools", checkRequiredToolsEffect(context))
   const services = tcpPortChecker
     ? yield* promiseDoctorCheck("direct-services", () =>
-        checkDirectServices(context, tcpPortChecker ?? checkTcpPort)
+        checkDirectServices(context, tcpPortChecker)
       )
     : yield* doctorCheckEffect("direct-services", checkDirectServicesEffect(context))
   const urlValid = isPostgresUrl(context.resources.databaseUrl)

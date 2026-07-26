@@ -1,14 +1,9 @@
 import { Effect } from "effect"
 
 import type { HarnessContext } from "../context.js"
-import { HarnessTcpPort, provideHarnessPlatform } from "../platform.js"
+import { HarnessTcpPort } from "../platform.js"
 import { mapServicesAsync, mapServicesEffect } from "./service-map.js"
-import type {
-  DirectServiceDoctorReport,
-  HarnessDoctorReport,
-  TcpPortChecker,
-  TcpPortReport,
-} from "./types.js"
+import type { DirectServiceDoctorReport, HarnessDoctorReport, TcpPortChecker } from "./types.js"
 
 export async function checkDirectServices(
   context: HarnessContext,
@@ -51,14 +46,6 @@ export const checkDirectServicesEffect = Effect.fn("harness.doctor.checkDirectSe
     )
   )
 })
-
-export function checkTcpPort(options: {
-  host: string
-  port: number
-  timeoutMs: number
-}): Promise<TcpPortReport> {
-  return Effect.runPromise(provideHarnessPlatform(checkTcpPortEffect(options)))
-}
 
 const checkTcpPortEffect = Effect.fn("harness.doctor.checkTcpPort")(function* (options: {
   host: string

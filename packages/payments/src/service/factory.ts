@@ -307,38 +307,38 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
     const expiresAt =
       resumableCheckoutIntent?.expiresAt ?? createStripeCheckoutSessionExpiresAt(requestedAt)
     const priceId = resumableCheckout?.priceId ?? stripeProvider.getFixedMonthlyPriceId()
-    const checkoutIntent = resumableCheckoutIntent
-      ? resumableCheckoutIntent
-      : yield* claimHostedCheckoutSessionRecordEffect({
-          actor: input.actor,
-          authorization: input.authorization,
-          billingCustomerId: customer.id,
-          cancelUrl,
-          context: input.context,
-          expiresAt,
-          id: billingCheckoutSessionId,
-          idempotencyKey,
-          metadataJson: {
-            checkoutUrlRequested: true,
-            [checkoutIntentProviderPriceIdMetadataKey]: priceId,
-          },
-          mode: "subscription",
-          organizationId,
-          successUrl,
-        }).pipe(
-          Effect.flatMap((claim) =>
-            claim.created
-              ? Effect.succeed(claim.checkoutSession)
-              : Effect.fail(
-                  new PaymentsStateError({
-                    action: "create hosted checkout session",
-                    resourceId: claim.checkoutSession.id,
-                    resourceType: "checkout_session",
-                    status: claim.checkoutSession.status,
-                  })
-                )
-          )
+    const checkoutIntent =
+      resumableCheckoutIntent ??
+      (yield* claimHostedCheckoutSessionRecordEffect({
+        actor: input.actor,
+        authorization: input.authorization,
+        billingCustomerId: customer.id,
+        cancelUrl,
+        context: input.context,
+        expiresAt,
+        id: billingCheckoutSessionId,
+        idempotencyKey,
+        metadataJson: {
+          checkoutUrlRequested: true,
+          [checkoutIntentProviderPriceIdMetadataKey]: priceId,
+        },
+        mode: "subscription",
+        organizationId,
+        successUrl,
+      }).pipe(
+        Effect.flatMap((claim) =>
+          claim.created
+            ? Effect.succeed(claim.checkoutSession)
+            : Effect.fail(
+                new PaymentsStateError({
+                  action: "create hosted checkout session",
+                  resourceId: claim.checkoutSession.id,
+                  resourceType: "checkout_session",
+                  status: claim.checkoutSession.status,
+                })
+              )
         )
+      ))
     const providerAttemptedAt = now()
     const claimedProviderAttempt = yield* repository.claimCheckoutSessionProviderAttemptEffect({
       attemptedAt: providerAttemptedAt,

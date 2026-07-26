@@ -228,9 +228,7 @@ describe("managed API key Effect API", () => {
       assert.strictEqual(listed.total, 31)
       const firstApiKey = listed.apiKeys[0]
       assert.isDefined(firstApiKey)
-      if (firstApiKey) {
-        assert.isFalse("key" in firstApiKey)
-      }
+      assert.isFalse("key" in firstApiKey)
     })
   )
 

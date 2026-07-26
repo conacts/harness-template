@@ -396,7 +396,7 @@ function normalizeCheckoutSession(
 function normalizeStripeSubscription(
   subscription: Stripe.Subscription
 ): StripeSubscriptionSnapshot {
-  const metadata = subscription.metadata ?? {}
+  const metadata = subscription.metadata
   const firstItem = subscription.items.data[0]
 
   return {

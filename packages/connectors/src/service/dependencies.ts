@@ -168,7 +168,16 @@ export function createConnectorsServiceDependencies(
   }
 }
 
-function validateConnectorsPersistenceOptions(options: CreateConnectorsServiceOptions): void {
+type ConnectorsPersistenceOptionsValidationInput = {
+  readonly audit?: unknown
+  readonly getRepository?: unknown
+  readonly persistenceMode?: unknown
+  readonly runLifecycleTransactionEffect?: unknown
+}
+
+function validateConnectorsPersistenceOptions(
+  options: ConnectorsPersistenceOptionsValidationInput
+): void {
   const persistenceMode = options.persistenceMode
 
   switch (persistenceMode) {

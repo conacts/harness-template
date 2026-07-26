@@ -566,8 +566,7 @@ async function uploadVercelBlobWithMultipartOption(input: {
         : {}),
     })
     const localSize = getKnownStorageBlobBodyByteSize(input.body)
-    const contentType =
-      result.contentType ?? input.options.contentType ?? "application/octet-stream"
+    const contentType = result.contentType
 
     if (localSize !== null) {
       return {
@@ -684,8 +683,9 @@ async function downloadVercelBlobWithCacheOption(input: {
     useCache: input.options.useCache,
     ...(input.options.signal ? { abortSignal: input.options.signal } : {}),
   })
+  const stream: unknown = result?.stream
 
-  if (result?.statusCode !== 200 || !result.stream) {
+  if (result?.statusCode !== 200 || !isReadableBlobStream(stream)) {
     throw new FilesError("NotFound", `Storage Blob object ${input.objectKey} was not found.`)
   }
 
@@ -698,10 +698,14 @@ async function downloadVercelBlobWithCacheOption(input: {
       type: result.blob.contentType,
     },
     {
-      factory: () => result.stream,
+      factory: () => stream,
       kind: "stream",
     }
   )
+}
+
+function isReadableBlobStream(value: unknown): value is ReadableStream<Uint8Array> {
+  return value instanceof ReadableStream
 }
 
 function assertVercelBlobRawDownloadOptionsSupported(options: VercelBlobDownloadOptions): void {

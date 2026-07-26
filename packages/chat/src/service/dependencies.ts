@@ -98,7 +98,14 @@ export function createChatServiceDependencies(
   }
 }
 
-function validateChatPersistenceOptions(options: CreateChatServiceOptions): void {
+type ChatPersistenceOptionsValidationInput = {
+  readonly audit?: unknown
+  readonly getRepository?: unknown
+  readonly persistenceMode?: unknown
+  readonly runLifecycleTransactionEffect?: unknown
+}
+
+function validateChatPersistenceOptions(options: ChatPersistenceOptionsValidationInput): void {
   const persistenceMode = options.persistenceMode
 
   switch (persistenceMode) {

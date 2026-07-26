@@ -21,6 +21,17 @@ describe("getDeploymentRuntime", () => {
     expect(getDeploymentRuntime({ VERCEL_URL: "example.vercel.app" })).toEqual({
       kind: "vercel",
     })
+    expect(getDeploymentRuntime({ VERCEL: "", VERCEL_ENV: "preview" })).toEqual({
+      kind: "vercel",
+    })
+    expect(
+      getDeploymentRuntime({
+        VERCEL: "",
+        VERCEL_ENV: "",
+        VERCEL_RELATED_PROJECTS: "",
+        VERCEL_URL: "",
+      })
+    ).toEqual({ kind: "local" })
   })
 
   it("lets an explicit runtime override platform inference", () => {

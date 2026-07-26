@@ -30,9 +30,9 @@ describe("retryable test cleanup", () => {
     const slot = createRetryableCleanupSlot()
     slot.register(async () => undefined)
 
-    expect(() => slot.register(async () => undefined)).toThrow(
-      "Cannot replace a pending test cleanup."
-    )
+    expect(() => {
+      slot.register(async () => undefined)
+    }).toThrow("Cannot replace a pending test cleanup.")
   })
 
   it("requires the retained cleanup to succeed before the next test can register", async () => {
@@ -48,11 +48,11 @@ describe("retryable test cleanup", () => {
     })
 
     await expect(slot.run()).rejects.toBe(cleanupFailure)
-    expect(() =>
+    expect(() => {
       slot.register(async () => {
         replacementRan = true
       })
-    ).toThrow("Cannot replace a pending test cleanup.")
+    }).toThrow("Cannot replace a pending test cleanup.")
 
     cleanupCanSucceed = true
     await expect(slot.run()).resolves.toBeUndefined()

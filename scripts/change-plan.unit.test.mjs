@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import process from "node:process"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
 
@@ -306,9 +307,10 @@ void test("distribution and registry paths include the ordered strict invariant 
     })
     const commands = recommendations.focusedChecks
       .map((check) => check.command)
-      .filter(
-        (command) =>
-          command.startsWith("pnpm registry:") || command === "pnpm invariants:check:strict"
+      .filter((command) =>
+        [command.startsWith("pnpm registry:"), command === "pnpm invariants:check:strict"].some(
+          Boolean
+        )
       )
 
     assert.deepEqual(commands, expectedCommands, `${file} should preserve strict handoff order`)
@@ -842,6 +844,28 @@ void test("pnpm silent change plan emits parseable JSON without command banners"
   assert.equal(plan.schemaVersion, 1)
   assert.equal(plan.baseRef, "HEAD")
   assert.equal(plan.headRef, "HEAD")
+})
+
+void test("change plan remains importable when argv has no script path", () => {
+  const moduleUrl = new URL("./change-plan.mjs", import.meta.url).href
+  const output = execFileSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "--eval",
+      `const { parseCliArguments } = await import(${JSON.stringify(moduleUrl)}); process.stdout.write(JSON.stringify(parseCliArguments([], {})))`,
+    ],
+    {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    }
+  )
+
+  assert.deepEqual(JSON.parse(output), {
+    command: "plan",
+    baseRef: "origin/main",
+    headRef: "HEAD",
+  })
 })
 
 void test("Turbo checks fail if either pass fails and skip the dirty pass when empty", () => {

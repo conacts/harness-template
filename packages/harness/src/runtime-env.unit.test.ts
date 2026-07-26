@@ -91,9 +91,9 @@ describe("readHarnessRuntimeEnv", () => {
       )
       const filePath = path.join(dir, "resolved.env")
 
-      yield* Effect.sync(() =>
+      yield* Effect.sync(() => {
         fs.writeFileSync(filePath, "DATABASE_URL=postgres://localhost/example\n")
-      )
+      })
 
       const error = yield* Effect.flip(readHarnessRuntimeEnvEffect(contextFor(filePath)))
 

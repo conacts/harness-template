@@ -29,10 +29,7 @@ export const ensureBillingCustomerBelongsToOrganizationEffect = Effect.fn(
     )
   }
 
-  if (
-    customer.organizationId !== input.expectedOrganizationId ||
-    customer.provider !== input.expectedProvider
-  ) {
+  if (customer.organizationId !== input.expectedOrganizationId) {
     return yield* Effect.fail(
       new PaymentsLinkMismatchError({
         leftResourceId: input.billingCustomerId,

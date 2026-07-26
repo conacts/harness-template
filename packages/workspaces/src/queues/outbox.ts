@@ -417,7 +417,7 @@ export const dispatchReadyWorkspaceOutboxEventsEffect = Effect.fn(
 function parseWorkspaceOutboxEventPayloadEffect(
   event: WorkspaceOutboxEvent
 ): Effect.Effect<WorkspaceCreatedQueuePayload, WorkspaceOutboxPayloadError> {
-  if (event.eventName !== "workspace.created") {
+  if (!isWorkspaceCreatedOutboxEventName(event.eventName)) {
     return Effect.fail(
       new WorkspaceOutboxPayloadError({
         cause: new Error(
@@ -436,6 +436,10 @@ function parseWorkspaceOutboxEventPayloadEffect(
         outboxEventId: event.id,
       }),
   })
+}
+
+function isWorkspaceCreatedOutboxEventName(value: unknown): value is "workspace.created" {
+  return value === "workspace.created"
 }
 
 function formatOutboxEventName(value: unknown): string {

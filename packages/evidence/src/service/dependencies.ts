@@ -81,7 +81,16 @@ export function createEvidenceServiceDependencies(
   }
 }
 
-function validateEvidencePersistenceOptions(options: CreateEvidenceServiceOptions): void {
+type EvidencePersistenceOptionsValidationInput = {
+  readonly audit?: unknown
+  readonly getRepository?: unknown
+  readonly persistenceMode?: unknown
+  readonly runLifecycleTransactionEffect?: unknown
+}
+
+function validateEvidencePersistenceOptions(
+  options: EvidencePersistenceOptionsValidationInput
+): void {
   const persistenceMode = options.persistenceMode
 
   switch (persistenceMode) {

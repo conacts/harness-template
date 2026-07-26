@@ -35,7 +35,9 @@ export function AppCommandMenu(): React.JSX.Element {
 
     window.addEventListener("keydown", handleKeyDown)
 
-    return () => window.removeEventListener("keydown", handleKeyDown)
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown)
+    }
   }, [])
 
   const runCommand = (command: AppCommand) => {
@@ -52,7 +54,9 @@ export function AppCommandMenu(): React.JSX.Element {
         variant="ghost"
         size="icon-sm"
         title={`Search (${appKeyboardShortcuts.commandMenu.display})`}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setOpen(true)
+        }}
       >
         <Search className="size-4" aria-hidden="true" />
         <span className="sr-only">Search</span>
@@ -71,7 +75,9 @@ export function AppCommandMenu(): React.JSX.Element {
                     <CommandItem
                       key={command.id}
                       value={`${command.label} ${command.description}`}
-                      onSelect={() => runCommand(command)}
+                      onSelect={() => {
+                        runCommand(command)
+                      }}
                     >
                       <span>{command.label}</span>
                       <span className="truncate text-muted-foreground">{command.description}</span>

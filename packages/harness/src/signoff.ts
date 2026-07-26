@@ -112,8 +112,8 @@ export function createLiveSignoffCommandRunner(): SignoffCommandRunner {
 
           return {
             exitCode: result.status ?? 1,
-            stderr: result.stderr ?? "",
-            stdout: result.stdout ?? "",
+            stderr: result.stderr,
+            stdout: result.stdout,
           }
         },
         catch: (cause) =>

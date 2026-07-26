@@ -132,6 +132,11 @@ function numberOption(name) {
   return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : null
 }
 
+function optionalStringOption(name) {
+  const value = options.get(name)
+  return value === undefined || value === "" ? null : value
+}
+
 function recordWorktreeSetup() {
   const git = gitMetadata()
   const record = {
@@ -141,7 +146,7 @@ function recordWorktreeSetup() {
     branch: git.branch,
     commit: git.commit,
     status: options.get("status") === "success" ? "success" : "failure",
-    failedPhase: options.get("failed-phase") || null,
+    failedPhase: optionalStringOption("failed-phase"),
     totalMs: numberOption("total-ms"),
     phases: {
       installMs: numberOption("install-ms"),

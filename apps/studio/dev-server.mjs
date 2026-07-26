@@ -86,7 +86,9 @@ bridge.once("exit", (code, signal) => {
 })
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
-  process.once(signal, () => shutdownFromSignal(signal))
+  process.once(signal, () => {
+    shutdownFromSignal(signal)
+  })
 }
 
 function shutdownFromSignal(signal) {

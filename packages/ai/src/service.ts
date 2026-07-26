@@ -388,7 +388,14 @@ export function createAiService(options: CreateAiServiceOptions = {}): AiService
   }
 }
 
-function validateAiPersistenceOptions(options: CreateAiServiceOptions): void {
+type AiPersistenceOptionsValidationInput = {
+  readonly audit?: unknown
+  readonly getRepository?: unknown
+  readonly persistenceMode?: unknown
+  readonly runLifecycleTransactionEffect?: unknown
+}
+
+function validateAiPersistenceOptions(options: AiPersistenceOptionsValidationInput): void {
   const persistenceMode = options.persistenceMode
 
   switch (persistenceMode) {
@@ -603,9 +610,9 @@ function normalizeRequiredTextEffect(
 }
 
 function normalizeOptionalText(value: string | null | undefined): string | null {
-  const normalized = value?.trim()
+  const normalized = value?.trim() ?? ""
 
-  return normalized ? normalized : null
+  return normalized.length > 0 ? normalized : null
 }
 
 function createTextOutputMetadata(text: string): AiGenerationMetadata {

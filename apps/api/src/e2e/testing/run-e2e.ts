@@ -129,12 +129,12 @@ function spawnManagedService(service: ManagedService): ChildProcess {
     }
   )
 
-  child.stdout?.on("data", (chunk: Buffer) => {
+  child.stdout.on("data", (chunk: Buffer) => {
     if (!suppressManagedServiceOutput) {
       process.stdout.write(chunk)
     }
   })
-  child.stderr?.on("data", (chunk: Buffer) => {
+  child.stderr.on("data", (chunk: Buffer) => {
     if (!suppressManagedServiceOutput) {
       process.stderr.write(chunk)
     }

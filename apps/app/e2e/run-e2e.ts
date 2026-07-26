@@ -161,12 +161,12 @@ function spawnManagedService(service: ManagedService): ChildProcess {
     }
   )
 
-  child.stdout?.on("data", (chunk: Buffer) => {
+  child.stdout.on("data", (chunk: Buffer) => {
     if (!suppressManagedServiceOutput) {
       process.stdout.write(chunk)
     }
   })
-  child.stderr?.on("data", (chunk: Buffer) => {
+  child.stderr.on("data", (chunk: Buffer) => {
     if (!suppressManagedServiceOutput) {
       process.stderr.write(chunk)
     }
@@ -239,13 +239,17 @@ function runCommand(command: string, args: string[]): Promise<CommandResult> {
     })
 
     child.on("error", reject)
-    child.on("exit", (code, signal) => resolve({ code, signal }))
+    child.on("exit", (code, signal) => {
+      resolve({ code, signal })
+    })
   })
 }
 
 function onceExit(child: ChildProcess): Promise<CommandResult> {
   return new Promise((resolve) => {
-    child.once("exit", (code, signal) => resolve({ code, signal }))
+    child.once("exit", (code, signal) => {
+      resolve({ code, signal })
+    })
   })
 }
 

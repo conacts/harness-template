@@ -84,7 +84,16 @@ export function createExportsServiceDependencies(
   }
 }
 
-function validateExportsPersistenceOptions(options: CreateExportsServiceOptions): void {
+type ExportsPersistenceOptionsValidationInput = {
+  readonly audit?: unknown
+  readonly getRepository?: unknown
+  readonly persistenceMode?: unknown
+  readonly runLifecycleTransactionEffect?: unknown
+}
+
+function validateExportsPersistenceOptions(
+  options: ExportsPersistenceOptionsValidationInput
+): void {
   const persistenceMode = options.persistenceMode
 
   switch (persistenceMode) {

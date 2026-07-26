@@ -76,7 +76,10 @@ describe("distribution policy report", () => {
             ].sort((left, right) => left.localeCompare(right))
           )
         }),
-      (root) => Effect.sync(() => fs.rmSync(root, { force: true, recursive: true }))
+      (root) =>
+        Effect.sync(() => {
+          fs.rmSync(root, { force: true, recursive: true })
+        })
     )
   )
 
@@ -117,7 +120,10 @@ describe("distribution policy report", () => {
           assert.strictEqual(report.license, license)
           assert.deepStrictEqual(report.findings, [])
         }),
-      (root) => Effect.sync(() => fs.rmSync(root, { force: true, recursive: true }))
+      (root) =>
+        Effect.sync(() => {
+          fs.rmSync(root, { force: true, recursive: true })
+        })
     )
   )
 })

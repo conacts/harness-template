@@ -5,7 +5,9 @@ export function createSha256Hash(value: string): string {
 }
 
 function serializeUnknown(value: unknown): string {
-  return JSON.stringify(value) ?? String(value)
+  const serialized: unknown = JSON.stringify(value)
+
+  return typeof serialized === "string" ? serialized : String(value)
 }
 
 export function createUnknownHash(value: unknown): string {

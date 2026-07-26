@@ -1114,7 +1114,6 @@ function collectNamedOccurrences(sourceFile: ts.SourceFile, name: string): ts.No
       occurrences.push(node)
     } else if (
       ts.isElementAccessExpression(node) &&
-      node.argumentExpression &&
       (ts.isStringLiteral(node.argumentExpression) ||
         ts.isNoSubstitutionTemplateLiteral(node.argumentExpression)) &&
       node.argumentExpression.text === name
@@ -1136,7 +1135,6 @@ function getStaticMemberName(expression: ts.Expression): string | undefined {
 
   if (
     ts.isElementAccessExpression(expression) &&
-    expression.argumentExpression &&
     (ts.isStringLiteral(expression.argumentExpression) ||
       ts.isNoSubstitutionTemplateLiteral(expression.argumentExpression))
   ) {
@@ -1153,7 +1151,6 @@ function getLifecycleRunnerBypassKind(
 ): "computed" | "Reflect" | undefined {
   if (
     ts.isElementAccessExpression(node) &&
-    node.argumentExpression &&
     isDependenciesExpression(node.expression, dependenciesSymbol, checker) &&
     evaluateStaticString(node.argumentExpression, checker) === lifecycleAccessor
   ) {
@@ -1277,13 +1274,17 @@ function evaluateStaticString(
 }
 
 function isInside(node: ts.Node, ancestor: ts.Node): boolean {
-  for (let current: ts.Node | undefined = node.parent; current; current = current.parent) {
+  let current = node.parent
+
+  while (!ts.isSourceFile(current)) {
     if (current === ancestor) {
       return true
     }
+
+    current = current.parent
   }
 
-  return false
+  return current === ancestor
 }
 
 function inspectLifecycleCallback(input: {
@@ -2122,7 +2123,7 @@ function getCallableSymbol(
     return checker.getSymbolAtLocation(unwrapped.name)
   }
 
-  if (ts.isElementAccessExpression(unwrapped) && unwrapped.argumentExpression) {
+  if (ts.isElementAccessExpression(unwrapped)) {
     return checker.getSymbolAtLocation(unwrapped.argumentExpression)
   }
 
@@ -2226,7 +2227,7 @@ function collectRawOperationBindings(
   checker: ts.TypeChecker,
   localHelpers: ReadonlyMap<ts.Symbol, FunctionWithBody>
 ): Map<ts.Symbol, string> {
-  for (let current: ts.Node | undefined = lifecycleCall.parent; current; current = current.parent) {
+  for (let current = lifecycleCall.parent; !ts.isSourceFile(current); current = current.parent) {
     if (!isFunctionWithParameters(current)) {
       continue
     }
@@ -2523,7 +2524,6 @@ function containsLifecycleAccessorReference(relativePath: string, source: string
 
     if (
       ts.isElementAccessExpression(node) &&
-      node.argumentExpression &&
       evaluateStaticString(node.argumentExpression, checker) === lifecycleAccessor
     ) {
       found = true

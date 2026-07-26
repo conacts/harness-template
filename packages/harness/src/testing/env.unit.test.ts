@@ -56,12 +56,12 @@ describe("resolved harness env loading", () => {
   it("accepts the active local database selected by the nearest resolved harness env", async () => {
     const { nested, resolvedDatabaseUrl } = await createResolvedDatabaseTarget()
 
-    expect(() =>
+    expect(() => {
       assertCurrentWorktreeTestDatabaseTarget({
         cwd: nested,
         databaseUrl: resolvedDatabaseUrl,
       })
-    ).not.toThrow()
+    }).not.toThrow()
   })
 
   it("rejects an inherited sibling database even when inherited metadata agrees with it", async () => {
@@ -78,12 +78,12 @@ describe("resolved harness env loading", () => {
       env: inheritedEnv,
     })
 
-    expect(() =>
+    expect(() => {
       assertCurrentWorktreeTestDatabaseTarget({
         cwd: nested,
         databaseUrl: inheritedEnv.DATABASE_URL ?? "",
       })
-    ).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
+    }).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
   })
 
   it("rejects a resolved database name that disagrees with its URL", async () => {
@@ -93,12 +93,12 @@ describe("resolved harness env loading", () => {
       [`DATABASE_URL=${resolvedDatabaseUrl}`, "HARNESS_DATABASE_NAME=harness_different"].join("\n")
     )
 
-    expect(() =>
+    expect(() => {
       assertCurrentWorktreeTestDatabaseTarget({
         cwd: nested,
         databaseUrl: resolvedDatabaseUrl,
       })
-    ).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
+    }).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
   })
 
   it.each([
@@ -113,12 +113,12 @@ describe("resolved harness env loading", () => {
     const activeDatabaseUrl = new URL(resolvedDatabaseUrl)
     activeDatabaseUrl.search = query
 
-    expect(() =>
+    expect(() => {
       assertCurrentWorktreeTestDatabaseTarget({
         cwd: nested,
         databaseUrl: activeDatabaseUrl.toString(),
       })
-    ).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
+    }).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
   })
 
   it.each([
@@ -137,12 +137,12 @@ describe("resolved harness env loading", () => {
       ].join("\n")
     )
 
-    expect(() =>
+    expect(() => {
       assertCurrentWorktreeTestDatabaseTarget({
         cwd: nested,
         databaseUrl: resolvedDatabaseUrl,
       })
-    ).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
+    }).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
   })
 
   it("accepts query parameters that pg does not use to override target identity", async () => {
@@ -159,12 +159,12 @@ describe("resolved harness env loading", () => {
       ].join("\n")
     )
 
-    expect(() =>
+    expect(() => {
       assertCurrentWorktreeTestDatabaseTarget({
         cwd: nested,
         databaseUrl: databaseUrlWithSafeParameters.toString(),
       })
-    ).not.toThrow()
+    }).not.toThrow()
   })
 
   it("rejects database paths whose reserved encoding resolves to a different pg database name", async () => {
@@ -182,12 +182,12 @@ describe("resolved harness env loading", () => {
       ].join("\n")
     )
 
-    expect(() =>
+    expect(() => {
       assertCurrentWorktreeTestDatabaseTarget({
         cwd: nested,
         databaseUrl: activeDatabaseUrl.toString(),
       })
-    ).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
+    }).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
   })
 })
 

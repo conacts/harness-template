@@ -22,7 +22,9 @@ export function createInMemoryEmailTransport(options: {
   const now = options.now ?? (() => new Date())
 
   return {
-    clear: () => capturedEmails.clear(),
+    clear: () => {
+      capturedEmails.clear()
+    },
     list: () => [...capturedEmails.values()].map((email) => ({ ...email })),
     sendEffect: (email) =>
       Effect.sync(() => {

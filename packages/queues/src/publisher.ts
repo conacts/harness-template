@@ -153,12 +153,6 @@ export function createQueueSendOptions(input: PublishQueueEventInput): SendOptio
     idempotencyKey: input.idempotencyKey,
     retentionSeconds: input.retentionSeconds,
   })
-  const entries = Object.entries(parsed).filter(([, value]) => value !== undefined)
-
-  if (entries.length === 0) {
-    return undefined
-  }
-
   const options: SendOptions = {}
 
   if (parsed.delaySeconds !== undefined) {
@@ -177,7 +171,7 @@ export function createQueueSendOptions(input: PublishQueueEventInput): SendOptio
     options.retentionSeconds = parsed.retentionSeconds
   }
 
-  return options
+  return Object.keys(options).length === 0 ? undefined : options
 }
 
 function resolveTopicPrefix(

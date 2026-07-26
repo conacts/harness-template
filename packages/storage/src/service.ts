@@ -924,7 +924,9 @@ const verifyUploadBodyMatchesMetadataEffect = Effect.fn("storage.service.verifyU
       )
     }
 
-    const expectedChecksumSha256 = input.expectedChecksumSha256?.trim() || null
+    const normalizedExpectedChecksumSha256 = input.expectedChecksumSha256?.trim() ?? ""
+    const expectedChecksumSha256 =
+      normalizedExpectedChecksumSha256.length > 0 ? normalizedExpectedChecksumSha256 : null
 
     if (
       expectedChecksumSha256 &&

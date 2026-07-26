@@ -51,6 +51,14 @@ process.stdout.write(
 )
 
 function parseArgs(args) {
+  /** @type {{
+   * directory: string
+   * errors: boolean
+   * limit: number
+   * path: string | undefined
+   * requestId: string | undefined
+   * service: string | undefined
+   * }} */
   const parsedOptions = {
     directory: defaultLogDirectory,
     errors: false,
@@ -174,7 +182,12 @@ function compareEventsByTimestamp(left, right) {
 }
 
 function isErrorEvent(event) {
-  return event.level === "error" || isErrorStatus(event.status) || event.error || event.apiErrorCode
+  return [
+    event.level === "error",
+    isErrorStatus(event.status),
+    Boolean(event.error),
+    Boolean(event.apiErrorCode),
+  ].some(Boolean)
 }
 
 function isErrorStatus(status) {

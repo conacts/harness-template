@@ -264,12 +264,13 @@ async function runCliCommand<T = unknown>(args: string[]): Promise<CliSuccess<T>
     const output = stdout.chunks.join("")
     const errorOutput = stderr.chunks.join("")
     const result = parseCliResult<T>(output)
+    const exitCode = readProcessExitCode()
 
-    if (errorOutput || process.exitCode || !result.ok) {
+    if (errorOutput || exitCode || !result.ok) {
       throw new Error(
         [
           `CLI command failed: harness-cli --direct ${args.join(" ")}`,
-          `exitCode: ${process.exitCode ?? 0}`,
+          `exitCode: ${exitCode ?? 0}`,
           errorOutput ? `stderr:\n${errorOutput}` : undefined,
           `stdout:\n${output}`,
         ]
@@ -305,6 +306,12 @@ function createWritableStream(): TestWritableStream {
       chunks.push(chunk)
     },
   }
+}
+
+function readProcessExitCode(): number | undefined {
+  const exitCode: unknown = Reflect.get(process, "exitCode")
+
+  return typeof exitCode === "number" ? exitCode : undefined
 }
 
 async function assertRunningApi(): Promise<void> {

@@ -138,7 +138,7 @@ function toApplicationOrganization(
 }
 
 function normalizeOptionalId(value: string | null | undefined): string | null {
-  const normalized = value?.trim()
+  const normalized = value?.trim() ?? ""
 
-  return normalized ? normalized : null
+  return normalized.length > 0 ? normalized : null
 }

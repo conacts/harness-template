@@ -80,7 +80,9 @@ export function ApiKeyEditForm({
             disabled={disabled}
             id={`api-key-edit-name-${apiKey.id}`}
             maxLength={apiKeyConstraints.name.maximumLength}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setName(event.target.value)
+            }}
             value={name}
           />
         </div>
@@ -90,7 +92,9 @@ export function ApiKeyEditForm({
             className="w-full"
             disabled={disabled}
             id={`api-key-edit-expiry-${apiKey.id}`}
-            onChange={(event) => setExpiry(event.target.value)}
+            onChange={(event) => {
+              setExpiry(event.target.value)
+            }}
             value={expiry}
           >
             <NativeSelectOption value="">Keep current expiry</NativeSelectOption>

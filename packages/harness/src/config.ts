@@ -365,11 +365,18 @@ function validateServiceConfig(
     issues.push(`${key}.hostnameSuffix must be a hostname suffix, not a URL.`)
   }
 
-  if (service.protocol !== "http" && service.protocol !== "https") {
+  validateServiceProtocol(key, service.protocol, issues)
+  validatePortRange(key, service, issues)
+}
+
+function validateServiceProtocol(
+  key: HarnessServiceKey,
+  protocol: unknown,
+  issues: string[]
+): void {
+  if (protocol !== "http" && protocol !== "https") {
     issues.push(`${key}.protocol must be "http" or "https".`)
   }
-
-  validatePortRange(key, service, issues)
 }
 
 function validatePortRange(

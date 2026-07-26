@@ -52,7 +52,14 @@ export function OrganizationAccessSettings(
 ): React.JSX.Element {
   const router = useRouter()
 
-  return <OrganizationAccessSettingsView {...props} refresh={() => router.refresh()} />
+  return (
+    <OrganizationAccessSettingsView
+      {...props}
+      refresh={() => {
+        router.refresh()
+      }}
+    />
+  )
 }
 
 export function OrganizationAccessSettingsView({
@@ -220,7 +227,9 @@ export function OrganizationAccessSettingsView({
                   <NativeSelect
                     className="w-full"
                     id="invitation-role"
-                    onChange={(event) => setInviteRole(event.target.value as OrganizationRole)}
+                    onChange={(event) => {
+                      setInviteRole(event.target.value as OrganizationRole)
+                    }}
                     value={inviteRole}
                   >
                     {availableRoles.map((role) => (
@@ -380,7 +389,9 @@ function MemberRow({
         <NativeSelect
           disabled={!canUpdateMembers || !canManageTarget || busy}
           id={`member-role-${member.id}`}
-          onChange={(event) => setRole(event.target.value as OrganizationRole)}
+          onChange={(event) => {
+            setRole(event.target.value as OrganizationRole)
+          }}
           size="sm"
           value={role}
         >

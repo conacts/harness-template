@@ -106,7 +106,9 @@ export function shouldUseHarnessRuntimeEnv(env: NodeJS.ProcessEnv): boolean {
       return false
     case "":
     case undefined:
-      return !(env.VERCEL || env.VERCEL_ENV || env.VERCEL_RELATED_PROJECTS || env.VERCEL_URL)
+      return ![env.VERCEL, env.VERCEL_ENV, env.VERCEL_RELATED_PROJECTS, env.VERCEL_URL].some(
+        Boolean
+      )
     default:
       throw new Error(
         `Invalid DEPLOYMENT_RUNTIME "${configuredRuntime}". Expected local, self-hosted, or vercel.`

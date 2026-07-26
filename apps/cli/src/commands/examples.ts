@@ -145,6 +145,7 @@ const runExamplesCleanupArtifactWorkflowEffect = Effect.fn(
 const materializeArtifactWorkflowEffect = Effect.fn(
   "cli.commands.examples.materializeArtifactWorkflow.run"
 )(function* (options: ExamplesMaterializeArtifactWorkflowOptions) {
+  const examplesLocalAdapter = options.examplesLocalAdapter
   const env = yield* resolveMaterializerEnvEffect(options.env)
   const target = yield* createArtifactWorkflowMaterializerTargetEffect({
     databaseUrl: env.DATABASE_URL,
@@ -155,16 +156,17 @@ const materializeArtifactWorkflowEffect = Effect.fn(
 
   const runId = yield* resolveRunIdEffect(options.runId)
   const sourceExample = yield* (
-    options.examplesLocalAdapter?.createSourceExampleEffect?.() ??
+    examplesLocalAdapter?.createSourceExampleEffect?.() ??
       createExampleEffect({
         name: "artifact-workflow",
       })
   )
-  const customMaterializeEffect = options.examplesLocalAdapter?.materializeEffect
+  const customMaterializeEffect = examplesLocalAdapter?.materializeEffect
+  const customLoadDbClientEffect = examplesLocalAdapter?.loadDbClientEffect
   const materialized = customMaterializeEffect
-    ? options.examplesLocalAdapter?.loadDbClientEffect
+    ? customLoadDbClientEffect
       ? yield* customMaterializeEffect({
-          dbClient: yield* options.examplesLocalAdapter.loadDbClientEffect(),
+          dbClient: yield* customLoadDbClientEffect(),
           runId,
           sourceResolvedExample: sourceExample.resolvedExample,
           target,
@@ -206,6 +208,7 @@ const materializeArtifactWorkflowEffect = Effect.fn(
 const cleanupArtifactWorkflowEffect = Effect.fn(
   "cli.commands.examples.cleanupArtifactWorkflow.run"
 )(function* (options: ExamplesCleanupArtifactWorkflowOptions) {
+  const examplesLocalAdapter = options.examplesLocalAdapter
   const env = yield* resolveMaterializerEnvEffect(options.env)
   const target = yield* createArtifactWorkflowMaterializerTargetEffect({
     databaseUrl: env.DATABASE_URL,
@@ -215,12 +218,13 @@ const cleanupArtifactWorkflowEffect = Effect.fn(
   })
   const receipt = yield* resolveCleanupReceiptEffect(options.receiptJson)
   const runId = yield* resolveRunIdEffect(receipt.runId)
-  const customCleanupEffect = options.examplesLocalAdapter?.cleanupEffect
+  const customCleanupEffect = examplesLocalAdapter?.cleanupEffect
+  const customLoadDbClientEffect = examplesLocalAdapter?.loadDbClientEffect
 
   if (customCleanupEffect) {
-    if (options.examplesLocalAdapter?.loadDbClientEffect) {
+    if (customLoadDbClientEffect) {
       return yield* customCleanupEffect({
-        dbClient: yield* options.examplesLocalAdapter.loadDbClientEffect(),
+        dbClient: yield* customLoadDbClientEffect(),
         projection: receipt.cleanup,
         runId,
         target,

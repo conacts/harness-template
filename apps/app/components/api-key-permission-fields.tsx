@@ -39,9 +39,9 @@ export function ApiKeyPermissionFields({
               <Checkbox
                 checked={selected.has(id)}
                 id={inputId}
-                onCheckedChange={(checked) =>
+                onCheckedChange={(checked) => {
                   onChange(togglePermission(selected, id, checked === true))
-                }
+                }}
               />
               <Label htmlFor={inputId}>{permissionLabels[grantSelectionId(permission)]}</Label>
             </div>

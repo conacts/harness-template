@@ -1876,7 +1876,6 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
       const existing = checkoutSessions.find(
         (checkoutSession) =>
           checkoutSession.organizationId === input.organizationId &&
-          checkoutSession.provider === input.provider &&
           checkoutSession.status === "pending" &&
           checkoutSession.pendingHostedClaimAuthoritative &&
           checkoutSession.metadataJson?.checkoutUrlRequested === true
@@ -1978,7 +1977,6 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
         customers.find(
           (customer) =>
             customer.organizationId === input.organizationId &&
-            customer.provider === input.provider &&
             customer.status === (input.status ?? "active")
         ) ?? null
       ),
@@ -1986,7 +1984,6 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
       Effect.succeed(
         customers.find(
           (customer) =>
-            customer.provider === input.provider &&
             customer.providerCustomerId === input.providerCustomerId &&
             customer.status === (input.status ?? "active")
         ) ?? null
@@ -1994,19 +1991,13 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
     findBillingSubscriptionByOrganizationEffect: (input) =>
       Effect.succeed(
         subscriptions
-          .filter(
-            (subscription) =>
-              subscription.organizationId === input.organizationId &&
-              subscription.provider === input.provider
-          )
+          .filter((subscription) => subscription.organizationId === input.organizationId)
           .at(-1) ?? null
       ),
     findBillingSubscriptionByProviderEffect: (input) =>
       Effect.succeed(
         subscriptions.find(
-          (subscription) =>
-            subscription.provider === input.provider &&
-            subscription.providerSubscriptionId === input.providerSubscriptionId
+          (subscription) => subscription.providerSubscriptionId === input.providerSubscriptionId
         ) ?? null
       ),
     findCheckoutSessionByIdEffect: (input) =>
@@ -2023,7 +2014,6 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
           .filter(
             (checkoutSession) =>
               checkoutSession.organizationId === input.organizationId &&
-              checkoutSession.provider === input.provider &&
               checkoutSession.status === "pending"
           )
           .at(-1) ?? null
@@ -2086,9 +2076,7 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
     upsertSubscriptionSnapshotEffect: (input) => {
       const now = new Date()
       const index = subscriptions.findIndex(
-        (subscription) =>
-          subscription.provider === input.provider &&
-          subscription.providerSubscriptionId === input.providerSubscriptionId
+        (subscription) => subscription.providerSubscriptionId === input.providerSubscriptionId
       )
       const existing = subscriptions[index]
       const record = {
@@ -2096,10 +2084,7 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
           input.billingCustomerId !== undefined
             ? input.billingCustomerId
             : (existing?.billingCustomerId ?? null),
-        cancelAtPeriodEnd:
-          input.cancelAtPeriodEnd !== undefined
-            ? input.cancelAtPeriodEnd
-            : (existing?.cancelAtPeriodEnd ?? false),
+        cancelAtPeriodEnd: input.cancelAtPeriodEnd ?? existing?.cancelAtPeriodEnd ?? false,
         canceledAt:
           input.canceledAt !== undefined ? input.canceledAt : (existing?.canceledAt ?? null),
         createdAt: existing?.createdAt ?? now,

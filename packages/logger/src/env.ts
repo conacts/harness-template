@@ -63,10 +63,11 @@ export const createLoggerEnv = (runtimeEnv: LoggerRuntimeEnv = process.env) => {
         [
           "Invalid logger environment.",
           ...issues.map((issue) => {
-            const path =
+            const issuePath =
               issue.path
                 ?.map((segment) => String(typeof segment === "object" ? segment.key : segment))
-                .join(".") || "environment"
+                .join(".") ?? ""
+            const path = issuePath.length > 0 ? issuePath : "environment"
 
             return `- ${path}: ${issue.message}`
           }),
