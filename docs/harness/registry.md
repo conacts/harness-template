@@ -1,10 +1,11 @@
 # Source Registry
 
 This private repository contains a shadcn-compatible pre-publication source
-registry for selected agent-ready TypeScript workspaces. Installation copies
-MIT-licensed source into the consumer, which controls and may modify its copy.
-Direct anonymous or authenticated remote registry installation is not a
-supported surface while the repository remains private.
+registry for selected agent-ready TypeScript workspaces. Registry source uses
+the canonical `UNLICENSED` private/non-open-source marker. Local installation
+exists only for authorized pre-publication validation; it does not authorize
+customer source delivery. Direct anonymous or authenticated remote registry
+installation is not a supported surface while the repository remains private.
 
 ## Commands
 
@@ -108,9 +109,12 @@ by installation. The clean-install proof never passes shadcn's overwrite flag.
 
 Every atomic item installs a `source-provenance.json` file. The composed pack
 installs `.harness/registry/pack-runtime-foundation.source.json`. The records
-identify the item, catalog version, immutable release tag, repository, and MIT
-license. `distribution.json` is canonical; `distribution:check` rejects drift,
-and `registry:check` reads all four records from the disposable consumer.
+identify the item, catalog version, immutable release tag, repository, and
+canonical license declaration. `distribution.json` is canonical;
+`distribution:check` rejects drift, and `registry:check` reads all four records
+from the disposable consumer. The `UNLICENSED` marker is not the final customer
+source-use license; customer delivery remains blocked pending separately
+approved terms.
 
 See [`distribution-governance.md`](./distribution-governance.md) for the
 versioning, support, release, deprecation, and rollback contract.

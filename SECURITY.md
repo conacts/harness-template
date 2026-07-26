@@ -9,10 +9,12 @@ The `main` branch and untagged commits are development snapshots and are not
 supported releases. Before `1.0.0`, only the latest tagged minor release line
 receives security fixes. There are currently no tagged supported releases.
 
-Source-registry consumers control their installed copy and may modify it under
-the MIT license. The maintainers can assess and patch only the unmodified source
-identified by the installed provenance file; consumers are responsible for
-evaluating local modifications.
+Authorized pre-publication registry consumers may inspect or modify a working
+copy only under rights granted separately by the repository owner. The
+`UNLICENSED` marker is not a customer source-use license, and customer delivery
+remains blocked pending separately approved terms. The maintainers can assess
+and patch only the unmodified source identified by the installed provenance
+file; authorized consumers are responsible for evaluating local modifications.
 
 ## Report A Security Concern
 

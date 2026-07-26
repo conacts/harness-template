@@ -39,7 +39,7 @@ export type DistributionPolicyFinding = {
 export type DistributionPolicyReport = {
   readonly catalogVersion: string
   readonly findings: readonly DistributionPolicyFinding[]
-  readonly license: "MIT"
+  readonly license: string
   readonly ok: boolean
   readonly registryItems: number
   readonly releaseOwner: "designated-repository-maintainer"
@@ -93,11 +93,11 @@ export const createDistributionPolicyReportEffect = Effect.fn(
   }
 
   checkRootPackage(rootPackage, policy, findings)
-  if (!licenseText.startsWith("MIT License\n")) {
+  if (licenseText !== `${policy.license}\n`) {
     findings.push({
       code: "LICENSE_FILE_MISMATCH",
       filePath: "LICENSE",
-      message: "LICENSE must contain the approved MIT license.",
+      message: `LICENSE must contain only the canonical ${policy.license} marker.`,
     })
   }
   if (!securityText.includes("private GitHub") || !securityText.includes("`security`")) {
@@ -109,7 +109,7 @@ export const createDistributionPolicyReportEffect = Effect.fn(
   }
 
   for (const workspace of workspaces) {
-    checkWorkspacePackage(workspace, findings)
+    checkWorkspacePackage(workspace, policy, findings)
   }
 
   const seenItems = new Set<string>()
@@ -192,13 +192,14 @@ function checkRootPackage(
 
 function checkWorkspacePackage(
   workspace: { readonly filePath: string; readonly packageJson: PackageMetadata },
+  policy: DistributionPolicyDocument,
   findings: DistributionPolicyFinding[]
 ): void {
-  if (workspace.packageJson.license !== "MIT") {
+  if (workspace.packageJson.license !== policy.license) {
     findings.push({
       code: "WORKSPACE_LICENSE_MISMATCH",
       filePath: workspace.filePath,
-      message: `${workspace.packageJson.name} must declare license MIT.`,
+      message: `${workspace.packageJson.name} must declare license ${policy.license}.`,
     })
   }
   if (workspace.packageJson.private !== true) {

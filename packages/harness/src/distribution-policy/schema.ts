@@ -23,7 +23,7 @@ export class DistributionPolicyDocument extends Schema.Class<DistributionPolicyD
   "DistributionPolicyDocument"
 )({
   catalogVersion: semver,
-  license: Schema.Literal("MIT"),
+  license: nonEmptyString,
   registryItems: Schema.Array(DistributionRegistryItem),
   releaseOwner: Schema.Literal("designated-repository-maintainer"),
   releaseTag: nonEmptyString,
@@ -39,7 +39,7 @@ export class SourceProvenanceDocument extends Schema.Class<SourceProvenanceDocum
 )({
   catalogVersion: semver,
   itemName: registryItemName,
-  license: Schema.Literal("MIT"),
+  license: nonEmptyString,
   releaseTag: nonEmptyString,
   repository: Schema.Literal("https://github.com/conacts/harness-template"),
   schemaVersion: Schema.Literal(1),

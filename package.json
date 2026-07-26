@@ -2,7 +2,7 @@
   "name": "harness-template",
   "version": "0.1.0",
   "private": true,
-  "license": "MIT",
+  "license": "UNLICENSED",
   "scripts": {
     "actions:check": "pnpm --dir packages/harness exec tsx ../../scripts/check-actions.ts",
     "actions:audit:report": "pnpm --dir packages/harness exec tsx ../../scripts/report-action-audit-proof.ts",
