@@ -6,6 +6,7 @@ Contract. It does not implement issues, fix PRs, review code, or merge.
 
 Read this with
 [`autonomous-development.md`](./autonomous-development.md),
+[`program-control.md`](./program-control.md),
 [`durable-handoffs.md`](./durable-handoffs.md), and
 [`../harness/linear.md`](../harness/linear.md).
 
@@ -26,9 +27,11 @@ Inspect a bounded batch of:
 - `Backlog` issues in active projects whose blockers became `Done`.
 
 The janitor may update Linear state and comments, PR labels/comments, systemic
-blocker records, and GitHub issue #9. It may run read-only repository and
-preflight commands. It must not edit tracked files, commit, push code, open an
-implementation PR, resolve a review finding, or perform a merge.
+blocker records, and the Linear Harness Automation Operations Ledger. GitHub
+issue #9 is the ledger fallback only while Linear is unavailable. The janitor
+may run read-only repository and preflight commands. It must not edit tracked
+files, commit, push code, open an implementation PR, resolve a review finding,
+or perform a merge.
 
 ## Orphan Branch Recovery
 
@@ -266,7 +269,8 @@ For each open blocker in the bounded batch:
    materially changes;
 5. when recovery is proven, append a matching marker with `status: resolved`,
    comment with the successful probe, and move the blocker issue to `Done`; and
-6. record the resolution on GitHub issue #9 and end the run without unrelated
+6. record the resolution on the Linear operations ledger, using GitHub issue #9
+   only when Linear is unavailable, and end the run without unrelated
    reconciliation or promotion.
 
 Do not declare recovery because one unrelated role happened to succeed. Do not
@@ -279,6 +283,13 @@ that happens to succeed before the full-reset time does not prove recovery.
 
 ## Queue Promotion
 
+When program control is active, resolve every release page through the bounded
+program graph preflight in `autonomous-development.md` and validate the complete
+release graph before inspecting promotion candidates. Any graph drift,
+truncated or over-limit cohort, or incomplete relation projection stops
+promotion and cohort formation while leaving reconciliation and circuit-breaker
+recovery available.
+
 Inspect direct successors of newly completed issues first. Only when that set is
 empty, inspect at most 25 older `Backlog` issues in active projects. Keep the
 Linear calls serial and hydrate relations for one promotion candidate at a
@@ -288,6 +299,8 @@ exhausted.
 Move an issue from `Backlog` to `Todo` only when:
 
 - every blocker is `Done`;
+- an active program either does not exist or the issue belongs to its exact
+  release and reaches its terminal issue;
 - the gap is still confirmed against current `main`;
 - the project owns the outcome and is active;
 - one branch and one reviewable PR can complete the scope;
@@ -330,6 +343,13 @@ To form a cohort, precompute one to six ready candidates, write the marker with
 cycle and issue memberships, then change the marker to `status: open`. Builders
 must not claim work while formation is incomplete or inconsistent. A cohort of
 fewer than six is valid; capacity is a ceiling, not a quota.
+
+When program control is active, every candidate must belong to the active
+release and reach its terminal issue, and the complete release graph must
+already be clean. When it is shadow, preserve current selection and use the
+program only for comparison. Missing or invalid required active program control
+stops promotion and cohort formation but does not prevent reconciliation of
+existing branches, PRs, leases, or blockers.
 
 Open cohort membership is immutable except when an issue leaves delivery before
 useful work can be claimed because it enters `Has Questions`, `Needs Human

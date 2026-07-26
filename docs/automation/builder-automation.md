@@ -3,14 +3,16 @@
 The builder turns one unblocked Linear `Todo` issue into one signed,
 ready-for-review pull request. Read this with
 [`autonomous-development.md`](./autonomous-development.md),
+[`program-control.md`](./program-control.md),
 [`durable-handoffs.md`](./durable-handoffs.md),
 [`../harness/linear.md`](../harness/linear.md), and
 [`../harness/signoff.md`](../harness/signoff.md).
 
 ## Authority
 
-Linear is the queue and claim database. The remote branch is the hard lock.
-GitHub is the PR, exact-SHA status, and ledger surface.
+Linear is the queue, claim database, and automation-operations ledger. The
+remote branch is the hard lock. GitHub owns PRs and exact-SHA status; GitHub
+issue #9 is a ledger fallback only while Linear is unavailable.
 
 The builder owns only these forward transitions:
 
@@ -25,6 +27,13 @@ It never reviews or merges its own PR and never moves an issue to `Done`.
 Follow the common preflight and systemic circuit-breaker protocol before
 selecting work. Confirm Node, Linear reads, GitHub authentication, repository
 identity, remote fetch, branch writes, and the reviewed gh-signoff extension.
+Resolve the program marker before the candidate query. `shadow` leaves the
+current cycle selector unchanged. When the program is active, resolve every
+release page through the bounded program graph preflight in
+`autonomous-development.md` and validate the complete release graph before
+applying the candidate query. Any graph drift, truncated or over-limit cohort,
+incomplete relation projection, or invalid active marker is a fail-closed
+no-work result for new claims.
 
 If a matching systemic blocker is open, make no work-state changes and stop.
 If preflight discovers a new systemic failure, open or update the deduplicated
@@ -38,7 +47,9 @@ signoff.
 ## Selection
 
 Select at most one issue from Linear team `HAR` in `Todo` that is named in the
-active cycle's `codex-cycle-cohort` marker while that marker has `status: open`:
+active cycle's `codex-cycle-cohort` marker while that marker has `status: open`.
+When release-scoped program control is active, the issue must also belong to
+the marker's exact release and reach its terminal issue:
 
 1. assigned issues, when assignment meaningfully identifies a host or owner;
 2. `Urgent` and `High` issues;
@@ -54,6 +65,8 @@ Skip issues that:
 
 - are not named in the active fixed cohort, or the cohort marker is missing,
   `forming`, `closing`, or inconsistent with cycle membership;
+- are outside the active program release, cannot reach its terminal issue, or
+  depend on an active blocker outside that release;
 - have any blocker not in `Done`;
 - already have an open PR, or already have a deterministic branch without a
   current exact-head `status: adoptable` orphan-branch marker;
@@ -196,7 +209,8 @@ After the PR exists and the head is signed:
 1. move the Linear issue to `In Review`;
 2. comment with the PR URL, branch, signed SHA, verification, and next owner
    `reviewer/merger`; and
-3. record the state-changing run on GitHub issue #9.
+3. record the state-changing run on the Linear Harness Automation Operations
+   Ledger, using GitHub issue #9 only when Linear is unavailable.
 
 The builder is finished at this point. It does not wait for review, edit review
 state, or merge.

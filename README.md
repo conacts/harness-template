@@ -28,15 +28,15 @@ source-registry pilot, and an idempotent project rename command. See
 [`docs/harness/hardening-queue.md`](docs/harness/hardening-queue.md) for that
 completed baseline.
 
-Linear team `HAR` is the live delivery source of truth. The active
-[Harness Contract Enforcement](https://linear.app/coldets/project/harness-contract-enforcement-0a6c7a919adc)
-project owns template hardening and backlog revalidation; the planned
-[Generic Application Foundation](https://linear.app/coldets/project/generic-application-foundation-59a314de3d13)
-project owns the product-neutral application shell, dashboard, settings, and
-browser proof. Repository docs define durable contracts and intentionally do
-not copy the live ticket order. Read
+Linear team `HAR` is the live delivery source of truth. The
+[Customer Software Factory initiative](https://linear.app/coldets/initiative/customer-software-factory-2d2bf20ca544)
+groups the generic foundation, harness contract, and customer-factory project
+lanes behind one release and terminal blocker graph. Repository docs define
+durable contracts and intentionally do not copy the live ticket order. Read
 [`docs/harness/linear.md`](docs/harness/linear.md) before triage or delivery
-work.
+work and
+[`docs/automation/program-control.md`](docs/automation/program-control.md)
+before changing initiative, release, or terminal-path automation.
 
 ## Current Shape
 

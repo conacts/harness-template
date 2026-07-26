@@ -132,8 +132,9 @@ Use `result: partial` or omit the marker when signoff fails or the selected
 signal remains open. State whether sibling actionable signals remain outside
 the marker; their keys remain independently selectable.
 
-Record state-changing or materially useful runs on GitHub issue #9. Collapse
-unchanged no-work reports to at most one per day.
+Record state-changing or materially useful runs on the Linear Harness
+Automation Operations Ledger. Use GitHub issue #9 only while Linear is
+unavailable. Collapse unchanged no-work reports to at most one per day.
 
 ## Completion Test
 

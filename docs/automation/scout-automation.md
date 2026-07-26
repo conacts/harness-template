@@ -6,6 +6,7 @@ them to `Todo`.
 
 Read this with
 [`autonomous-development.md`](./autonomous-development.md),
+[`program-control.md`](./program-control.md),
 [`../harness/linear.md`](../harness/linear.md), and the relevant package
 contracts.
 
@@ -23,6 +24,9 @@ least-recently-reviewed ledger evidence, open Linear work, and durable-state or
 authorization impact. Prefer high-risk API, auth, DB, storage, documents,
 evidence, exports, AI, chat, agents, payments, workspaces, harness, generated
 artifacts, and delivery infrastructure without reviewing the same area by habit.
+When a release program is active, prefer surfaces on its terminal dependency
+path unless a security, tenant-isolation, durable-data, or delivery risk
+justifies looking elsewhere.
 
 Run the implementation-finding scout Monday, Wednesday, and Friday. Friday is
 portfolio-aware: it first checks whether the weekly finding budget or backlog
@@ -63,6 +67,8 @@ the budget.
 New findings:
 
 - start in `Backlog`;
+- are not added to an active release by the scout; planning must explicitly
+  admit the finding and connect it to the terminal graph;
 - use `source:automation` plus the closest type and area labels;
 - name the reviewed target, reproduction, severity, impact, evidence, likely
   owner, and suggested verification;

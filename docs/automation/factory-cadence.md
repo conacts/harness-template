@@ -23,6 +23,19 @@ ownership. Each cycle commits to at most six delivery issues across `Todo`,
 `In Progress`, and `In Review`; `Has Questions` and
 `Needs Human Assistance` are visible interruption queues, not hidden WIP.
 
+## Programs, Releases, And Cycles
+
+[`program-control.md`](./program-control.md) defines the release-scoped product
+program. The release says what contributes to the supported outcome, the
+blocker graph says in what order it can complete, and the cycle marker limits
+the small set available for near-term builder claims.
+
+An active program narrows planning, promotion, and new claims to release issues
+that reach its terminal issue. A shadow program is audit-only and cannot change
+the current fixed cohort. Cycle rollover never admits an issue merely because
+it belongs to the release, and release membership never overrides an unresolved
+blocker or the Ready Contract.
+
 ## Fixed Cohorts And Immediate Rollover
 
 The current cycle is a fixed delivery cohort, not a queue that is refilled as
@@ -45,8 +58,10 @@ reason to wait.
 
 ## Working Day
 
-- `07:45`: daily operations review checks automation health, stale leases,
-  question and assistance queues, current-cycle capacity, and systemic breakers.
+- `07:45`: daily operations and program review checks automation health, the
+  shadow or active release graph, stale leases, question and assistance queues,
+  current-cycle capacity, and systemic breakers. Until the read-only program
+  auditor is deployed, the graph portion is a manual shadow check.
 - `08:00` Monday/Wednesday/Friday: scout reviews one risk-selected target under
   the weekly finding budget.
 - `17:30`: daily closeout records throughput, aging WIP, escaped blockers,
@@ -60,8 +75,9 @@ management controls, not gates that idle an otherwise healthy pipeline.
 
 - Monday `07:30`, sprint planning: audit the active fixed cohort and prepare the
   cycle-free ready horizon. Form a cohort only when the current cycle is empty
-  or explicitly `forming`; never top up an open cohort. Prefer the critical
-  dependency path, then independent roots that unlock separate areas.
+  or explicitly `forming`; never top up an open cohort. When program control is
+  active, admit only release issues that reach the terminal issue. Prefer the
+  critical dependency path, then independent roots that unlock separate areas.
 - Wednesday `12:00`, mid-cycle risk review: rebalance priority only when
   evidence changes; do not churn scope to make charts look healthy.
 - Friday `16:00`, sprint review and retrospective: summarize merged outcomes,
