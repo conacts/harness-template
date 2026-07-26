@@ -37,7 +37,7 @@ schema: 1
 program_key: customer-software-factory-v1
 release_id: <linear-release-uuid>
 release: Customer Software Factory v1
-terminal_issue: HAR-N
+terminal_issue_id: <linear-issue-uuid>
 status: shadow|active|completed
 -->
 ```
@@ -49,7 +49,9 @@ Fields have these meanings:
   release does not change it.
 - `release_id` is the authoritative Linear release identity.
 - `release` is a human-readable cross-check and must match the resolved release.
-- `terminal_issue` is the only issue that certifies the release.
+- `terminal_issue_id` is the immutable Linear identity of the only issue that
+  certifies the release. Use the UUID instead of an issue identifier because
+  Linear may rewrite identifiers in descriptions as rich issue references.
 - `status` controls whether the program may affect unattended selection.
 
 The initiative's Linear state must be `Active` while the marker is `shadow` or
