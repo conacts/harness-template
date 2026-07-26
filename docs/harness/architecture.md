@@ -369,21 +369,26 @@ callbacks receive `unknown`. Promise handlers must return consistently,
 executors cannot accidentally return timer handles, and functions created in
 loops cannot capture mutable loop state. Non-null assertions, casts, and
 explicit generic defaults cannot be used when normal control-flow narrowing or
-inference already provides the required type. Redundant constructors and
-verbose null guards are rejected, while returned promises follow the configured
-`return-await` policy. Imports and exports must identify type-only edges, and
-duplicate declarations from the same module are rejected. Type-only imports
-cannot leave a runtime side-effect import behind, local bindings cannot shadow
-an outer declaration, and redundant boolean-literal comparisons are simplified.
-Throwing boundaries must emit `Error` objects, including adapters that unwrap
-typed Effect failures or foreign defects. Dynamic `import(...)` type annotations
-remain available for module shapes that are loaded dynamically at runtime.
-Type-aware lint also rejects unsafe enum comparisons, invalid spreads, and
-ambiguous `+` operands. Deprecated APIs are rejected so library migrations
-cannot silently accumulate. Switches over repository-owned unions must
-enumerate every member; adapters for open external unions should narrow the
-supported subset before switching so newly added provider variants remain
-explicitly unhandled. The sole deprecated-API exception is the
+inference already provides the required type. Type assertions use one
+consistent form, duplicate union or intersection constituents are rejected,
+class members that are never reassigned must be readonly, and generic
+parameters must relate multiple positions in a signature. The generated OpenAPI
+JSON runtime is the sole temporary exception to that generic-parameter rule
+until its operations generate runtime response decoders. Redundant constructors
+and verbose null guards are rejected, while returned promises follow the
+configured `return-await` policy. Imports and exports must identify type-only
+edges, and duplicate declarations from the same module are rejected. Type-only
+imports cannot leave a runtime side-effect import behind, local bindings cannot
+shadow an outer declaration, and redundant boolean-literal comparisons are
+simplified. Throwing boundaries must emit `Error` objects, including adapters
+that unwrap typed Effect failures or foreign defects. Dynamic `import(...)` type
+annotations remain available for module shapes that are loaded dynamically at
+runtime. Type-aware lint also rejects unsafe enum comparisons, invalid spreads,
+and ambiguous `+` operands. Deprecated APIs are rejected so library migrations
+cannot silently accumulate. Switches over repository-owned unions must enumerate
+every member; adapters for open external unions should narrow the supported
+subset before switching so newly added provider variants remain explicitly
+unhandled. The sole deprecated-API exception is the
 `@ai-sdk/workflow` 1.0 approval bridge in
 `packages/agents/src/sdk/ai-sdk/workflow-tool-approval-compat.ts`; remove the
 file-specific override when WorkflowAgent exposes generation-level
