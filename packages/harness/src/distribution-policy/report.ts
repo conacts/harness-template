@@ -6,7 +6,9 @@ import { Effect, Schema } from "effect"
 import {
   DistributionPolicyDocument,
   DistributionPolicyError,
+  SOURCE_PROVENANCE_SCHEMA_VERSION,
   SourceProvenanceDocument,
+  type CustomerSourcePolicy,
 } from "./schema.js"
 
 const PackageMetadata = Schema.Struct({
@@ -38,6 +40,7 @@ export type DistributionPolicyFinding = {
 
 export type DistributionPolicyReport = {
   readonly catalogVersion: string
+  readonly customerSourcePolicy: CustomerSourcePolicy
   readonly findings: readonly DistributionPolicyFinding[]
   readonly license: string
   readonly ok: boolean
@@ -45,8 +48,9 @@ export type DistributionPolicyReport = {
   readonly releaseOwner: "designated-repository-maintainer"
   readonly releaseTag: string
   readonly repository: string
-  readonly schemaVersion: 1
+  readonly schemaVersion: 2
   readonly securityReporting: "private-github-issues"
+  readonly support: "latest-minor"
   readonly visibility: "private"
   readonly workspaces: number
 }
@@ -130,7 +134,7 @@ export const createDistributionPolicyReportEffect = Effect.fn(
       license: policy.license,
       releaseTag: policy.releaseTag,
       repository: policy.repository,
-      schemaVersion: policy.schemaVersion,
+      schemaVersion: SOURCE_PROVENANCE_SCHEMA_VERSION,
     }
 
     if (JSON.stringify(provenance) !== JSON.stringify(expected)) {
@@ -148,6 +152,7 @@ export const createDistributionPolicyReportEffect = Effect.fn(
 
   return {
     catalogVersion: policy.catalogVersion,
+    customerSourcePolicy: policy.customerSourcePolicy,
     findings,
     license: policy.license,
     ok: findings.length === 0,
@@ -157,6 +162,7 @@ export const createDistributionPolicyReportEffect = Effect.fn(
     repository: policy.repository,
     schemaVersion: policy.schemaVersion,
     securityReporting: policy.securityReporting,
+    support: policy.support,
     visibility: policy.visibility,
     workspaces: workspaces.length,
   } satisfies DistributionPolicyReport

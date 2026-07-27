@@ -16,7 +16,33 @@ describe("distribution policy report", () => {
       const report = yield* createDistributionPolicyReportEffect(repoRoot)
 
       assert.strictEqual(report.catalogVersion, "0.1.0")
+      assert.strictEqual(report.customerSourcePolicy.agreementRequired, true)
+      assert.deepStrictEqual(
+        report.customerSourcePolicy.modes.map((mode) => mode.id),
+        ["managed", "customized", "ejected"]
+      )
+      assert.deepStrictEqual(report.customerSourcePolicy.deliveryRecordFields, [
+        "agreementReference",
+        "catalogVersion",
+        "deliveredAt",
+        "deliveryOperator",
+        "includedItems",
+        "modificationState",
+        "ownershipMode",
+        "recipientRepository",
+        "releaseTag",
+        "sourceCommit",
+        "sourceRepository",
+      ])
+      assert.deepStrictEqual(report.customerSourcePolicy.factoryRetainedAssets, [
+        "automation-control-plane",
+        "private-source-registry",
+        "release-infrastructure",
+        "unlisted-customer-source",
+      ])
       assert.strictEqual(report.license, "UNLICENSED")
+      assert.strictEqual(report.schemaVersion, 2)
+      assert.strictEqual(report.support, "latest-minor")
       assert.strictEqual(report.visibility, "private")
       assert.strictEqual(report.workspaces, 40)
       assert.strictEqual(report.registryItems, 4)
@@ -131,6 +157,57 @@ describe("distribution policy report", () => {
 function policyDocument(license = "UNLICENSED") {
   return {
     catalogVersion: "0.1.0",
+    customerSourcePolicy: {
+      agreementRequired: true,
+      deliveryRecordFields: [
+        "agreementReference",
+        "catalogVersion",
+        "deliveredAt",
+        "deliveryOperator",
+        "includedItems",
+        "modificationState",
+        "ownershipMode",
+        "recipientRepository",
+        "releaseTag",
+        "sourceCommit",
+        "sourceRepository",
+      ],
+      factoryRetainedAssets: [
+        "automation-control-plane",
+        "private-source-registry",
+        "release-infrastructure",
+        "unlisted-customer-source",
+      ],
+      modes: [
+        {
+          customerControl: "operate-with-factory-managed-changes",
+          exitPath: "customized-or-ejected",
+          factoryAccess: "required",
+          id: "managed",
+          securityResponsibility: "factory-baseline-and-customer-operations",
+          support: "supported-release",
+          updates: "factory-managed",
+        },
+        {
+          customerControl: "operate-and-modify-with-reviewed-upgrades",
+          exitPath: "managed-by-review-or-ejected",
+          factoryAccess: "by-agreement",
+          id: "customized",
+          securityResponsibility: "shared-by-change-ownership",
+          support: "factory-baseline-only",
+          updates: "reviewed-merges",
+        },
+        {
+          customerControl: "operate-modify-and-maintain-independently",
+          exitPath: "new-agreement-required",
+          factoryAccess: "none",
+          id: "ejected",
+          securityResponsibility: "customer",
+          support: "none",
+          updates: "none",
+        },
+      ],
+    },
     license,
     registryItems: [
       {
@@ -142,7 +219,7 @@ function policyDocument(license = "UNLICENSED") {
     releaseOwner: "designated-repository-maintainer",
     releaseTag: "v0.1.0",
     repository: "https://github.com/conacts/harness-template",
-    schemaVersion: 1,
+    schemaVersion: 2,
     securityReporting: "private-github-issues",
     support: "latest-minor",
     visibility: "private",

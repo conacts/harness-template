@@ -43,15 +43,21 @@ report with no findings.
 
 ## Source Ownership
 
-Installed capabilities are intended to be source distributions only when the
-repository owner has separately approved the recipient's source-use terms. The
-current local installation fixture is an internal pre-publication proof. Its
-canonical `UNLICENSED` marker is not a customer license and does not authorize
-external source delivery. Customer delivery remains blocked until the separate
-license decision is recorded. Installation does not transfer upstream
-copyright. The technical shape follows the shadcn source-copy model:
-installation copies code into the consumer instead of hiding behavior behind a
-separately versioned runtime dependency.
+Installed capabilities become customer source distributions only under an
+executed source-use agreement and a recorded `managed`, `customized`, or
+`ejected` ownership mode. The current local installation fixture is an internal
+pre-publication proof. Its canonical `UNLICENSED` marker is not a customer
+license and does not authorize external source delivery. Installation does not
+transfer upstream copyright. The technical shape follows the shadcn source-copy
+model: installation copies code into the consumer instead of hiding behavior
+behind a separately versioned runtime dependency.
+
+The customer delivery record enumerates the exact source, immutable release
+identity, modification state, destination repository, and mode. Unlisted source,
+the automation control plane, private source registry, and release
+infrastructure remain factory-retained. The rights, support boundary, update
+path, security responsibility, and exit consequences for each mode live in
+[`distribution-governance.md`](./distribution-governance.md).
 
 The current distribution mechanism is a shadcn-compatible source registry. It
 can distribute non-UI files, npm dependencies, and composed registry
