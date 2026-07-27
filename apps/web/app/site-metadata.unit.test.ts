@@ -11,9 +11,11 @@ describe("createWebPublicIdentity", () => {
   ])("uses the normalized %s web origin for every public URL", (_runtime, webUrl) => {
     const identity = createWebPublicIdentity(webUrl)
     const expectedUrl = new URL("/", webUrl).toString()
+    const canonicalUrl = identity.metadata.alternates?.canonical
 
     expect(identity.metadata.metadataBase?.toString()).toBe(expectedUrl)
-    expect(identity.metadata.alternates?.canonical?.toString()).toBe(expectedUrl)
+    expect(canonicalUrl).toBeInstanceOf(URL)
+    expect(canonicalUrl instanceof URL ? canonicalUrl.href : canonicalUrl).toBe(expectedUrl)
     expect(identity.metadata.openGraph?.url?.toString()).toBe(expectedUrl)
     expect(identity.websiteJsonLd.url).toBe(expectedUrl)
   })
