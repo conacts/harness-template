@@ -125,7 +125,7 @@ describe("cron definitions", () => {
         description: "Invalid test job.",
         id: "organization-digest",
         routePath: "/organization-digest",
-        schedule: schedule as never,
+        schedule,
         status: "disabled-example",
       })
     ).toThrow(expected)
