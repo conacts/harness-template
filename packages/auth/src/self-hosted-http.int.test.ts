@@ -73,7 +73,7 @@ describe("self-hosted HTTP browser authentication", () => {
       cookie: signUpCookie,
     })
 
-    expect(initialContext.user?.email).toBe(email)
+    expect(initialContext.user.email).toBe(email)
     expect(initialContext.activeOrganization).toBeNull()
 
     const signOutAfterSignUp = await requestAuth("/api/auth/sign-out", {}, { cookie: signUpCookie })

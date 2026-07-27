@@ -4,8 +4,12 @@ This private repository contains a shadcn-compatible pre-publication source
 registry for selected agent-ready TypeScript workspaces. Registry source uses
 the canonical `UNLICENSED` private/non-open-source marker. Local installation
 exists only for authorized pre-publication validation; it does not authorize
-customer source delivery. Direct anonymous or authenticated remote registry
-installation is not a supported surface while the repository remains private.
+customer source delivery. A customer delivery requires an executed source-use
+agreement, one recorded ownership mode, and the complete delivery record
+defined by
+[`distribution-governance.md`](./distribution-governance.md). Direct anonymous
+or authenticated remote registry installation is not a supported surface while
+the repository remains private.
 
 ## Commands
 
@@ -113,8 +117,8 @@ identify the item, catalog version, immutable release tag, repository, and
 canonical license declaration. `distribution.json` is canonical;
 `distribution:check` rejects drift, and `registry:check` reads all four records
 from the disposable consumer. The `UNLICENSED` marker is not the final customer
-source-use license; customer delivery remains blocked pending separately
-approved terms.
+source-use license. It does not replace the executed agreement, selected
+ownership mode, or customer delivery record.
 
 See [`distribution-governance.md`](./distribution-governance.md) for the
 versioning, support, release, deprecation, and rollback contract.
@@ -129,7 +133,9 @@ Automatic upgrades, uninstall, and conflict reconciliation are intentionally
 deferred. Source/version provenance exists, but it is not an automatic upgrade
 or uninstall receipt. Consumers should pin a supported release, review source
 diffs before overwriting owned source, and use normal version control to accept
-or revert updates.
+or revert updates. For customer repositories, `managed` uses the
+factory-managed update path, `customized` uses reviewed merges, and `ejected`
+has no factory-managed update path.
 
 No hosted registry service is available during private development. Local
 disposable installation is the supported pre-publication proof.
