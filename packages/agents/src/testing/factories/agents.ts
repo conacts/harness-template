@@ -36,9 +36,7 @@ export function buildCreateAgentProfileRecordInput(
 export function buildAgentProfileRecord(
   overrides: Partial<AgentProfileRecord> = {}
 ): AgentProfileRecord {
-  const input = buildCreateAgentProfileRecordInput(
-    overrides as Partial<CreateAgentProfileRecordInput>
-  )
+  const input = buildCreateAgentProfileRecordInput()
 
   return {
     createdAt: agentsTestDate,
@@ -75,7 +73,7 @@ export function buildCreateAgentRunRecordInput(
 }
 
 export function buildAgentRunRecord(overrides: Partial<AgentRunRecord> = {}): AgentRunRecord {
-  const input = buildCreateAgentRunRecordInput(overrides as Partial<CreateAgentRunRecordInput>)
+  const input = buildCreateAgentRunRecordInput()
 
   return {
     agentProfileId: input.agentProfileId ?? null,
@@ -129,9 +127,7 @@ export function buildCreateAgentPermissionSnapshotRecordInput(
 export function buildAgentPermissionSnapshotRecord(
   overrides: Partial<AgentPermissionSnapshotRecord> = {}
 ): AgentPermissionSnapshotRecord {
-  const input = buildCreateAgentPermissionSnapshotRecordInput(
-    overrides as Partial<CreateAgentPermissionSnapshotRecordInput>
-  )
+  const input = buildCreateAgentPermissionSnapshotRecordInput()
 
   return {
     actorId: input.actorId ?? null,
@@ -170,9 +166,7 @@ export function buildCreateAgentRunStepRecordInput(
 export function buildAgentRunStepRecord(
   overrides: Partial<AgentRunStepRecord> = {}
 ): AgentRunStepRecord {
-  const input = buildCreateAgentRunStepRecordInput(
-    overrides as Partial<CreateAgentRunStepRecordInput>
-  )
+  const input = buildCreateAgentRunStepRecordInput()
 
   return {
     agentRunId: input.agentRunId,
@@ -220,9 +214,7 @@ export function buildCreateAgentToolInvocationRecordInput(
 export function buildAgentToolInvocationRecord(
   overrides: Partial<AgentToolInvocationRecord> = {}
 ): AgentToolInvocationRecord {
-  const input = buildCreateAgentToolInvocationRecordInput(
-    overrides as Partial<CreateAgentToolInvocationRecordInput>
-  )
+  const input = buildCreateAgentToolInvocationRecordInput()
 
   return {
     agentRunId: input.agentRunId,
@@ -272,9 +264,7 @@ export function buildCreateAgentApprovalRequestRecordInput(
 export function buildAgentApprovalRequestRecord(
   overrides: Partial<AgentApprovalRequestRecord> = {}
 ): AgentApprovalRequestRecord {
-  const input = buildCreateAgentApprovalRequestRecordInput(
-    overrides as Partial<CreateAgentApprovalRequestRecordInput>
-  )
+  const input = buildCreateAgentApprovalRequestRecordInput()
 
   return {
     agentRunId: input.agentRunId,
@@ -315,9 +305,7 @@ export function buildCreateAgentArtifactRecordInput(
 export function buildAgentArtifactRecord(
   overrides: Partial<AgentArtifactRecord> = {}
 ): AgentArtifactRecord {
-  const input = buildCreateAgentArtifactRecordInput(
-    overrides as Partial<CreateAgentArtifactRecordInput>
-  )
+  const input = buildCreateAgentArtifactRecordInput()
 
   return {
     agentRunId: input.agentRunId,

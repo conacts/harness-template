@@ -327,18 +327,19 @@ describe("connectors service transaction integration", () => {
   })
 
   it("authorizes agent materialization through the integration service path", async () => {
+    const fixtureSuffix = crypto.randomUUID().slice(0, 8)
     const organizationRecord = await createTestOrganization("agent_materialize")
     const storage = createStorageService({
-      createId: createSequenceIdFactory("obj_agent_materialize"),
+      createId: createSequenceIdFactory(`obj_agent_materialize_${fixtureSuffix}`),
       getBlobService: () => createIntegrationStorageBlobService(),
     })
     const documents = createDocumentsService({
-      createDocumentId: createSequenceIdFactory("doc_agent_materialize"),
-      createVersionId: createSequenceIdFactory("docver_agent_materialize"),
+      createDocumentId: createSequenceIdFactory(`doc_agent_materialize_${fixtureSuffix}`),
+      createVersionId: createSequenceIdFactory(`docver_agent_materialize_${fixtureSuffix}`),
       persistenceMode: "database",
       storage,
     })
-    const service = createDeterministicConnectorsService("agent_materialize", {
+    const service = createDeterministicConnectorsService(`agent_materialize_${fixtureSuffix}`, {
       documents,
       storage,
     })
@@ -425,7 +426,7 @@ describe("connectors service transaction integration", () => {
     expect(storageObjectsAfterDeny).toEqual([])
     expect(result.artifact.externalResourceId).toBe(resource.id)
     expect(result.storageObject).toMatchObject({
-      id: "obj_agent_materialize_1",
+      id: `obj_agent_materialize_${fixtureSuffix}_1`,
       organizationId: organizationRecord.id,
       status: "available",
     })

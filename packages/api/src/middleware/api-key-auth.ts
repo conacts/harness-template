@@ -66,8 +66,8 @@ export async function resolveApiKeyActor(options: {
   return actor
 }
 
-export function getApiActor(c: Context): ApiActorContext {
-  const actor = Reflect.get(c.var, "apiActor") as ApiActorContext | undefined
+export function getApiActor(c: { readonly var: Partial<ApiAuthVariables> }): ApiActorContext {
+  const actor = c.var.apiActor
 
   if (!actor) {
     throw new Error("API actor context is missing. Did this route run requireApiKey middleware?")

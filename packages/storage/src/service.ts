@@ -23,7 +23,6 @@ import {
   type StorageObjectOwner,
   type StorageObjectProvider,
   type StorageObjectPurpose,
-  type StorageObjectStatus,
   type StorageObjectVisibility,
 } from "./objects.js"
 import { assertStorageProviderObjectKeyEffect } from "./providers/index.js"
@@ -400,7 +399,7 @@ export function createStorageService(
         ...createStorageObjectScope(input),
         expectedStatus: existingRecord.status,
         expectedUploadSettledAt: null,
-        status: existingRecord.status as StorageObjectStatus,
+        status: existingRecord.status,
         uploadSettledAt: settledAt,
       })
 
@@ -418,7 +417,7 @@ export function createStorageService(
         ...createStorageObjectScope(input),
         expectedStatus: currentRecord.status,
         expectedUploadSettledAt: null,
-        status: currentRecord.status as StorageObjectStatus,
+        status: currentRecord.status,
         uploadSettledAt: settledAt,
       })
 
@@ -799,7 +798,9 @@ const assertStorageObjectTransitionEffect = Effect.fn("storage.service.assertTra
     readonly storageObject: StorageObjectRecord
   }) {
     if (
-      !allowedStorageObjectStatusTransitions[input.nextStatus].includes(input.storageObject.status)
+      !allowedStorageObjectStatusTransitions[input.nextStatus].some(
+        (status) => status === input.storageObject.status
+      )
     ) {
       return yield* Effect.fail(
         new StorageObjectInputError({

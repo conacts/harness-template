@@ -22,6 +22,7 @@ for (const forbiddenPath of [
   }
 }
 
+/** @type {Array<readonly [string, string, string]>} */
 const packageExpectations = [
   ["packages/actions/package.json", "dependencies", "effect"],
   ["packages/logger/package.json", "dependencies", "evlog"],
@@ -29,11 +30,29 @@ const packageExpectations = [
 ]
 
 for (const [manifestPath, dependencyGroup, dependencyName] of packageExpectations) {
+  /** @type {unknown} */
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"))
+  const dependencyRecord = readRecordProperty(manifest, dependencyGroup)
 
-  if (!manifest[dependencyGroup]?.[dependencyName]) {
+  if (!dependencyRecord[dependencyName]) {
     throw new Error(`${manifestPath} lost ${dependencyGroup}.${dependencyName}.`)
   }
 }
 
 process.stdout.write("Registry fixture architecture check passed.\n")
+
+/**
+ * @param {unknown} value
+ * @param {string} property
+ */
+function readRecordProperty(value, property) {
+  if (typeof value !== "object" || value === null || !(property in value)) {
+    return {}
+  }
+  /** @type {unknown} */
+  const propertyValue = value[property]
+  if (typeof propertyValue !== "object" || propertyValue === null || Array.isArray(propertyValue)) {
+    return {}
+  }
+  return Object.fromEntries(Object.entries(propertyValue))
+}

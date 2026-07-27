@@ -682,7 +682,7 @@ const runPortlessServiceCommandEffect = Effect.fn("harness.cli.portless.service"
 })
 
 function isHarnessServiceKey(value: string | undefined): value is HarnessServiceKey {
-  return value !== undefined && HARNESS_SERVICE_KEYS.includes(value as HarnessServiceKey)
+  return value !== undefined && HARNESS_SERVICE_KEYS.some((serviceKey) => serviceKey === value)
 }
 
 const resolveContextEffect = Effect.fn("harness.cli.resolveContext")(function* ({

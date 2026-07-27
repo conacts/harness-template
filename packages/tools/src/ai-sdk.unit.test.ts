@@ -4,7 +4,7 @@ import { z } from "zod/v4"
 
 import { createAiSdkToolApproval, toAiSdkTool, toAiSdkTools } from "./ai-sdk.js"
 import { ToolDefinitionError, ToolExecutionError, ToolInputValidationError } from "./errors.js"
-import { defineTool } from "./tool.js"
+import { defineTool, executeToolEffect } from "./tool.js"
 import { buildToolExecutionContext } from "./testing/index.js"
 
 class TestToolDomainError extends Schema.TaggedErrorClass<TestToolDomainError>()(
@@ -156,18 +156,11 @@ describe("AI SDK tool adapter", () => {
         outputSchema: z.object({ value: z.string() }),
         executeEffect: ({ input }) => Effect.succeed(input),
       })
-      const aiTool = toAiSdkTool(definition, {
-        getExecutionContext: () => buildToolExecutionContext(),
-      })
-      const execute = aiTool.execute
-
-      assert.ok(execute)
-
-      const invalidToolInput = yield* Effect.sync(() => JSON.parse('{"value":123}'))
+      const invalidToolInput = yield* Effect.sync((): unknown => JSON.parse('{"value":123}'))
       const error = yield* Effect.flip(
-        Effect.tryPromise({
-          try: () => Promise.resolve(execute(invalidToolInput, toolExecutionOptions)),
-          catch: (cause) => cause,
+        executeToolEffect(definition, {
+          context: buildToolExecutionContext(),
+          input: invalidToolInput,
         })
       )
 

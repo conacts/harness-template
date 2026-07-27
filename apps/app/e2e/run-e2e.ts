@@ -124,12 +124,16 @@ function readRequiredUrl(value: string | undefined, key: string): string {
 async function isApiReady(baseUrl: string): Promise<boolean> {
   try {
     const response = await fetch(new URL("/health", baseUrl))
-    const body = (await response.json()) as { ok?: unknown; service?: unknown }
+    const body: unknown = await response.json()
 
-    return response.ok && body.ok === true && body.service === "api"
+    return response.ok && isUnknownRecord(body) && body.ok === true && body.service === "api"
   } catch {
     return false
   }
+}
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 async function isBrowserAppReady(baseUrl: string): Promise<boolean> {

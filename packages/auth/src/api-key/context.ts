@@ -10,7 +10,7 @@ import { hasProductPermission } from "../actor.js"
 type VerifiedApiKey = {
   configId: string
   id: string
-  permissions?: ApiPermissionSet | string | null
+  permissions?: unknown
   referenceId: string
 }
 

@@ -42,7 +42,10 @@ export const storageObject = pgTable(
     contentType: text("content_type").notNull(),
     byteSize: bigint("byte_size", { mode: "number" }).notNull(),
     checksumSha256: text("checksum_sha256"),
-    status: text("status").notNull().default("pending"),
+    status: text("status")
+      .$type<(typeof storageObjectStatusValues)[number]>()
+      .notNull()
+      .default("pending"),
     visibility: text("visibility").notNull().default("private"),
     purpose: text("purpose").notNull(),
     uploadAttemptedAt: timestamp("upload_attempted_at", { withTimezone: true }),

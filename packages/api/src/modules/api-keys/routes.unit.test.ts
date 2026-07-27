@@ -75,15 +75,16 @@ describe("organization API key routes", () => {
     })
 
     expect(response.status).toBe(200)
-    const body = await response.json()
+    const body: unknown = await response.json()
     expect(body).toMatchObject({
       apiKeys: [{ id: "key_test", permissions: { organization: ["read"] } }],
       total: 1,
     })
     expect(JSON.stringify(body)).not.toContain("org_test_secret")
-    expect(manager.list).toHaveBeenCalledWith(memberActor, {
-      headers: expect.any(Headers),
-    })
+    expect(manager.list).toHaveBeenCalledOnce()
+    const listCall = manager.list.mock.calls[0]
+    expect(listCall?.[0]).toEqual(memberActor)
+    expect(listCall?.[1].headers).toBeInstanceOf(Headers)
   })
 
   it("returns the raw key only from the creation response", async () => {
@@ -193,11 +194,12 @@ describe("organization API key routes", () => {
   })
 
   it("maps cross-organization revoke attempts to not found", async () => {
-    const manager = createManager({
-      revoke: vi.fn<OrganizationApiKeyManager["revoke"]>(async () => {
-        throw new ApiKeyNotFoundError({ keyId: "key_other" })
-      }),
-    })
+    const manager = createManager()
+    manager.revoke.mockRejectedValueOnce(
+      new ApiKeyNotFoundError({
+        keyId: "key_other",
+      })
+    )
     const app = createApiApp({
       logger: false,
       organizationApiKeyManager: manager,
@@ -235,16 +237,16 @@ describe("organization API key routes", () => {
     })
 
     expect(response.status).toBe(200)
-    expect(manager.update).toHaveBeenCalledWith(
-      adminActor,
-      {
-        expiresIn: 172_800,
-        keyId: "key_test",
-        name: "Renamed key",
-        permissions: { workspace: ["read"] },
-      },
-      { headers: expect.any(Headers) }
-    )
+    expect(manager.update).toHaveBeenCalledOnce()
+    const updateCall = manager.update.mock.calls[0]
+    expect(updateCall?.[0]).toEqual(adminActor)
+    expect(updateCall?.[1]).toEqual({
+      expiresIn: 172_800,
+      keyId: "key_test",
+      name: "Renamed key",
+      permissions: { workspace: ["read"] },
+    })
+    expect(updateCall?.[2].headers).toBeInstanceOf(Headers)
   })
 
   it("rejects empty updates before the manager runs", async () => {
@@ -289,7 +291,7 @@ const apiKey = {
   updatedAt: "2026-07-21T00:00:00.000Z",
 } satisfies ManagedApiKey
 
-function createManager(overrides: Partial<OrganizationApiKeyManager> = {}) {
+function createManager() {
   return {
     create: vi.fn<OrganizationApiKeyManager["create"]>(async () => ({
       ...apiKey,
@@ -311,6 +313,5 @@ function createManager(overrides: Partial<OrganizationApiKeyManager> = {}) {
       name: input.name ?? apiKey.name,
       permissions: input.permissions ?? apiKey.permissions,
     })),
-    ...overrides,
   } satisfies OrganizationApiKeyManager
 }

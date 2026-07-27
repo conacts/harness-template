@@ -104,12 +104,9 @@ describe("api queue event dispatcher", () => {
       throw new Error("Expected QueueEventInvalidError.")
     }
 
-    expect(error.issues).toEqual([
-      {
-        message: expect.any(String),
-        path: ["workspaceId"],
-      },
-    ])
+    expect(error.issues).toHaveLength(1)
+    expect(typeof error.issues[0]?.message).toBe("string")
+    expect(error.issues[0]?.path).toEqual(["workspaceId"])
   })
 
   it.effect("preserves non-validation handler failures as typed queue handler errors", () =>

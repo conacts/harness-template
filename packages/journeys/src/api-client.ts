@@ -1,6 +1,6 @@
 import type { OperationPathParams, OperationQuery, OperationRequestBody } from "@repo/api-client"
 import {
-  requestApiClientJsonEffect,
+  requestApiClientUnknownJsonEffect,
   type ApiClientQuery,
   type ApiClientRuntimeError,
   type ApiClientRuntimeRequest,
@@ -659,7 +659,7 @@ function requestJsonEffect(
   clientOptions: JourneyApiClientOptions,
   requestOptions: JourneyApiRequestOptions
 ): JourneyApiClientEffect {
-  return requestApiClientJsonEffect<unknown>({
+  return requestApiClientUnknownJsonEffect({
     apiKey: clientOptions.apiKey,
     baseUrl: clientOptions.baseUrl,
     body: requestOptions.body,

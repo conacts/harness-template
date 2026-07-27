@@ -8,6 +8,7 @@ const queuesDocPath = path.join(root, "docs/harness/queues.md")
 const workspaceRoots = ["apps", "packages"]
 const allowedDocOnlyShapeEntries = new Set(["packages/observability"])
 
+/** @param {string} workspaceRoot */
 function listWorkspaceDirectories(workspaceRoot) {
   const absoluteRoot = path.join(root, workspaceRoot)
 
@@ -28,12 +29,23 @@ function readCurrentShapeSection() {
   return match.groups.section
 }
 
+/** @param {string} section */
 function collectDocumentedShapeEntries(section) {
-  return [...section.matchAll(/^- `((?:apps|packages)\/[^`]+)`:/gm)].map((match) => match[1])
+  /** @type {string[]} */
+  const entries = []
+  for (const match of section.matchAll(/^- `((?:apps|packages)\/[^`]+)`:/gm)) {
+    if (match[1] !== undefined) {
+      entries.push(match[1])
+    }
+  }
+  return entries
 }
 
+/** @param {readonly string[]} values */
 function findDuplicates(values) {
+  /** @type {Set<string>} */
   const seen = new Set()
+  /** @type {Set<string>} */
   const duplicates = new Set()
 
   for (const value of values) {
@@ -52,6 +64,7 @@ const workspaceShapeEntries = workspaceRoots.flatMap(listWorkspaceDirectories)
 const expectedShapeEntries = new Set([...workspaceShapeEntries, ...allowedDocOnlyShapeEntries])
 const documentedShapeEntries = collectDocumentedShapeEntries(readCurrentShapeSection())
 const documentedShapeEntrySet = new Set(documentedShapeEntries)
+/** @type {string[]} */
 const failures = []
 const queuesDoc = readFileSync(queuesDocPath, "utf8")
 const asyncInventory = /^## Async Side-Effect Inventory\n(?<section>[\s\S]*?)^## Consuming$/m.exec(

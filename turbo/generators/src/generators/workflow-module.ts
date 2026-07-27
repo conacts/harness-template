@@ -114,7 +114,7 @@ export function registerWorkflowModuleGenerator(plop: GeneratorRegistry): void {
         path: "packages/workflows/src/service.unit.test.ts",
         pattern: /\/\/ Generator insertion point: workflow starter expectations\./,
         template:
-          "start{{ workflowPascalName }}: expect.any(Function),\n      start{{ workflowPascalName }}Effect: expect.any(Function),\n      // Generator insertion point: workflow starter expectations.",
+          'expect(typeof starter.start{{ workflowPascalName }}).toBe("function")\n    expect(typeof starter.start{{ workflowPascalName }}Effect).toBe("function")\n    // Generator insertion point: workflow starter expectations.',
       },
       () => writeGeneratorSuccessStatus("workflow-module"),
     ],

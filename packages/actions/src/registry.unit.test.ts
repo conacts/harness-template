@@ -233,13 +233,16 @@ describe("defineActionRegistry", () => {
       const disallowedActorTypes = ["user", "api_key", "agent"] as const
 
       for (const actorType of disallowedActorTypes) {
-        const action = defineAction({
+        const action = {
+          ...defineAction({
+            id: `documents.${actorType}.trusted`,
+            kind: "query",
+            owner: "@repo/documents",
+            surfaces: ["api"],
+          }),
           id: `documents.${actorType}.trusted`,
-          kind: "query",
-          owner: "@repo/documents",
-          surfaces: ["api"],
-          trustedActorTypes: [actorType as never],
-        })
+          trustedActorTypes: [actorType],
+        }
         const error = yield* Effect.flip(defineActionRegistry({ actions: [action] }))
 
         assert.instanceOf(error, ActionDefinitionError)

@@ -12,8 +12,7 @@ const packageRoot = path.resolve("packages")
 const packageNames = fs
   .readdirSync(packageRoot, { withFileTypes: true })
   .filter((entry) => entry.isDirectory())
-  .map((entry) => JSON.parse(fs.readFileSync(path.join(packageRoot, entry.name, "package.json"))))
-  .map((manifest) => manifest.name)
+  .map((entry) => readPackageName(path.join(packageRoot, entry.name, "package.json")))
 
 if (
   packageNames.length !== expectedPackages.size ||
@@ -27,3 +26,18 @@ if (
 }
 
 process.stdout.write(`Workspace fixture check passed for ${packageNames.length} packages.\n`)
+
+/** @param {string} manifestPath */
+function readPackageName(manifestPath) {
+  /** @type {unknown} */
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"))
+  if (
+    typeof manifest !== "object" ||
+    manifest === null ||
+    !("name" in manifest) ||
+    typeof manifest.name !== "string"
+  ) {
+    throw new Error(`${manifestPath} has no package name.`)
+  }
+  return manifest.name
+}

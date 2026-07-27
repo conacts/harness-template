@@ -139,7 +139,7 @@ hosted queue behavior.
 The API app builds through Nitro for Workflow DevKit. In Vercel builds, Nitro
 emits Build Output API artifacts, so source `vercel.json` queue triggers are
 copied into generated function configs by
-`apps/api/scripts/build-vercel-queue-consumers.mjs`. Keep the trigger source in
+`apps/api/scripts/build-vercel-queue-consumers.ts`. Keep the trigger source in
 `apps/api/vercel.json`; do not hand-edit `.vercel/output`.
 
 ## Async Side-Effect Inventory

@@ -51,9 +51,7 @@ export function buildCreateStorageObjectRecordInput(
 export function buildStorageObjectRecord(
   overrides: Partial<StorageObjectRecord> = {}
 ): StorageObjectRecord {
-  const input = buildCreateStorageObjectRecordInput(
-    overrides as Partial<CreateStorageObjectRecordInput>
-  )
+  const input = buildCreateStorageObjectRecordInput()
 
   return {
     availableAt: null,

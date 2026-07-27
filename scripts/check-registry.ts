@@ -223,7 +223,7 @@ const assertInstalledProvenance = Effect.fn("registry.fixture.assertInstalledPro
 const runCommand = Effect.fn("registry.fixture.command")(function* (
   operation: string,
   args: readonly string[],
-  cwd = repoRoot
+  cwd: string = repoRoot
 ) {
   yield* runOperation(operation, () => {
     execFileSync("pnpm", [...args], {

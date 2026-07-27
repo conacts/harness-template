@@ -272,7 +272,7 @@ const resolveCleanupReceiptEffect = Effect.fn("cli.commands.examples.decodeClean
     }
 
     const parsed = yield* Effect.try({
-      try: () => JSON.parse(receiptJson),
+      try: (): unknown => JSON.parse(receiptJson),
       catch: (cause) =>
         new ExamplesMaterializerCommandError({
           cause,

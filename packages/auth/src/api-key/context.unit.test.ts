@@ -72,7 +72,7 @@ describe("auth context", () => {
         configId: "org_test",
         id: "key_123",
         permissions: {
-          organization: ["read", 1 as unknown as string],
+          organization: ["read", 1],
         },
         referenceId: "org_123",
       }).permissions

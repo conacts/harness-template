@@ -357,7 +357,11 @@ rule superset.
 exact-head signoff. The standard and type-aware passes both permit zero
 warnings. Floating promises, unsafe stringification, redundant unions, missing
 sort comparators, unsafe template expressions, and unbound methods are errors
-across production and test code. Control-flow statements require braces, and
+across production and test code. Unsafe member access, assignment, calls,
+arguments, returns, and narrowing assertions are also global errors. This
+applies to root operator scripts as well as applications, packages, generators,
+and tests; `packages/ui` remains the generated-source exception described
+below. Control-flow statements require braces, and
 TypeScript suppression comments require a meaningful description while
 `@ts-ignore` and `@ts-nocheck` remain forbidden. The type-aware pass also
 rejects awaiting non-thenables, array deletion and `for-in` iteration, unsafe
@@ -373,9 +377,9 @@ inference already provides the required type. Type assertions use one
 consistent form, duplicate union or intersection constituents are rejected,
 class members that are never reassigned must be readonly, and generic
 parameters must relate multiple positions in a signature. The generated OpenAPI
-JSON runtime is the sole temporary exception to that generic-parameter rule
-until its operations generate runtime response decoders. Redundant constructors
-and verbose null guards are rejected, while returned promises follow the
+JSON runtime validates successful response bodies against the checked-in
+OpenAPI document before returning operation-specific types. Redundant
+constructors and verbose null guards are rejected, while returned promises follow the
 configured `return-await` policy. `typescript/prefer-nullish-coalescing`
 applies only to missing-value fallback; behavior that deliberately treats blank
 strings, zero, or independent boolean predicates as absent must express that
@@ -387,6 +391,18 @@ dynamically imported configuration, provider responses, JavaScript callers,
 and state that can change across an `await` stay `unknown` or use an honestly
 widened boundary type until decoding or narrowing proves the condition. The
 current baseline needs no exception for these three rules.
+
+Treat values from JSON, environment/process state, dynamically imported
+modules, provider SDKs, HTTP responses, filesystem state, and JavaScript callers
+as `unknown` until the owning boundary proves their shape. Prefer a Zod or
+Effect Schema decoder when a durable wire or configuration contract exists; use
+a focused type guard for small structural boundaries and a narrower local
+interface for SDK capabilities. Preserve typed Effect failure channels when
+decoding can fail. Do not replace unsafe values with `any`, narrowing casts,
+non-null assertions, suppression directives, or helpers that merely hide an
+unchecked operation. Tests must build valid typed fixtures or exercise the same
+runtime decoder used by production code instead of casting malformed objects
+into domain types.
 
 Imports and exports must identify type-only
 edges, and duplicate declarations from the same module are rejected. Type-only

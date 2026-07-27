@@ -685,7 +685,7 @@ const serializeApiKeysEffect = Effect.fn("auth.managedApiKeys.serializeList")(fu
 })
 
 const normalizeListLimitEffect = Effect.fn("auth.managedApiKeys.normalizeLimit")(function* (
-  limit = defaultManagedApiKeyListLimit
+  limit: number = defaultManagedApiKeyListLimit
 ) {
   yield* assertNonNegativeIntegerEffect("limit", limit)
 
@@ -697,7 +697,7 @@ const normalizeListLimitEffect = Effect.fn("auth.managedApiKeys.normalizeLimit")
 })
 
 const normalizeListOffsetEffect = Effect.fn("auth.managedApiKeys.normalizeOffset")(function* (
-  offset = 0
+  offset: number = 0
 ) {
   yield* assertNonNegativeIntegerEffect("offset", offset)
 
@@ -730,7 +730,7 @@ function normalizeJson(value: unknown): unknown {
   }
 
   try {
-    const parsed = JSON.parse(value)
+    const parsed: unknown = JSON.parse(value)
 
     return typeof parsed === "string" ? normalizeJson(parsed) : parsed
   } catch {

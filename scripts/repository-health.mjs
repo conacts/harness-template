@@ -37,7 +37,9 @@ switch (command) {
     process.exitCode = 1
 }
 
+/** @param {readonly string[]} args */
 function parseOptions(args) {
+  /** @type {Map<string, string>} */
   const parsed = new Map()
 
   for (let index = 0; index < args.length; index += 1) {
@@ -72,6 +74,10 @@ function resolveRepositoryRoot() {
   }
 }
 
+/**
+ * @param {readonly string[]} args
+ * @param {string} cwd
+ */
 function runGit(args, cwd = repositoryRoot) {
   return execFileSync("git", args, {
     cwd,
@@ -88,6 +94,7 @@ function gitMetadata() {
   }
 }
 
+/** @param {readonly string[]} args */
 function safeGitValue(args) {
   try {
     return runGit(args).trim()
@@ -96,11 +103,16 @@ function safeGitValue(args) {
   }
 }
 
+/**
+ * @param {string} logPath
+ * @param {Readonly<Record<string, unknown>>} record
+ */
 function appendRecord(logPath, record) {
   mkdirSync(healthLogDirectory, { recursive: true })
   appendFileSync(logPath, `${JSON.stringify(record)}\n`, "utf8")
 }
 
+/** @param {string} logPath */
 function readLatestRecord(logPath) {
   try {
     const lines = readFileSync(logPath, "utf8").trim().split("\n")
@@ -110,7 +122,11 @@ function readLatestRecord(logPath) {
       }
 
       try {
-        return JSON.parse(lines[index])
+        /** @type {unknown} */
+        const document = JSON.parse(lines[index])
+        if (isUnknownRecord(document)) {
+          return document
+        }
       } catch {
         // Skip a partial final line left by an interrupted write.
       }
@@ -122,6 +138,7 @@ function readLatestRecord(logPath) {
   return undefined
 }
 
+/** @param {string} name */
 function numberOption(name) {
   const value = options.get(name)
   if (value === undefined || value === "") {
@@ -132,6 +149,7 @@ function numberOption(name) {
   return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed) : null
 }
 
+/** @param {string} name */
 function optionalStringOption(name) {
   const value = options.get(name)
   return value === undefined || value === "" ? null : value
@@ -196,7 +214,7 @@ function benchmarkWorktreeCreation() {
       try {
         runGit(["worktree", "remove", "--force", benchmarkWorktree])
       } catch (error) {
-        process.stderr.write(`Could not remove benchmark worktree: ${error.message}\n`)
+        process.stderr.write(`Could not remove benchmark worktree: ${formatError(error)}\n`)
       }
     }
     rmSync(temporaryRoot, { recursive: true, force: true })
@@ -215,15 +233,20 @@ function collectRepositorySurface() {
     }
   }
 
-  const skillsLock = readJson(path.join(repositoryRoot, "skills-lock.json"), { skills: {} })
-  const skills = Object.values(skillsLock.skills ?? {})
+  const skillsLock = readJson(path.join(repositoryRoot, "skills-lock.json"))
+  const skillsDocument =
+    isUnknownRecord(skillsLock) && isUnknownRecord(skillsLock.skills) ? skillsLock.skills : {}
+  const skills = Object.values(skillsDocument).filter(isUnknownRecord)
+  const skillSources = skills.flatMap((skill) =>
+    typeof skill.source === "string" ? [skill.source] : []
+  )
 
   return {
     trackedFiles: trackedPaths.length,
     trackedBytes,
     workspaces: countWorkspaces(),
     skills: skills.length,
-    skillSources: new Set(skills.map((skill) => skill.source)).size,
+    skillSources: new Set(skillSources).size,
   }
 }
 
@@ -253,11 +276,14 @@ function countWorkspaces() {
   return count
 }
 
-function readJson(filePath, fallback) {
+/** @param {string} filePath */
+function readJson(filePath) {
   try {
-    return JSON.parse(readFileSync(filePath, "utf8"))
+    /** @type {unknown} */
+    const document = JSON.parse(readFileSync(filePath, "utf8"))
+    return document
   } catch {
-    return fallback
+    return undefined
   }
 }
 
@@ -293,17 +319,20 @@ function printRepositoryHealth() {
   process.stdout.write(`  Local logs: ${relativeLogPath(healthLogDirectory)}/\n`)
 }
 
+/** @param {Readonly<Record<string, unknown>>} record */
 function formatSetupSummary(record) {
-  const status =
-    record.status === "success" ? "" : ` failed at ${record.failedPhase ?? "unknown phase"}`
+  const phasesRecord = isUnknownRecord(record.phases) ? record.phases : {}
+  const failedPhase = typeof record.failedPhase === "string" ? record.failedPhase : "unknown phase"
+  const status = record.status === "success" ? "" : ` failed at ${failedPhase}`
+  /** @type {Array<readonly [string, unknown]>} */
   const phaseEntries = [
-    ["install", record.phases?.installMs],
-    ["skills", record.phases?.skillsInstallMs],
-    ["effect", record.phases?.effectSourceMs],
-    ["codex", record.phases?.codexSetupMs],
-    ["env", record.phases?.envBootstrapMs],
-    ["runtime", record.phases?.runtimeSetupMs],
-    ["build", record.phases?.buildMs],
+    ["install", phasesRecord.installMs],
+    ["skills", phasesRecord.skillsInstallMs],
+    ["effect", phasesRecord.effectSourceMs],
+    ["codex", phasesRecord.codexSetupMs],
+    ["env", phasesRecord.envBootstrapMs],
+    ["runtime", phasesRecord.runtimeSetupMs],
+    ["build", phasesRecord.buildMs],
   ].filter((entry) => Number.isFinite(entry[1]))
   const phases = phaseEntries
     .map(([name, milliseconds]) => `${name} ${formatDuration(milliseconds)}`)
@@ -313,8 +342,9 @@ function formatSetupSummary(record) {
   return `Worktree setup: ${formatDuration(record.totalMs)}${status}${age}${phases ? ` · ${phases}` : ""}`
 }
 
+/** @param {unknown} milliseconds */
 function formatDuration(milliseconds) {
-  if (!Number.isFinite(milliseconds)) {
+  if (typeof milliseconds !== "number" || !Number.isFinite(milliseconds)) {
     return "unknown"
   }
   if (milliseconds < 1_000) {
@@ -329,6 +359,7 @@ function formatDuration(milliseconds) {
   return `${minutes}m ${seconds}s`
 }
 
+/** @param {number} bytes */
 function formatBytes(bytes) {
   if (bytes < 1_024 * 1_024) {
     return `${(bytes / 1_024).toFixed(1)} KiB`
@@ -336,7 +367,11 @@ function formatBytes(bytes) {
   return `${(bytes / (1_024 * 1_024)).toFixed(1)} MiB`
 }
 
+/** @param {unknown} recordedAt */
 function formatRecordAge(recordedAt) {
+  if (typeof recordedAt !== "string") {
+    return "date unknown"
+  }
   const elapsedMs = Date.now() - Date.parse(recordedAt)
   if (!Number.isFinite(elapsedMs) || elapsedMs < 0) {
     return "date unknown"
@@ -353,10 +388,25 @@ function formatRecordAge(recordedAt) {
   return `${Math.floor(elapsedMs / 86_400_000)}d ago`
 }
 
+/** @param {unknown} commit */
 function shortCommit(commit) {
   return typeof commit === "string" && commit !== "unknown" ? commit.slice(0, 8) : "unknown commit"
 }
 
+/** @param {string} logPath */
 function relativeLogPath(logPath) {
   return path.relative(repositoryRoot, logPath) || "."
+}
+
+/** @param {unknown} error */
+function formatError(error) {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isUnknownRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }

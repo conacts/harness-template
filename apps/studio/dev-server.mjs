@@ -91,6 +91,7 @@ for (const signal of ["SIGINT", "SIGTERM"]) {
   })
 }
 
+/** @param {NodeJS.Signals} signal */
 function shutdownFromSignal(signal) {
   if (shuttingDown) {
     return
@@ -118,6 +119,10 @@ function shutdownFromSignal(signal) {
   bridge.kill(signal)
 }
 
+/**
+ * @param {string | undefined} value
+ * @param {string} name
+ */
 function readPort(value, name) {
   const port = Number(value)
 

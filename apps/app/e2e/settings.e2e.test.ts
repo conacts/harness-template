@@ -212,13 +212,12 @@ describe("application settings", () => {
         organization.id,
       ])
     ).resolves.toMatchObject({ rows: [{ name: "Persisted Settings Organization" }] })
-    await expect(
-      dbClient.pool.query<{ action: string; actor_id: string }>(
-        `select "action", "actor_id" from "audit_event" where "organization_id" = $1 order by "created_at"`,
-        [organization.id]
-      )
-    ).resolves.toMatchObject({
-      rows: expect.arrayContaining([
+    const auditRows = await dbClient.pool.query<{ action: string; actor_id: string }>(
+      `select "action", "actor_id" from "audit_event" where "organization_id" = $1 order by "created_at"`,
+      [organization.id]
+    )
+    expect(auditRows.rows).toEqual(
+      expect.arrayContaining([
         {
           action: "organization.profile.updated",
           actor_id: admin.user.id,
@@ -246,8 +245,8 @@ describe("application settings", () => {
         { action: "api_key.created", actor_id: admin.user.id },
         { action: "api_key.updated", actor_id: admin.user.id },
         { action: "api_key.revoked", actor_id: admin.user.id },
-      ]),
-    })
+      ])
+    )
     await expect(
       dbClient.pool.query<{ enabled: boolean; name: string }>(
         `select "enabled", "name" from "apikey" where "reference_id" = $1`,

@@ -55,7 +55,7 @@ describe("export CLI command handlers", () => {
       target: string
     }> = []
     const fetch = async (input: string | URL | Request, init?: RequestInit) => {
-      const headers = init?.headers as Headers
+      const headers = new Headers(init?.headers)
 
       expect(headers.get("x-api-key")).toBe("test-key")
       requests.push({

@@ -109,7 +109,9 @@ const assertPendingRenameCheck = Effect.fn("harness.rename.fixture.assertPending
 
     return result.stdout
   })
-  const input = yield* runOperation("Parsing pending rename JSON", () => JSON.parse(stdout))
+  const input = yield* runOperation("Parsing pending rename JSON", (): unknown =>
+    JSON.parse(stdout)
+  )
   const result = yield* Schema.decodeUnknownEffect(RenameCheckOutput)(input).pipe(
     Effect.mapError((cause) => makeFixtureError("Decoding pending rename JSON", cause))
   )

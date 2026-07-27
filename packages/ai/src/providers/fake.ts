@@ -26,7 +26,9 @@ export function createFakeAiProvider(options: CreateFakeAiProviderOptions = {}):
     mode: "fake",
     name: provider,
     selectModelEffect: Effect.fn("ai.provider.fake.selectModel")(() => Effect.succeed(model)),
-    generateObjectEffect: Effect.fn("ai.provider.fake.generateObject")(function* (input) {
+    generateObjectEffect: Effect.fn("ai.provider.fake.generateObject")(function* (
+      input: AiProviderGenerateObjectInput<unknown>
+    ) {
       return yield* Effect.try({
         try: () => {
           const value = resolveObject(options.object, input)
@@ -48,7 +50,9 @@ export function createFakeAiProvider(options: CreateFakeAiProviderOptions = {}):
           }),
       })
     }),
-    generateTextEffect: Effect.fn("ai.provider.fake.generateText")(function* (input) {
+    generateTextEffect: Effect.fn("ai.provider.fake.generateText")(function* (
+      input: AiProviderGenerateTextInput
+    ) {
       return yield* Effect.try({
         try: () => {
           const text = resolveText(options.text, input)
@@ -89,10 +93,6 @@ function resolveText(
 }
 
 function resolveObject(object: unknown, input: AiProviderGenerateObjectInput<unknown>) {
-  if (typeof object === "function") {
-    return object(input)
-  }
-
   if (object !== undefined) {
     return object
   }

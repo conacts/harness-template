@@ -138,7 +138,7 @@ function isWorkspaceAuthorizationError(
 const parseAuditOutcomeEffect = Effect.fn("api.dashboard.service.parseAuditOutcome")(function* (
   outcome: string
 ) {
-  if (!auditOutcomes.includes(outcome as AuditOutcome)) {
+  if (!isAuditOutcome(outcome)) {
     return yield* Effect.fail(
       new DashboardReadError({
         cause: new Error("Audit event has an unsupported outcome."),
@@ -147,5 +147,9 @@ const parseAuditOutcomeEffect = Effect.fn("api.dashboard.service.parseAuditOutco
     )
   }
 
-  return outcome as AuditOutcome
+  return outcome
 })
+
+function isAuditOutcome(value: string): value is AuditOutcome {
+  return auditOutcomes.some((outcome) => outcome === value)
+}

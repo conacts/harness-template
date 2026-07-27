@@ -273,11 +273,7 @@ const readExpectedDrizzleMigrationsEffect = Effect.fn(
   try {
     const journal = JSON.parse(journalFile.value) as unknown
 
-    if (
-      typeof journal !== "object" ||
-      journal === null ||
-      !Array.isArray((journal as { entries?: unknown }).entries)
-    ) {
+    if (!isUnknownRecord(journal) || !Array.isArray(journal.entries)) {
       const result: ExpectedDrizzleMigrationsResult = {
         error: `Drizzle migration journal is invalid at ${journalPath}.`,
         ok: false,
@@ -286,17 +282,13 @@ const readExpectedDrizzleMigrationsEffect = Effect.fn(
       return result
     }
 
-    const entries = (journal as { entries: unknown[] }).entries
+    const entries: unknown[] = journal.entries
     const createdAtValues = entries.map((entry) => {
-      if (
-        typeof entry !== "object" ||
-        entry === null ||
-        typeof (entry as { when?: unknown }).when !== "number"
-      ) {
+      if (!isUnknownRecord(entry) || typeof entry.when !== "number") {
         throw new Error(`Drizzle migration journal is invalid at ${journalPath}.`)
       }
 
-      return (entry as { when: number }).when
+      return entry.when
     })
 
     const result: ExpectedDrizzleMigrationsResult = {
@@ -331,6 +323,10 @@ function operationFailure<Error>(error: Error): OperationResult<never, Error> {
     error,
     ok: false,
   }
+}
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 function operationSuccess<Value>(value: Value): OperationResult<Value, never> {

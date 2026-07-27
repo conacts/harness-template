@@ -3,7 +3,6 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 
 import { createApiApp } from "@repo/api"
 import openapiTS, { astToString } from "openapi-typescript"
-import type { OpenAPI3 } from "openapi-typescript"
 import ts from "typescript"
 
 const checkOnly = process.argv.includes("--check")
@@ -56,7 +55,7 @@ async function createOpenApiDocument(): Promise<unknown> {
 }
 
 async function createOpenApiTypes(document: unknown): Promise<string> {
-  const ast = await openapiTS(document as OpenAPI3, {
+  const ast = await openapiTS(Buffer.from(JSON.stringify(document)), {
     inject: jsonExportValueTypeSource,
     transform: (_schema, options) => {
       if (options.path === jsonExportInputSchemaPath) {

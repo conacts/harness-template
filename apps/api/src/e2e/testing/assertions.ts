@@ -25,12 +25,12 @@ export async function expectE2eApiError(
     throw new Error(`Expected API request to fail with ${expected.status}, but it resolved.`)
   }
 
-  expect(error).toBeInstanceOf(E2eApiError)
+  if (!(error instanceof E2eApiError)) {
+    throw new Error("Expected API request to reject with E2eApiError.", { cause: error })
+  }
 
-  const apiError = error as E2eApiError
-
-  expect(apiError.details.status).toBe(expected.status)
-  expect(parseErrorBody(apiError.details.body)).toEqual({
+  expect(error.details.status).toBe(expected.status)
+  expect(parseErrorBody(error.details.body)).toEqual({
     code: expected.code,
     error: expected.error,
   })

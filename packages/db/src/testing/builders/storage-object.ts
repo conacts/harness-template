@@ -61,7 +61,7 @@ export class StorageObjectBuilder {
     return this.with({ purpose })
   }
 
-  status(status: string): StorageObjectBuilder {
+  status(status: NonNullable<StorageObjectInsert["status"]>): StorageObjectBuilder {
     return this.with({ status })
   }
 

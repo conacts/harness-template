@@ -2,15 +2,32 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { resolve } from "node:path"
 
 import ncc from "@vercel/ncc"
+import { z } from "zod"
 
 const projectRoot = process.cwd()
 const outputRoot = resolve(projectRoot, ".vercel/output")
+const vercelConfigSchema = z
+  .object({
+    functions: z
+      .record(
+        z.string(),
+        z
+          .object({
+            experimentalTriggers: z.array(z.unknown()).optional(),
+          })
+          .loose()
+      )
+      .optional(),
+  })
+  .loose()
 
 if (process.env.VERCEL !== "1") {
   process.exit(0)
 }
 
-const vercelConfig = JSON.parse(await readFile(resolve(projectRoot, "vercel.json"), "utf8"))
+const vercelConfig = vercelConfigSchema.parse(
+  JSON.parse(await readFile(resolve(projectRoot, "vercel.json"), "utf8"))
+)
 const consumers = Object.entries(vercelConfig.functions ?? {})
   .filter(([, config]) => Array.isArray(config.experimentalTriggers))
   .map(([entry, config]) => ({

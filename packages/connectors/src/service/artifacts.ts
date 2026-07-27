@@ -12,6 +12,8 @@ import type { ConnectorsServiceDependencies } from "./dependencies.js"
 import type {
   ConnectorsService,
   ConnectorsServiceEffect,
+  GetConnectorExternalArtifactInput,
+  GetConnectorExternalResourceInput,
   ListConnectorExternalArtifactsInput,
   ListConnectorExternalResourcesInput,
   RecordFetchedConnectorArtifactInput,
@@ -49,13 +51,13 @@ export type ConnectorArtifactOperations = ConnectorArtifactPublicOperations & {
 export function createConnectorArtifactOperations(
   dependencies: ConnectorsServiceDependencies
 ): ConnectorArtifactOperations {
-  const getExternalResourceEffect = Effect.fn("connectors.service.getExternalResource")(
-    function* (input) {
-      const repository = yield* dependencies.resolveRepositoryEffect()
+  const getExternalResourceEffect = Effect.fn("connectors.service.getExternalResource")(function* (
+    input: GetConnectorExternalResourceInput
+  ) {
+    const repository = yield* dependencies.resolveRepositoryEffect()
 
-      return yield* getExternalResourceRecordEffect(repository, input)
-    }
-  )
+    return yield* getExternalResourceRecordEffect(repository, input)
+  })
 
   const listExternalResourcesEffect = Effect.fn("connectors.service.listExternalResources")(
     function* (input: ListConnectorExternalResourcesInput) {
@@ -107,13 +109,13 @@ export function createConnectorArtifactOperations(
       })
   )
 
-  const getExternalArtifactEffect = Effect.fn("connectors.service.getExternalArtifact")(
-    function* (input) {
-      const repository = yield* dependencies.resolveRepositoryEffect()
+  const getExternalArtifactEffect = Effect.fn("connectors.service.getExternalArtifact")(function* (
+    input: GetConnectorExternalArtifactInput
+  ) {
+    const repository = yield* dependencies.resolveRepositoryEffect()
 
-      return yield* getExternalArtifactRecordEffect(repository, input)
-    }
-  )
+    return yield* getExternalArtifactRecordEffect(repository, input)
+  })
 
   const listExternalArtifactsEffect = Effect.fn("connectors.service.listExternalArtifacts")(
     function* (input: ListConnectorExternalArtifactsInput) {

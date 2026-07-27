@@ -1,4 +1,5 @@
 import { DocumentsNotFoundError } from "@repo/documents"
+import type { DocumentRecord } from "@repo/documents"
 import {
   ExportSourceResourceNotFoundError,
   type ExportSourceResourceValidationInput,
@@ -41,7 +42,7 @@ describe("API export source resource composition", () => {
     )
     const getDocumentEffect = vi.fn<
       ApiExportSourceResourceOwnerServices["documents"]["getDocumentEffect"]
-    >(() => Effect.succeed({ id: "document_1", organizationId: "org_1" } as never))
+    >(() => Effect.succeed(buildDocumentRecord()))
     const getClaimLinkTargetEffect = vi.fn<
       ApiExportSourceResourceOwnerServices["evidence"]["getClaimLinkTargetEffect"]
     >(() =>
@@ -128,3 +129,18 @@ describe("API export source resource composition", () => {
     }
   )
 })
+
+function buildDocumentRecord(): DocumentRecord {
+  const now = new Date("2026-07-01T00:00:00.000Z")
+  return {
+    createdAt: now,
+    createdByUserId: "user_1",
+    description: null,
+    id: "document_1",
+    organizationId: "org_1",
+    sourceType: "fixture",
+    status: "active",
+    title: "Document",
+    updatedAt: now,
+  }
+}

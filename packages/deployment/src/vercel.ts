@@ -1,3 +1,5 @@
+import process from "node:process"
+
 import { relatedProjects, type VercelRelatedProject } from "@vercel/related-projects"
 
 import type { DeploymentEnv, DeploymentRuntime } from "./runtime.js"

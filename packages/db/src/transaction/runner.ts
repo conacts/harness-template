@@ -25,26 +25,31 @@ export function runDatabaseTransactionWithEffect<TTransaction, A, E, R>(
   database: DatabaseExecutor<TTransaction>,
   run: (transaction: TTransaction) => Effect.Effect<A, E, R>
 ): Effect.Effect<A, E | DatabaseTransactionError, R> {
-  class TransactionEffectFailure extends Error {
-    constructor(readonly error: E) {
-      super("Transaction Effect failed.")
-    }
-  }
+  const transactionFailures = new Map<Error, E>()
 
   return Effect.gen(function* () {
     const context = yield* Effect.context<R>()
 
-    return yield* Effect.tryPromise({
+    return yield* Effect.tryPromise<A, E | DatabaseTransactionError>({
       try: () =>
         database.transaction(async (transaction) =>
           unwrapTransactionExitOrThrow(
             await Effect.runPromiseExit(Effect.provide(run(transaction), context)),
-            (error) => new TransactionEffectFailure(error)
+            (error) => {
+              const failure = new Error("Transaction Effect failed.")
+              transactionFailures.set(failure, error)
+
+              return failure
+            }
           )
         ),
       catch: (cause) => {
-        if (cause instanceof TransactionEffectFailure) {
-          return cause.error
+        if (cause instanceof Error) {
+          const transactionFailure = transactionFailures.get(cause)
+
+          if (transactionFailure !== undefined) {
+            return transactionFailure
+          }
         }
 
         return new DatabaseTransactionError({

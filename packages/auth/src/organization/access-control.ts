@@ -51,16 +51,34 @@ export function resolveOrganizationRolePermissions(role: string): ProductPermiss
       continue
     }
 
-    for (const [resource, actions] of Object.entries(organizationRoles[roleName].statements)) {
-      permissions[resource] = [...new Set([...(permissions[resource] ?? []), ...actions])].sort(
-        (left, right) => left.localeCompare(right)
-      )
+    const statements: unknown = organizationRoles[roleName].statements
+    if (!isUnknownRecord(statements)) {
+      continue
+    }
+
+    for (const [resource, actions] of Object.entries(statements)) {
+      const actionValues = readStringArray(actions)
+      permissions[resource] = [
+        ...new Set([...(permissions[resource] ?? []), ...actionValues]),
+      ].sort((left, right) => left.localeCompare(right))
     }
   }
 
   return Object.fromEntries(
     Object.entries(permissions).sort(([left], [right]) => left.localeCompare(right))
   )
+}
+
+function readStringArray(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+  const entries: unknown[] = value
+  return entries.flatMap((entry) => (typeof entry === "string" ? [entry] : []))
+}
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 function isOrganizationRoleName(role: string): role is keyof typeof organizationRoles {

@@ -106,7 +106,13 @@
     "typescript/no-unnecessary-type-arguments": "error",
     "typescript/no-unnecessary-type-assertion": "error",
     "typescript/no-unnecessary-type-parameters": "error",
+    "typescript/no-unsafe-argument": "error",
+    "typescript/no-unsafe-assignment": "error",
+    "typescript/no-unsafe-call": "error",
     "typescript/no-unsafe-enum-comparison": "error",
+    "typescript/no-unsafe-member-access": "error",
+    "typescript/no-unsafe-return": "error",
+    "typescript/no-unsafe-type-assertion": "error",
     "typescript/no-unsafe-unary-minus": "error",
     "typescript/only-throw-error": "error",
     "typescript/prefer-optional-chain": "error",
@@ -160,7 +166,7 @@
       "files": [
         "**/env.{ts,mts}",
         "apps/api/nitro.config.ts",
-        "apps/api/scripts/build-vercel-queue-consumers.mjs",
+        "apps/api/scripts/build-vercel-queue-consumers.ts",
         "apps/api/src/e2e/testing/**/*.ts",
         "apps/api/src/server.ts",
         "apps/studio/dev-server.mjs",
@@ -191,12 +197,6 @@
       "files": ["packages/agents/src/sdk/ai-sdk/workflow-tool-approval-compat.ts"],
       "rules": {
         "typescript/no-deprecated": "off"
-      }
-    },
-    {
-      "files": ["packages/api-client/src/runtime.ts"],
-      "rules": {
-        "typescript/no-unnecessary-type-parameters": "off"
       }
     }
   ]

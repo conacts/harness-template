@@ -94,7 +94,26 @@ async function updateRoutes(
 }
 
 async function readRoutes(routesPath: string): Promise<Route[]> {
-  return JSON.parse(await fs.readFile(routesPath, "utf8")) as Route[]
+  const value: unknown = JSON.parse(await fs.readFile(routesPath, "utf8"))
+
+  if (!Array.isArray(value) || !value.every(isRoute)) {
+    throw new Error(`Expected ${routesPath} to contain a route array.`)
+  }
+
+  return value
+}
+
+function isRoute(value: unknown): value is Route {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "hostname" in value &&
+    typeof value.hostname === "string" &&
+    "pid" in value &&
+    typeof value.pid === "number" &&
+    "port" in value &&
+    typeof value.port === "number"
+  )
 }
 
 function createBarrier(participants: number): () => Promise<void> {

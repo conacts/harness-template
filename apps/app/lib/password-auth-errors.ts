@@ -8,17 +8,17 @@ const passwordAuthErrorMessages = {
 export type PasswordAuthErrorCode = keyof typeof passwordAuthErrorMessages
 
 export function getPasswordAuthErrorMessage(value: unknown): string | undefined {
-  const code = Array.isArray(value) ? value[0] : value
+  const code = firstArrayEntry(value)
 
-  if (typeof code !== "string" || !(code in passwordAuthErrorMessages)) {
+  if (typeof code !== "string" || !isPasswordAuthErrorCode(code)) {
     return undefined
   }
 
-  return passwordAuthErrorMessages[code as PasswordAuthErrorCode]
+  return passwordAuthErrorMessages[code]
 }
 
 export function getPasswordAuthReturnTo(value: unknown): string | undefined {
-  const candidate = Array.isArray(value) ? value[0] : value
+  const candidate = firstArrayEntry(value)
 
   if (
     typeof candidate !== "string" ||
@@ -42,4 +42,16 @@ export function getPasswordAuthReturnTo(value: unknown): string | undefined {
   } catch {
     return undefined
   }
+}
+
+function firstArrayEntry(value: unknown): unknown {
+  if (!Array.isArray(value)) {
+    return value
+  }
+  const entries: unknown[] = value
+  return entries[0]
+}
+
+function isPasswordAuthErrorCode(value: string): value is PasswordAuthErrorCode {
+  return Object.hasOwn(passwordAuthErrorMessages, value)
 }

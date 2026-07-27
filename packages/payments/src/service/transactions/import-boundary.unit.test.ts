@@ -744,7 +744,7 @@ function inspectDatabaseRunnerContract(source: string, fileName: string): string
     return [...violations].sort()
   }
   const databaseCall = runnerPipe.databaseCall
-  expectedCriticalReferences.set("runDatabaseTransactionEffect", databaseCall.expression)
+  expectedCriticalReferences.set("runDatabaseTransactionEffect", runnerPipe.databaseFunction)
   expectedCriticalReferences.set("Effect", runnerPipe.effect)
   expectedCriticalReferences.set("DatabaseTransactionError", runnerPipe.databaseError)
   expectedCriticalReferences.set("PaymentsRepositoryError", runnerPipe.paymentsError)
@@ -774,6 +774,7 @@ function inspectDatabaseRunnerContract(source: string, fileName: string): string
     transactionParameter.questionToken ||
     transactionParameter.initializer ||
     transactionParameter.type ||
+    !lifecycleCall ||
     !ts.isCallExpression(lifecycleCall) ||
     lifecycleCall.questionDotToken ||
     lifecycleCall.arguments.length !== 1 ||
@@ -838,7 +839,8 @@ function inspectDatabaseRunnerContract(source: string, fileName: string): string
 }
 
 type DatabaseRunnerPipe = {
-  readonly databaseCall: ts.CallExpression & { readonly expression: ts.Identifier }
+  readonly databaseCall: ts.CallExpression
+  readonly databaseFunction: ts.Identifier
   readonly databaseError: ts.Identifier
   readonly effect: ts.Identifier
   readonly paymentsError: ts.Identifier
@@ -851,6 +853,7 @@ function inspectDatabaseRunnerPipe(
   const expression = unwrapExpression(body)
 
   if (
+    !expression ||
     !ts.isCallExpression(expression) ||
     expression.questionDotToken ||
     expression.arguments.length !== 1 ||
@@ -866,6 +869,7 @@ function inspectDatabaseRunnerPipe(
   const operator = expression.arguments[0]
 
   if (
+    !receiver ||
     !ts.isCallExpression(receiver) ||
     receiver.questionDotToken ||
     !ts.isIdentifier(receiver.expression) ||
@@ -910,6 +914,9 @@ function inspectDatabaseRunnerPipe(
   const whenFalse = unwrapExpression(result.whenFalse)
 
   if (
+    !condition ||
+    !whenTrue ||
+    !whenFalse ||
     !ts.isBinaryExpression(condition) ||
     condition.operatorToken.kind !== ts.SyntaxKind.InstanceOfKeyword ||
     !isIdentifierArgument(condition.left, "cause") ||
@@ -930,7 +937,8 @@ function inspectDatabaseRunnerPipe(
   }
 
   return {
-    databaseCall: receiver as ts.CallExpression & { readonly expression: ts.Identifier },
+    databaseCall: receiver,
+    databaseFunction: receiver.expression,
     databaseError: condition.right,
     effect: operator.expression.expression,
     paymentsError: whenTrue.expression,
@@ -1006,6 +1014,7 @@ function inspectDatabaseAuditConstruction(
   const repositoryCall = unwrapExpression(repositoryResolver.body)
 
   if (
+    !repositoryCall ||
     !ts.isCallExpression(repositoryCall) ||
     repositoryCall.questionDotToken ||
     repositoryCall.arguments.length !== 1 ||
@@ -1703,8 +1712,12 @@ function isIdentifierArgument(argument: ts.Expression | undefined, expectedName:
   return Boolean(argument && ts.isIdentifier(argument) && argument.text === expectedName)
 }
 
-function unwrapExpression(node: ts.ConciseBody): ts.Expression {
-  let expression = node as ts.Expression
+function unwrapExpression(node: ts.ConciseBody): ts.Expression | undefined {
+  if (ts.isBlock(node)) {
+    return undefined
+  }
+
+  let expression = node
 
   while (
     ts.isParenthesizedExpression(expression) ||

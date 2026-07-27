@@ -70,7 +70,7 @@ export function expectJourneyApiFailureEffect(
     }
 
     const body = yield* Effect.try({
-      try: () => JSON.parse(error.body),
+      try: (): unknown => JSON.parse(error.body),
       catch: (cause) =>
         new JourneyAssertionError({
           actual: cause,

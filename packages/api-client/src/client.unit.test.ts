@@ -66,16 +66,18 @@ describe("createApiOperationsClient", () => {
 
         return Response.json(
           {
+            byteSize: 18,
             checksumSha256: "sha256:abc",
             contentType: "text/plain",
             createdAt: "2026-05-19T00:00:00.000Z",
             documentId: "doc_123",
             id: "docver_123",
-            metadata: {},
+            organizationId: "org_123",
             originalFilename: "policy.txt",
             sourceType: "pasted_text",
-            status: "created",
-            updatedAt: "2026-05-19T00:00:00.000Z",
+            status: "available",
+            storageObjectId: null,
+            versionNumber: 1,
           },
           {
             status: 201,

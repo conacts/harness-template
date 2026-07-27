@@ -506,6 +506,11 @@ function copyWorkingTree(destinationRoot: string): void {
   for (const relativePath of files) {
     const sourcePath = path.join(repositoryRoot, relativePath)
     const destinationPath = path.join(destinationRoot, relativePath)
+
+    if (!fs.existsSync(sourcePath)) {
+      continue
+    }
+
     const stat = fs.lstatSync(sourcePath)
 
     fs.mkdirSync(path.dirname(destinationPath), { recursive: true })

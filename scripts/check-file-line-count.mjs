@@ -67,7 +67,9 @@ const testFilePattern = /\.(?:e2e|test|spec)\.[cm]?[jt]sx?$/
 const advisory =
   "File exceeds recommended line count. Consider creating a subdirectory and splitting it into smaller cohesive modules. This is advisory only; keep the file as-is when a single file is clearer or required."
 
+/** @type {Array<{ lineCount: number, path: string }>} */
 const longFiles = []
+/** @type {Array<{ lineCount: number, path: string }>} */
 const longExcludedTestFiles = []
 
 for (const filePath of collectCandidateFiles(repositoryRoot)) {
@@ -114,7 +116,12 @@ if (!includeTests && longExcludedTestFiles.length > 0) {
   )
 }
 
+/**
+ * @param {string} directory
+ * @returns {string[]}
+ */
 function collectCandidateFiles(directory) {
+  /** @type {string[]} */
   const files = []
 
   for (const entry of readdirSync(directory)) {
@@ -154,6 +161,7 @@ function collectCandidateFiles(directory) {
   return files
 }
 
+/** @param {string} filePath */
 function countFileLines(filePath) {
   const content = readFileSync(filePath, "utf8")
 
@@ -168,6 +176,10 @@ function countFileLines(filePath) {
     : normalizedLineCount
 }
 
+/**
+ * @param {readonly string[]} argv
+ * @param {number} defaultValue
+ */
 function parseMaximumLineCount(argv, defaultValue) {
   const argument = argv.find((value) => value.startsWith("--max-lines="))
 
@@ -185,10 +197,15 @@ function parseMaximumLineCount(argv, defaultValue) {
   return parsed
 }
 
+/**
+ * @param {{ readonly lineCount: number, readonly path: string }} left
+ * @param {{ readonly lineCount: number, readonly path: string }} right
+ */
 function sortLineCountDescending(left, right) {
   return right.lineCount - left.lineCount || left.path.localeCompare(right.path)
 }
 
+/** @param {string} filePath */
 function toRelativePath(filePath) {
   return path.relative(repositoryRoot, filePath).split(path.sep).join("/")
 }

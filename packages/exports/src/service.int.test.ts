@@ -713,7 +713,7 @@ async function createExportStorageObject(input: {
   readonly organizationId: string
   readonly purpose?: string
   readonly runId: string
-  readonly status?: string
+  readonly status?: NonNullable<Parameters<typeof buildStorageObject>[0]["status"]>
 }): Promise<string> {
   const record = buildStorageObject({
     availableAt: new Date("2026-01-01T00:01:00.000Z"),

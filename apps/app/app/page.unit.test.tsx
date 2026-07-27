@@ -4,15 +4,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import Page from "./page"
 
-type MockApplicationContextState =
-  | { readonly context: ApplicationSessionContext; readonly status: "authenticated" }
-  | { readonly status: "failure" }
-
-type MockDashboardState = { readonly status: "failure" }
-
 const { loadApplicationContext, loadDashboard } = vi.hoisted(() => ({
-  loadApplicationContext: vi.fn<() => Promise<MockApplicationContextState>>(),
-  loadDashboard: vi.fn<() => Promise<MockDashboardState>>(),
+  loadApplicationContext:
+    vi.fn<typeof import("@/lib/application-context").loadApplicationContext>(),
+  loadDashboard: vi.fn<typeof import("@/lib/dashboard").loadDashboard>(),
 }))
 
 vi.mock("next/headers", () => ({
@@ -75,11 +70,14 @@ describe("dashboard page failure states", () => {
     expect(markup).toContain("Dashboard unavailable")
     expect(markup).toContain("account and organization are available")
     expect(markup).not.toContain("Application context unavailable")
-    expect(loadDashboard).toHaveBeenCalledWith("better-auth.session_token=redacted", {
+    expect(loadDashboard).toHaveBeenCalledOnce()
+    const dashboardCall = loadDashboard.mock.calls[0]
+    expect(dashboardCall?.[0]).toBe("better-auth.session_token=redacted")
+    expect(dashboardCall?.[1]).toMatchObject({
       apiUrl: "https://api.dashboard.example.test",
       organizationId: organization.id,
-      trustedHeaders: expect.any(Headers),
     })
+    expect(dashboardCall?.[1].trustedHeaders).toBeInstanceOf(Headers)
   })
 
   it("keeps application context failure distinct and skips the dashboard read", async () => {

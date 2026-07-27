@@ -62,7 +62,7 @@ export type CreateQueueEventEnvelopeOptions = {
   readonly now?: () => Date
 }
 
-export function createQueueEventId(createUuid: () => string = randomUUID): QueueEventId {
+export function createQueueEventId(createUuid: () => string = () => randomUUID()): QueueEventId {
   return queueEventIdSchema.parse(`evt_${createUuid()}`)
 }
 

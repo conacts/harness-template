@@ -116,19 +116,20 @@ describe("AI API service", () => {
   })
 
   it("preserves service-layer AI action denials", async () => {
+    const generateTextEffect = vi.fn<AiService["generateTextEffect"]>(() =>
+      Effect.fail(
+        new AccessDeniedError({
+          actionId: "ai.generation.text.generate",
+          actorType: "api_key",
+          organizationId: "org_123",
+          reasonCode: "api_key_scope_denied",
+          resourceType: "ai_generation",
+          safeSummary: "API key is missing required permission ai_generation:create.",
+        })
+      )
+    )
     const ai = createAiServiceStub({
-      generateTextEffect: vi.fn<AiService["generateTextEffect"]>(() =>
-        Effect.fail(
-          new AccessDeniedError({
-            actionId: "ai.generation.text.generate",
-            actorType: "api_key",
-            organizationId: "org_123",
-            reasonCode: "api_key_scope_denied",
-            resourceType: "ai_generation",
-            safeSummary: "API key is missing required permission ai_generation:create.",
-          })
-        )
-      ),
+      generateTextEffect,
     })
     const service = createAiApiService({ ai })
     const organizationOnlyActor = {
@@ -151,18 +152,13 @@ describe("AI API service", () => {
       actionId: "ai.generation.text.generate",
       reasonCode: "api_key_scope_denied",
     })
-    expect(ai.generateTextEffect).toHaveBeenCalledWith(
-      expect.objectContaining({
-        authorization: expect.objectContaining({
-          permissionGrants: [
-            {
-              permissions: ["read", "write"],
-              resource: "organization",
-            },
-          ],
-        }),
-      })
-    )
+    expect(generateTextEffect).toHaveBeenCalledOnce()
+    expect(generateTextEffect.mock.calls[0]?.[0].authorization.permissionGrants).toEqual([
+      {
+        permissions: ["read", "write"],
+        resource: "organization",
+      },
+    ])
   })
 })
 

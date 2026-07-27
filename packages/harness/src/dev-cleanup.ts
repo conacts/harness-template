@@ -348,12 +348,15 @@ function parsePortlessRouteRecords(routesJson: string): PortlessRouteRecord[] {
 
 function isPortlessRouteRecord(record: unknown): record is PortlessRouteRecord {
   return (
-    typeof record === "object" &&
-    record !== null &&
-    typeof (record as PortlessRouteRecord).hostname === "string" &&
-    typeof (record as PortlessRouteRecord).pid === "number" &&
-    typeof (record as PortlessRouteRecord).port === "number"
+    isUnknownRecord(record) &&
+    typeof record.hostname === "string" &&
+    typeof record.pid === "number" &&
+    typeof record.port === "number"
   )
+}
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 function stripHostnameSuffix(hostname: string, suffixes: string[]): string | undefined {

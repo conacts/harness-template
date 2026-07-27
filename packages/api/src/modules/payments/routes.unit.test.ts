@@ -271,7 +271,7 @@ describe("payments routes", () => {
       },
       method: "POST",
     })
-    const body = await response.json()
+    const body: unknown = await response.json()
 
     expect(body).toEqual({
       code: "PAYMENTS_PROVIDER_FAILED",
@@ -427,7 +427,7 @@ describe("payments routes", () => {
       },
       method: "POST",
     })
-    const body = await response.json()
+    const body: unknown = await response.json()
     const serializedBody = JSON.stringify(body)
 
     expect(body).toEqual({

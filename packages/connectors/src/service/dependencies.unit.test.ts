@@ -1,4 +1,4 @@
-import { createDocumentsService, type DocumentsService } from "@repo/documents"
+import { createDocumentsService } from "@repo/documents"
 import { createStorageService } from "@repo/storage"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
@@ -11,8 +11,13 @@ vi.mock("@repo/documents", () => ({
 
 describe("connectors service dependencies", () => {
   it("constructs lazy Documents with database persistence and selected storage only", async () => {
-    const documents = {} as DocumentsService
     const storage = createStorageService()
+    const documentsModule =
+      await vi.importActual<typeof import("@repo/documents")>("@repo/documents")
+    const documents = documentsModule.createDocumentsService({
+      persistenceMode: "database",
+      storage,
+    })
 
     vi.mocked(createDocumentsService).mockReturnValue(documents)
 

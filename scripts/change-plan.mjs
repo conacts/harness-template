@@ -8,6 +8,10 @@ import {
   resolveRepositoryRoot,
 } from "./change-plan-runtime.mjs"
 
+/**
+ * @param {readonly string[]} argv
+ * @param {NodeJS.ProcessEnv} environment
+ */
 export function parseCliArguments(argv, environment = process.env) {
   const [candidateCommand, ...optionArguments] = argv
   const command = candidateCommand ?? "plan"
@@ -16,6 +20,7 @@ export function parseCliArguments(argv, environment = process.env) {
     throw new Error(`Unknown change command "${command}". Use "plan" or "check".`)
   }
 
+  /** @type {Map<"base" | "head", string>} */
   const values = new Map()
   for (let index = 0; index < optionArguments.length; index += 1) {
     const argument = optionArguments[index]
@@ -69,6 +74,7 @@ function main() {
   }
 }
 
+/** @param {unknown} error */
 function formatError(error) {
   return error instanceof Error ? error.message : String(error)
 }

@@ -9,6 +9,7 @@ import {
 } from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
+import { z } from "zod"
 
 import { createCliIntegrationTestEnv, type CliIntegrationTestEnv } from "./env.js"
 import { createProgram } from "./index.js"
@@ -67,7 +68,10 @@ describe("CLI integration smoke tests", () => {
     let workspaceId: string | undefined
 
     try {
-      const health = await runCliCommand<{ ok: true; service: "api" }>(["health"])
+      const health = await runCliCommand(
+        ["health"],
+        z.object({ ok: z.literal(true), service: z.literal("api") })
+      )
 
       expect(health).toMatchObject({
         command: "health",
@@ -79,7 +83,10 @@ describe("CLI integration smoke tests", () => {
         status: 200,
       })
 
-      const ready = await runCliCommand<{ database: { ok: boolean }; ok: boolean }>(["ready"])
+      const ready = await runCliCommand(
+        ["ready"],
+        z.object({ database: z.object({ ok: z.boolean() }), ok: z.boolean() })
+      )
 
       expect(ready).toMatchObject({
         command: "ready",
@@ -93,11 +100,14 @@ describe("CLI integration smoke tests", () => {
         status: 200,
       })
 
-      const context = await runCliCommand<{
-        actorType: string
-        organizationId: string
-        permissions: Record<string, string[]>
-      }>(["api-keys", "context", "--key", scenario.apiKey])
+      const context = await runCliCommand(
+        ["api-keys", "context", "--key", scenario.apiKey],
+        z.object({
+          actorType: z.string(),
+          organizationId: z.string(),
+          permissions: z.record(z.string(), z.array(z.string())),
+        })
+      )
 
       expect(context).toMatchObject({
         command: "api-keys context",
@@ -115,23 +125,26 @@ describe("CLI integration smoke tests", () => {
         expect.arrayContaining(["create", "delete", "read"])
       )
 
-      const created = await runCliCommand<{
-        id: string
-        name: string
-        organizationId: string
-        slug: string
-      }>([
-        "workspaces",
-        "create",
-        "--api-key",
-        scenario.apiKey,
-        "--organization-id",
-        scenario.organizationId,
-        "--name",
-        "CLI Integration Workspace",
-        "--slug",
-        slug,
-      ])
+      const created = await runCliCommand(
+        [
+          "workspaces",
+          "create",
+          "--api-key",
+          scenario.apiKey,
+          "--organization-id",
+          scenario.organizationId,
+          "--name",
+          "CLI Integration Workspace",
+          "--slug",
+          slug,
+        ],
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          organizationId: z.string(),
+          slug: z.string(),
+        })
+      )
 
       expect(created).toMatchObject({
         command: "workspaces create",
@@ -145,16 +158,19 @@ describe("CLI integration smoke tests", () => {
       })
       workspaceId = created.data.id
 
-      const listed = await runCliCommand<{
-        workspaces: Array<{ id: string; slug: string }>
-      }>([
-        "workspaces",
-        "list",
-        "--api-key",
-        scenario.apiKey,
-        "--organization-id",
-        scenario.organizationId,
-      ])
+      const listed = await runCliCommand(
+        [
+          "workspaces",
+          "list",
+          "--api-key",
+          scenario.apiKey,
+          "--organization-id",
+          scenario.organizationId,
+        ],
+        z.object({
+          workspaces: z.array(z.object({ id: z.string(), slug: z.string() })),
+        })
+      )
 
       expect(listed).toMatchObject({
         command: "workspaces list",
@@ -165,14 +181,10 @@ describe("CLI integration smoke tests", () => {
         expect.objectContaining({ id: workspaceId, slug })
       )
 
-      const deleted = await runCliCommand<{ deleted: boolean; workspaceId: string }>([
-        "workspaces",
-        "delete",
-        "--api-key",
-        scenario.apiKey,
-        "--workspace-id",
-        workspaceId,
-      ])
+      const deleted = await runCliCommand(
+        ["workspaces", "delete", "--api-key", scenario.apiKey, "--workspace-id", workspaceId],
+        z.object({ deleted: z.boolean(), workspaceId: z.string() })
+      )
 
       expect(deleted).toMatchObject({
         command: "workspaces delete",
@@ -186,14 +198,10 @@ describe("CLI integration smoke tests", () => {
       workspaceId = undefined
     } finally {
       if (workspaceId) {
-        await runCliCommand([
-          "workspaces",
-          "delete",
-          "--api-key",
-          scenario.apiKey,
-          "--workspace-id",
-          workspaceId,
-        ]).catch(() => undefined)
+        await runCliCommand(
+          ["workspaces", "delete", "--api-key", scenario.apiKey, "--workspace-id", workspaceId],
+          z.unknown()
+        ).catch(() => undefined)
       }
     }
   })
@@ -241,7 +249,7 @@ async function createCliIntScenario(): Promise<CliIntScenario> {
   }
 }
 
-async function runCliCommand<T = unknown>(args: string[]): Promise<CliSuccess<T>> {
+async function runCliCommand<T>(args: string[], dataSchema: z.ZodType<T>): Promise<CliSuccess<T>> {
   const stdout = createWritableStream()
   const stderr = createWritableStream()
   const previousExitCode = process.exitCode
@@ -263,7 +271,7 @@ async function runCliCommand<T = unknown>(args: string[]): Promise<CliSuccess<T>
 
     const output = stdout.chunks.join("")
     const errorOutput = stderr.chunks.join("")
-    const result = parseCliResult<T>(output)
+    const result = parseCliResult(output, dataSchema)
     const exitCode = readProcessExitCode()
 
     if (errorOutput || exitCode || !result.ok) {
@@ -287,14 +295,53 @@ async function runCliCommand<T = unknown>(args: string[]): Promise<CliSuccess<T>
   }
 }
 
-function parseCliResult<T>(output: string): CliResult<T> {
+const cliResultEnvelopeSchema = z.discriminatedUnion("ok", [
+  z.object({
+    command: z.string(),
+    data: z.unknown(),
+    ok: z.literal(true),
+    status: z.number().optional(),
+    target: z.string().optional(),
+  }),
+  z.object({
+    command: z.string(),
+    error: z.object({
+      body: z.unknown().optional(),
+      code: z.string().optional(),
+      message: z.string(),
+    }),
+    ok: z.literal(false),
+    status: z.number().optional(),
+    target: z.string().optional(),
+  }),
+])
+
+function parseCliResult<T>(output: string, dataSchema: z.ZodType<T>): CliResult<T> {
   const trimmed = output.trim()
 
   if (!trimmed) {
     throw new Error("Expected CLI command to write a JSON result.")
   }
 
-  return JSON.parse(trimmed) as CliResult<T>
+  const parsed = cliResultEnvelopeSchema.parse(JSON.parse(trimmed))
+
+  if (parsed.ok) {
+    return {
+      command: parsed.command,
+      data: dataSchema.parse(parsed.data),
+      ok: true,
+      status: parsed.status,
+      target: parsed.target,
+    }
+  }
+
+  return {
+    command: parsed.command,
+    error: parsed.error,
+    ok: false,
+    status: parsed.status,
+    target: parsed.target,
+  }
 }
 
 function createWritableStream(): TestWritableStream {
@@ -324,9 +371,16 @@ async function assertRunningApi(): Promise<void> {
     )
   }
 
-  const body = (await response.json()) as { ok?: unknown; service?: unknown }
+  const body: unknown = await response.json()
 
-  if (body.ok !== true || body.service !== "api") {
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !("ok" in body) ||
+    body.ok !== true ||
+    !("service" in body) ||
+    body.service !== "api"
+  ) {
     throw new Error(`Expected ${apiUrl}/health to return the API health payload.`)
   }
 }

@@ -18,6 +18,7 @@ import type {
   ListExportArtifactRecordsInput,
   MarkExportStorageCleanupRequestCompletedInput,
   MarkExportStorageCleanupRequestRetryableInput,
+  ExportWorkspaceOwnershipInput,
 } from "./types.js"
 
 export type ExportsDatabase = Pick<DatabaseRepositoryExecutor, "insert" | "select" | "update">
@@ -137,7 +138,7 @@ export function createDrizzleExportsRepository(database: ExportsDatabase): Expor
 
   const exportWorkspaceBelongsToOrganizationEffect = Effect.fn(
     "exports.repository.workspaceBelongsToOrganization"
-  )(function* (input) {
+  )(function* (input: ExportWorkspaceOwnershipInput) {
     const rows = yield* Effect.tryPromise({
       try: () =>
         database

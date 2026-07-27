@@ -6,6 +6,29 @@ import Stripe from "stripe"
 export const stripeApiVersion = "2026-06-24.dahlia"
 export const productMetadataKey = "harness_template_fixed_subscription"
 
+/** @typedef {import("stripe").default} StripeClient */
+/** @typedef {import("stripe").Stripe.Price} StripePrice */
+/** @typedef {import("stripe").Stripe.Product} StripeProduct */
+/** @typedef {Readonly<Record<string, string | undefined>>} RuntimeEnv */
+/**
+ * @typedef {object} StripeSetupConfig
+ * @property {string} currency
+ * @property {string} lookupKey
+ * @property {string | undefined} productId
+ * @property {string} productName
+ * @property {string} secretKey
+ * @property {number} unitAmount
+ */
+/**
+ * @typedef {object} StripeSetupOptions
+ * @property {RuntimeEnv} [runtimeEnv]
+ * @property {StripeClient} [stripe]
+ */
+
+/**
+ * @param {StripeSetupOptions} [options]
+ * @returns {Promise<void>}
+ */
 export async function main(options = {}) {
   const runtimeEnv = options.runtimeEnv ?? readRuntimeEnv()
   const config = readStripeSetupConfig(runtimeEnv)
@@ -22,6 +45,10 @@ export async function main(options = {}) {
   process.stdout.write(formatReadyOutput(price, config.lookupKey))
 }
 
+/**
+ * @param {RuntimeEnv} runtimeEnv
+ * @returns {StripeSetupConfig}
+ */
 export function readStripeSetupConfig(runtimeEnv) {
   return {
     currency: (runtimeEnv.STRIPE_FIXED_MONTHLY_CURRENCY ?? "usd").toLowerCase(),
@@ -33,6 +60,11 @@ export function readStripeSetupConfig(runtimeEnv) {
   }
 }
 
+/**
+ * @param {StripePrice} price
+ * @param {string} lookupKey
+ * @returns {string}
+ */
 export function formatReadyOutput(price, lookupKey) {
   return [
     "Stripe fixed monthly subscription is ready.",
@@ -47,6 +79,11 @@ export function formatReadyOutput(price, lookupKey) {
   ].join("\n")
 }
 
+/**
+ * @param {StripeClient} stripe
+ * @param {StripeSetupConfig} config
+ * @returns {Promise<StripePrice>}
+ */
 async function createMonthlyPrice(stripe, config) {
   const product = await findOrCreateProduct(stripe, config)
 
@@ -64,6 +101,11 @@ async function createMonthlyPrice(stripe, config) {
   })
 }
 
+/**
+ * @param {StripeClient} stripe
+ * @param {string} value
+ * @returns {Promise<StripePrice | null>}
+ */
 async function findPriceByLookupKey(stripe, value) {
   const prices = await stripe.prices.list({
     active: true,
@@ -74,6 +116,11 @@ async function findPriceByLookupKey(stripe, value) {
   return prices.data[0] ?? null
 }
 
+/**
+ * @param {StripeClient} stripe
+ * @param {StripeSetupConfig} config
+ * @returns {Promise<StripeProduct>}
+ */
 async function findOrCreateProduct(stripe, config) {
   if (config.productId) {
     return stripe.products.retrieve(config.productId)
@@ -97,6 +144,10 @@ async function findOrCreateProduct(stripe, config) {
   })
 }
 
+/**
+ * @param {RuntimeEnv} runtimeEnv
+ * @returns {string}
+ */
 function readRequiredStripeSecretKey(runtimeEnv) {
   const value = runtimeEnv.STRIPE_SECRET_KEY
 
@@ -116,6 +167,12 @@ function readRequiredStripeSecretKey(runtimeEnv) {
   return value
 }
 
+/**
+ * @param {RuntimeEnv} runtimeEnv
+ * @param {string} name
+ * @param {number} defaultValue
+ * @returns {number}
+ */
 function readPositiveIntegerEnv(runtimeEnv, name, defaultValue) {
   const rawValue = runtimeEnv[name]
 
@@ -132,11 +189,17 @@ function readPositiveIntegerEnv(runtimeEnv, name, defaultValue) {
   return value
 }
 
+/** @returns {NodeJS.ProcessEnv} */
 function readRuntimeEnv() {
   // oxlint-disable-next-line node/no-process-env -- this CLI script is the process edge.
   return process.env
 }
 
+/**
+ * @param {string} metaUrl
+ * @param {string | undefined} argvPath
+ * @returns {boolean}
+ */
 function isMainModule(metaUrl, argvPath) {
   return Boolean(argvPath) && fileURLToPath(metaUrl) === resolve(argvPath)
 }

@@ -35,6 +35,7 @@ function readRequiredModifyConfig(
   config: PlopTypes.CustomActionConfig<string>
 ): RequiredModifyActionConfig {
   if (
+    config.type !== "required-modify" ||
     typeof config.path !== "string" ||
     typeof config.template !== "string" ||
     (typeof config.pattern !== "string" && !(config.pattern instanceof RegExp))
@@ -44,7 +45,13 @@ function readRequiredModifyConfig(
     )
   }
 
-  return config as RequiredModifyActionConfig
+  return {
+    ...config,
+    path: config.path,
+    pattern: config.pattern,
+    template: config.template,
+    type: config.type,
+  }
 }
 
 function patternMatches(pattern: RegExp | string, value: string): boolean {

@@ -32,7 +32,7 @@ export function createResendEmailTransport(options: {
   readonly createClient?: (apiKey: string) => ResendEmailClient
   readonly from?: string
 }): EmailTransport {
-  const createClient = options.createClient ?? ((apiKey) => new Resend(apiKey) as ResendEmailClient)
+  const createClient = options.createClient ?? createResendEmailClient
 
   return {
     sendEffect: (email) => {
@@ -84,6 +84,26 @@ export function createResendEmailTransport(options: {
           })
         })
       )
+    },
+  }
+}
+
+function createResendEmailClient(apiKey: string): ResendEmailClient {
+  const resend = new Resend(apiKey)
+  return {
+    emails: {
+      send: async (email, options) => {
+        const result = await resend.emails.send(email, options)
+        return {
+          data: result.data ? { id: result.data.id } : null,
+          error: result.error
+            ? {
+                name: result.error.name,
+                statusCode: result.error.statusCode ?? undefined,
+              }
+            : null,
+        }
+      },
     },
   }
 }

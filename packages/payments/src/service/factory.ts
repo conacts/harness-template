@@ -1006,9 +1006,13 @@ function readCheckoutIntentProviderPriceId(
 ): StripePriceId | null {
   const value = checkoutSession?.metadataJson?.[checkoutIntentProviderPriceIdMetadataKey]
 
-  if (typeof value !== "string" || !value.startsWith("price_") || value.length <= "price_".length) {
+  if (typeof value !== "string" || !isStripePriceId(value)) {
     return null
   }
 
-  return value as StripePriceId
+  return value
+}
+
+function isStripePriceId(value: string): value is StripePriceId {
+  return value.startsWith("price_") && value.length > "price_".length
 }

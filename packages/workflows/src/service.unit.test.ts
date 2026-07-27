@@ -4,10 +4,9 @@ import { createWorkflowStarter } from "./service.js"
 
 describe("createWorkflowStarter", () => {
   it("exposes workflow module starters", () => {
-    expect(createWorkflowStarter()).toEqual({
-      startOrganizationDigest: expect.any(Function),
-      startOrganizationDigestEffect: expect.any(Function),
-      // Generator insertion point: workflow starter expectations.
-    })
+    const starter = createWorkflowStarter()
+    expect(typeof starter.startOrganizationDigest).toBe("function")
+    expect(typeof starter.startOrganizationDigestEffect).toBe("function")
+    // Generator insertion point: workflow starter expectations.
   })
 })
