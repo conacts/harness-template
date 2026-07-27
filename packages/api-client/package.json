@@ -12,6 +12,7 @@
     "openapi:check": "tsx scripts/generate-openapi.ts --check",
     "openapi:generate": "tsx scripts/generate-openapi.ts",
     "test": "vitest run --passWithNoTests",
+    "test:consumer": "pnpm build && node scripts/check-consumer.mjs",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
     "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
     "test:watch": "vitest --watch --passWithNoTests",
@@ -44,10 +45,10 @@
     }
   },
   "dependencies": {
-    "@repo/api": "workspace:*",
     "effect": "4.0.0-beta.69"
   },
   "devDependencies": {
+    "@repo/api": "workspace:*",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "openapi-typescript": "^7.13.0",

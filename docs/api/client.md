@@ -97,6 +97,13 @@ Generated API documentation is available at `/openapi.json`.
 - `packages/api-client/src/client.ts`: explicit first-party operation helpers
   for stable client slices such as workspaces and documents.
 
+The API server is a development-only dependency of the client package. OpenAPI
+generation may construct `createApiApp` inside the repository, but the public
+source and `production` exports must remain free of the server runtime graph.
+Run `pnpm --filter @repo/api-client test:consumer` to build and materialize a
+production-only disposable consumer, verify `@repo/api` is absent, and exercise
+the root, client, and runtime exports.
+
 Use `createApiOperationsClient` from `@repo/api-client/client` when a CLI,
 agent, or small local tool repeatedly calls a stable first-party operation. The
 helper should own the HTTP method, path construction, auth header wiring, and
