@@ -53,7 +53,12 @@ export const userRelations = relations(user, ({ many }) => ({
   evidenceClaimsCreated: many(evidenceClaim),
   invitationsSent: many(invitation),
   members: many(member),
-  sessions: many(session),
+  sessions: many(session, {
+    relationName: "session_user",
+  }),
+  sessionsImpersonated: many(session, {
+    relationName: "session_impersonator",
+  }),
   storageObjectsCreated: many(storageObject),
 }))
 
@@ -72,10 +77,12 @@ export const sessionRelations = relations(session, ({ one }) => ({
   impersonator: one(user, {
     fields: [session.impersonatedBy],
     references: [user.id],
+    relationName: "session_impersonator",
   }),
   user: one(user, {
     fields: [session.userId],
     references: [user.id],
+    relationName: "session_user",
   }),
 }))
 
