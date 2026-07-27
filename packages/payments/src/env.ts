@@ -16,6 +16,15 @@ export type PaymentsRuntimeEnv = {
   readonly STRIPE_WEBHOOK_SECRET?: string
 }
 
+const readPaymentsRuntimeEnv = (): PaymentsRuntimeEnv => ({
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY,
+  STRIPE_FIXED_MONTHLY_PRICE_ID: process.env.STRIPE_FIXED_MONTHLY_PRICE_ID,
+  STRIPE_MCP_KEY: process.env.STRIPE_MCP_KEY,
+  STRIPE_PUBLISHABLE_KEY: process.env.STRIPE_PUBLISHABLE_KEY,
+  STRIPE_SECRET_KEY: process.env.STRIPE_SECRET_KEY,
+  STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
+})
+
 export const stripePublishableKeySchema = createPrefixedKeySchema<"pk_">(
   "pk_",
   "Stripe publishable key"
@@ -28,7 +37,7 @@ export const stripeWebhookSecretSchema = createPrefixedKeySchema<"whsec_">(
   "Stripe webhook secret"
 )
 
-export const createPaymentsEnv = (runtimeEnv: PaymentsRuntimeEnv = process.env) =>
+export const createPaymentsEnv = (runtimeEnv: PaymentsRuntimeEnv = readPaymentsRuntimeEnv()) =>
   createEnv({
     server: {
       NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: stripePublishableKeySchema.optional(),
