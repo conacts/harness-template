@@ -72,7 +72,8 @@ the fields named by `distribution.json`:
   and other source included in the delivery;
 - `modificationState`: whether the delivered source matches the release or
   contains reviewed customer changes;
-- `recipientRepository`: the customer-owned destination;
+- `recipientRepository` and `recipientCommit`: the customer-owned destination
+  and immutable commit identifying the exact source snapshot delivered there;
 - `deliveredAt`; and
 - `deliveryOperator`.
 

@@ -69,6 +69,7 @@ export class CustomerSourcePolicy extends Schema.Class<CustomerSourcePolicy>(
     Schema.Literal("includedItems"),
     Schema.Literal("modificationState"),
     Schema.Literal("ownershipMode"),
+    Schema.Literal("recipientCommit"),
     Schema.Literal("recipientRepository"),
     Schema.Literal("releaseTag"),
     Schema.Literal("sourceCommit"),

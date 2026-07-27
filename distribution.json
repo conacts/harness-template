@@ -18,6 +18,7 @@
       "includedItems",
       "modificationState",
       "ownershipMode",
+      "recipientCommit",
       "recipientRepository",
       "releaseTag",
       "sourceCommit",

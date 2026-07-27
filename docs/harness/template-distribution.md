@@ -52,11 +52,12 @@ transfer upstream copyright. The technical shape follows the shadcn source-copy
 model: installation copies code into the consumer instead of hiding behavior
 behind a separately versioned runtime dependency.
 
-The customer delivery record enumerates the exact source, immutable release
-identity, modification state, destination repository, and mode. Unlisted source,
-the automation control plane, private source registry, and release
-infrastructure remain factory-retained. The rights, support boundary, update
-path, security responsibility, and exit consequences for each mode live in
+The customer delivery record enumerates the exact source, immutable upstream
+release identity, immutable recipient-repository commit, modification state,
+destination repository, and mode. Unlisted source, the automation control
+plane, private source registry, and release infrastructure remain
+factory-retained. The rights, support boundary, update path, security
+responsibility, and exit consequences for each mode live in
 [`distribution-governance.md`](./distribution-governance.md).
 
 The current distribution mechanism is a shadcn-compatible source registry. It
