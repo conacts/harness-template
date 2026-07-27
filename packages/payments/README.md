@@ -102,6 +102,20 @@ if (!health.ok) {
 
 Run Effects only at a test, process, framework, CLI, or compatibility edge.
 
+## Standalone Consumer Check
+
+Run the checked outside consumer when the Payments environment or public
+exports change:
+
+```bash
+pnpm --filter @repo/payments test:consumer
+```
+
+The check compiles the same consumer against source and production conditions
+without repository ambient environment augmentation, then runs the production
+export and confirms that a missing Stripe secret still fails at the operation
+boundary.
+
 ## Service Access Classification
 
 `paymentsServiceAccessClassifications` exhaustively separates public payment

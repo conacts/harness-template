@@ -3,7 +3,9 @@ import { describe, expect, expectTypeOf, it } from "vitest"
 import {
   createPaymentsEnv,
   getStripeFixedMonthlyPriceId,
+  getStripeMcpKey,
   getStripePublishableKey,
+  getStripeSecretKey,
   getStripeWebhookSecret,
   type StripePriceId,
   type StripeMcpKey,
@@ -112,5 +114,24 @@ describe("getStripePublishableKey", () => {
     })
 
     expect(getStripePublishableKey(env)).toBe("pk_test_browser")
+  })
+})
+
+describe("Stripe operation boundaries", () => {
+  it("keeps missing provider secrets optional until their operation runs", () => {
+    const env = createPaymentsEnv({})
+
+    expect(() => getStripeSecretKey(env)).toThrow(
+      "STRIPE_SECRET_KEY is required for server-side Stripe API calls."
+    )
+    expect(() => getStripeFixedMonthlyPriceId(env)).toThrow(
+      "STRIPE_FIXED_MONTHLY_PRICE_ID is required for Stripe-hosted subscription checkout."
+    )
+    expect(() => getStripeWebhookSecret(env)).toThrow(
+      "STRIPE_WEBHOOK_SECRET is required for Stripe webhook verification."
+    )
+    expect(() => getStripeMcpKey(env)).toThrow(
+      "STRIPE_MCP_KEY is required for Stripe MCP workflows."
+    )
   })
 })
