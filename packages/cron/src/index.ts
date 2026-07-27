@@ -34,6 +34,14 @@ export type VercelCronDefinition = {
 
 const cronJobIdPattern = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
 
+const cronFields = [
+  { name: "minute", minimum: 0, maximum: 59 },
+  { name: "hour", minimum: 0, maximum: 23 },
+  { name: "day-of-month", minimum: 1, maximum: 31 },
+  { name: "month", minimum: 1, maximum: 12 },
+  { name: "day-of-week", minimum: 0, maximum: 6 },
+] as const
+
 export const organizationDigestCronJob = defineCronJob({
   description:
     "Example daily organization digest workflow; disabled until product behavior exists.",
@@ -71,7 +79,6 @@ export function defineCronJobs<const Registry extends CronJobRegistry>(jobs: Reg
 
   assertUniqueCronJobField(definitions, "id")
   assertUniqueCronJobField(definitions, "path")
-  assertUniqueCronJobField(definitions, "schedule")
 
   return jobs
 }
@@ -128,14 +135,113 @@ function assertRoutePath(value: string): void {
 }
 
 function assertCronSchedule(value: string): void {
-  if (value.trim().split(/\s+/).length !== 5) {
+  const fields = value.trim().split(/\s+/)
+
+  if (fields.length !== cronFields.length) {
     throw new Error(`Invalid Vercel cron schedule "${value}". Use five-field cron syntax.`)
   }
+
+  for (const [index, field] of fields.entries()) {
+    const definition = cronFields[index]
+
+    if (!definition || !field) {
+      throw new Error(`Invalid Vercel cron schedule "${value}". Use five-field cron syntax.`)
+    }
+
+    assertCronField(value, field, definition)
+  }
+
+  if (fields[2] !== "*" && fields[4] !== "*") {
+    throw new Error(
+      `Invalid Vercel cron schedule "${value}". Day-of-month and day-of-week cannot both be constrained; set one field to "*".`
+    )
+  }
+}
+
+function assertCronField(
+  schedule: string,
+  field: string,
+  definition: (typeof cronFields)[number]
+): void {
+  const segments = field.split(",")
+
+  if (segments.some((segment) => segment.length === 0)) {
+    throwInvalidCronField(schedule, definition)
+  }
+
+  for (const segment of segments) {
+    const [base, step, extra] = segment.split("/")
+
+    if (!base || extra !== undefined) {
+      throwInvalidCronField(schedule, definition)
+    }
+
+    if (step !== undefined) {
+      assertCronNumber(schedule, step, 1, definition.maximum - definition.minimum + 1, definition)
+    }
+
+    if (base === "*") {
+      continue
+    }
+
+    const range = /^(\d+)-(\d+)$/.exec(base)
+
+    if (range) {
+      const start = assertCronNumber(
+        schedule,
+        range[1] ?? "",
+        definition.minimum,
+        definition.maximum,
+        definition
+      )
+      const end = assertCronNumber(
+        schedule,
+        range[2] ?? "",
+        definition.minimum,
+        definition.maximum,
+        definition
+      )
+
+      if (start >= end) {
+        throwInvalidCronField(schedule, definition)
+      }
+
+      continue
+    }
+
+    assertCronNumber(schedule, base, definition.minimum, definition.maximum, definition)
+  }
+}
+
+function assertCronNumber(
+  schedule: string,
+  value: string,
+  minimum: number,
+  maximum: number,
+  definition: (typeof cronFields)[number]
+): number {
+  if (!/^\d+$/.test(value)) {
+    throwInvalidCronField(schedule, definition)
+  }
+
+  const parsed = Number(value)
+
+  if (!Number.isSafeInteger(parsed) || parsed < minimum || parsed > maximum) {
+    throwInvalidCronField(schedule, definition)
+  }
+
+  return parsed
+}
+
+function throwInvalidCronField(schedule: string, definition: (typeof cronFields)[number]): never {
+  throw new Error(
+    `Invalid Vercel cron schedule "${schedule}". The ${definition.name} field must use numeric values from ${definition.minimum} to ${definition.maximum}, with optional wildcards, lists, ranges, or steps.`
+  )
 }
 
 function assertUniqueCronJobField(
   definitions: readonly CronJobDefinition[],
-  field: keyof Pick<CronJobDefinition, "id" | "path" | "schedule">
+  field: keyof Pick<CronJobDefinition, "id" | "path">
 ): void {
   const seen = new Set<string>()
 

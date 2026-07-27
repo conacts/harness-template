@@ -88,8 +88,13 @@ schedules have one typed source of truth. Every definition is classified as
 by the API app, emitted into `apps/api/vercel.json`, and allowed to activate the
 Workflow runtime. The API Nitro config validates that file against
 `packages/cron` before emitting Build Output API configuration. Cron schedules
-use five-field cron syntax and run in UTC. Vercel invokes the configured
-production deployment path.
+use Vercel's numeric five-field cron subset and run in UTC. Each field accepts
+wildcards, lists, ranges, and steps within the provider's documented bounds:
+minute `0-59`, hour `0-23`, day-of-month `1-31`, month `1-12`, and day-of-week
+`0-6`. Named months and weekdays are unsupported, and day-of-month and
+day-of-week cannot both be constrained. Registry ids and paths stay unique;
+distinct jobs may share a schedule. Vercel invokes the configured production
+deployment path.
 
 Keep cron routes thin:
 
