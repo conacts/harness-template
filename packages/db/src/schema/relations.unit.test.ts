@@ -11,12 +11,16 @@ const relationalConfig = extractTablesRelationalConfig(schema, createTableRelati
 
 const normalizeExportedRelation = (tableName: string, relationName: string) => {
   const table = relationalConfig.tables[tableName]
-  const relation = table?.relations[relationName]
+  if (!table) {
+    throw new Error(`Missing table relation config for ${tableName}`)
+  }
 
-  expect(table, `missing table relation config for ${tableName}`).toBeDefined()
-  expect(relation, `missing exported relation ${tableName}.${relationName}`).toBeDefined()
+  const relation = table.relations[relationName]
+  if (!relation) {
+    throw new Error(`Missing exported relation ${tableName}.${relationName}`)
+  }
 
-  return normalizeRelation(relationalConfig.tables, relationalConfig.tableNamesMap, relation!)
+  return normalizeRelation(relationalConfig.tables, relationalConfig.tableNamesMap, relation)
 }
 
 describe("exported schema relations", () => {
