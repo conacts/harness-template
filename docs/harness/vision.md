@@ -52,6 +52,14 @@ the remaining eligible packages are candidates, not publication promises. Read
 [`template-distribution.md`](./template-distribution.md) for the roles,
 ownership model, registry boundary, rename scope, and delivery order.
 
+Customer source delivery is agreement-gated and uses one explicit lifecycle:
+`managed` for factory-operated changes and updates, `customized` for
+customer-controlled modifications with reviewed upgrades, or `ejected` for
+independent customer operation without factory support or updates. The
+machine-readable modes and delivery record live in `distribution.json`; the
+rights, responsibility, transition, and retained-factory boundaries live in
+[`distribution-governance.md`](./distribution-governance.md).
+
 ## Generic Application Core
 
 The checked-out product application is a reusable control plane, not a sample

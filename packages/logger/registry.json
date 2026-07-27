@@ -93,7 +93,7 @@
           "target": "~/packages/logger/vitest.unit.config.ts"
         }
       ],
-      "docs": "This private pre-publication source is UNLICENSED; customer delivery remains blocked pending separately approved source-use terms. Keep LOGGER_* values in the consuming app environment; no credentials are installed."
+      "docs": "This private pre-publication source is UNLICENSED; customer delivery requires an executed source-use agreement, a recorded ownership mode, and a complete delivery record. Keep LOGGER_* values in the consuming app environment; no credentials are installed."
     }
   ]
 }

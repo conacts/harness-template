@@ -8,6 +8,7 @@ import { Data, Effect, Schema } from "effect"
 import {
   readDistributionPolicyEffect,
   readSourceProvenanceEffect,
+  SOURCE_PROVENANCE_SCHEMA_VERSION,
   type DistributionPolicyDocument,
 } from "../packages/harness/src/distribution-policy/index.js"
 import { githubRegistryAddress, registryItems } from "./registry-items.js"
@@ -196,7 +197,7 @@ const assertInstalledProvenance = Effect.fn("registry.fixture.assertInstalledPro
               license: policy.license,
               releaseTag: policy.releaseTag,
               repository: policy.repository,
-              schemaVersion: policy.schemaVersion,
+              schemaVersion: SOURCE_PROVENANCE_SCHEMA_VERSION,
             }
 
             return JSON.stringify(provenance) === JSON.stringify(expected)

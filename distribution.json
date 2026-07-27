@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "catalogVersion": "0.1.0",
   "releaseTag": "v0.1.0",
   "repository": "https://github.com/conacts/harness-template",
@@ -8,6 +8,58 @@
   "releaseOwner": "designated-repository-maintainer",
   "securityReporting": "private-github-issues",
   "support": "latest-minor",
+  "customerSourcePolicy": {
+    "agreementRequired": true,
+    "deliveryRecordFields": [
+      "agreementReference",
+      "catalogVersion",
+      "deliveredAt",
+      "deliveryOperator",
+      "includedItems",
+      "modificationState",
+      "ownershipMode",
+      "recipientCommit",
+      "recipientRepository",
+      "releaseTag",
+      "sourceCommit",
+      "sourceRepository"
+    ],
+    "factoryRetainedAssets": [
+      "automation-control-plane",
+      "private-source-registry",
+      "release-infrastructure",
+      "unlisted-customer-source"
+    ],
+    "modes": [
+      {
+        "customerControl": "operate-with-factory-managed-changes",
+        "exitPath": "customized-or-ejected",
+        "factoryAccess": "required",
+        "id": "managed",
+        "securityResponsibility": "factory-baseline-and-customer-operations",
+        "support": "supported-release",
+        "updates": "factory-managed"
+      },
+      {
+        "customerControl": "operate-and-modify-with-reviewed-upgrades",
+        "exitPath": "managed-by-review-or-ejected",
+        "factoryAccess": "by-agreement",
+        "id": "customized",
+        "securityResponsibility": "shared-by-change-ownership",
+        "support": "factory-baseline-only",
+        "updates": "reviewed-merges"
+      },
+      {
+        "customerControl": "operate-modify-and-maintain-independently",
+        "exitPath": "new-agreement-required",
+        "factoryAccess": "none",
+        "id": "ejected",
+        "securityResponsibility": "customer",
+        "support": "none",
+        "updates": "none"
+      }
+    ]
+  },
   "registryItems": [
     {
       "itemName": "kernel-logger",

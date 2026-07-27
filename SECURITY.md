@@ -11,10 +11,17 @@ receives security fixes. There are currently no tagged supported releases.
 
 Authorized pre-publication registry consumers may inspect or modify a working
 copy only under rights granted separately by the repository owner. The
-`UNLICENSED` marker is not a customer source-use license, and customer delivery
-remains blocked pending separately approved terms. The maintainers can assess
-and patch only the unmodified source identified by the installed provenance
-file; authorized consumers are responsible for evaluating local modifications.
+`UNLICENSED` marker is not a customer source-use license. Customer delivery
+requires an executed source-use agreement and a recorded `managed`,
+`customized`, or `ejected` ownership mode.
+
+For `managed` source, maintainers own supported-baseline advisories and fixes
+while the customer owns credentials, data, provider configuration, and safe
+operation. For `customized` source, maintainers can assess and patch the
+attributable upstream baseline; the customer owns its changes, merge decisions,
+deployment, and resulting security posture. For `ejected` source, the customer
+owns monitoring, patching, incident response, recovery, and all modifications.
+The delivery record identifies the exact release and modification state.
 
 ## Report A Security Concern
 
