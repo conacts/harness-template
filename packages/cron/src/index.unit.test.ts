@@ -117,7 +117,9 @@ describe("cron definitions", () => {
     ["named weekday", "0 0 * * MON", /day-of-week field/],
     ["reversed range", "20-10 * * * *", /minute field/],
     ["zero step", "*/0 * * * *", /minute field/],
-    ["oversized step", "*/61 * * * *", /minute field/],
+    ["minute step above maximum", "*/60 * * * *", /minute field/],
+    ["hour step above maximum", "* */24 * * *", /hour field/],
+    ["day-of-week step above maximum", "* * * * */7", /day-of-week field/],
     ["empty list item", "1,,2 * * * *", /minute field/],
   ] as const)("rejects %s", (_name, schedule, expected) => {
     expect(() =>

@@ -177,7 +177,7 @@ function assertCronField(
     }
 
     if (step !== undefined) {
-      assertCronNumber(schedule, step, 1, definition.maximum - definition.minimum + 1, definition)
+      assertCronNumber(schedule, step, 1, definition.maximum, definition)
     }
 
     if (base === "*") {
