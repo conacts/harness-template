@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { existsSync, readFileSync } from "node:fs"
+import { existsSync } from "node:fs"
 import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -141,7 +141,7 @@ try {
   })
 }
 
-function createTypeScriptConfig(typeRoots, customConditions) {
+function createTypeScriptConfig(nodeTypeRoots, customConditions) {
   return `${JSON.stringify(
     {
       compilerOptions: {
@@ -151,7 +151,7 @@ function createTypeScriptConfig(typeRoots, customConditions) {
         noEmit: true,
         strict: true,
         target: "ES2024",
-        typeRoots: [typeRoots],
+        typeRoots: [nodeTypeRoots],
         types: ["node"],
       },
       files: ["consumer.ts"],
