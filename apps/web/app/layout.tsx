@@ -5,9 +5,11 @@ import "./globals.css"
 import { ThemeProvider } from "@/components/theme-provider"
 import { AnalyticsProvider } from "@repo/analytics/provider"
 import { Toolbar as FeatureFlagsToolbar } from "@repo/feature-flags/components/toolbar"
-import { JsonLd, type WebSite, type WithContext } from "@repo/seo/json-ld"
-import { createMetadata } from "@repo/seo/metadata"
+import { JsonLd } from "@repo/seo/json-ld"
 import { cn } from "@repo/ui/lib/utils"
+
+import { env } from "../env"
+import { createWebPublicIdentity } from "./site-metadata"
 
 // The proxy supplies a fresh CSP nonce for every document response. Static
 // prerendering would leave Next's inline bootstrap scripts with a build-time
@@ -21,17 +23,11 @@ const fontMono = Geist_Mono({
   variable: "--font-mono",
 })
 
-export const metadata = createMetadata({
-  title: "Harness Template",
-  description: "A TypeScript starter repository for agent-built applications.",
-})
+const publicIdentity = createWebPublicIdentity(env.NEXT_PUBLIC_WEB_URL)
 
-const websiteJsonLd = {
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  name: "Harness Template",
-  description: "A TypeScript starter repository for agent-built applications.",
-} satisfies WithContext<WebSite>
+export const metadata = publicIdentity.metadata
+
+const websiteJsonLd = publicIdentity.websiteJsonLd
 
 export default async function RootLayout({
   children,
