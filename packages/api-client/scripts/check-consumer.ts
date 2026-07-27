@@ -5,6 +5,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { findDependencyPaths } from "./dependency-graph.js"
+
 const packageDirectory = fileURLToPath(new URL("..", import.meta.url))
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url))
 const productionEntry = join(packageDirectory, "dist", "src", "index.js")
@@ -36,6 +38,24 @@ try {
 
   if (existsSync(deployedApiDirectory)) {
     throw new Error("The clean API client consumer unexpectedly materialized @repo/api.")
+  }
+
+  const productionDependencyGraph = readJsonValue(
+    execFileSync(
+      "pnpm",
+      ["--dir", consumerDirectory, "list", "--prod", "--json", "--depth", "Infinity"],
+      {
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      }
+    )
+  )
+  const apiServerDependencyPaths = findDependencyPaths(productionDependencyGraph, "@repo/api")
+
+  if (apiServerDependencyPaths.length > 0) {
+    throw new Error(
+      `The clean API client consumer materialized @repo/api in its production dependency graph: ${apiServerDependencyPaths.join(", ")}`
+    )
   }
 
   const probeSource = `
@@ -74,10 +94,12 @@ try {
     )
   )
 
-  for (const [mode, probe] of [
+  const probes: readonly (readonly [string, Readonly<Record<string, unknown>>])[] = [
     ["source", sourceProbe],
     ["production", productionProbe],
-  ]) {
+  ]
+
+  for (const [mode, probe] of probes) {
     if (
       probe.rootClient !== "function" ||
       probe.clientMethod !== "function" ||
@@ -103,33 +125,40 @@ try {
   })
 }
 
-function readJsonFile(path) {
+function readJsonFile(path: string): Readonly<Record<string, unknown>> {
   return readJson(readFileSync(path, "utf8"))
 }
 
-function readJson(source) {
-  const parsed = JSON.parse(source)
+function readJson(source: string): Readonly<Record<string, unknown>> {
+  const parsed = readJsonValue(source)
 
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+  if (!isUnknownRecord(parsed)) {
     throw new Error("Expected a JSON object.")
   }
 
   return parsed
 }
 
-function readStringRecord(value) {
+function readJsonValue(source: string): unknown {
+  return JSON.parse(source)
+}
+
+function readStringRecord(value: unknown): Readonly<Record<string, string>> {
   if (value === undefined) {
     return {}
   }
 
-  if (
-    typeof value !== "object" ||
-    value === null ||
-    Array.isArray(value) ||
-    !Object.values(value).every((entry) => typeof entry === "string")
-  ) {
+  if (!isStringRecord(value)) {
     throw new Error("Expected a string dependency record.")
   }
 
   return value
+}
+
+function isUnknownRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function isStringRecord(value: unknown): value is Readonly<Record<string, string>> {
+  return isUnknownRecord(value) && Object.values(value).every((entry) => typeof entry === "string")
 }
