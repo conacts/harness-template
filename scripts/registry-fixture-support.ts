@@ -30,7 +30,7 @@ export type FixtureExpectations = {
 
 export type SnapshotEntry = {
   readonly digest: string | null
-  readonly kind: "directory" | "file"
+  readonly kind: "directory" | "file" | "symbolic-link"
 }
 
 export type RegistryInstallClaim = {
@@ -192,6 +192,28 @@ export function assertExactInstallDiff(
   }
 }
 
+export function assertFixtureSnapshotUnchanged(
+  before: ReadonlyMap<string, SnapshotEntry>,
+  after: ReadonlyMap<string, SnapshotEntry>
+): void {
+  const entryPaths = uniqueSorted([...before.keys(), ...after.keys()])
+
+  for (const entryPath of entryPaths) {
+    const beforeEntry = before.get(entryPath)
+    const afterEntry = after.get(entryPath)
+
+    if (beforeEntry === undefined) {
+      throw new Error(`Registry package tasks added an undeclared output: ${entryPath}.`)
+    }
+    if (afterEntry === undefined) {
+      throw new Error(`Registry package tasks removed fixture path: ${entryPath}.`)
+    }
+    if (beforeEntry.kind !== afterEntry.kind || beforeEntry.digest !== afterEntry.digest) {
+      throw new Error(`Registry package tasks changed fixture path: ${entryPath}.`)
+    }
+  }
+}
+
 export function assertInstalledSourcesMatchClaims(options: {
   readonly claims: readonly RegistryInstallClaim[]
   readonly fixtureRoot: string
@@ -214,6 +236,26 @@ export function assertInstalledSourcesMatchClaims(options: {
 }
 
 export function readFixtureSnapshot(root: string): Map<string, SnapshotEntry> {
+  return readSnapshot(root, { allowSymbolicLinks: false, ignoredPaths: [] })
+}
+
+export function readTaskFixtureSnapshot(
+  root: string,
+  ignoredPaths: readonly string[]
+): Map<string, SnapshotEntry> {
+  return readSnapshot(root, {
+    allowSymbolicLinks: true,
+    ignoredPaths: uniqueSorted(ignoredPaths.map(normalizeRepositoryPath)),
+  })
+}
+
+function readSnapshot(
+  root: string,
+  options: {
+    readonly allowSymbolicLinks: boolean
+    readonly ignoredPaths: readonly string[]
+  }
+): Map<string, SnapshotEntry> {
   const snapshot = new Map<string, SnapshotEntry>()
 
   const visit = (current: string): void => {
@@ -224,10 +266,28 @@ export function readFixtureSnapshot(root: string): Map<string, SnapshotEntry> {
     for (const entry of entries) {
       const absolutePath = path.join(current, entry.name)
       const relativePath = path.relative(root, absolutePath).split(path.sep).join("/")
+
+      if (
+        options.ignoredPaths.some(
+          (ignoredPath) =>
+            relativePath === ignoredPath || relativePath.startsWith(`${ignoredPath}/`)
+        )
+      ) {
+        continue
+      }
+
       const stat = fs.lstatSync(absolutePath)
 
       if (stat.isSymbolicLink()) {
-        throw new Error(`Registry fixture contains a symbolic link: ${relativePath}.`)
+        if (!options.allowSymbolicLinks) {
+          throw new Error(`Registry fixture contains a symbolic link: ${relativePath}.`)
+        }
+
+        snapshot.set(relativePath, {
+          digest: createHash("sha256").update(fs.readlinkSync(absolutePath)).digest("hex"),
+          kind: "symbolic-link",
+        })
+        continue
       }
       if (stat.isDirectory()) {
         snapshot.set(relativePath, { digest: null, kind: "directory" })

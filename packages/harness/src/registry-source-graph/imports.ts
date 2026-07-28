@@ -44,6 +44,12 @@ export function extractPackageImports(source: string): readonly string[] {
       ) {
         recordSpecifier(moduleReference.expression.text)
       }
+    } else if (
+      ts.isImportTypeNode(node) &&
+      ts.isLiteralTypeNode(node.argument) &&
+      ts.isStringLiteralLike(node.argument.literal)
+    ) {
+      recordSpecifier(node.argument.literal.text)
     } else if (ts.isCallExpression(node)) {
       const argument = node.arguments[0]
       const isImportCall = node.expression.kind === ts.SyntaxKind.ImportKeyword

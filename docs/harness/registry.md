@@ -184,13 +184,17 @@ registry targets before installation, localizes every internal dependency in
 the derived closure, and rejects any forbidden app, API, journey, generator,
 environment, credential, runtime-state, symlink, or parent-worktree reference
 created by installation. Source imports cannot use absolute or local-file
-specifiers, and source/target paths must remain portable across POSIX and
-Windows names, including case, reserved device names, trailing dot/space
-aliases, and alternate data stream syntax. The fixture compares the pre/post
-install tree with the graph's exact file claims, verifies every installed file
-byte-for-byte against its canonical repository source, and verifies every
-installed package dependency map. The clean-install proof never passes shadcn's
-overwrite flag.
+specifiers, and literal TypeScript import-type references participate in the
+same direct-dependency validation as runtime and declaration imports.
+Source/target paths must remain portable across POSIX and Windows names,
+including case, reserved device names, trailing dot/space aliases, and
+alternate data stream syntax. The fixture compares the pre/post install tree
+with the graph's exact file claims, snapshots the complete dependency-installed
+tree around package typecheck, build, unit, and verification tasks while
+excluding only declared Turbo caches, Vitest caches, and package build-output
+roots, verifies every installed file byte-for-byte against its canonical
+repository source, and verifies every installed package dependency map. The
+clean-install proof never passes shadcn's overwrite flag.
 
 ## Installed Provenance
 

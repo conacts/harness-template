@@ -541,6 +541,7 @@ describe("registry source graph", () => {
         'import "runtime-package/subpath"',
         'export type { RuntimeType } from "@scope/exported/types"',
         'import dependency = require("import-equals-package/subpath")',
+        'type ImportedModel = import("import-type-package/subpath").Model',
         'const resolved = require.resolve("@scope/resolved/runtime")',
         'const dynamic = import("dynamic-package")',
       ].join("\n")
@@ -551,6 +552,7 @@ describe("registry source graph", () => {
       "@scope/resolved",
       "dynamic-package",
       "import-equals-package",
+      "import-type-package",
       "runtime-package",
     ])
   })

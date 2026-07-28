@@ -9,10 +9,12 @@ import { pathToFileURL } from "node:url"
 import {
   assertCleanInstallTargets,
   assertExactInstallDiff,
+  assertFixtureSnapshotUnchanged,
   assertInstalledSourcesMatchClaims,
   copyWorkspaceSource,
   createFixtureExpectations,
   normalizeInstallTarget,
+  readTaskFixtureSnapshot,
   type SnapshotEntry,
 } from "./registry-fixture-support.js"
 import type { RegistryWorkspaceManifestInput } from "../packages/harness/src/registry-source-graph/index.js"
@@ -73,6 +75,73 @@ void describe("registry fixture safety support", () => {
         []
       )
     }, /added unexpected files/)
+  })
+
+  void it("rejects package-task mutations outside declared output roots", () => {
+    const before = new Map<string, SnapshotEntry>([
+      ["package.json", { digest: "before", kind: "file" }],
+      ["packages/example", { digest: null, kind: "directory" }],
+    ])
+
+    assert.throws(() => {
+      assertFixtureSnapshotUnchanged(
+        before,
+        new Map<string, SnapshotEntry>([
+          ["package.json", { digest: "after", kind: "file" }],
+          ["packages/example", { digest: null, kind: "directory" }],
+        ])
+      )
+    }, /changed fixture path: package.json/)
+    assert.throws(() => {
+      assertFixtureSnapshotUnchanged(
+        before,
+        new Map<string, SnapshotEntry>([
+          ...before,
+          ["permitted-root-file.txt", { digest: "unexpected", kind: "file" }],
+        ])
+      )
+    }, /added an undeclared output: permitted-root-file.txt/)
+    assert.throws(() => {
+      assertFixtureSnapshotUnchanged(
+        before,
+        new Map<string, SnapshotEntry>([["package.json", { digest: "before", kind: "file" }]])
+      )
+    }, /removed fixture path: packages\/example/)
+  })
+
+  void it("records dependency symlinks while excluding declared task outputs", () => {
+    const fixtureRoot = makeTemporaryDirectory("registry-support-task-snapshot-")
+    fs.mkdirSync(path.join(fixtureRoot, "node_modules"), { recursive: true })
+    fs.mkdirSync(path.join(fixtureRoot, "packages/example/dist"), { recursive: true })
+    fs.mkdirSync(path.join(fixtureRoot, "packages/example/node_modules/.vite"), {
+      recursive: true,
+    })
+    fs.mkdirSync(path.join(fixtureRoot, "packages/example/node_modules/.vite-temp"), {
+      recursive: true,
+    })
+    fs.writeFileSync(path.join(fixtureRoot, "dependency.js"), "export const value = 1\n")
+    fs.writeFileSync(path.join(fixtureRoot, "packages/example/dist/index.js"), "generated\n")
+    fs.writeFileSync(
+      path.join(fixtureRoot, "packages/example/node_modules/.vite/results.json"),
+      "{}\n"
+    )
+    fs.writeFileSync(
+      path.join(fixtureRoot, "packages/example/node_modules/.vite-temp/results.json"),
+      "{}\n"
+    )
+    fs.symlinkSync("../dependency.js", path.join(fixtureRoot, "node_modules/dependency"))
+
+    const snapshot = readTaskFixtureSnapshot(fixtureRoot, [
+      "packages/example/dist",
+      "packages/example/node_modules/.vite",
+      "packages/example/node_modules/.vite-temp",
+    ])
+
+    assert.deepEqual(snapshot.get("node_modules/dependency")?.kind, "symbolic-link")
+    assert.ok(!snapshot.has("packages/example/dist"))
+    assert.ok(!snapshot.has("packages/example/dist/index.js"))
+    assert.ok(!snapshot.has("packages/example/node_modules/.vite"))
+    assert.ok(!snapshot.has("packages/example/node_modules/.vite-temp"))
   })
 
   void it("rejects installed files that differ from their canonical graph sources", () => {

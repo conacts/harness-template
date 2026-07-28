@@ -24,11 +24,13 @@ import {
 import {
   assertCleanInstallTargets as assertCleanInstallTargetsSync,
   assertExactInstallDiff as assertExactInstallDiffSync,
+  assertFixtureSnapshotUnchanged as assertFixtureSnapshotUnchangedSync,
   assertInstalledSourcesMatchClaims as assertInstalledSourcesMatchClaimsSync,
   copyWorkspaceSource,
   createFixtureExpectations,
   normalizeInstallTarget,
   readFixtureSnapshot,
+  readTaskFixtureSnapshot,
   type FixtureExpectations,
   type SnapshotEntry,
 } from "./registry-fixture-support.js"
@@ -88,6 +90,7 @@ const fixtureChecks = [
   "unit",
   "post-task-workspace",
   "post-task-architecture",
+  "post-task-fixture-integrity",
   "post-task-source-integrity",
   "provenance",
 ] as const
@@ -208,6 +211,8 @@ const checkQualifiedPack = Effect.fn("registry.fixture.checkPack")(function* (op
         ["architecture:check"],
         fixtureRoot
       )
+      const beforePackageTasks = yield* snapshotTaskFixture(fixtureRoot, context)
+
       yield* runCommand(`Typechecking ${options.pack.itemName}`, ["typecheck"], fixtureRoot)
       yield* runCommand(`Building ${options.pack.itemName}`, ["build"], fixtureRoot)
       yield* runCommand(`Testing ${options.pack.itemName}`, ["test:unit"], fixtureRoot)
@@ -221,6 +226,8 @@ const checkQualifiedPack = Effect.fn("registry.fixture.checkPack")(function* (op
         ["architecture:check"],
         fixtureRoot
       )
+      const afterPackageTasks = yield* snapshotTaskFixture(fixtureRoot, context)
+      yield* assertFixtureSnapshotUnchanged(beforePackageTasks, afterPackageTasks)
       yield* assertInstalledSourcesMatchClaims(fixtureRoot, context)
       yield* assertInstalledProvenance(fixtureRoot, options.distributionPolicy, context)
 
@@ -454,6 +461,25 @@ const snapshotFixture = Effect.fn("registry.fixture.snapshot")(function* (fixtur
   )
 })
 
+const snapshotTaskFixture = Effect.fn("registry.fixture.snapshotTaskTree")(function* (
+  fixtureRoot: string,
+  context: PackFixtureContext
+) {
+  const ignoredPaths = uniqueSorted([
+    ".turbo",
+    ...context.packages.flatMap((workspace) => [
+      `${workspace.workspacePath}/.turbo`,
+      `${workspace.workspacePath}/dist`,
+      `${workspace.workspacePath}/node_modules/.vite`,
+      `${workspace.workspacePath}/node_modules/.vite-temp`,
+    ]),
+  ])
+
+  return yield* runOperation("Snapshotting the registry fixture around package tasks", () =>
+    readTaskFixtureSnapshot(fixtureRoot, ignoredPaths)
+  )
+})
+
 const assertExactInstallDiff = Effect.fn("registry.fixture.assertExactInstallDiff")(function* (
   before: ReadonlyMap<string, SnapshotEntry>,
   after: ReadonlyMap<string, SnapshotEntry>,
@@ -463,6 +489,17 @@ const assertExactInstallDiff = Effect.fn("registry.fixture.assertExactInstallDif
     assertExactInstallDiffSync(before, after, targets)
   })
 })
+
+const assertFixtureSnapshotUnchanged = Effect.fn("registry.fixture.assertTaskTreeUnchanged")(
+  function* (
+    before: ReadonlyMap<string, SnapshotEntry>,
+    after: ReadonlyMap<string, SnapshotEntry>
+  ) {
+    yield* runOperation("Validating post-task registry fixture integrity", () => {
+      assertFixtureSnapshotUnchangedSync(before, after)
+    })
+  }
+)
 
 const assertInstalledSourcesMatchClaims = Effect.fn(
   "registry.fixture.assertInstalledSourcesMatchClaims"
