@@ -1,0 +1,742 @@
+import fs from "node:fs"
+import os from "node:os"
+import path from "node:path"
+
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
+
+import {
+  deriveRegistrySourceGraph,
+  getQualifiedRegistryPacks,
+  stringifyRegistrySourceGraph,
+} from "./derive.js"
+import { extractPackageImports, loadRegistrySourceInputsEffect } from "./source.js"
+import {
+  isForbiddenRegistryInstallTarget,
+  isForbiddenRegistrySourcePath,
+  isSafeRegistryRelativePath,
+} from "./safety.js"
+import type {
+  RegistryItemDefinition,
+  RegistryManifestInput,
+  RegistrySourceInputs,
+  RegistryWorkspaceManifestInput,
+} from "./schema.js"
+
+describe("registry source graph", () => {
+  it("derives a qualified transitive pack with stable owner ids and evidence", () => {
+    const report = deriveRegistrySourceGraph(fixture())
+    const qualified = getQualifiedRegistryPacks(report)
+
+    assert.deepStrictEqual(report.findings, [])
+    assert.strictEqual(qualified.length, 1)
+    assert.deepStrictEqual(qualified[0]?.transitiveItemIds, [
+      "item:capability-a",
+      "item:capability-b",
+    ])
+    assert.deepStrictEqual(qualified[0]?.workspaceIds, ["workspace:@repo/a", "workspace:@repo/b"])
+    assert.deepInclude(qualified[0]?.evidence ?? [], {
+      evidencePaths: ["packages/a/src/access.ts"],
+      name: "authorization",
+      status: "present",
+    })
+  })
+
+  it("rejects missing registry closure and dependency cycles", () => {
+    const missing = deriveRegistrySourceGraph(fixture({ missingEdge: true }))
+    const cyclic = deriveRegistrySourceGraph(fixture({ cycle: true }))
+
+    assert.include(
+      missing.findings.map((finding) => finding.code),
+      "REGISTRY_DEPENDENCY_MISSING"
+    )
+    assert.include(
+      missing.findings.map((finding) => finding.code),
+      "PACK_CLOSURE_INCOMPLETE"
+    )
+    assert.include(
+      cyclic.findings.map((finding) => finding.code),
+      "REGISTRY_DEPENDENCY_CYCLE"
+    )
+  })
+
+  it("rejects duplicate items, undeclared imports, collisions, traversal, and symlinks", () => {
+    const duplicate = deriveRegistrySourceGraph(fixture({ duplicateItem: true }))
+    const undeclared = deriveRegistrySourceGraph(fixture({ undeclaredImport: true }))
+    const collision = deriveRegistrySourceGraph(fixture({ targetCollision: true }))
+    const traversal = deriveRegistrySourceGraph(fixture({ sourceTraversal: true }))
+    const symlink = deriveRegistrySourceGraph(fixture({ sourceSymlink: true }))
+    const mixedCaseAncestor = deriveRegistrySourceGraph(
+      replaceItem(
+        replaceItem(fixture(), "capability-a", (item) => ({
+          ...item,
+          files: item.files.map((file, index) =>
+            index === 0 ? { ...file, target: "~/Packages/A" } : file
+          ),
+        })),
+        "capability-b",
+        (item) => ({
+          ...item,
+          files: item.files.map((file, index) =>
+            index === 0 ? { ...file, target: "~/packages/a/child.json" } : file
+          ),
+        })
+      )
+    )
+
+    assert.include(
+      duplicate.findings.map((finding) => finding.code),
+      "ITEM_NAME_DUPLICATE"
+    )
+    assert.include(
+      undeclared.findings.map((finding) => finding.code),
+      "SOURCE_IMPORT_UNDECLARED"
+    )
+    assert.strictEqual(
+      undeclared.packs.find((pack) => pack.itemName === "pack-test")?.qualification,
+      "candidate"
+    )
+    assert.include(
+      collision.findings.map((finding) => finding.code),
+      "TARGET_PATH_COLLISION"
+    )
+    assert.include(
+      traversal.findings.map((finding) => finding.code),
+      "SOURCE_PATH_TRAVERSAL"
+    )
+    assert.include(
+      symlink.findings.map((finding) => finding.code),
+      "SOURCE_PATH_SYMLINK"
+    )
+    assert.include(
+      mixedCaseAncestor.findings.map((finding) => finding.code),
+      "TARGET_PATH_ANCESTOR_COLLISION"
+    )
+  })
+
+  it("keeps unpublished candidates reference-only and applies explicit deferral", () => {
+    const report = deriveRegistrySourceGraph(fixture({ deferredCandidate: true }))
+    const candidate = report.nodes.workspaces.find(
+      (workspace) => workspace.packageName === "@repo/c"
+    )
+
+    assert.strictEqual(candidate?.support, "reference-only")
+    assert.strictEqual(candidate?.qualification, "deferred")
+    assert.deepEqual(candidate?.candidateDisposition, {
+      issue: "HAR-test",
+      qualification: "deferred",
+      reason: "Intentionally deferred.",
+    })
+    assert.notInclude(
+      report.findings.map((finding) => finding.code),
+      "CANDIDATE_DISPOSITION_INVALID"
+    )
+  })
+
+  it("lets explicit deferral veto an otherwise qualified published pack member", () => {
+    const input = fixture()
+    const report = deriveRegistrySourceGraph({
+      ...input,
+      candidates: {
+        ...input.candidates,
+        candidates: [
+          {
+            issue: "HAR-test",
+            itemName: "capability-a",
+            qualification: "deferred",
+            reason: "Published item is intentionally deferred.",
+          },
+        ],
+      },
+    })
+    const item = report.nodes.items.find((candidate) => candidate.name === "capability-a")
+
+    assert.strictEqual(
+      report.packs.find((pack) => pack.itemName === "pack-test")?.qualification,
+      "candidate"
+    )
+    assert.strictEqual(item?.qualification, "deferred")
+    assert.strictEqual(item?.support, "reference-only")
+    assert.deepEqual(item?.itemKind === "atomic" ? item.qualifiedByPackIds : null, [])
+    assert.include(
+      report.findings.map((finding) => finding.code),
+      "PACK_CLOSURE_INCOMPLETE"
+    )
+    assert.notInclude(
+      report.findings.map((finding) => finding.code),
+      "CANDIDATE_DISPOSITION_INVALID"
+    )
+  })
+
+  it("rejects duplicate prospective source-owner item names before publication", () => {
+    const input = fixture({ deferredCandidate: true })
+    const report = deriveRegistrySourceGraph({
+      ...input,
+      classifications: [...input.classifications, classification("packages/d", "capability-c")],
+      workspaces: [
+        ...input.workspaces,
+        {
+          dependencies: [],
+          manifestPath: "packages/d/package.json",
+          packageName: "@repo/d",
+          sourceEntries: [{ kind: "file", path: "packages/d/package.json" }],
+          sourceImports: [],
+          surfaces: [],
+          workspacePath: "packages/d",
+        },
+      ],
+    })
+    const codes = report.findings.map((finding) => finding.code)
+
+    assert.include(codes, "ITEM_SOURCE_OWNER_AMBIGUOUS")
+    assert.include(codes, "CANDIDATE_DISPOSITION_INVALID")
+    assert.strictEqual(
+      report.packs.find((pack) => pack.itemName === "pack-test")?.qualification,
+      "qualified"
+    )
+  })
+
+  it("redacts forbidden item metadata and rejects non-file or secret-path claims", () => {
+    const input = fixture()
+    const withMetadata = replaceItem(input, "capability-a", (item) => ({
+      ...item,
+      css: { body: { color: "red" } },
+      envVars: { API_TOKEN: "do-not-print-this-secret" },
+      extends: "other/item",
+      files: item.files.map((file, index) =>
+        index === 0
+          ? {
+              ...file,
+              content: "do-not-print-this-inline-secret",
+              type: "registry:style",
+            }
+          : file
+      ),
+      registryDependencies: [...item.registryDependencies, ...item.registryDependencies],
+      tailwind: { config: { content: ["do-not-print-this-tailwind-secret"] } },
+    }))
+    const secretPath = replaceAtomicSourcePath(
+      withMetadata,
+      "packages/a/src/access.ts",
+      "packages/a/id_rsa"
+    )
+    const report = deriveRegistrySourceGraph(secretPath)
+    const serialized = stringifyRegistrySourceGraph(report)
+    const codes = report.findings.map((finding) => finding.code)
+
+    assert.include(codes, "REGISTRY_INSTALL_METADATA_FORBIDDEN")
+    assert.include(codes, "REGISTRY_FILE_CONTENT_FORBIDDEN")
+    assert.include(codes, "REGISTRY_FILE_TYPE_INVALID")
+    assert.include(codes, "REGISTRY_DEPENDENCY_DUPLICATE")
+    assert.include(codes, "SOURCE_PATH_FORBIDDEN")
+    assert.notInclude(serialized, "do-not-print-this-secret")
+    assert.notInclude(serialized, "do-not-print-this-inline-secret")
+    assert.notInclude(serialized, "do-not-print-this-tailwind-secret")
+    assert.include(serialized, "[REDACTED]")
+  })
+
+  it("retains and rejects absolute or local-file source imports", () => {
+    const specifiers = [
+      "/Users/example/.codex/worktrees/1234/harness-template/packages/b/src/index.ts",
+      "C:/worktrees/1234/harness-template/packages/b/src/index.ts",
+      "file:///Users/example/sibling/packages/b/src/index.ts",
+    ]
+    const extracted = extractPackageImports(
+      specifiers.map((specifier) => `import ${JSON.stringify(specifier)}`).join("\n")
+    )
+    const input = fixture()
+    const report = deriveRegistrySourceGraph({
+      ...input,
+      workspaces: input.workspaces.map((workspace) =>
+        workspace.packageName === "@repo/a"
+          ? {
+              ...workspace,
+              sourceImports: specifiers.map((specifier) => ({
+                path: "packages/a/src/access.ts",
+                sourceKind: "runtime" as const,
+                specifier,
+              })),
+            }
+          : workspace
+      ),
+    })
+
+    assert.deepEqual(extracted, [...specifiers].sort())
+    assert.strictEqual(
+      report.findings.filter((finding) => finding.code === "SOURCE_IMPORT_UNDECLARED").length,
+      specifiers.length
+    )
+    assert.strictEqual(
+      report.packs.find((pack) => pack.itemName === "pack-test")?.qualification,
+      "candidate"
+    )
+  })
+
+  it("closes compatible-consumer configuration prerequisites transitively", () => {
+    const report = deriveRegistrySourceGraph(fixtureWithTransitivePrerequisites())
+    const pack = report.packs.find((candidate) => candidate.itemName === "pack-test")
+
+    assert.deepEqual(pack?.consumerPrerequisiteWorkspaceIds, [
+      "workspace:@repo/typescript-config",
+      "workspace:@repo/vitest-config",
+    ])
+    assert.deepEqual(
+      report.consumerPrerequisites.map((prerequisite) => prerequisite.workspaceId),
+      ["workspace:@repo/typescript-config", "workspace:@repo/vitest-config"]
+    )
+  })
+
+  it("serializes deterministically under input reordering", () => {
+    const input = fixture({ deferredCandidate: true })
+    const reversed: RegistrySourceInputs = {
+      ...input,
+      candidates: {
+        ...input.candidates,
+        candidates: [...input.candidates.candidates].reverse(),
+      },
+      classifications: [...input.classifications].reverse(),
+      distribution: {
+        ...input.distribution,
+        registryItems: [...input.distribution.registryItems].reverse(),
+      },
+      manifests: [...input.manifests].reverse(),
+      provenances: [...input.provenances].reverse(),
+      workspaces: [...input.workspaces].reverse(),
+    }
+
+    assert.strictEqual(
+      stringifyRegistrySourceGraph(deriveRegistrySourceGraph(input)),
+      stringifyRegistrySourceGraph(deriveRegistrySourceGraph(reversed))
+    )
+  })
+
+  it("rejects raw non-portable paths and allows only exact pack provenance under .harness", () => {
+    const input = fixture()
+    const unsafeClassification = deriveRegistrySourceGraph({
+      ...input,
+      classifications: input.classifications.map((entry, index) =>
+        index === 0 ? { ...entry, workspacePath: "packages\\a" } : entry
+      ),
+    })
+
+    for (const unsafePath of [
+      "packages\\a\\package.json",
+      "packages/./a/package.json",
+      "packages/.npmrc.",
+      "packages/.codex./state.json",
+      "packages/name ",
+      "packages/file:stream",
+      "packages/CON",
+      "packages/con.txt",
+    ]) {
+      assert.isFalse(isSafeRegistryRelativePath(unsafePath))
+    }
+    assert.include(
+      unsafeClassification.findings.map((finding) => finding.code),
+      "SOURCE_PATH_TRAVERSAL"
+    )
+    assert.strictEqual(
+      unsafeClassification.packs.find((pack) => pack.itemName === "pack-test")?.qualification,
+      "candidate"
+    )
+    assert.isTrue(isForbiddenRegistrySourcePath("registry.json"))
+    assert.isTrue(isForbiddenRegistryInstallTarget(".npmrc."))
+    assert.isTrue(isForbiddenRegistryInstallTarget(".codex./state.json"))
+    assert.isTrue(
+      isForbiddenRegistryInstallTarget(".harness/registry/evil.json", {
+        allowPackProvenance: true,
+      })
+    )
+    assert.isFalse(
+      isForbiddenRegistryInstallTarget(".harness/registry/pack-agent-contracts.source.json", {
+        allowPackProvenance: true,
+      })
+    )
+  })
+
+  it.effect("fails closed before reading a symlinked registry document", () =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), "registry-graph-root-"))
+        const outside = fs.mkdtempSync(path.join(os.tmpdir(), "registry-graph-outside-"))
+        fs.writeFileSync(path.join(outside, "sentinel.json"), "{ definitely-not-json")
+        fs.symlinkSync(path.join(outside, "sentinel.json"), path.join(root, "registry.json"))
+        return { outside, root }
+      }),
+      ({ root }) =>
+        Effect.gen(function* () {
+          const error = yield* Effect.flip(loadRegistrySourceInputsEffect({ root }))
+
+          assert.strictEqual(error._tag, "RegistrySourceGraphError")
+          assert.strictEqual(error.code, "REGISTRY_SOURCE_PATH_UNSAFE")
+        }),
+      ({ outside, root }) =>
+        Effect.sync(() => {
+          fs.rmSync(root, { force: true, recursive: true })
+          fs.rmSync(outside, { force: true, recursive: true })
+        })
+    )
+  )
+})
+
+type FixtureOptions = {
+  readonly cycle?: boolean
+  readonly deferredCandidate?: boolean
+  readonly duplicateItem?: boolean
+  readonly missingEdge?: boolean
+  readonly sourceSymlink?: boolean
+  readonly sourceTraversal?: boolean
+  readonly targetCollision?: boolean
+  readonly undeclaredImport?: boolean
+}
+
+function fixture(options: FixtureOptions = {}): RegistrySourceInputs {
+  const aFiles = [
+    registryFile("package.json", "packages/a/package.json"),
+    registryFile("source-provenance.json", "packages/a/source-provenance.json"),
+    options.sourceTraversal === true
+      ? registryFile("../outside.txt", "packages/a/outside.txt")
+      : registryFile("src/access.ts", "packages/a/src/access.ts"),
+  ]
+  const bFiles = [
+    registryFile(
+      "package.json",
+      options.targetCollision === true ? "packages/a/package.json" : "packages/b/package.json"
+    ),
+    registryFile("source-provenance.json", "packages/b/source-provenance.json"),
+    registryFile("src/index.ts", "packages/b/src/index.ts"),
+  ]
+  const aDefinition = itemDefinition(
+    "capability-a",
+    options.missingEdge === true ? [] : ["owner/repo/capability-b"],
+    aFiles
+  )
+  const bDefinition = itemDefinition(
+    "capability-b",
+    options.cycle === true ? ["owner/repo/capability-a"] : [],
+    bFiles
+  )
+  const manifests: RegistryManifestInput[] = [
+    {
+      fileKind: "file",
+      includePaths: [
+        "packages/a/registry.json",
+        "packages/b/registry.json",
+        "registry/packs/registry.json",
+      ],
+      items: [],
+      manifestPath: "registry.json",
+    },
+    manifest("packages/a/registry.json", [aDefinition]),
+    manifest("packages/b/registry.json", [bDefinition]),
+    manifest("registry/packs/registry.json", [
+      itemDefinition(
+        "pack-test",
+        ["owner/repo/capability-a"],
+        [
+          registryFile(
+            "pack-test-source-provenance.json",
+            ".harness/registry/pack-test.source.json"
+          ),
+        ]
+      ),
+    ]),
+  ]
+  if (options.duplicateItem === true) {
+    manifests.push(manifest("packages/a-duplicate/registry.json", [aDefinition]))
+  }
+
+  const workspaces: RegistryWorkspaceManifestInput[] = [
+    {
+      dependencies: [{ name: "@repo/b", scope: "runtime", specifier: "workspace:*" }],
+      manifestPath: "packages/a/package.json",
+      packageName: "@repo/a",
+      sourceEntries: [
+        { kind: "file", path: "packages/a/package.json" },
+        {
+          kind: options.sourceSymlink === true ? "symlink" : "file",
+          path: "packages/a/source-provenance.json",
+        },
+        { kind: "file", path: "packages/a/src/access.ts" },
+      ],
+      sourceImports: [
+        {
+          path: "packages/a/src/access.ts",
+          sourceKind: "runtime",
+          specifier: options.undeclaredImport === true ? "left-pad" : "@repo/b",
+        },
+      ],
+      surfaces: [
+        {
+          evidencePaths: ["packages/a/src/access.ts"],
+          name: "access",
+          status: "present",
+        },
+      ],
+      workspacePath: "packages/a",
+    },
+    {
+      dependencies:
+        options.cycle === true
+          ? [{ name: "@repo/a", scope: "runtime", specifier: "workspace:*" }]
+          : [],
+      manifestPath: "packages/b/package.json",
+      packageName: "@repo/b",
+      sourceEntries: [
+        { kind: "file", path: "packages/b/package.json" },
+        { kind: "file", path: "packages/b/source-provenance.json" },
+        { kind: "file", path: "packages/b/src/index.ts" },
+      ],
+      sourceImports: [],
+      surfaces: [],
+      workspacePath: "packages/b",
+    },
+  ]
+  const classifications: RegistrySourceInputs["classifications"][number][] = [
+    classification("packages/a", "capability-a", ["access"]),
+    classification("packages/b", "capability-b"),
+  ]
+
+  if (options.deferredCandidate === true) {
+    workspaces.push({
+      dependencies: [],
+      manifestPath: "packages/c/package.json",
+      packageName: "@repo/c",
+      sourceEntries: [{ kind: "file", path: "packages/c/package.json" }],
+      sourceImports: [],
+      surfaces: [],
+      workspacePath: "packages/c",
+    })
+    classifications.push(classification("packages/c", "capability-c"))
+  }
+
+  return {
+    candidates: {
+      candidates:
+        options.deferredCandidate === true
+          ? [
+              {
+                issue: "HAR-test",
+                itemName: "capability-c",
+                qualification: "deferred",
+                reason: "Intentionally deferred.",
+              },
+            ]
+          : [],
+      defaultQualification: "reference-only",
+      schemaVersion: 1,
+    },
+    classifications,
+    distribution: {
+      catalogVersion: "1.2.3",
+      license: "UNLICENSED",
+      registryItems: [
+        distributionItem("capability-a", "packages/a/source-provenance.json"),
+        distributionItem("capability-b", "packages/b/source-provenance.json"),
+        distributionItem(
+          "pack-test",
+          "registry/packs/pack-test-source-provenance.json",
+          ".harness/registry/pack-test.source.json"
+        ),
+      ],
+      releaseTag: "v1.2.3",
+      repository: "https://github.com/owner/repo",
+      schemaVersion: 2,
+    },
+    manifests,
+    provenances: [
+      provenance("capability-a", "packages/a/source-provenance.json"),
+      provenance("capability-b", "packages/b/source-provenance.json"),
+      provenance("pack-test", "registry/packs/pack-test-source-provenance.json"),
+    ],
+    rootManifestPath: "registry.json",
+    workspaces,
+  }
+}
+
+function classification(
+  workspacePath: string,
+  registryItemName: string,
+  requiredSurfaces: readonly string[] = []
+): RegistrySourceInputs["classifications"][number] {
+  return {
+    classificationStatus: "classified",
+    distributionRole: "capability",
+    implementationKind: "durable-primitive",
+    installationStatus: "optional",
+    intentionallyAbsentSurfaces: [],
+    maturity: "durable",
+    registryEligible: true,
+    registryItemName,
+    requiredSurfaces,
+    workspacePath,
+  }
+}
+
+function manifest(
+  manifestPath: string,
+  items: readonly RegistryItemDefinition[]
+): RegistryManifestInput {
+  return { fileKind: "file", includePaths: [], items, manifestPath }
+}
+
+function itemDefinition(
+  name: string,
+  registryDependencies: readonly string[],
+  files: RegistryItemDefinition["files"]
+): RegistryItemDefinition {
+  return {
+    description: `${name} fixture`,
+    docs: "Fixture item.",
+    files,
+    name,
+    registryDependencies,
+    title: name,
+    type: "registry:item",
+  }
+}
+
+function registryFile(sourcePath: string, targetPath: string) {
+  return {
+    path: sourcePath,
+    target: `~/${targetPath}`,
+    type: "registry:file",
+  }
+}
+
+function distributionItem(itemName: string, sourcePath: string, installedPath = sourcePath) {
+  return { installedPath, itemName, sourcePath }
+}
+
+function provenance(itemName: string, sourcePath: string) {
+  return {
+    catalogVersion: "1.2.3",
+    fileKind: "file" as const,
+    itemName,
+    license: "UNLICENSED",
+    releaseTag: "v1.2.3",
+    repository: "https://github.com/owner/repo",
+    schemaVersion: 1,
+    sourcePath,
+  }
+}
+
+function replaceItem(
+  input: RegistrySourceInputs,
+  itemName: string,
+  update: (item: RegistryItemDefinition) => RegistryItemDefinition
+): RegistrySourceInputs {
+  return {
+    ...input,
+    manifests: input.manifests.map((registryManifest) => ({
+      ...registryManifest,
+      items: registryManifest.items.map((item) => (item.name === itemName ? update(item) : item)),
+    })),
+  }
+}
+
+function replaceAtomicSourcePath(
+  input: RegistrySourceInputs,
+  from: string,
+  to: string
+): RegistrySourceInputs {
+  const fromRelative = from.slice("packages/a/".length)
+  const toRelative = to.slice("packages/a/".length)
+
+  return {
+    ...input,
+    manifests: input.manifests.map((registryManifest) => ({
+      ...registryManifest,
+      items: registryManifest.items.map((item) => ({
+        ...item,
+        files: item.files.map((file) =>
+          registryManifest.manifestPath === "packages/a/registry.json" && file.path === fromRelative
+            ? { ...file, path: toRelative, target: `~/${to}` }
+            : file
+        ),
+      })),
+    })),
+    workspaces: input.workspaces.map((workspace) =>
+      workspace.packageName === "@repo/a"
+        ? {
+            ...workspace,
+            sourceEntries: workspace.sourceEntries.map((entry) =>
+              entry.path === from ? { ...entry, path: to } : entry
+            ),
+          }
+        : workspace
+    ),
+  }
+}
+
+function fixtureWithTransitivePrerequisites(): RegistrySourceInputs {
+  const input = fixture()
+  const a = input.workspaces.find((workspace) => workspace.packageName === "@repo/a")
+
+  if (a === undefined) {
+    throw new Error("Fixture workspace @repo/a is missing.")
+  }
+
+  const configurationClassification = (
+    workspacePath: string
+  ): RegistrySourceInputs["classifications"][number] => ({
+    classificationStatus: "classified",
+    distributionRole: "kernel",
+    implementationKind: "configuration",
+    installationStatus: "core",
+    intentionallyAbsentSurfaces: [],
+    maturity: "production-shaped",
+    registryEligible: false,
+    requiredSurfaces: [],
+    workspacePath,
+  })
+  const typescriptConfig: RegistryWorkspaceManifestInput = {
+    dependencies: [],
+    manifestPath: "packages/typescript-config/package.json",
+    packageName: "@repo/typescript-config",
+    sourceEntries: [{ kind: "file", path: "packages/typescript-config/package.json" }],
+    sourceImports: [],
+    surfaces: [],
+    workspacePath: "packages/typescript-config",
+  }
+  const vitestConfig: RegistryWorkspaceManifestInput = {
+    dependencies: [
+      {
+        name: "@repo/typescript-config",
+        scope: "development-prerequisite",
+        specifier: "workspace:*",
+      },
+    ],
+    manifestPath: "packages/vitest-config/package.json",
+    packageName: "@repo/vitest-config",
+    sourceEntries: [{ kind: "file", path: "packages/vitest-config/package.json" }],
+    sourceImports: [],
+    surfaces: [],
+    workspacePath: "packages/vitest-config",
+  }
+
+  return {
+    ...input,
+    classifications: [
+      ...input.classifications,
+      configurationClassification("packages/typescript-config"),
+      configurationClassification("packages/vitest-config"),
+    ],
+    workspaces: [
+      ...input.workspaces.filter((workspace) => workspace.packageName !== "@repo/a"),
+      {
+        ...a,
+        dependencies: [
+          ...a.dependencies,
+          {
+            name: "@repo/vitest-config",
+            scope: "development-prerequisite",
+            specifier: "workspace:*",
+          },
+        ],
+      },
+      typescriptConfig,
+      vitestConfig,
+    ],
+  }
+}

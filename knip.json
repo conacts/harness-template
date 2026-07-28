@@ -15,6 +15,7 @@
         "scripts/check-registry.ts",
         "scripts/check-repository-invariants.ts",
         "scripts/report-action-audit-proof.ts",
+        "scripts/report-registry-source-graph.ts",
         "scripts/report-repository-invariants.ts",
         "scripts/sync-registry-manifests.ts",
         "scripts/fixtures/**/*.{js,mjs,ts}",

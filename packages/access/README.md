@@ -2,7 +2,7 @@
 
 Shared authorization decision layer for product capabilities.
 
-Package status: `incubator`.
+Package status: `durable-primitive`.
 
 This package is the home for answers to:
 

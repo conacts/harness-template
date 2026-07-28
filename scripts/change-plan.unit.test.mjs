@@ -260,9 +260,11 @@ void test("distribution policy inputs include focused policy validation", () => 
 
 void test("registry pilot changes recommend the ordered source-registry workflow", () => {
   for (const file of [
+    "packages/access/src/service.ts",
     "packages/actions/src/action.ts",
     "packages/logger/src/config.ts",
     "packages/queues/package.json",
+    "packages/tools/src/tool.ts",
   ]) {
     const recommendations = createRecommendations([file], {
       baseRef: "origin/main",
@@ -305,6 +307,22 @@ void test("distribution and registry paths include the ordered strict invariant 
     [
       "distribution.json",
       ["pnpm registry:validate", "pnpm registry:check", "pnpm invariants:check:strict"],
+    ],
+    [
+      "packages/harness/src/registry-source-graph/derive.ts",
+      ["pnpm registry:validate", "pnpm registry:check", "pnpm invariants:check:strict"],
+    ],
+    [
+      "scripts/report-registry-source-graph.ts",
+      ["pnpm registry:validate", "pnpm registry:check", "pnpm invariants:check:strict"],
+    ],
+    [
+      "scripts/registry-fixture-support.ts",
+      ["pnpm registry:check", "pnpm invariants:check:strict"],
+    ],
+    [
+      "scripts/fixtures/registry-consumer/scripts/check-architecture.mjs",
+      ["pnpm registry:check", "pnpm invariants:check:strict"],
     ],
   ]
 

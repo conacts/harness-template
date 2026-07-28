@@ -1,4 +1,4 @@
-export const accessPackageStatus = "incubator"
+export const accessPackageStatus = "durable-primitive"
 
 export * from "./action-registry-reader.js"
 export * from "./authorization-readers.js"

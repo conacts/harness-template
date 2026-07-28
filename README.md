@@ -26,7 +26,8 @@ for the distribution roles and delivery contract.
 The current distribution-readiness baseline includes complete action-surface
 coverage, receipt-driven example materialization and cleanup, classification of
 all 40 workspaces, a zero-finding strict invariant gate, a shadcn-compatible
-source-registry pilot, and an idempotent project rename command. See
+source-derived registry graph with two qualified packs, and an idempotent
+project rename command. See
 [`docs/harness/hardening-queue.md`](docs/harness/hardening-queue.md) for that
 completed baseline.
 
@@ -205,6 +206,8 @@ pnpm invariants:report
 pnpm invariants:check
 pnpm invariants:check:strict
 pnpm distribution:check
+pnpm registry:graph
+pnpm registry:graph:check
 pnpm registry:sync
 pnpm registry:validate
 pnpm registry:check

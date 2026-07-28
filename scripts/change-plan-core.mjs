@@ -135,16 +135,33 @@ const isRegistryDistributionPath = pathMatcher({
     "registry.json",
     "scripts/check-distribution-policy.ts",
     "scripts/check-registry.ts",
-    "scripts/registry-items.ts",
+    "scripts/registry-fixture-support.ts",
+    "scripts/registry-fixture-support.unit.test.ts",
     "scripts/sync-registry-manifests.ts",
     "turbo/generators/src/registry.ts",
   ],
-  prefixes: [".changeset/", "registry/", "packages/harness/src/distribution-policy/"],
+  prefixes: [
+    ".changeset/",
+    "registry/",
+    "packages/harness/src/distribution-policy/",
+    "scripts/fixtures/registry-consumer/",
+  ],
   suffixes: ["/registry.json"],
 })
 /** @type {(file: string) => boolean} */
+const isRegistryGraphPath = pathMatcher({
+  exact: ["scripts/report-registry-source-graph.ts"],
+  prefixes: ["packages/harness/src/registry-source-graph/"],
+})
+/** @type {(file: string) => boolean} */
 const isRegistryPilotPath = pathMatcher({
-  prefixes: ["packages/actions/", "packages/logger/", "packages/queues/"],
+  prefixes: [
+    "packages/access/",
+    "packages/actions/",
+    "packages/logger/",
+    "packages/queues/",
+    "packages/tools/",
+  ],
 })
 /** @type {(file: string) => boolean} */
 const matchesDistributionPolicyInputPath = pathMatcher({
@@ -156,10 +173,10 @@ const isDistributionPolicyInputPath = (file) =>
   isTopLevelWorkspaceManifestPath(file) || matchesDistributionPolicyInputPath(file)
 /** @type {(file: string) => boolean} */
 const isRegistryValidationPath = (file) =>
-  isDistributionPolicyInputPath(file) || isRegistryPilotPath(file)
+  isDistributionPolicyInputPath(file) || isRegistryGraphPath(file) || isRegistryPilotPath(file)
 /** @type {(file: string) => boolean} */
 const isRegistryVerificationPath = (file) =>
-  isRegistryDistributionPath(file) || isRegistryPilotPath(file)
+  isRegistryDistributionPath(file) || isRegistryGraphPath(file) || isRegistryPilotPath(file)
 /** @type {(file: string) => boolean} */
 const isDeploymentContainerPath = pathMatcher({
   exact: [

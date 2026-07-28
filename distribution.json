@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
-  "catalogVersion": "0.1.0",
-  "releaseTag": "v0.1.0",
+  "catalogVersion": "0.2.0",
+  "releaseTag": "v0.2.0",
   "repository": "https://github.com/conacts/harness-template",
   "visibility": "private",
   "license": "UNLICENSED",
@@ -72,6 +72,16 @@
       "installedPath": "packages/actions/source-provenance.json"
     },
     {
+      "itemName": "capability-access",
+      "sourcePath": "packages/access/source-provenance.json",
+      "installedPath": "packages/access/source-provenance.json"
+    },
+    {
+      "itemName": "capability-tools",
+      "sourcePath": "packages/tools/source-provenance.json",
+      "installedPath": "packages/tools/source-provenance.json"
+    },
+    {
       "itemName": "provider-vercel-queues",
       "sourcePath": "packages/queues/source-provenance.json",
       "installedPath": "packages/queues/source-provenance.json"
@@ -80,6 +90,11 @@
       "itemName": "pack-runtime-foundation",
       "sourcePath": "registry/packs/source-provenance.json",
       "installedPath": ".harness/registry/pack-runtime-foundation.source.json"
+    },
+    {
+      "itemName": "pack-agent-contracts",
+      "sourcePath": "registry/packs/agent-contracts-source-provenance.json",
+      "installedPath": ".harness/registry/pack-agent-contracts.source.json"
     }
   ]
 }

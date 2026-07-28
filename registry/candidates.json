@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "defaultQualification": "reference-only",
+  "candidates": [
+    {
+      "itemName": "capability-connectors",
+      "qualification": "deferred",
+      "issue": "HAR-100",
+      "reason": "Connector distribution remains deferred until HAR-100 closes its qualification evidence and disposable installation boundary."
+    }
+  ]
+}

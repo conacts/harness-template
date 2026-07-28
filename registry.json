@@ -5,6 +5,8 @@
   "include": [
     "packages/logger/registry.json",
     "packages/actions/registry.json",
+    "packages/access/registry.json",
+    "packages/tools/registry.json",
     "packages/queues/registry.json",
     "registry/packs/registry.json"
   ]

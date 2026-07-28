@@ -15,7 +15,7 @@ describe("distribution policy report", () => {
     Effect.gen(function* () {
       const report = yield* createDistributionPolicyReportEffect(repoRoot)
 
-      assert.strictEqual(report.catalogVersion, "0.1.0")
+      assert.strictEqual(report.catalogVersion, "0.2.0")
       assert.strictEqual(report.customerSourcePolicy.agreementRequired, true)
       assert.deepStrictEqual(
         report.customerSourcePolicy.modes.map((mode) => mode.id),
@@ -46,7 +46,7 @@ describe("distribution policy report", () => {
       assert.strictEqual(report.support, "latest-minor")
       assert.strictEqual(report.visibility, "private")
       assert.strictEqual(report.workspaces, 40)
-      assert.strictEqual(report.registryItems, 4)
+      assert.strictEqual(report.registryItems, 7)
       assert.deepStrictEqual(report.findings, [])
     })
   )

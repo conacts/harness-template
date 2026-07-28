@@ -115,9 +115,8 @@ supported releases. Release tags use `v<catalogVersion>` and are immutable.
 
 [`distribution.json`](../../distribution.json) is the canonical release-policy
 record, including the closed ownership-mode set and required delivery-record
-fields. Every atomic item installs `source-provenance.json`; the composed pack
-installs `.harness/registry/pack-runtime-foundation.source.json`. Each record
-names:
+fields. Every atomic item installs `source-provenance.json`; each composed pack
+installs a distinct `.harness/registry/<pack>.source.json`. Each record names:
 
 - the registry item or pack;
 - the catalog version and immutable release tag;
@@ -126,9 +125,10 @@ names:
 
 `pnpm distribution:check` rejects root/workspace metadata or provenance that
 disagrees with the canonical record and rejects a missing or altered customer
-source policy. `pnpm registry:check` reads the provenance from a disposable
-consumer after installation. The release tag resolves the catalog version to
-the exact release commit recorded by the GitHub release.
+source policy. `pnpm registry:check` reads each qualified pack's exact
+provenance closure from its own isolated disposable consumer after
+installation. The release tag resolves the catalog version to the exact release
+commit recorded by the GitHub release.
 
 The distribution-policy schema and installed-provenance schema have independent
 versions. Expanding repository policy does not rewrite an otherwise complete
@@ -151,8 +151,9 @@ For a release:
    record, and release notes together;
 3. identify additions, fixes, compatibility changes, deprecated items,
    security relevance, and required consumer action;
-4. run `pnpm distribution:check`, `pnpm registry:validate`,
-   `pnpm registry:check`, and `pnpm invariants:check:strict`;
+4. run `pnpm distribution:check`, `pnpm registry:graph:check`,
+   `pnpm registry:validate`, `pnpm registry:check`, and
+   `pnpm invariants:check:strict`;
 5. push the exact commit and run `pnpm signoff:ci`;
 6. confirm `signoff/ci` succeeded for that exact pushed SHA;
 7. create the immutable `v<catalogVersion>` tag and GitHub release at that SHA;

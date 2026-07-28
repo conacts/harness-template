@@ -3,7 +3,7 @@
 `packages/access` owns shared authorization decision vocabulary and policy
 evaluation for `@repo/access`.
 
-Package status: `incubator`.
+Package status: `durable-primitive`.
 
 ## Read First
 

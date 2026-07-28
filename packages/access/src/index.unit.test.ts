@@ -4,7 +4,7 @@ import * as access from "./index.js"
 
 describe("@repo/access exports", () => {
   it("exports package status, vocabulary, errors, and readers", () => {
-    assert.strictEqual(access.accessPackageStatus, "incubator")
+    assert.strictEqual(access.accessPackageStatus, "durable-primitive")
     assert.ok(access.accessActorTypes.includes("api_key"))
     assert.ok(access.accessDenialReasonCodes.includes("permission_missing"))
     assert.strictEqual(access.createAccessPermissionKey, access.createAccessPermissionKey)

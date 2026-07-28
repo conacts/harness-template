@@ -308,6 +308,7 @@ pnpm test:int
 pnpm test:e2e
 pnpm openapi:check
 pnpm workspace:check
+pnpm registry:graph:check
 pnpm registry:validate
 ```
 

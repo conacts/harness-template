@@ -33,6 +33,14 @@
       "types": "./src/config.ts",
       "default": "./src/config.ts"
     },
+    "./registry-source-graph": {
+      "production": {
+        "types": "./dist/registry-source-graph/index.d.ts",
+        "default": "./dist/registry-source-graph/index.js"
+      },
+      "types": "./src/registry-source-graph/index.ts",
+      "default": "./src/registry-source-graph/index.ts"
+    },
     "./testing/env": {
       "production": {
         "types": "./dist/testing/env.d.ts",

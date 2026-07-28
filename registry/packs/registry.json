@@ -19,6 +19,24 @@
         }
       ],
       "docs": "This pack composes atomic source items and owns no hidden business logic. This private pre-publication source is UNLICENSED; customer delivery requires an executed source-use agreement, a recorded ownership mode, and a complete delivery record. Source provenance is installed; automatic upgrades and uninstall remain deferred."
+    },
+    {
+      "name": "pack-agent-contracts",
+      "type": "registry:item",
+      "title": "Harness Agent Contracts Pack",
+      "description": "Primitive authorization and typed tool contracts for agent-built applications.",
+      "registryDependencies": [
+        "conacts/harness-template/capability-access",
+        "conacts/harness-template/capability-tools"
+      ],
+      "files": [
+        {
+          "path": "agent-contracts-source-provenance.json",
+          "type": "registry:file",
+          "target": "~/.harness/registry/pack-agent-contracts.source.json"
+        }
+      ],
+      "docs": "This pack composes Access and Tools as direct atomic items; Access resolves Actions transitively. It owns no product mutations, providers, credentials, environment files, transport registration, or hidden business logic. This private pre-publication source is UNLICENSED; customer delivery requires an executed source-use agreement, a recorded ownership mode, and a complete delivery record."
     }
   ]
 }

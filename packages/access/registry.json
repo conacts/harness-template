@@ -1,0 +1,145 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "items": [
+    {
+      "name": "capability-access",
+      "type": "registry:item",
+      "title": "Harness Access Capability",
+      "description": "Typed access actors, authorization readers, permission policy, and service-method classifications.",
+      "registryDependencies": ["conacts/harness-template/capability-actions"],
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "target": "~/packages/access/AGENTS.md",
+          "type": "registry:file"
+        },
+        {
+          "path": "README.md",
+          "target": "~/packages/access/README.md",
+          "type": "registry:file"
+        },
+        {
+          "path": "package.json",
+          "target": "~/packages/access/package.json",
+          "type": "registry:file"
+        },
+        {
+          "path": "source-provenance.json",
+          "target": "~/packages/access/source-provenance.json",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/action-registry-reader.ts",
+          "target": "~/packages/access/src/action-registry-reader.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/action-registry-reader.unit.test.ts",
+          "target": "~/packages/access/src/action-registry-reader.unit.test.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/authorization-readers.ts",
+          "target": "~/packages/access/src/authorization-readers.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/authorization-readers.unit.test.ts",
+          "target": "~/packages/access/src/authorization-readers.unit.test.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/errors.ts",
+          "target": "~/packages/access/src/errors.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/index.ts",
+          "target": "~/packages/access/src/index.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/index.unit.test.ts",
+          "target": "~/packages/access/src/index.unit.test.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/readers.ts",
+          "target": "~/packages/access/src/readers.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/readers.unit.test.ts",
+          "target": "~/packages/access/src/readers.unit.test.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/service-classification.ts",
+          "target": "~/packages/access/src/service-classification.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/service.ts",
+          "target": "~/packages/access/src/service.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/service.unit.test.ts",
+          "target": "~/packages/access/src/service.unit.test.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/testing/builders.ts",
+          "target": "~/packages/access/src/testing/builders.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/testing/index.ts",
+          "target": "~/packages/access/src/testing/index.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/testing/memory-readers.ts",
+          "target": "~/packages/access/src/testing/memory-readers.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/vocabulary.ts",
+          "target": "~/packages/access/src/vocabulary.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/vocabulary.unit.test.ts",
+          "target": "~/packages/access/src/vocabulary.unit.test.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "tsconfig.build.json",
+          "target": "~/packages/access/tsconfig.build.json",
+          "type": "registry:file"
+        },
+        {
+          "path": "tsconfig.json",
+          "target": "~/packages/access/tsconfig.json",
+          "type": "registry:file"
+        },
+        {
+          "path": "vitest.config.ts",
+          "target": "~/packages/access/vitest.config.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "vitest.int.config.ts",
+          "target": "~/packages/access/vitest.int.config.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "vitest.unit.config.ts",
+          "target": "~/packages/access/vitest.unit.config.ts",
+          "type": "registry:file"
+        }
+      ],
+      "docs": "This private pre-publication source is UNLICENSED; customer delivery requires an executed source-use agreement, a recorded ownership mode, and a complete delivery record. This primitive evaluates source-declared action permissions and installs no credentials, environment files, transport routes, or product-specific action implementations."
+    }
+  ]
+}

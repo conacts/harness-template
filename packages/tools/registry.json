@@ -1,0 +1,154 @@
+{
+  "$schema": "https://ui.shadcn.com/schema/registry.json",
+  "items": [
+    {
+      "name": "capability-tools",
+      "type": "registry:item",
+      "title": "Harness Tool Contracts Capability",
+      "description": "Typed tool definitions, registries, permission metadata, execution services, and AI SDK adapters.",
+      "files": [
+        {
+          "path": "AGENTS.md",
+          "target": "~/packages/tools/AGENTS.md",
+          "type": "registry:file"
+        },
+        {
+          "path": "README.md",
+          "target": "~/packages/tools/README.md",
+          "type": "registry:file"
+        },
+        {
+          "path": "package.json",
+          "target": "~/packages/tools/package.json",
+          "type": "registry:file"
+        },
+        {
+          "path": "source-provenance.json",
+          "target": "~/packages/tools/source-provenance.json",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/ai-sdk.ts",
+          "target": "~/packages/tools/src/ai-sdk.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/ai-sdk.unit.test.ts",
+          "target": "~/packages/tools/src/ai-sdk.unit.test.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/errors.ts",
+          "target": "~/packages/tools/src/errors.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/import-boundary.unit.test.ts",
+          "target": "~/packages/tools/src/import-boundary.unit.test.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/index.ts",
+          "target": "~/packages/tools/src/index.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/registry.ts",
+          "target": "~/packages/tools/src/registry.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/service.ts",
+          "target": "~/packages/tools/src/service.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/service.unit.test.ts",
+          "target": "~/packages/tools/src/service.unit.test.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/testing/builders/index.ts",
+          "target": "~/packages/tools/src/testing/builders/index.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/testing/builders/tools.ts",
+          "target": "~/packages/tools/src/testing/builders/tools.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/testing/factories/index.ts",
+          "target": "~/packages/tools/src/testing/factories/index.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/testing/factories/tools.ts",
+          "target": "~/packages/tools/src/testing/factories/tools.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/testing/harness.ts",
+          "target": "~/packages/tools/src/testing/harness.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/testing/harness.unit.test.ts",
+          "target": "~/packages/tools/src/testing/harness.unit.test.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/testing/index.ts",
+          "target": "~/packages/tools/src/testing/index.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/testing/types.ts",
+          "target": "~/packages/tools/src/testing/types.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/tool-registry.unit.test.ts",
+          "target": "~/packages/tools/src/tool-registry.unit.test.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/tool.ts",
+          "target": "~/packages/tools/src/tool.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "src/tool.unit.test.ts",
+          "target": "~/packages/tools/src/tool.unit.test.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "tsconfig.build.json",
+          "target": "~/packages/tools/tsconfig.build.json",
+          "type": "registry:file"
+        },
+        {
+          "path": "tsconfig.json",
+          "target": "~/packages/tools/tsconfig.json",
+          "type": "registry:file"
+        },
+        {
+          "path": "vitest.config.ts",
+          "target": "~/packages/tools/vitest.config.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "vitest.int.config.ts",
+          "target": "~/packages/tools/vitest.int.config.ts",
+          "type": "registry:file"
+        },
+        {
+          "path": "vitest.unit.config.ts",
+          "target": "~/packages/tools/vitest.unit.config.ts",
+          "type": "registry:file"
+        }
+      ],
+      "docs": "This private pre-publication source is UNLICENSED; customer delivery requires an executed source-use agreement, a recorded ownership mode, and a complete delivery record. This primitive owns reusable tool contracts and adapters; concrete product tools, product audit, credentials, environment files, and transport registration remain outside this item."
+    }
+  ]
+}

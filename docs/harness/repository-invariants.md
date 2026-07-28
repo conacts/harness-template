@@ -153,10 +153,16 @@ optional `@repo/deployment`.
 `registry.eligible` means a workspace is a candidate for source distribution.
 It does not publish an item by itself and does not promise that dependency
 closure, installation fixtures, upgrades, or uninstall behavior are complete.
+`pnpm registry:graph` combines classification with package and registry
+manifests, distribution provenance, and non-derivable candidate dispositions.
+It reports qualified, reference-only, and deferred candidates without copying
+workspace dependency lists into classification.
+
 The first shadcn-compatible installation proof covers one kernel package, one
-capability, one provider adapter, and their composed pack. Each additional item
-still needs its own dependency closure and disposable installation proof before
-publication.
+capability, one provider adapter, and their composed pack. A second bounded
+primitive pack now adds read-only Access and reusable Tools contracts with
+Actions as transitive closure. Each additional item still needs its complete
+source-derived closure and disposable installation proof before qualification.
 
 Classification does not currently encode pack membership or a generic package
 variant field. Pack composition belongs in explicit registry dependencies, and
