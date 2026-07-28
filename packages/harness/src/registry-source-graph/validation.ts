@@ -122,7 +122,7 @@ export function validateWorkspaceDependencies(
         findings.push(
           finding(
             "WORKSPACE_DEPENDENCY_PROTOCOL_UNSAFE",
-            `${workspace.input.packageName} uses unsafe dependency specifier ${dependency.specifier} for ${name}.`,
+            `${workspace.input.packageName} uses an unsafe dependency specifier for ${name}.`,
             workspace.input.manifestPath,
             null,
             dependency.name.startsWith("@repo/")

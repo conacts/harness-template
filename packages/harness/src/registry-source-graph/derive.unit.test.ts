@@ -235,6 +235,46 @@ describe("registry source graph", () => {
     assert.include(serialized, "[REDACTED]")
   })
 
+  it("does not disclose unsafe dependency specifiers in findings", () => {
+    const input = fixture()
+    const credentialBearingSpecifier =
+      "https://registry-user:do-not-print-this-token@example.test/package.tgz"
+    const report = deriveRegistrySourceGraph({
+      ...input,
+      workspaces: input.workspaces.map((workspace) =>
+        workspace.packageName === "@repo/a"
+          ? {
+              ...workspace,
+              dependencies: [
+                ...workspace.dependencies,
+                {
+                  name: "private-package",
+                  scope: "runtime",
+                  specifier: credentialBearingSpecifier,
+                },
+              ],
+            }
+          : workspace
+      ),
+    })
+    const finding = report.findings.find(
+      (candidate) => candidate.code === "WORKSPACE_DEPENDENCY_PROTOCOL_UNSAFE"
+    )
+    const serializedCheckOutput = JSON.stringify({
+      findings: report.findings,
+      schemaVersion: report.schemaVersion,
+      summary: report.summary,
+    })
+
+    assert.strictEqual(
+      finding?.message,
+      "@repo/a uses an unsafe dependency specifier for private-package."
+    )
+    assert.notInclude(serializedCheckOutput, credentialBearingSpecifier)
+    assert.notInclude(serializedCheckOutput, "registry-user")
+    assert.notInclude(serializedCheckOutput, "do-not-print-this-token")
+  })
+
   it("retains and rejects absolute or local-file source imports", () => {
     const specifiers = [
       "/Users/example/.codex/worktrees/1234/harness-template/packages/b/src/index.ts",
