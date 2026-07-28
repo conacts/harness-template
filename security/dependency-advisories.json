@@ -16,14 +16,20 @@
     {
       "id": "GHSA-qx2v-qp2m-jg93",
       "packageName": "postcss",
-      "owner": "apps/app",
+      "owner": "repository-maintainers",
       "reachability": "build-only",
       "disposition": "awaiting-upstream",
-      "justification": "Next.js pins the affected PostCSS copy for compilation. Current builds process repository-authored CSS rather than tenant or provider content.",
+      "justification": "The affected PostCSS copy is shared by the app, web, and email Next.js dependency paths. Current builds process repository-authored CSS rather than tenant or provider content.",
       "expiresOn": "2026-08-27",
       "fixedVersion": ">=8.5.10",
       "trackingIssue": "https://linear.app/coldets/issue/HAR-63/maintenance-add-bounded-dependency-update-automation",
-      "evidence": ["apps/app/package.json", "packages/next-config/src/index.ts"]
+      "evidence": [
+        "apps/app/package.json",
+        "apps/email/package.json",
+        "apps/web/package.json",
+        "packages/next-config/src/index.ts",
+        "pnpm-lock.yaml"
+      ]
     },
     {
       "id": "GHSA-22p9-wv53-3rq4",
@@ -52,38 +58,56 @@
     {
       "id": "GHSA-f88m-g3jw-g9cj",
       "packageName": "sharp",
-      "owner": "apps/app",
+      "owner": "repository-maintainers",
       "reachability": "runtime-not-reachable",
       "disposition": "awaiting-upstream",
-      "justification": "Next.js installs the affected optional Sharp release, but the shared Next configuration exposes no remote image sources or tenant-controlled image ingestion path.",
+      "justification": "The affected optional Sharp release is shared by the app, web, and email Next.js dependency paths. The shared Next configuration exposes no remote image sources or tenant-controlled image ingestion path.",
       "expiresOn": "2026-08-27",
       "fixedVersion": ">=0.35.0",
       "trackingIssue": "https://linear.app/coldets/issue/HAR-63/maintenance-add-bounded-dependency-update-automation",
-      "evidence": ["packages/next-config/src/index.ts"]
+      "evidence": [
+        "apps/app/package.json",
+        "apps/email/package.json",
+        "apps/web/package.json",
+        "packages/next-config/src/index.ts",
+        "pnpm-lock.yaml"
+      ]
     },
     {
       "id": "GHSA-6g55-p6wh-862q",
       "packageName": "postcss",
-      "owner": "apps/app",
+      "owner": "repository-maintainers",
       "reachability": "build-only",
       "disposition": "awaiting-upstream",
-      "justification": "Next.js pins the affected PostCSS copy for compilation. Current builds process repository-authored CSS and source maps rather than tenant or provider content.",
+      "justification": "The affected PostCSS copy is shared by the app, web, and email Next.js dependency paths. Current builds process repository-authored CSS and source maps rather than tenant or provider content.",
       "expiresOn": "2026-08-27",
       "fixedVersion": ">=8.5.12",
       "trackingIssue": "https://linear.app/coldets/issue/HAR-63/maintenance-add-bounded-dependency-update-automation",
-      "evidence": ["apps/app/package.json", "packages/next-config/src/index.ts"]
+      "evidence": [
+        "apps/app/package.json",
+        "apps/email/package.json",
+        "apps/web/package.json",
+        "packages/next-config/src/index.ts",
+        "pnpm-lock.yaml"
+      ]
     },
     {
       "id": "GHSA-r28c-9q8g-f849",
       "packageName": "postcss",
-      "owner": "apps/app",
+      "owner": "repository-maintainers",
       "reachability": "build-only",
       "disposition": "awaiting-upstream",
-      "justification": "Next.js pins the affected PostCSS copy for compilation. Current builds process repository-authored CSS and source maps rather than tenant or provider content.",
+      "justification": "The affected PostCSS copy is shared by the app, web, and email Next.js dependency paths. Current builds process repository-authored CSS and source maps rather than tenant or provider content.",
       "expiresOn": "2026-08-27",
       "fixedVersion": ">=8.5.18",
       "trackingIssue": "https://linear.app/coldets/issue/HAR-63/maintenance-add-bounded-dependency-update-automation",
-      "evidence": ["apps/app/package.json", "packages/next-config/src/index.ts"]
+      "evidence": [
+        "apps/app/package.json",
+        "apps/email/package.json",
+        "apps/web/package.json",
+        "packages/next-config/src/index.ts",
+        "pnpm-lock.yaml"
+      ]
     },
     {
       "id": "GHSA-mh99-v99m-4gvg",
