@@ -14,14 +14,19 @@ From a clean checkout with the baseline machine requirements installed, this
 path must work:
 
 ```bash
-pnpm install
-cp .env.example .env.local
-pnpm runtime:setup
+corepack enable
+pnpm bootstrap
 pnpm db:setup
 pnpm dev
 git push --set-upstream origin HEAD
 pnpm signoff:ci
 ```
+
+`pnpm bootstrap` is the canonical clean-checkout boundary. Its mechanically
+enforced order installs the frozen lockfile, restores pinned skills, prepares
+the private root env without replacing operator values, derives DB-free
+worktree runtime state, and builds. It must be fail-fast, idempotent, and safe
+to run twice. Database creation and migration begin only at `pnpm db:setup`.
 
 `pnpm ci:pr` is the fast source-owned check list, and `pnpm signoff:ci` is the
 pull-request handoff gate after the branch is pushed. Pair it with targeted DB
@@ -46,7 +51,7 @@ Each harness artifact has a specific job:
 | `.env.example` and app `.env.example` files | Configuration schema and safe local defaults. |
 | `packages/harness` | Runtime derivation, resource isolation, diagnostics, and operator commands. |
 | `turbo.json` | Task graph, task cache behavior, persistent dev tasks, and output declarations. |
-| `scripts/check-workspace-contract.mjs` and `pnpm workspace:check` | Mechanical package-script, Turbo task, Sherif manifest-consistency, and lockfile-deduplication gate. |
+| `scripts/check-workspace-contract.mjs` and `pnpm workspace:check` | Mechanical clean-bootstrap order, DB-free runtime boundary, package-script, Turbo task, Sherif manifest-consistency, and lockfile-deduplication gate. |
 | `scripts/check-architecture-contract.mjs` | Mechanical package-boundary, capability-folder, and env-read drift check. |
 | `repository.classification.json`, `pnpm invariants:report`, and invariant checks | Declared distribution intent, source-derived workspace shape, selected low-ambiguity enforcement, and a zero-finding strict handoff gate. |
 | Package-local `registry.json` files and root registry checks | Canonical-source inventories, schema validation, and disposable source-install proof without duplicated mirrors or overwrite. |
@@ -86,7 +91,12 @@ Expected:
 - pinned package manager through `packageManager`;
 - deterministic lockfile;
 - documented global tools or `Dockerfile.agent` coverage;
-- `pnpm runtime:setup`, `pnpm db:setup`, and `pnpm run doctor`;
+- one canonical `pnpm bootstrap` path with frozen install, pinned skill restore,
+  private root env preparation, DB-free runtime derivation, and build in an
+  enforced order;
+- an idempotent bootstrap that is safe to run twice;
+- explicit `pnpm runtime:setup`, `pnpm db:setup`, and `pnpm run doctor`
+  boundaries;
 - safe `.env.example` files;
 - no production credentials for local development.
 

@@ -14,7 +14,7 @@ The tracked `.codex/environments/environment.toml` points to
 `.codex/setup-worktree.sh` so newly created Codex worktrees install
 dependencies, restore repo skills, clone the ignored Effect source reference,
 create the local Codex env placeholder,
-seed root `.env.local` from `.env.example` when missing, derive
+prepare the private root `.env.local` through `pnpm harness bootstrap-env`, derive
 `.harness/local/resolved.env`, and build before the thread starts.
 
 Run this in each worktree that needs local provider environment variables for

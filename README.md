@@ -141,9 +141,8 @@ before changing initiative, release, or terminal-path automation.
 
 ```bash
 git submodule update --init .codex/automations
-pnpm install
-pnpm skills:install
-cp .env.example .env.local
+corepack enable
+pnpm bootstrap
 pnpm codex:setup
 # Optional: start Codex with .codex/.env.local loaded for repo MCP servers
 pnpm codex:start
@@ -211,6 +210,7 @@ pnpm registry:validate
 pnpm registry:check
 pnpm repo:health
 pnpm repo:health:benchmark
+pnpm security:advisories
 pnpm rename "Acme Platform" --dry-run
 pnpm workspace:check
 pnpm verify
@@ -243,22 +243,27 @@ files are private and ignored at every workspace level.
 
 The target local lifecycle is:
 
-1. `pnpm bootstrap`: install dependencies and perform DB-free preparation.
-2. `pnpm runtime:setup`: derive worktree-specific resources and write local runtime
-   files.
+1. `pnpm bootstrap`: install frozen dependencies, restore pinned skills,
+   prepare the private root env without overwriting operator values, derive
+   worktree-specific runtime files, and build. The command is DB-free,
+   fail-fast, idempotent, and safe to run twice.
+2. `pnpm runtime:setup`: rerun only when root harness env, resource config, or
+   generated runtime state changes. It remains DB-free and is already included
+   in `pnpm bootstrap`.
 3. `pnpm db:setup`: create the isolated local worktree database if missing and
    apply migrations.
 4. `pnpm dev`: start one lifecycle supervisor that launches the API, product
    app, and marketing web app behind
-   harness-named portless URLs such as `https://app.<workspace>.localhost:1355`
-   and `https://web.<workspace>.localhost:1355`. Package service scripts own these
+   harness-named portless URLs such as
+   `https://app.<workspace>.localhost:<portless-proxy-port>` and
+   `https://web.<workspace>.localhost:<portless-proxy-port>`. The proxy port
+   and route state are leased per worktree. Package service scripts own these
    portless registrations so project-level aliases such as
-   `https://harness-template-<hash>.localhost:1355` do not appear in the route list.
+   `https://harness-template-<hash>.localhost:<portless-proxy-port>` do not appear in the route list.
    The supervisor isolates the service process group, forwards Ctrl-C, enforces
    bounded memory and PostCSS worker limits, and always runs current-worktree
    cleanup before exiting.
-   Open `https://localhost:1355/` manually when you want portless' built-in picker
-   for all active local apps, including apps from other running worktrees.
+   Use `pnpm portless:list` to inspect the current worktree's isolated routes.
 5. `pnpm dev:all`: opt into the full stack, adding React Email preview and
    Drizzle Studio when work specifically needs those tools.
 6. `pnpm dev:services`: start the lightweight portless service set without the
@@ -320,6 +325,9 @@ registry items. Use
 [docs/harness/project-rename.md](docs/harness/project-rename.md) for supported
 project identity changes. Read
 [docs/harness/worktree-runtime.md](docs/harness/worktree-runtime.md). Read
+[docs/harness/dependency-security.md](docs/harness/dependency-security.md)
+before dependency security reviews, overrides, or advisory classification.
+Read
 [docs/harness/api.md](docs/harness/api.md) before changing API or CLI
 boundaries. Read
 [docs/harness/documents.md](docs/harness/documents.md) before changing

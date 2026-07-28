@@ -17,12 +17,12 @@ tools automatically.
 - A modern browser for UI and auth verification
 - A TCP listener inspector: `ss` from `iproute2` on Linux or the built-in
   `lsof` command on macOS. `Dockerfile.agent` installs both Linux tools.
-- Portless is installed from this repo's dev dependency. `pnpm dev` expects its
-  local HTTPS proxy on unprivileged port `1355`, so proxy startup must not use
-  `sudo`. First-time certificate trust may still require local administrator
-  approval; run `pnpm portless:proxy:start` from an interactive terminal when
-  that approval is needed. Do not run `sudo portless`, grant the Node binary
-  broad bind capabilities, or add passwordless sudo.
+- Portless is installed from this repo's dev dependency. `pnpm dev` leases an
+  unprivileged HTTPS proxy port per worktree from the range beginning at `1355`,
+  so proxy startup must not use `sudo`. First-time certificate trust may still
+  require local administrator approval; run `pnpm portless:proxy:start` from an
+  interactive terminal when that approval is needed. Do not run `sudo portless`,
+  grant the Node binary broad bind capabilities, or add passwordless sudo.
 
 ## Machine Baseline Image
 
@@ -51,18 +51,21 @@ The image intentionally does not start Postgres, portless, browsers, or
 provider emulators. Use the normal host workflow for those:
 
 ```bash
-pnpm runtime:setup
-pnpm skills:install
+pnpm bootstrap
 pnpm db:setup
 pnpm run doctor
 pnpm signoff:setup --check
 pnpm dev
 ```
 
+`pnpm bootstrap` is the DB-free, idempotent clean-checkout boundary. It installs
+frozen dependencies, restores pinned skills, prepares private root env, derives
+worktree runtime state, and builds before the database-backed steps begin.
+
 If you run repository commands from inside the container, point
 `HARNESS_POSTGRES_URL` at a reachable local Postgres server. On Docker Desktop
 that is usually `host.docker.internal`; on Linux it depends on the host network
-configuration. Browser, certificate-trust, and portless port `1355` workflows
+configuration. Browser, certificate-trust, and worktree-specific Portless proxy workflows
 are still expected to run on the host unless a specific task documents a
 container-compatible path.
 

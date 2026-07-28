@@ -1,11 +1,12 @@
-import os from "node:os"
 import path from "node:path"
 
 import { Effect, Ref } from "effect"
 import { Argument, CliError, Command, Flag } from "effect/unstable/cli"
 
+import { setupRootLocalEnvEffect } from "../bootstrap-env.js"
 import { setupCodexLocalEnvEffect, startCodexEffect } from "../codex.js"
-import { resolveHarnessContextEffect } from "../context.js"
+import { loadHarnessConfigEffect } from "../config.js"
+import { resolveHarnessContextEffect, resolveHarnessRepoRootEffect } from "../context.js"
 import { setupHarnessDatabaseEffect } from "../database.js"
 import { cleanupHarnessDevProcessesEffect } from "../dev-cleanup.js"
 import { createDoctorReportEffect } from "../doctor.js"
@@ -24,6 +25,7 @@ import {
 } from "../signoff.js"
 import { writeHarnessRuntimeFilesEffect } from "../setup.js"
 import { BufferedCliError, runBufferedCliCommandEffect } from "./effect-cli-runtime.js"
+import { makeHarnessResourcesCommand } from "./resource-migration-command.js"
 
 type Writable = {
   write(chunk: string): unknown
@@ -33,6 +35,7 @@ export type HarnessCliOptions = {
   argv: readonly string[]
   cwd: string
   env: NodeJS.ProcessEnv
+  resourceRegistryPath?: string
   stdout: Writable
 }
 
@@ -89,6 +92,8 @@ export function mergeHarnessExecEnv(options: {
   return {
     ...options.runtimeEnv,
     ...options.shellEnv,
+    PORTLESS_STATE_DIR: options.runtimeEnv.PORTLESS_STATE_DIR,
+    HARNESS_PORTLESS_PROXY_PORT: options.runtimeEnv.HARNESS_PORTLESS_PROXY_PORT,
     ...(options.nodeExtraCaCerts !== undefined && options.nodeExtraCaCerts.length > 0
       ? { NODE_EXTRA_CA_CERTS: options.nodeExtraCaCerts }
       : {}),
@@ -138,9 +143,21 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
   const toHandler = (effect: Effect.Effect<HarnessCliRunResult, HarnessCliError>) =>
     Effect.flatMap(effect, (result) => setExitCode(result.exitCode))
 
+  const bootstrapEnv = Command.make(
+    "bootstrap-env",
+    {
+      force: Flag.boolean("force").pipe(
+        Flag.withDescription("Overwrite an existing root local env file")
+      ),
+    },
+    (config) => toHandler(runBootstrapEnvEffect(options, { force: config.force }))
+  ).pipe(Command.withDescription("Copy .env.example to a private root .env.local"))
+
   const setup = Command.make("setup", {}, () => toHandler(runSetupEffect(options))).pipe(
     Command.withDescription("Derive and write current worktree runtime files")
   )
+
+  const resources = makeHarnessResourcesCommand(options, setExitCode)
 
   const doctor = Command.make("doctor", {}, () => toHandler(runDoctorEffect(options))).pipe(
     Command.withDescription("Print a redacted JSON harness readiness report")
@@ -288,6 +305,8 @@ function makeHarnessCommand(options: HarnessCliOptions, setExitCode: SetExitCode
   return Command.make("harness").pipe(
     Command.withDescription("Manage harness worktree runtime state"),
     Command.withSubcommands([
+      bootstrapEnv,
+      resources,
       setup,
       doctor,
       db,
@@ -354,6 +373,29 @@ function isPortlessServicePassthroughRequest(argv: readonly string[]): boolean {
     argv[2] !== "-h"
   )
 }
+
+const runBootstrapEnvEffect = Effect.fn("harness.cli.bootstrapEnv")(function* (
+  options: HarnessCliOptions,
+  config: { readonly force: boolean }
+) {
+  const repoRoot = yield* resolveHarnessRepoRootEffect(options.cwd)
+  const result = yield* setupRootLocalEnvEffect({
+    force: config.force,
+    repoRoot,
+  })
+
+  yield* writeStdout(
+    options,
+    result.created
+      ? `Prepared root local env: ${result.envPath}\n`
+      : [
+          `Root local env already exists: ${result.envPath}`,
+          "Use `pnpm harness bootstrap-env --force` to overwrite it from `.env.example`.",
+        ].join("\n") + "\n"
+  )
+
+  return ok()
+})
 
 const runSetupEffect = Effect.fn("harness.cli.setup")(function* (options: HarnessCliOptions) {
   const context = yield* resolveContextEffect({
@@ -456,13 +498,14 @@ const runRenameEffect = Effect.fn("harness.cli.rename")(function* (
     return yield* usageError("Use either --check or --dry-run, not both.\n")
   }
 
-  const context = yield* resolveContextEffect({ options })
+  const repoRoot = yield* resolveHarnessRepoRootEffect(options.cwd)
+  const harnessConfig = yield* loadHarnessConfigEffect({ cwd: repoRoot })
   const mode: ProjectRenameMode = config.check ? "check" : config.dryRun ? "dry-run" : "write"
   const result = yield* renameProjectEffect({
-    currentProjectName: context.config.projectName,
+    currentProjectName: harnessConfig.projectName,
     mode,
     projectName: config.projectName,
-    repoRoot: context.repoRoot,
+    repoRoot,
   })
 
   yield* writeStdout(options, `${JSON.stringify(result, null, 2)}\n`)
@@ -515,12 +558,10 @@ const runCodexSetupEffect = Effect.fn("harness.cli.codex.setup")(function* (
   options: HarnessCliOptions,
   config: { readonly force: boolean }
 ) {
-  const context = yield* resolveContextEffect({
-    options,
-  })
+  const repoRoot = yield* resolveHarnessRepoRootEffect(options.cwd)
   const result = yield* setupCodexLocalEnvEffect({
     force: config.force,
-    repoRoot: context.repoRoot,
+    repoRoot,
   })
 
   yield* writeStdout(
@@ -540,13 +581,11 @@ const runCodexStartEffect = Effect.fn("harness.cli.codex.start")(function* (
   options: HarnessCliOptions,
   args: readonly string[]
 ) {
-  const context = yield* resolveContextEffect({
-    options,
-  })
+  const repoRoot = yield* resolveHarnessRepoRootEffect(options.cwd)
   const result = yield* startCodexEffect({
     args,
     env: options.env,
-    repoRoot: context.repoRoot,
+    repoRoot,
   })
 
   return ok(result.exitCode)
@@ -605,7 +644,10 @@ const runExecCommandEffect = Effect.fn("harness.cli.exec")(function* (
     const runtimeEnv = yield* readRuntimeEnvEffect({
       context,
     })
-    const nodeExtraCaCerts = yield* resolveNodeExtraCaCertsEffect(options.env)
+    const nodeExtraCaCerts = yield* resolveNodeExtraCaCertsEffect({
+      portlessStateDir: runtimeEnv.PORTLESS_STATE_DIR,
+      shellEnv: options.env,
+    })
 
     childEnv = mergeHarnessExecEnv({
       nodeExtraCaCerts,
@@ -663,7 +705,10 @@ const runPortlessServiceCommandEffect = Effect.fn("harness.cli.portless.service"
 
   const context = yield* resolveContextEffect({ options })
   const runtimeEnv = yield* readRuntimeEnvEffect({ context })
-  const nodeExtraCaCerts = yield* resolveNodeExtraCaCertsEffect(options.env)
+  const nodeExtraCaCerts = yield* resolveNodeExtraCaCertsEffect({
+    portlessStateDir: runtimeEnv.PORTLESS_STATE_DIR,
+    shellEnv: options.env,
+  })
   const childEnv = mergeHarnessExecEnv({
     nodeExtraCaCerts,
     runtimeEnv,
@@ -695,6 +740,7 @@ const resolveContextEffect = Effect.fn("harness.cli.resolveContext")(function* (
   return yield* resolveHarnessContextEffect({
     cwd: options.cwd,
     env: options.env,
+    resourceRegistryPath: options.resourceRegistryPath,
   })
 })
 
@@ -710,16 +756,26 @@ const readRuntimeEnvEffect = Effect.fn("harness.cli.readRuntimeEnv")(function* (
   return yield* readHarnessRuntimeEnvEffect(context)
 })
 
-function resolveNodeExtraCaCertsEffect(env: NodeJS.ProcessEnv): Effect.Effect<string | undefined> {
+function resolveNodeExtraCaCertsEffect(options: {
+  readonly portlessStateDir: string | undefined
+  readonly shellEnv: NodeJS.ProcessEnv
+}): Effect.Effect<string | undefined> {
   return provideHarnessPlatform(
     Effect.gen(function* () {
       const fs = yield* HarnessFileSystem
 
-      if (env.NODE_EXTRA_CA_CERTS !== undefined && env.NODE_EXTRA_CA_CERTS.length > 0) {
-        return env.NODE_EXTRA_CA_CERTS
+      if (
+        options.shellEnv.NODE_EXTRA_CA_CERTS !== undefined &&
+        options.shellEnv.NODE_EXTRA_CA_CERTS.length > 0
+      ) {
+        return options.shellEnv.NODE_EXTRA_CA_CERTS
       }
 
-      const portlessCaPath = path.join(os.homedir(), ".portless", "ca.pem")
+      if (options.portlessStateDir === undefined || options.portlessStateDir.length === 0) {
+        return undefined
+      }
+
+      const portlessCaPath = path.join(options.portlessStateDir, "ca.pem")
       const portlessCaExists = yield* fs.exists(portlessCaPath)
 
       return portlessCaExists ? portlessCaPath : undefined

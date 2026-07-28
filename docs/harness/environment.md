@@ -71,8 +71,10 @@ Use T3 Env for typed environment variable contracts.
 ## Example Files
 
 - `.env.example` documents machine-local root harness/bootstrap overrides only.
-  Copy it to `.env.local` before first setup when a machine needs non-default
-  harness values.
+  Run `pnpm harness bootstrap-env` before first setup to create a private
+  `.env.local` when a machine needs non-default harness values. The command
+  preserves existing content by default, repairs the target to mode `0600`,
+  and supports explicit replacement with `--force`.
 - Root logger overrides in `.env.example` affect local agent diagnostics only.
   Root dev scripts already default to `.evlog/logs`; most developers should not
   need to set them.
@@ -113,10 +115,19 @@ Use T3 Env for typed environment variable contracts.
   webhook verification.
 - `.env.local` files are ignored at every workspace level. `.env.example` files
   are explicitly tracked.
+- Harness-generated env files and `.codex/.env.local` are written atomically at
+  mode `0600`; their owning harness and Codex state directories are repaired to
+  mode `0700`. Do not replace these operator paths with ordinary copy/write
+  calls that can expose permissive or partially written credential state.
+- `HARNESS_WORKSPACE` is an explicit machine-local ownership claim, not a label
+  that sibling live worktrees may share. Leave it unset for canonical-path
+  identity derivation, or choose a unique value. Runtime setup fails instead of
+  silently sharing service routes, databases, browser state, or direct ports.
 - If root `.env.local` is absent, `pnpm runtime:setup` uses the harness built-in
   Postgres fallback and prints an advisory warning. Machines that run Postgres
-  on a different local host or port should copy `.env.example` to `.env.local`
-  and update `HARNESS_POSTGRES_URL`.
+  on a different local host or port should run
+  `pnpm harness bootstrap-env` and update `HARNESS_POSTGRES_URL` in the private
+  root `.env.local`.
 - Do not hand-maintain generated harness variables such as `DATABASE_URL`,
   `BETTER_AUTH_URL`, or service URLs in examples. They come from
   `pnpm runtime:setup`. App examples may document the generated URL shape in
@@ -154,8 +165,8 @@ runtime contract rather than another caller-configurable header name.
 
 ## Service URL Variables
 
-The harness generates both canonical portless URLs and deterministic direct
-loopback URLs:
+The harness generates both canonical portless URLs and stable, atomically
+leased direct loopback URLs:
 
 - `HARNESS_APP_URL` and `HARNESS_API_URL` are the canonical product application
   service URLs.
@@ -172,9 +183,18 @@ loopback URLs:
 - `HARNESS_APP_SERVICE_NAME`, `HARNESS_API_SERVICE_NAME`, `HARNESS_WEB_SERVICE_NAME`,
   `HARNESS_EMAIL_SERVICE_NAME`, and `HARNESS_STUDIO_SERVICE_NAME` are the
   portless route names without the `.localhost` suffix.
-- `HARNESS_PORTLESS_PROXY_PORT` is the shared HTTPS proxy port included in every
-  canonical service URL. It is generated from `portless.proxyPort` in
-  `harness.config.ts`; do not hand-author it.
+- `HARNESS_PORTLESS_PROXY_PORT` is the worktree-specific, atomically leased
+  HTTPS proxy port included in every canonical service URL. It is selected from
+  the `portless.proxyPort`/`portless.portRange` range in `harness.config.ts`;
+  do not hand-author it.
+- `PORTLESS_STATE_DIR` is the private, worktree-scoped Portless route, lock,
+  certificate, and proxy-state directory. It is generated alongside the proxy
+  port and must be supplied to every Portless command.
+
+Direct service, Studio bridge, and Portless proxy ports are selected from the ranges in
+`harness.config.ts`, then persisted in the private worktree resource lease.
+They are not environment overrides. Change a configured range only as a
+deliberate migration; an existing lease outside the new range fails loudly.
 
 Application code should prefer canonical URLs. Direct URLs are useful for
 diagnostics and `pnpm dev:direct`, but they should not become browser, auth, or

@@ -35,6 +35,7 @@ const VALID_RUNTIME_ENV: EnvRecord = {
   HARNESS_EMAIL_SERVICE_NAME: "email.agent-one",
   HARNESS_EMAIL_URL: "https://email.agent-one.localhost:1355",
   HARNESS_PORTLESS_PROXY_PORT: "1355",
+  PORTLESS_STATE_DIR: "/tmp/harness/portless",
   HARNESS_STUDIO_BRIDGE_DIRECT_URL: "http://127.0.0.1:55100",
   HARNESS_STUDIO_BRIDGE_PORT: "55100",
   HARNESS_STATE_DIR: "/tmp/harness",

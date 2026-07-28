@@ -1,3 +1,9 @@
+export { setupRootLocalEnvEffect, setupRootLocalEnvOrThrow } from "./bootstrap-env.js"
+export type {
+  HarnessRootEnvSetupEffect,
+  HarnessRootEnvSetupOptions,
+  HarnessRootEnvSetupResult,
+} from "./bootstrap-env.js"
 export {
   defineHarnessConfig,
   loadHarnessConfig,
@@ -14,8 +20,17 @@ export type {
   CodexStartOptions,
   CodexStartResult,
 } from "./codex.js"
-export { resolveHarnessContext, resolveHarnessContextEffect } from "./context.js"
-export type { HarnessContext } from "./context.js"
+export {
+  resolveHarnessContext,
+  resolveHarnessContextEffect,
+  resolveHarnessRepoRootEffect,
+  resolveHarnessResourceLeaseRequestEffect,
+} from "./context.js"
+export type {
+  HarnessContext,
+  HarnessContextResolveOptions,
+  HarnessResourceLeaseRequest,
+} from "./context.js"
 export { setupHarnessDatabase, setupHarnessDatabaseEffect } from "./database.js"
 export type { HarnessDatabaseSetupEffect, HarnessDatabaseSetupResult } from "./database.js"
 export {
@@ -52,10 +67,32 @@ export type {
 export {
   buildHarnessResources,
   HARNESS_SERVICE_KEYS,
+  HARNESS_STUDIO_BRIDGE_PORT_RANGE,
+  buildHarnessResourcePortRanges,
+  buildHarnessResourcePortSeeds,
+  buildPreferredHarnessResourcePorts,
   buildPostgresDatabaseName,
   buildPostgresDatabaseUrl,
   buildStablePort,
 } from "./resources.js"
+export {
+  acquireHarnessResourceLeaseEffect,
+  buildDeterministicPortCandidates,
+  HARNESS_LEASED_PORT_KEYS,
+  HarnessResourceLeaseError,
+  migrateHarnessResourceLeaseEffect,
+  resolveDefaultHarnessResourceRegistryPath,
+} from "./resource-registry/index.js"
+export type {
+  AcquireHarnessResourceLeaseOptions,
+  HarnessLeasedPortKey,
+  HarnessResourceLease,
+  HarnessResourceLeaseMigration,
+  HarnessResourcePortRange,
+  HarnessResourcePortRanges,
+  HarnessResourcePortSeeds,
+  HarnessResourcePorts,
+} from "./resource-registry/index.js"
 export type {
   HarnessResources,
   HarnessServiceConfig,
@@ -142,6 +179,7 @@ export {
   HarnessRuntimeEnvIncompleteError,
   HarnessRuntimeEnvInvalidError,
   HarnessRuntimeEnvMissingError,
+  HarnessRootEnvExampleMissingError,
   HarnessUsageError,
   PostgresMcpDatabaseUrlInvalidError,
   PostgresMcpDatabaseUrlMissingError,
@@ -158,6 +196,7 @@ export type {
   HarnessDoctorError,
   HarnessCliError,
   HarnessRuntimeEnvError,
+  HarnessRootEnvSetupError,
   HarnessSetupError,
   PostgresMcpError,
 } from "./errors.js"

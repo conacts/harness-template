@@ -1,4 +1,3 @@
-import os from "node:os"
 import path from "node:path"
 
 import { Effect } from "effect"
@@ -23,7 +22,7 @@ export const checkPortlessStateEffect = Effect.fn("harness.doctor.checkPortlessS
     checkUrl?: ServiceUrlChecker
   } = {}
 ) {
-  const stateDir = process.env.PORTLESS_STATE_DIR ?? path.join(os.homedir(), ".portless")
+  const stateDir = context.resources.portlessStateDir
   const proxy = yield* inspectPortlessProxyEffect(
     stateDir,
     context.resources.portlessProxyPort,

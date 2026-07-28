@@ -27,9 +27,12 @@ worktree.
 - Keep real app values in `apps/<app>/.env.local`, not in package directories.
 - Keep root `.env.local` limited to machine bootstrap inputs such as
   `HARNESS_POSTGRES_URL` or an explicit `HARNESS_WORKSPACE` override.
+  `pnpm bootstrap` creates or secures it through
+  `pnpm harness bootstrap-env` without replacing existing operator values.
   `packages/harness` enforces this boundary: root `.env.local` only loads the
   configured Postgres base URL key and workspace override key. Other root keys
-  are ignored and reported by `pnpm runtime:setup` and `pnpm run doctor` by name only.
+  are ignored and reported by `pnpm runtime:setup` and `pnpm run doctor` by
+  name only.
 - Keep harness-only generated values out of `.env.example` files. Service URLs,
   ports, browser profile paths, and derived workspace names come from
   `pnpm runtime:setup`.

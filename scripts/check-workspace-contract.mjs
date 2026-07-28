@@ -394,6 +394,28 @@ function checkRootDevScripts() {
     )
   }
 
+  const bootstrapScript = scripts.bootstrap
+  const bootstrapSteps = [
+    "pnpm install --frozen-lockfile",
+    "pnpm skills:install",
+    "pnpm harness bootstrap-env",
+    "pnpm runtime:setup",
+    "pnpm build",
+  ]
+  const expectedBootstrapScript = bootstrapSteps.join(" && ")
+
+  if (bootstrapScript !== expectedBootstrapScript) {
+    failures.push(
+      `root package script "bootstrap" must equal ${JSON.stringify(expectedBootstrapScript)} so clean-checkout setup stays ordered, DB-free, and fail-fast.`
+    )
+  }
+
+  if (scripts["runtime:setup"] !== "pnpm harness setup") {
+    failures.push(
+      'root package script "runtime:setup" must equal "pnpm harness setup" so runtime derivation stays DB-free and database provisioning remains behind "pnpm db:setup".'
+    )
+  }
+
   const typeScriptSherifIgnore = `typescript@${rootTypeScriptSpecifier}`
   const sherifIgnoreDependencies = pkg.sherifIgnoreDependency
   const typeScriptIgnoreDependencies = Array.isArray(sherifIgnoreDependencies)
@@ -447,6 +469,12 @@ function checkRootDevScripts() {
         `root package script "${gatingScriptName}" must include "pnpm lint:all" so both Oxlint warning ratchets run during full verification.`
       )
     }
+  }
+
+  if (typeof scripts["ci:pr"] !== "string" || !scripts["ci:pr"].includes("pnpm typecheck")) {
+    failures.push(
+      'root package script "ci:pr" must include "pnpm typecheck" so exact-head signoff validates TypeScript contracts.'
+    )
   }
 
   const workspaceCheckScript = scripts["workspace:check"]

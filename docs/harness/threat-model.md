@@ -126,6 +126,18 @@ These invariants should hold across the repository:
 - Local worktrees must derive isolated resources. Do not fall back silently to
   shared databases, production env, shared browser state, or production MCP
   connections.
+- Secret-bearing local runtime and Codex files must be private and complete:
+  use mode `0600` files inside mode `0700` state directories, repair modes on
+  rerun, publish replacements atomically, and reject symbolic-link or
+  non-directory path components beneath the canonical worktree root before
+  private reads, writes, or removal. Local auth and ingress secrets derive from
+  private random worktree seed material, never public path, slug, or database
+  inputs alone.
+- Machine-local worktree resource ownership must be serialized and durable.
+  Canonical realpaths identify implicit owners; explicit workspace overrides
+  are exclusive; private local leases must match the machine registry; and
+  direct ports may be reclaimed only after the recorded checkout disappears.
+  Malformed or foreign lease state is an error, never permission to overwrite.
 - Provider packages should store stable credential references and safe metadata,
   not raw provider credentials or full provider payloads.
 - Queues, workflows, cron, agents, and tools must preserve the same actor,

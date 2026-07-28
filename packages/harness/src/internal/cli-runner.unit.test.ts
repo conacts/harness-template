@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
@@ -11,11 +12,15 @@ import {
   runHarnessCliEffect,
   shouldUseHarnessRuntimeEnv,
 } from "./cli-runner.js"
+import { resolveHarnessContextEffect } from "../context.js"
 import {
   CodexExampleEnvMissingError,
   CodexLocalEnvMissingError,
+  HarnessContextResolveError,
+  HarnessRootEnvExampleMissingError,
   HarnessUsageError,
 } from "../errors.js"
+import { writeHarnessRuntimeFilesEffect } from "../setup.js"
 
 describe("runHarnessCli", () => {
   it.effect("prints usage for help requests", () =>
@@ -68,6 +73,23 @@ describe("runHarnessCli", () => {
     })
   )
 
+  it.effect("plans a rename without acquiring runtime identity or resources", () =>
+    Effect.gen(function* () {
+      const cwd = yield* Effect.sync(() => createRenameCliRepo())
+      const stdout = createBufferedWriter()
+      const result = yield* runHarnessCliEffect({
+        argv: ["rename", "acme-platform", "--dry-run"],
+        cwd,
+        env: {},
+        stdout,
+      })
+
+      assert.strictEqual(result.exitCode, 0)
+      assert.include(stdout.value(), '"mode": "dry-run"')
+      assert.isFalse(fs.existsSync(path.join(cwd, ".harness")))
+    })
+  )
+
   it.effect("does not expose example scenarios as harness commands", () =>
     Effect.gen(function* () {
       const error = yield* Effect.flip(
@@ -102,6 +124,147 @@ describe("runHarnessCli", () => {
     })
   )
 
+  it.effect("bootstraps a private root local env through the typed command", () =>
+    Effect.gen(function* () {
+      const cwd = yield* Effect.sync(() => {
+        const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-cli-"))
+
+        fs.writeFileSync(
+          path.join(repoRoot, "harness.config.ts"),
+          "export default { projectName: 'example' };\n"
+        )
+        fs.writeFileSync(path.join(repoRoot, ".env.example"), "HARNESS_POSTGRES_URL=\n")
+
+        return repoRoot
+      })
+      const stdout = createBufferedWriter()
+      const result = yield* runHarnessCliEffect({
+        argv: ["bootstrap-env"],
+        cwd,
+        env: {},
+        stdout,
+      })
+      const envPath = path.join(fs.realpathSync(cwd), ".env.local")
+
+      assert.strictEqual(result.exitCode, 0)
+      assert.include(stdout.value(), `Prepared root local env: ${envPath}`)
+      assert.strictEqual(fs.readFileSync(envPath, "utf8"), "HARNESS_POSTGRES_URL=\n")
+      assert.strictEqual(fs.statSync(envPath).mode & 0o777, 0o600)
+      assert.isFalse(fs.existsSync(path.join(cwd, ".harness")))
+    })
+  )
+
+  it.effect("forces the root env without acquiring runtime identity or resources", () =>
+    Effect.gen(function* () {
+      const cwd = yield* Effect.sync(() => {
+        const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-cli-"))
+
+        fs.writeFileSync(
+          path.join(repoRoot, "harness.config.ts"),
+          "export default { projectName: 'example' };\n"
+        )
+        fs.writeFileSync(path.join(repoRoot, ".env.example"), "HARNESS_WORKSPACE=new-workspace\n")
+        fs.writeFileSync(path.join(repoRoot, ".env.local"), "HARNESS_WORKSPACE=old-workspace\n")
+
+        return repoRoot
+      })
+      const result = yield* runHarnessCliEffect({
+        argv: ["bootstrap-env", "--force"],
+        cwd,
+        env: {},
+        stdout: createBufferedWriter(),
+      })
+
+      assert.strictEqual(result.exitCode, 0)
+      assert.strictEqual(
+        fs.readFileSync(path.join(cwd, ".env.local"), "utf8"),
+        "HARNESS_WORKSPACE=new-workspace\n"
+      )
+      assert.isFalse(fs.existsSync(path.join(cwd, ".harness")))
+    })
+  )
+
+  it.effect("returns a typed error when bootstrap-env has no tracked example", () =>
+    Effect.gen(function* () {
+      const cwd = yield* Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "harness-cli-")))
+      const error = yield* Effect.flip(
+        runHarnessCliEffect({
+          argv: ["bootstrap-env"],
+          cwd,
+          env: {},
+          stdout: createBufferedWriter(),
+        })
+      )
+
+      assert.instanceOf(error, HarnessRootEnvExampleMissingError)
+      assert.include(formatHarnessCliError(error), "Root example env file is missing:")
+    })
+  )
+
+  it.effect("deliberately migrates a changed workspace lease and rewrites runtime state", () =>
+    Effect.gen(function* () {
+      const cwd = yield* Effect.sync(() => {
+        const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-cli-resources-"))
+
+        fs.writeFileSync(
+          path.join(repoRoot, "harness.config.ts"),
+          "export default { projectName: 'example' };\n"
+        )
+
+        return repoRoot
+      })
+      const resourceRegistryPath = path.join(cwd, ".test-machine", "resource-leases.json")
+      const original = yield* resolveHarnessContextEffect({
+        cwd,
+        env: { HARNESS_WORKSPACE: "before" },
+        resourceRegistryPath,
+      })
+      yield* writeHarnessRuntimeFilesEffect(original)
+      const normalError = yield* Effect.flip(
+        resolveHarnessContextEffect({
+          cwd,
+          env: { HARNESS_WORKSPACE: "after" },
+          resourceRegistryPath,
+        })
+      )
+      const stdout = createBufferedWriter()
+      const result = yield* runHarnessCliEffect({
+        argv: ["resources", "migrate"],
+        cwd,
+        env: { HARNESS_WORKSPACE: "after" },
+        resourceRegistryPath,
+        stdout,
+      })
+      const migrated = yield* resolveHarnessContextEffect({
+        cwd,
+        env: { HARNESS_WORKSPACE: "after" },
+        resourceRegistryPath,
+      })
+      const repeatedStdout = createBufferedWriter()
+
+      yield* runHarnessCliEffect({
+        argv: ["resources", "migrate"],
+        cwd,
+        env: { HARNESS_WORKSPACE: "after" },
+        resourceRegistryPath,
+        stdout: repeatedStdout,
+      })
+
+      assert.instanceOf(normalError, HarnessContextResolveError)
+      assert.include(normalError.message, "pnpm harness resources migrate")
+      assert.strictEqual(result.exitCode, 0)
+      assert.doesNotThrow(() => {
+        const parsed: unknown = JSON.parse(stdout.value())
+        void parsed
+      })
+      assert.include(stdout.value(), '"changed": true')
+      assert.include(stdout.value(), '"slug": "after"')
+      assert.notStrictEqual(migrated.resourceLease.id, original.resourceLease.id)
+      assert.include(fs.readFileSync(migrated.paths.workspaceJson, "utf8"), '"slug": "after"')
+      assert.include(repeatedStdout.value(), '"changed": false')
+    })
+  )
+
   it.effect("returns typed command errors from harness command boundaries", () =>
     Effect.gen(function* () {
       const cwd = yield* Effect.sync(() => fs.mkdtempSync(path.join(os.tmpdir(), "harness-cli-")))
@@ -116,6 +279,7 @@ describe("runHarnessCli", () => {
 
       assert.instanceOf(error, CodexExampleEnvMissingError)
       assert.include(formatHarnessCliError(error), "Codex example env file is missing:")
+      assert.isFalse(fs.existsSync(path.join(cwd, ".harness")))
     })
   )
 
@@ -133,28 +297,35 @@ describe("runHarnessCli", () => {
 
       assert.instanceOf(error, CodexLocalEnvMissingError)
       assert.include(formatHarnessCliError(error), "Local Codex env file is missing.")
+      assert.isFalse(fs.existsSync(path.join(cwd, ".harness")))
     })
   )
 })
 
 describe("mergeHarnessExecEnv", () => {
-  it("lets explicit shell values override generated runtime values", () => {
+  it("lets explicit shell values override generated runtime values except private Portless routing", () => {
     const env = mergeHarnessExecEnv({
       nodeExtraCaCerts: "/certs/portless-ca.pem",
       runtimeEnv: {
         DATABASE_URL: "postgres://generated/runtime",
+        HARNESS_PORTLESS_PROXY_PORT: "1355",
         HARNESS_WORKSPACE: "generated",
         NEXT_PUBLIC_API_URL: "https://generated.localhost",
+        PORTLESS_STATE_DIR: "/generated/portless",
       },
       shellEnv: {
         DATABASE_URL: "postgres://shell/override",
+        HARNESS_PORTLESS_PROXY_PORT: "2355",
         HARNESS_WORKSPACE: "shell",
+        PORTLESS_STATE_DIR: "/shell/portless",
       },
     })
 
     assert.strictEqual(env.DATABASE_URL, "postgres://shell/override")
     assert.strictEqual(env.HARNESS_WORKSPACE, "shell")
     assert.strictEqual(env.NEXT_PUBLIC_API_URL, "https://generated.localhost")
+    assert.strictEqual(env.HARNESS_PORTLESS_PROXY_PORT, "1355")
+    assert.strictEqual(env.PORTLESS_STATE_DIR, "/generated/portless")
     assert.strictEqual(env.NODE_EXTRA_CA_CERTS, "/certs/portless-ca.pem")
   })
 })
@@ -201,4 +372,32 @@ function createBufferedWriter() {
       output += chunk
     },
   }
+}
+
+function createRenameCliRepo(): string {
+  const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-cli-rename-"))
+  const files = new Map([
+    [".codex/environments/environment.toml", 'name = "harness-template"\n'],
+    ["harness.config.ts", 'export default { projectName: "harness-template" }\n'],
+    ["package.json", '{\n  "name": "harness-template"\n}\n'],
+    ["packages/logger/src/env.ts", 'export const name = schema.default("harness-template")\n'],
+  ])
+
+  for (const [relativePath, contents] of files) {
+    const filePath = path.join(repoRoot, relativePath)
+
+    fs.mkdirSync(path.dirname(filePath), { recursive: true })
+    fs.writeFileSync(filePath, contents)
+  }
+
+  execFileSync("git", ["init"], {
+    cwd: repoRoot,
+    stdio: "ignore",
+  })
+  execFileSync("git", ["add", "."], {
+    cwd: repoRoot,
+    stdio: "ignore",
+  })
+
+  return repoRoot
 }

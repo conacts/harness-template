@@ -122,7 +122,7 @@ Successful commands use:
 {
   "ok": true,
   "command": "health",
-  "target": "https://api.example.localhost:1355/health",
+  "target": "https://api.example.localhost:<portless-proxy-port>/health",
   "status": 200,
   "data": {
     "ok": true
@@ -136,7 +136,7 @@ Failed commands preserve the API response body when one exists:
 {
   "ok": false,
   "command": "ready",
-  "target": "https://api.example.localhost:1355/ready",
+  "target": "https://api.example.localhost:<portless-proxy-port>/ready",
   "status": 503,
   "error": {
     "message": "Request failed.",
@@ -210,6 +210,37 @@ contract and the intentionally deferred `@repo/*` scope rename.
 `pnpm harness db setup` should keep failure output redacted and actionable; for
 unreachable Postgres it prints the attempted redacted URL plus recommended
 fixes instead of a bare driver error.
+
+Use `pnpm harness bootstrap-env` to copy the tracked root `.env.example` to
+`.env.local` without overwriting existing operator values. It uses the same
+private atomic file boundary as `pnpm codex:setup`, repairs an existing target
+to mode `0600`, and accepts `--force` only when replacement is intentional.
+
+### Resource lease migration
+
+Normal setup refuses to silently change an existing worktree identity or move
+ports outside their configured ranges. After deliberately changing
+`HARNESS_WORKSPACE` or service port ranges, stop the prior services and run:
+
+```bash
+pnpm dev:cleanup
+pnpm --silent harness resources migrate
+```
+
+If the identity or ranges already changed, temporarily restore their prior
+values for `pnpm dev:cleanup`, then reapply the new values before migration. The command
+holds the machine resource-registry lock, rejects live-worktree identity
+collisions and listening incumbent ports, replaces only the current canonical
+checkout's lease, and rewrites generated runtime env and manifest files. Its
+stdout is redacted JSON containing `changed`, old/new lease ids, exact ports,
+workspace identity, and inspectable paths. Repeating it with the same requested
+identity and ranges returns `changed: false` while still repairing generated
+runtime state.
+
+The migration write order is interruption-safe: the private pointer is retired,
+the machine registry is replaced atomically, and the new private pointer is
+written last. A missing pointer is recoverable on the next setup or migration;
+two present but mismatched records remain a hard error.
 
 ### Local CI signoff
 

@@ -18,6 +18,7 @@ describe("writeHarnessRuntimeFiles", () => {
         env: {
           HARNESS_WORKSPACE: "agent-one",
         },
+        resourceRegistryPath: testResourceRegistryPath(repoRoot),
       })
       const result = yield* writeHarnessRuntimeFilesEffect(context)
 
@@ -29,9 +30,24 @@ describe("writeHarnessRuntimeFiles", () => {
       assert.isTrue(fs.existsSync(result.paths.workspaceEnv))
       assert.isTrue(fs.existsSync(result.paths.workspaceJson))
       assert.isTrue(fs.existsSync(result.paths.browserProfile))
+      assert.isTrue(fs.existsSync(result.paths.resourceLease))
+      assert.isTrue(fs.existsSync(result.paths.resourceRegistry))
+      assert.isTrue(fs.existsSync(context.resources.portlessStateDir))
+      assert.strictEqual(fileMode(context.paths.stateDir), 0o700)
+      assert.strictEqual(fileMode(context.paths.privateDir), 0o700)
+      assert.strictEqual(fileMode(context.paths.privateSeed), 0o600)
+      assert.strictEqual(fileMode(context.paths.resourceLease), 0o600)
+      assert.strictEqual(fileMode(context.paths.resourceRegistry), 0o600)
+      assert.strictEqual(fileMode(context.resources.portlessStateDir), 0o700)
+      assert.strictEqual(fileMode(path.dirname(result.paths.resolvedEnv)), 0o700)
+      assert.strictEqual(fileMode(result.paths.resolvedEnv), 0o600)
+      assert.strictEqual(fileMode(result.paths.workspaceEnv), 0o600)
+      assert.strictEqual(fileMode(result.paths.workspaceJson), 0o600)
+      assert.strictEqual(fileMode(path.dirname(result.paths.browserProfile)), 0o700)
+      assert.strictEqual(fileMode(result.paths.browserProfile), 0o700)
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "BETTER_AUTH_URL=https://api.agent-one.localhost:1355"
+        `BETTER_AUTH_URL=${context.resources.apiUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
@@ -43,35 +59,39 @@ describe("writeHarnessRuntimeFiles", () => {
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "HARNESS_APP_URL=https://app.agent-one.localhost:1355"
+        `HARNESS_APP_URL=${context.resources.appUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "NEXT_PUBLIC_API_URL=https://api.agent-one.localhost:1355"
+        `NEXT_PUBLIC_API_URL=${context.resources.apiUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "NEXT_PUBLIC_APP_URL=https://app.agent-one.localhost:1355"
+        `NEXT_PUBLIC_APP_URL=${context.resources.appUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "NEXT_PUBLIC_WEB_URL=https://web.agent-one.localhost:1355"
+        `NEXT_PUBLIC_WEB_URL=${context.resources.webUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "HARNESS_WEB_URL=https://web.agent-one.localhost:1355"
+        `HARNESS_WEB_URL=${context.resources.webUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "HARNESS_EMAIL_URL=https://email.agent-one.localhost:1355"
+        `HARNESS_EMAIL_URL=${context.resources.emailUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "HARNESS_STUDIO_URL=https://studio.agent-one.localhost:1355"
+        `HARNESS_STUDIO_URL=${context.resources.studioUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "HARNESS_PORTLESS_PROXY_PORT=1355"
+        `HARNESS_PORTLESS_PROXY_PORT=${context.resources.portlessProxyPort}`
+      )
+      assert.include(
+        fs.readFileSync(result.paths.resolvedEnv, "utf8"),
+        `PORTLESS_STATE_DIR=${context.resources.portlessStateDir}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
@@ -95,9 +115,81 @@ describe("writeHarnessRuntimeFiles", () => {
       )
       assert.include(
         fs.readFileSync(result.paths.workspaceJson, "utf8"),
+        `"resourceLeaseId": "${context.resourceLease.id}"`
+      )
+      assert.include(fs.readFileSync(result.paths.workspaceJson, "utf8"), '"source": "explicit"')
+      assert.include(
+        fs.readFileSync(result.paths.workspaceJson, "utf8"),
         "postgres://postgres:redacted@localhost:5432/example_agent_one"
       )
       assert.include(fs.readFileSync(result.paths.workspaceJson, "utf8"), '"ignoredLocalKeys": []')
+    })
+  )
+
+  it.effect("repairs private runtime file and directory modes on rerun", () =>
+    Effect.gen(function* () {
+      const repoRoot = yield* Effect.sync(() => createTempHarnessRepo())
+      const context = yield* resolveHarnessContextEffect({
+        cwd: repoRoot,
+        env: {
+          HARNESS_WORKSPACE: "agent-one",
+        },
+        resourceRegistryPath: testResourceRegistryPath(repoRoot),
+      })
+
+      yield* writeHarnessRuntimeFilesEffect(context)
+
+      fs.chmodSync(context.paths.stateDir, 0o755)
+      fs.chmodSync(context.paths.privateDir, 0o755)
+      fs.chmodSync(context.paths.privateSeed, 0o644)
+      fs.chmodSync(context.paths.resourceLease, 0o644)
+      fs.chmodSync(context.paths.resourceRegistry, 0o644)
+      fs.chmodSync(path.dirname(context.paths.resolvedEnv), 0o755)
+      fs.chmodSync(context.paths.resolvedEnv, 0o644)
+      fs.chmodSync(context.paths.workspaceEnv, 0o644)
+      fs.chmodSync(context.paths.workspaceJson, 0o644)
+      fs.chmodSync(path.dirname(context.paths.browserProfile), 0o755)
+      fs.chmodSync(context.paths.browserProfile, 0o755)
+
+      yield* writeHarnessRuntimeFilesEffect(context)
+
+      assert.strictEqual(fileMode(context.paths.stateDir), 0o700)
+      assert.strictEqual(fileMode(context.paths.privateDir), 0o700)
+      assert.strictEqual(fileMode(context.paths.privateSeed), 0o600)
+      assert.strictEqual(fileMode(context.paths.resourceLease), 0o600)
+      assert.strictEqual(fileMode(context.paths.resourceRegistry), 0o600)
+      assert.strictEqual(fileMode(path.dirname(context.paths.resolvedEnv)), 0o700)
+      assert.strictEqual(fileMode(context.paths.resolvedEnv), 0o600)
+      assert.strictEqual(fileMode(context.paths.workspaceEnv), 0o600)
+      assert.strictEqual(fileMode(context.paths.workspaceJson), 0o600)
+      assert.strictEqual(fileMode(path.dirname(context.paths.browserProfile)), 0o700)
+      assert.strictEqual(fileMode(context.paths.browserProfile), 0o700)
+    })
+  )
+
+  it.effect("preserves shared registry permissions when writing runtime files", () =>
+    Effect.gen(function* () {
+      const repoRoot = yield* Effect.sync(() => createTempHarnessRepo())
+      const context = yield* resolveHarnessContextEffect({
+        cwd: repoRoot,
+        env: {
+          HARNESS_WORKSPACE: "agent-one",
+        },
+        resourceRegistryPath: testResourceRegistryPath(repoRoot),
+      })
+
+      fs.chmodSync(path.dirname(context.paths.resourceRegistry), 0o777)
+      fs.chmodSync(context.paths.resourceRegistry, 0o666)
+
+      yield* writeHarnessRuntimeFilesEffect({
+        ...context,
+        paths: {
+          ...context.paths,
+          resourceRegistryScope: "host-shared",
+        },
+      })
+
+      assert.strictEqual(fileMode(context.paths.resourceRegistry), 0o666)
     })
   )
 
@@ -121,6 +213,7 @@ describe("writeHarnessRuntimeFiles", () => {
       const context = yield* resolveHarnessContextEffect({
         cwd: repoRoot,
         env: {},
+        resourceRegistryPath: testResourceRegistryPath(repoRoot),
       })
       const result = yield* writeHarnessRuntimeFilesEffect(context)
       const resolvedEnv = fs.readFileSync(result.paths.resolvedEnv, "utf8")
@@ -135,8 +228,8 @@ describe("writeHarnessRuntimeFiles", () => {
         resolvedEnv,
         "DATABASE_URL=postgres://postgres:postgres@localhost:5433/example_agent_one"
       )
-      assert.include(resolvedEnv, "NEXT_PUBLIC_API_URL=https://api.agent-one.localhost:1355")
-      assert.include(resolvedEnv, "NEXT_PUBLIC_APP_URL=https://app.agent-one.localhost:1355")
+      assert.include(resolvedEnv, `NEXT_PUBLIC_API_URL=${context.resources.apiUrl}`)
+      assert.include(resolvedEnv, `NEXT_PUBLIC_APP_URL=${context.resources.appUrl}`)
       assert.notInclude(resolvedEnv, "RESEND_API_KEY")
       assert.include(fs.readFileSync(result.paths.workspaceJson, "utf8"), '"ignoredLocalKeys": [')
     })
@@ -150,6 +243,7 @@ describe("writeHarnessRuntimeFiles", () => {
         env: {
           HARNESS_WORKSPACE: "agent-one",
         },
+        resourceRegistryPath: testResourceRegistryPath(repoRoot),
       })
       const result = writeHarnessRuntimeFilesOrThrow(context)
 
@@ -166,11 +260,19 @@ describe("writeHarnessRuntimeFiles", () => {
         env: {
           HARNESS_WORKSPACE: "agent-one",
         },
+        resourceRegistryPath: testResourceRegistryPath(repoRoot),
       })
 
-      fs.writeFileSync(context.paths.stateDir, "not a directory")
+      fs.mkdirSync(context.paths.workspaceEnv)
 
       assert.throws(() => writeHarnessRuntimeFilesOrThrow(context), HarnessFileSystemError)
+      assert.isTrue(fs.statSync(context.paths.workspaceEnv).isDirectory())
+      assert.deepStrictEqual(
+        fs
+          .readdirSync(context.paths.stateDir)
+          .filter((entry) => entry.startsWith(".workspace.env.")),
+        []
+      )
     })
   )
 })
@@ -184,4 +286,12 @@ function createTempHarnessRepo(): string {
   )
 
   return repoRoot
+}
+
+function testResourceRegistryPath(repoRoot: string): string {
+  return path.join(repoRoot, ".test-machine", "resource-leases.json")
+}
+
+function fileMode(filePath: string): number {
+  return fs.statSync(filePath).mode & 0o777
 }

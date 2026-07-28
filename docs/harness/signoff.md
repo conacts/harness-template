@@ -70,10 +70,18 @@ pnpm signoff:status
 There is no force or skip-check path. A later commit does not inherit the prior
 status; push it and run `pnpm signoff:ci` again.
 
-The `ci:pr` gate includes `pnpm lint:all`, so exact-head signoff always runs the
-fast standard Oxlint pass and the slower type-aware project-graph pass. Their
-warning caps are regression ratchets: existing cleanup can land incrementally,
-but a larger warning baseline cannot receive successful signoff.
+The `ci:pr` gate includes `pnpm lint:all` and workspace typechecking, so
+exact-head signoff always runs the fast standard Oxlint pass, the slower
+type-aware project-graph pass, and TypeScript diagnostics for source and test
+files. Their warning caps are regression ratchets: existing cleanup can land
+incrementally, but a larger warning baseline cannot receive successful
+signoff. Test-source typechecking also validates compile-time assertions such
+as `@ts-expect-error`; a runtime-only Vitest pass is not equivalent evidence.
+
+Focused tests are rejected independently of the machine environment. Shared
+Vitest profiles pin `allowOnly: false`, and lint rejects `.only` test and suite
+modifiers before the test runner starts. Do not make either guard conditional
+on an ambient `CI` variable.
 
 ### Detached Worktrees
 

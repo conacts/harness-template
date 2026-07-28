@@ -11,6 +11,8 @@ Keep this file short. Put durable details in `docs/` and point agents there.
 4. `docs/harness/harness-quality.md` for the agent-readiness standard.
    Read `docs/harness/threat-model.md` before security-sensitive changes or
    package security reviews.
+   Read `docs/harness/dependency-security.md` before dependency security
+   reviews, dependency overrides, or advisory classification changes.
 5. `docs/harness/artifact-workflow-kernel.md` before adding audit, documents,
    AI, evals, evidence, connector, or export primitives.
 6. `docs/harness/audit.md` before adding audit events or changing audit

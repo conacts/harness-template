@@ -10,14 +10,28 @@ import { loadHarnessConfigEffect, resolveHarnessConfig } from "./config.js"
 import { HarnessConfigLoadError } from "./errors.js"
 
 describe("resolveHarnessConfig", () => {
-  it("defaults portless to the unprivileged HTTPS proxy port", () => {
-    expect(resolveHarnessConfig().portless.proxyPort).toBe(1355)
+  it("defaults Portless to an unprivileged per-worktree proxy range", () => {
+    expect(resolveHarnessConfig().portless).toEqual({
+      portRange: 1000,
+      proxyPort: 1355,
+    })
   })
 
   it("fails loudly when the portless proxy port is invalid", () => {
     expect(() => resolveHarnessConfig({ portless: { proxyPort: 70_000 } })).toThrow(
       /portless\.proxyPort must be a TCP port between 1 and 65535/
     )
+  })
+
+  it("fails loudly when the Portless proxy range overlaps a direct service range", () => {
+    expect(() =>
+      resolveHarnessConfig({
+        app: {
+          basePort: 1355,
+          portRange: 10,
+        },
+      })
+    ).toThrow(/portless\.proxy port range 1355-2354 overlaps app port range 1355-1364/)
   })
 
   it("fails loudly when service names collide after normalization", () => {
@@ -57,6 +71,21 @@ describe("resolveHarnessConfig", () => {
       })
     ).toThrow(/postgres\.baseUrlEnvVar must be a valid environment variable name/)
   })
+
+  it.each([".", "nested/..", "../shared-state", "/tmp/harness-state"])(
+    "rejects a state directory that is not a strict repository descendant: %s",
+    (stateDir) => {
+      expect(() =>
+        resolveHarnessConfig({
+          paths: {
+            stateDir,
+          },
+        })
+      ).toThrow(
+        /paths\.stateDir must be a repository-relative path to a strict descendant directory/
+      )
+    }
+  )
 
   it("loads config through an Effect boundary", async () => {
     const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-config-"))

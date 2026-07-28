@@ -45,6 +45,9 @@ export type HarnessDoctorReport = {
   }
   files: {
     browserProfile: boolean
+    privateSeed: boolean
+    resourceLease: boolean
+    resourceRegistry: boolean
     resolvedEnv: boolean
     workspaceEnv: boolean
     workspaceJson: boolean
@@ -124,7 +127,9 @@ export type HarnessDoctorReport = {
   workspace: {
     diagnostics: HarnessContext["workspace"]["diagnostics"]
     gitBranch: string | null
+    resourceLeaseId: string
     slug: string
+    source: HarnessContext["workspace"]["source"]
   }
 }
 
