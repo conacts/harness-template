@@ -30,6 +30,32 @@ afterEach(async () => {
 })
 
 describe("Drizzle workspace outbox transitions", () => {
+  it("uses id as the final ascending ready-event tie-breaker", async () => {
+    const events = await Promise.all([
+      createOutboxFixture("order_b"),
+      createOutboxFixture("order_c"),
+      createOutboxFixture("order_a"),
+    ])
+    const timestamp = new Date("2026-07-20T19:00:00.000Z")
+
+    await dbClient.pool.query(
+      `
+        update workspace_outbox_event
+        set created_at = $1, updated_at = $1
+        where id = any($2::text[])
+      `,
+      [timestamp, events.map((event) => event.id)]
+    )
+
+    const ready = await Effect.runPromise(
+      repository.listReadyWorkspaceOutboxEventsEffect({ now: timestamp })
+    )
+
+    expect(ready.map((event) => event.id)).toEqual(
+      [...events].map((event) => event.id).sort((left, right) => left.localeCompare(right))
+    )
+  })
+
   it("keeps the first delivered transition terminal across repeated writes", async () => {
     const event = await createOutboxFixture("terminal")
     const deliveredAt = new Date("2026-07-20T20:00:00.000Z")

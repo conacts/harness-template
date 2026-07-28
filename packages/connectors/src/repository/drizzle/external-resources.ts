@@ -104,7 +104,8 @@ export function createDrizzleConnectorExternalResourceRepository(
           .where(and(...createExternalResourceConditions(input)))
           .orderBy(
             desc(connectorExternalResource.lastSeenAt),
-            desc(connectorExternalResource.updatedAt)
+            desc(connectorExternalResource.updatedAt),
+            desc(connectorExternalResource.id)
           )
           .limit(input.limit),
       catch: (cause) =>

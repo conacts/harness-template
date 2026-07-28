@@ -388,20 +388,62 @@ function matchesSourceSpanInput(
 }
 
 function sortDocumentsDescending(left: DocumentRecord, right: DocumentRecord): number {
-  return right.createdAt.getTime() - left.createdAt.getTime()
+  const createdAtDifference = right.createdAt.getTime() - left.createdAt.getTime()
+
+  if (createdAtDifference !== 0) {
+    return createdAtDifference
+  }
+
+  const updatedAtDifference = right.updatedAt.getTime() - left.updatedAt.getTime()
+
+  if (updatedAtDifference !== 0) {
+    return updatedAtDifference
+  }
+
+  return right.id.localeCompare(left.id)
 }
 
 function sortVersionsAscending(left: DocumentVersionRecord, right: DocumentVersionRecord): number {
-  return left.versionNumber - right.versionNumber
+  const versionNumberDifference = left.versionNumber - right.versionNumber
+
+  if (versionNumberDifference !== 0) {
+    return versionNumberDifference
+  }
+
+  const createdAtDifference = left.createdAt.getTime() - right.createdAt.getTime()
+
+  if (createdAtDifference !== 0) {
+    return createdAtDifference
+  }
+
+  return left.id.localeCompare(right.id)
 }
 
 function sortChunksAscending(left: DocumentChunkRecord, right: DocumentChunkRecord): number {
-  return left.chunkIndex - right.chunkIndex
+  const chunkIndexDifference = left.chunkIndex - right.chunkIndex
+
+  if (chunkIndexDifference !== 0) {
+    return chunkIndexDifference
+  }
+
+  const createdAtDifference = left.createdAt.getTime() - right.createdAt.getTime()
+
+  if (createdAtDifference !== 0) {
+    return createdAtDifference
+  }
+
+  return left.id.localeCompare(right.id)
 }
 
 function sortSourceSpansAscending(
   left: DocumentSourceSpanRecord,
   right: DocumentSourceSpanRecord
 ): number {
-  return left.createdAt.getTime() - right.createdAt.getTime()
+  const createdAtDifference = left.createdAt.getTime() - right.createdAt.getTime()
+
+  if (createdAtDifference !== 0) {
+    return createdAtDifference
+  }
+
+  return left.id.localeCompare(right.id)
 }

@@ -91,7 +91,7 @@ export function createInMemoryWorkspaceRepository(records: WorkspaceRecord[] = [
         calls.getWorkspaceSummary.push(input)
         const visibleWorkspaces = workspaces
           .filter((workspace) => workspace.organizationId === input.organizationId)
-          .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+          .sort(sortWorkspacesDescending)
 
         return {
           workspaces: visibleWorkspaces.slice(0, 3),
@@ -101,7 +101,9 @@ export function createInMemoryWorkspaceRepository(records: WorkspaceRecord[] = [
 
     listWorkspacesEffect: (input) =>
       Effect.sync(() =>
-        workspaces.filter((workspace) => workspace.organizationId === input.organizationId)
+        workspaces
+          .filter((workspace) => workspace.organizationId === input.organizationId)
+          .sort(sortWorkspacesDescending)
       ),
 
     updateWorkspaceEffect: (input) =>
@@ -167,4 +169,14 @@ export function createInMemoryWorkspaceRepository(records: WorkspaceRecord[] = [
     records: () => [...workspaces],
     repository,
   }
+}
+
+function sortWorkspacesDescending(left: WorkspaceRecord, right: WorkspaceRecord): number {
+  const createdAtDifference = right.createdAt.getTime() - left.createdAt.getTime()
+
+  if (createdAtDifference !== 0) {
+    return createdAtDifference
+  }
+
+  return right.id.localeCompare(left.id)
 }

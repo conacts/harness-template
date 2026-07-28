@@ -111,5 +111,11 @@ function sortAuditEventsDescending(left: AuditEventRecord, right: AuditEventReco
     return occurredAtDifference
   }
 
-  return right.createdAt.getTime() - left.createdAt.getTime()
+  const createdAtDifference = right.createdAt.getTime() - left.createdAt.getTime()
+
+  if (createdAtDifference !== 0) {
+    return createdAtDifference
+  }
+
+  return right.id.localeCompare(left.id)
 }

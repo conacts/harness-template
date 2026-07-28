@@ -188,7 +188,7 @@ export function createMemoryExportsRepository(
             .filter((record) =>
               input.workspaceId === undefined ? true : record.workspaceId === input.workspaceId
             )
-            .sort((left, right) => right.createdAt.getTime() - left.createdAt.getTime())
+            .sort(sortExportArtifactsDescending)
             .slice(0, input.limit),
         catch: (cause) =>
           new ExportRepositoryError({
@@ -255,7 +255,7 @@ export function createMemoryExportsRepository(
                 (request.status === "pending" || request.status === "retryable") &&
                 (!request.nextAttemptAt || request.nextAttemptAt <= now)
             )
-            .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime())
+            .sort(sortExportStorageCleanupRequestsAscending)
             .slice(0, input.limit ?? 25)
         },
         catch: (cause) =>
@@ -347,4 +347,36 @@ export function createMemoryExportsRepository(
           }),
       }),
   }
+}
+
+function sortExportArtifactsDescending(
+  left: ExportArtifactRecord,
+  right: ExportArtifactRecord
+): number {
+  const createdAtDifference = right.createdAt.getTime() - left.createdAt.getTime()
+
+  if (createdAtDifference !== 0) {
+    return createdAtDifference
+  }
+
+  const updatedAtDifference = right.updatedAt.getTime() - left.updatedAt.getTime()
+
+  if (updatedAtDifference !== 0) {
+    return updatedAtDifference
+  }
+
+  return right.id.localeCompare(left.id)
+}
+
+function sortExportStorageCleanupRequestsAscending(
+  left: ExportStorageCleanupRequestRecord,
+  right: ExportStorageCleanupRequestRecord
+): number {
+  const createdAtDifference = left.createdAt.getTime() - right.createdAt.getTime()
+
+  if (createdAtDifference !== 0) {
+    return createdAtDifference
+  }
+
+  return left.id.localeCompare(right.id)
 }

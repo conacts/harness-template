@@ -705,14 +705,21 @@ describe("createEvidenceService", () => {
       assert.strictEqual(rescored.confidenceScore, 91)
       assert.strictEqual(cleared.confidenceScore, null)
       assert.strictEqual(auditEvents.length, 2)
-      assert.deepStrictEqual(auditEvents[0]?.metadataJson, {
+      const rescoreEvent = auditEvents.find(
+        (event) => event.metadataJson?.previousConfidenceScore === 88
+      )
+      const clearEvent = auditEvents.find(
+        (event) => event.metadataJson?.previousConfidenceScore === 91
+      )
+
+      assert.deepStrictEqual(rescoreEvent?.metadataJson, {
         nextConfidenceScore: 91,
         nextSupportStatus: "unassessed",
         previousConfidenceScore: 88,
         previousSupportStatus: "unassessed",
         workspaceId: null,
       })
-      assert.deepStrictEqual(auditEvents[1]?.metadataJson, {
+      assert.deepStrictEqual(clearEvent?.metadataJson, {
         nextConfidenceScore: null,
         nextSupportStatus: "unassessed",
         previousConfidenceScore: 91,

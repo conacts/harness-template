@@ -152,7 +152,7 @@ export function createDrizzleWorkspaceOutboxRepository(
                 )
               )
             )
-            .orderBy(asc(workspaceOutboxEvent.createdAt))
+            .orderBy(asc(workspaceOutboxEvent.createdAt), asc(workspaceOutboxEvent.id))
             .limit(input.limit ?? 25),
         catch: (cause) =>
           new WorkspaceOutboxRepositoryError({
@@ -285,7 +285,7 @@ export function createInMemoryWorkspaceOutboxRepository(
               (event.status === "pending" || event.status === "retryable") &&
               (!event.nextAttemptAt || event.nextAttemptAt <= now)
           )
-          .sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime())
+          .sort(sortWorkspaceOutboxEventsAscending)
           .slice(0, input.limit ?? 25)
       }),
     markWorkspaceOutboxEventDeliveredEffect: (input) =>
@@ -346,6 +346,19 @@ export function createInMemoryWorkspaceOutboxRepository(
       }),
     records: () => [...outboxEvents],
   }
+}
+
+function sortWorkspaceOutboxEventsAscending(
+  left: WorkspaceOutboxEvent,
+  right: WorkspaceOutboxEvent
+): number {
+  const createdAtDifference = left.createdAt.getTime() - right.createdAt.getTime()
+
+  if (createdAtDifference !== 0) {
+    return createdAtDifference
+  }
+
+  return left.id.localeCompare(right.id)
 }
 
 export const dispatchWorkspaceOutboxEventEffect = Effect.fn("workspaces.outbox.dispatch")(

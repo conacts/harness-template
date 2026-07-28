@@ -329,4 +329,176 @@ export async function runConnectorsRepositoryContract(
   assert.deepEqual(deletedResources.map((record) => record.providerResourceId).sort(), [
     evidenceResource.providerResourceId,
   ])
+
+  const olderCreatedNewerUpdatedConnection = await Effect.runPromise(
+    input.repository.createConnectorConnectionEffect({
+      createdAt: new Date(createdAt.getTime() - 1_000),
+      credentialRefId: id("credential_order_old"),
+      credentialRefType: "test_fixture",
+      displayName: "Older created, newer updated",
+      id: id("connection_order_old"),
+      organizationId,
+      providerId: "mock",
+      status: "active",
+      updatedAt: new Date(createdAt.getTime() + 10_000),
+    })
+  )
+  const newerCreatedOlderUpdatedConnection = await Effect.runPromise(
+    input.repository.createConnectorConnectionEffect({
+      createdAt: new Date(createdAt.getTime() + 3_000),
+      credentialRefId: id("credential_order_new"),
+      credentialRefType: "test_fixture",
+      displayName: "Newer created, older updated",
+      id: id("connection_order_new"),
+      organizationId,
+      providerId: "mock",
+      status: "active",
+      updatedAt: createdAt,
+    })
+  )
+  const tiedConnectionInputs = ["c", "a"].map((suffix) => ({
+    createdAt: new Date(createdAt.getTime() + 2_000),
+    credentialRefId: id(`credential_order_tie_${suffix}`),
+    credentialRefType: "test_fixture" as const,
+    displayName: `Tied connection ${suffix}`,
+    id: id(`connection_order_tie_${suffix}`),
+    organizationId,
+    providerId: "mock" as const,
+    status: "active" as const,
+    updatedAt: updatedAt,
+  }))
+
+  for (const tiedConnectionInput of tiedConnectionInputs) {
+    await Effect.runPromise(input.repository.createConnectorConnectionEffect(tiedConnectionInput))
+  }
+
+  const orderedConnections = await Effect.runPromise(
+    input.repository.listConnectorConnectionsEffect({
+      limit: 10,
+      organizationId,
+      providerId: "mock",
+      status: "active",
+    })
+  )
+
+  assert.deepEqual(
+    orderedConnections.slice(0, 5).map((record) => record.id),
+    [
+      newerCreatedOlderUpdatedConnection.id,
+      id("connection_order_tie_c"),
+      id("connection_order_tie_a"),
+      connection.id,
+      olderCreatedNewerUpdatedConnection.id,
+    ]
+  )
+
+  for (const suffix of ["b", "c", "a"]) {
+    await Effect.runPromise(
+      input.repository.upsertConnectorExternalResourceEffect({
+        connectionId: connection.id,
+        createdAt,
+        displayName: `Order resource ${suffix}`,
+        id: id(`resource_order_tie_${suffix}`),
+        lastSeenAt: new Date(createdAt.getTime() + 2_000),
+        organizationId,
+        providerId: "mock",
+        providerResourceId: id(`provider_order_tie_${suffix}`),
+        resourceType: "file",
+        status: "active",
+        updatedAt,
+      })
+    )
+  }
+  await Effect.runPromise(
+    input.repository.upsertConnectorExternalResourceEffect({
+      connectionId: connection.id,
+      createdAt,
+      displayName: "Order resource newest",
+      id: id("resource_order_new"),
+      lastSeenAt: new Date(createdAt.getTime() + 3_000),
+      organizationId,
+      providerId: "mock",
+      providerResourceId: id("provider_order_new"),
+      resourceType: "file",
+      status: "active",
+      updatedAt: createdAt,
+    })
+  )
+
+  const orderedResources = await Effect.runPromise(
+    input.repository.listConnectorExternalResourcesEffect({
+      connectionId: connection.id,
+      limit: 10,
+      organizationId,
+      status: "active",
+    })
+  )
+
+  assert.deepEqual(
+    orderedResources.slice(0, 4).map((record) => record.id),
+    [
+      id("resource_order_new"),
+      id("resource_order_tie_c"),
+      id("resource_order_tie_b"),
+      id("resource_order_tie_a"),
+    ]
+  )
+
+  for (const suffix of ["b", "c", "a"]) {
+    await Effect.runPromise(
+      input.repository.createConnectorExternalArtifactEffect({
+        byteSize: 1,
+        checksumSha256: `sha256_order_${suffix}`,
+        connectionId: connection.id,
+        contentType: "text/plain",
+        createdAt,
+        externalResourceId: updatedPolicyResource.id,
+        fetchedAt: new Date(createdAt.getTime() + 2_000),
+        id: id(`artifact_order_tie_${suffix}`),
+        kind: "source",
+        organizationId,
+        providerId: "mock",
+        status: "available",
+        syncJobId: syncJob.id,
+        updatedAt,
+      })
+    )
+  }
+  await Effect.runPromise(
+    input.repository.createConnectorExternalArtifactEffect({
+      byteSize: 1,
+      checksumSha256: "sha256_order_new",
+      connectionId: connection.id,
+      contentType: "text/plain",
+      createdAt,
+      externalResourceId: updatedPolicyResource.id,
+      fetchedAt: new Date(createdAt.getTime() + 3_000),
+      id: id("artifact_order_new"),
+      kind: "source",
+      organizationId,
+      providerId: "mock",
+      status: "available",
+      syncJobId: syncJob.id,
+      updatedAt: createdAt,
+    })
+  )
+
+  const orderedArtifacts = await Effect.runPromise(
+    input.repository.listConnectorExternalArtifactsEffect({
+      externalResourceId: updatedPolicyResource.id,
+      limit: 10,
+      organizationId,
+      syncJobId: syncJob.id,
+    })
+  )
+
+  assert.deepEqual(
+    orderedArtifacts.slice(0, 4).map((record) => record.id),
+    [
+      id("artifact_order_new"),
+      id("artifact_order_tie_c"),
+      id("artifact_order_tie_b"),
+      id("artifact_order_tie_a"),
+    ]
+  )
 }

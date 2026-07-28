@@ -77,7 +77,11 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
           .select()
           .from(evidenceClaim)
           .where(and(...createEvidenceClaimConditions(input)))
-          .orderBy(desc(evidenceClaim.createdAt), desc(evidenceClaim.updatedAt))
+          .orderBy(
+            desc(evidenceClaim.createdAt),
+            desc(evidenceClaim.updatedAt),
+            desc(evidenceClaim.id)
+          )
           .limit(input.limit),
       catch: (cause) =>
         new EvidenceRepositoryError({
@@ -226,7 +230,7 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
               eq(evidenceCitation.organizationId, input.organizationId)
             )
           )
-          .orderBy(asc(evidenceCitation.createdAt))
+          .orderBy(asc(evidenceCitation.createdAt), asc(evidenceCitation.id))
 
         if (input.limit !== undefined) {
           return query.limit(input.limit)

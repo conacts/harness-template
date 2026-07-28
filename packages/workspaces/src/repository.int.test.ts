@@ -224,7 +224,7 @@ describe("Drizzle workspace repository", () => {
         slug: `summary-${runId}-3`,
       }),
       buildWorkspace({
-        createdAt: new Date("2026-07-20T03:00:00.000Z"),
+        createdAt: new Date("2026-07-20T02:00:00.000Z"),
         id: `workspace_summary_${runId}_4`,
         organizationId: primaryOrganization.id,
         slug: `summary-${runId}-4`,
@@ -246,12 +246,21 @@ describe("Drizzle workspace repository", () => {
     const summary = await Effect.runPromise(
       repository.getWorkspaceSummaryEffect({ organizationId: primaryOrganization.id })
     )
+    const listed = await Effect.runPromise(
+      repository.listWorkspacesEffect({ organizationId: primaryOrganization.id })
+    )
 
     expect(summary.total).toBe(4)
     expect(summary.workspaces.map(({ id }) => id)).toEqual([
       `workspace_summary_${runId}_4`,
       `workspace_summary_${runId}_3`,
       `workspace_summary_${runId}_2`,
+    ])
+    expect(listed.map(({ id }) => id)).toEqual([
+      `workspace_summary_${runId}_4`,
+      `workspace_summary_${runId}_3`,
+      `workspace_summary_${runId}_2`,
+      `workspace_summary_${runId}_1`,
     ])
     expect(summary.workspaces.map(({ id }) => id)).not.toContain(otherWorkspace.id)
   })

@@ -75,7 +75,8 @@ export function createDrizzleConnectorExternalArtifactRepository(
           .where(and(...createExternalArtifactConditions(input)))
           .orderBy(
             desc(connectorExternalArtifact.fetchedAt),
-            desc(connectorExternalArtifact.createdAt)
+            desc(connectorExternalArtifact.createdAt),
+            desc(connectorExternalArtifact.id)
           )
           .limit(input.limit),
       catch: (cause) =>

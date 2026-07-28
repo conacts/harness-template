@@ -5,6 +5,57 @@ import { EvidenceCitationConflictError } from "./errors.js"
 import { createMemoryEvidenceRepository, evidenceTestDate } from "./testing/index.js"
 
 describe("memory evidence repository", () => {
+  it.effect("mirrors the complete Drizzle claim and citation tuples", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryEvidenceRepository()
+      const timestamp = new Date("2026-07-28T00:00:00.000Z")
+
+      for (const id of ["eclaim_tie_b", "eclaim_tie_c", "eclaim_tie_a"]) {
+        yield* repository.createEvidenceClaimEffect({
+          claimText: id,
+          createdAt: timestamp,
+          id,
+          organizationId: "org_1",
+          updatedAt: timestamp,
+        })
+      }
+      for (const [id, relation] of [
+        ["ecite_tie_b", "supports"],
+        ["ecite_tie_c", "contradicts"],
+        ["ecite_tie_a", "related"],
+      ] as const) {
+        yield* repository.createEvidenceCitationEffect({
+          createdAt: timestamp,
+          documentChunkId: `chunk_${id}`,
+          documentId: "doc_1",
+          documentVersionId: "docver_1",
+          evidenceClaimId: "eclaim_tie_a",
+          id,
+          organizationId: "org_1",
+          relation,
+        })
+      }
+
+      const claims = yield* repository.listEvidenceClaimsEffect({
+        limit: 10,
+        organizationId: "org_1",
+      })
+      const citations = yield* repository.listEvidenceCitationsEffect({
+        evidenceClaimId: "eclaim_tie_a",
+        organizationId: "org_1",
+      })
+
+      assert.deepStrictEqual(
+        claims.map((record) => record.id),
+        ["eclaim_tie_c", "eclaim_tie_b", "eclaim_tie_a"]
+      )
+      assert.deepStrictEqual(
+        citations.map((record) => record.id),
+        ["ecite_tie_a", "ecite_tie_b", "ecite_tie_c"]
+      )
+    })
+  )
+
   it.effect("lists all citations when no limit is provided", () =>
     Effect.gen(function* () {
       const repository = createMemoryEvidenceRepository()

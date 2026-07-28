@@ -158,11 +158,11 @@ describe("createAuditService", () => {
 
       assert.deepStrictEqual(
         orgEvents.map((event) => event.id),
-        ["audit_1", "audit_2"]
+        ["audit_2", "audit_1"]
       )
       assert.deepStrictEqual(
         timeline.map((event) => event.action),
-        ["workspace.created", "workspace.updated"]
+        ["workspace.updated", "workspace.created"]
       )
     })
   )

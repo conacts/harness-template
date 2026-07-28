@@ -137,7 +137,7 @@ export function createDrizzleWorkspaceRepository(database: WorkspaceDatabase): W
               .select()
               .from(workspace)
               .where(eq(workspace.organizationId, input.organizationId))
-              .orderBy(desc(workspace.createdAt))
+              .orderBy(desc(workspace.createdAt), desc(workspace.id))
               .limit(workspaceSummaryRecentLimit),
             database
               .select({ total: count() })
@@ -167,7 +167,7 @@ export function createDrizzleWorkspaceRepository(database: WorkspaceDatabase): W
           .select()
           .from(workspace)
           .where(eq(workspace.organizationId, input.organizationId))
-          .orderBy(desc(workspace.createdAt)),
+          .orderBy(desc(workspace.createdAt), desc(workspace.id)),
       catch: (cause) =>
         new WorkspaceRepositoryError({
           cause,

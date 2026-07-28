@@ -143,6 +143,39 @@ describe("Drizzle evidence repository", () => {
         workspaceId: primaryWorkspace.id,
       })
     )
+    const orderingTimestamp = new Date("2026-07-28T00:00:00.000Z")
+    const orderingClaimIds = ["b", "c", "a"].map((suffix) => `eclaim_order_${runId}_${suffix}`)
+    for (const id of orderingClaimIds) {
+      await Effect.runPromise(
+        repository.createEvidenceClaimEffect({
+          claimText: `Ordering claim ${id}`,
+          createdAt: orderingTimestamp,
+          id,
+          organizationId: primaryOrganization.id,
+          sourceResourceId: "ordering",
+          sourceResourceType: "repository-test",
+          updatedAt: orderingTimestamp,
+        })
+      )
+    }
+    const orderingCitationIds = ["b", "c", "a"].map((suffix) => `ecite_order_${runId}_${suffix}`)
+    for (const [index, id] of orderingCitationIds.entries()) {
+      await Effect.runPromise(
+        repository.createEvidenceCitationEffect({
+          createdAt: orderingTimestamp,
+          documentChunkId: chunkId,
+          documentId,
+          documentVersionId,
+          evidenceClaimId: orderingClaimIds[0]!,
+          id,
+          organizationId: primaryOrganization.id,
+          relation: ["supports", "contradicts", "related"][index] as
+            | "supports"
+            | "contradicts"
+            | "related",
+        })
+      )
+    }
     const source = await Effect.runPromise(
       repository.getEvidenceCitationSourceEffect({
         documentChunkId: chunkId,
@@ -264,6 +297,20 @@ describe("Drizzle evidence repository", () => {
         organizationId: otherOrganization.id,
       })
     )
+    const orderingClaims = await Effect.runPromise(
+      repository.listEvidenceClaimsEffect({
+        limit: 10,
+        organizationId: primaryOrganization.id,
+        sourceResourceId: "ordering",
+        sourceResourceType: "repository-test",
+      })
+    )
+    const orderingCitations = await Effect.runPromise(
+      repository.listEvidenceCitationsEffect({
+        evidenceClaimId: orderingClaimIds[0]!,
+        organizationId: primaryOrganization.id,
+      })
+    )
 
     expect(workspaceMatches).toBe(true)
     expect(workspaceMismatch).toBe(false)
@@ -288,5 +335,15 @@ describe("Drizzle evidence repository", () => {
     ])
     expect(limitedCitations.map((record) => record.id)).toEqual([citation.id])
     expect(otherOrganizationClaim).toBeNull()
+    expect(orderingClaims.map((record) => record.id)).toEqual([
+      `eclaim_order_${runId}_c`,
+      `eclaim_order_${runId}_b`,
+      `eclaim_order_${runId}_a`,
+    ])
+    expect(orderingCitations.map((record) => record.id)).toEqual([
+      `ecite_order_${runId}_a`,
+      `ecite_order_${runId}_b`,
+      `ecite_order_${runId}_c`,
+    ])
   })
 })

@@ -75,7 +75,7 @@ export function createDrizzleAuditEventRepository(database: AuditDatabase): Audi
           .select()
           .from(auditEvent)
           .where(and(...createAuditEventConditions(input)))
-          .orderBy(desc(auditEvent.occurredAt), desc(auditEvent.createdAt))
+          .orderBy(desc(auditEvent.occurredAt), desc(auditEvent.createdAt), desc(auditEvent.id))
           .limit(input.limit),
       catch: (cause) =>
         new AuditRepositoryError({

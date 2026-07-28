@@ -72,7 +72,11 @@ export function createDrizzleConnectorConnectionRepository(
             .select()
             .from(connectorConnection)
             .where(and(...createConnectionConditions(input)))
-            .orderBy(desc(connectorConnection.createdAt), desc(connectorConnection.updatedAt))
+            .orderBy(
+              desc(connectorConnection.createdAt),
+              desc(connectorConnection.updatedAt),
+              desc(connectorConnection.id)
+            )
             .limit(input.limit),
         catch: (cause) =>
           new ConnectorsRepositoryError({
