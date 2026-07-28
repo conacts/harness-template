@@ -123,6 +123,16 @@ The classification is exhaustive metadata, not an authorization decision. A
 provider verification, while an internal or resource-reader caller remains
 responsible for the recorded constraint.
 
+The per-service `ServiceMethodAccessClassifications<Service, ActionId>` mapping
+also binds `required-authorization` to the classified method signature. That
+enforcement is available only when every callable branch has a first required
+parameter that structurally requires `readonly authorization: unknown`.
+Optional or missing authorization, authorization in a later argument,
+zero-argument methods, and uninspectable `any` or `never` methods cannot claim
+that classification. This is a one-way compile-time presence check; it does not
+validate the authorization value or replace the method's runtime access check.
+Other classifications remain available regardless of the method input shape.
+
 ## Vocabulary Rules
 
 Keep the vocabulary small and explicit. Do not introduce a broad policy DSL
