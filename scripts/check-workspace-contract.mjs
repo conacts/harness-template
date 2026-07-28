@@ -279,6 +279,14 @@ function checkWorkspacePackage(relativePackagePath) {
     }
 
     if (["app", "web"].includes(deployableAppName)) {
+      for (const scriptName of ["dev:next", "start:next"]) {
+        if (scripts[scriptName]?.includes("--hostname 127.0.0.1") !== true) {
+          failures.push(
+            `${pkg.name} (${relativeDir}) ${scriptName} must bind the local Next.js server to 127.0.0.1.`
+          )
+        }
+      }
+
       const harnessPortVariable = `HARNESS_${deployableAppName.toUpperCase()}_PORT`
       const expectedPortFallback = `PORT="\${PORT:-\${${harnessPortVariable}:-3000}}"`
 
@@ -502,6 +510,25 @@ function checkRootDevScripts() {
     for (const filter of [...coreFilters, ...optionalToolFilters]) {
       if (!script.includes(filter)) {
         failures.push(`root package script "${scriptName}" must include "${filter}".`)
+      }
+    }
+  }
+
+  const startScript = scripts.start
+  if (typeof startScript !== "string") {
+    failures.push('root package script "start" is required.')
+  } else {
+    for (const filter of coreFilters) {
+      if (!startScript.includes(filter)) {
+        failures.push(`root package script "start" must include "${filter}".`)
+      }
+    }
+
+    for (const filter of optionalToolFilters) {
+      if (startScript.includes(filter)) {
+        failures.push(
+          `root package script "start" must keep optional tooling "${filter}" out of the production-style local stack.`
+        )
       }
     }
   }

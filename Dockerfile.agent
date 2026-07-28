@@ -24,6 +24,7 @@ RUN apt-get update \
     curl \
     git \
     gnupg \
+    iproute2 \
     jq \
     lsof \
     openssh-client \
@@ -56,6 +57,7 @@ RUN node --version \
   && pnpm --version \
   && git --version \
   && gh --version \
+  && ss --version \
   && skills --version \
   && psql --version
 
