@@ -228,13 +228,16 @@ async function stopRootCommand(state) {
     return
   }
 
+  /** @type {Promise<boolean>} */
   const exited = new Promise((resolve) => {
-    state.child.once("close", resolve)
+    state.child.once("close", () => {
+      resolve(true)
+    })
   })
   signalProcessGroup(state.child, "SIGTERM")
-  const exitCode = await Promise.race([exited, delay(15_000).then(() => undefined)])
+  const exitedBeforeTimeout = await Promise.race([exited, delay(15_000).then(() => false)])
 
-  if (exitCode === undefined && state.child.exitCode === null) {
+  if (!exitedBeforeTimeout) {
     signalProcessGroup(state.child, "SIGKILL")
     await exited
   }
