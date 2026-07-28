@@ -9,8 +9,8 @@ import {
   ChatNotFoundError,
   createChatExecutionLinkValidator,
   createChatService,
-  createOwnerPackageChatLinkedResourceValidator,
 } from "@repo/chat"
+import { createOwnerPackageChatLinkedResourceValidator } from "@repo/chat/owner-validation"
 import { chatTestDate, createMemoryChatRepository } from "@repo/chat/testing"
 import { createEvidenceService } from "@repo/evidence"
 import { buildEvidenceClaimRecord, createMemoryEvidenceRepository } from "@repo/evidence/testing"

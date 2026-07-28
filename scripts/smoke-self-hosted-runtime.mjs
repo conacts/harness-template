@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process"
 import { networkInterfaces } from "node:os"
 
+import { stageStandaloneStaticAssets } from "./self-hosted-static-assets.mjs"
+
 /**
  * @typedef {{
  *   readonly child: import("node:child_process").ChildProcessByStdio<null, import("node:stream").Readable, import("node:stream").Readable>,
@@ -21,7 +23,13 @@ const logLimit = 16_384
 /** @type {NodeJS.ProcessEnv} */
 const inheritedEnvironment = {}
 for (const [name, value] of Object.entries(process.env)) {
-  if (value !== undefined && !name.startsWith("HARNESS_") && name !== "HOST" && name !== "PORT") {
+  if (
+    value !== undefined &&
+    !name.startsWith("HARNESS_") &&
+    name !== "HOST" &&
+    name !== "HOSTNAME" &&
+    name !== "PORT"
+  ) {
     inheritedEnvironment[name] = value
   }
 }
@@ -50,19 +58,36 @@ try {
     HOST: "0.0.0.0",
   })
 
+  const [appStaticAsset, webStaticAsset] = await Promise.all([
+    stageStandaloneStaticAssets("apps/app"),
+    stageStandaloneStaticAssets("apps/web"),
+  ])
+
   startService("api", ["--filter", "api", "start"], {
     ...runtimeEnvironment,
     HOST: "0.0.0.0",
     PORT: String(ports.api),
   })
-  startService("app", ["--filter", "app", "start"], {
-    ...runtimeEnvironment,
-    PORT: String(ports.app),
-  })
-  startService("web", ["--filter", "web", "start"], {
-    ...runtimeEnvironment,
-    PORT: String(ports.web),
-  })
+  startService(
+    "app",
+    ["apps/app/.next/standalone/apps/app/server.js"],
+    {
+      ...runtimeEnvironment,
+      HOSTNAME: "0.0.0.0",
+      PORT: String(ports.app),
+    },
+    "node"
+  )
+  startService(
+    "web",
+    ["apps/web/.next/standalone/apps/web/server.js"],
+    {
+      ...runtimeEnvironment,
+      HOSTNAME: "0.0.0.0",
+      PORT: String(ports.web),
+    },
+    "node"
+  )
 
   const networkHost = getNonLoopbackIpv4()
 
@@ -72,17 +97,29 @@ try {
     )
   }
 
-  const results = await Promise.all([
+  const serviceResults = await Promise.all([
     waitForHttp("api", `http://${networkHost}:${ports.api}/health`, (response) => response.ok),
     waitForHttp(
       "app",
-      `http://127.0.0.1:${ports.app}/`,
+      `http://${networkHost}:${ports.app}/`,
       (response) => response.status >= 200 && response.status < 400
     ),
     waitForHttp(
       "web",
-      `http://127.0.0.1:${ports.web}/`,
+      `http://${networkHost}:${ports.web}/`,
       (response) => response.status >= 200 && response.status < 400
+    ),
+  ])
+  const staticAssetResults = await Promise.all([
+    waitForHttp(
+      "app",
+      `http://${networkHost}:${ports.app}${appStaticAsset}`,
+      (response) => response.ok
+    ),
+    waitForHttp(
+      "web",
+      `http://${networkHost}:${ports.web}${webStaticAsset}`,
+      (response) => response.ok
     ),
   ])
 
@@ -93,7 +130,8 @@ try {
       harnessEnvironmentPresent: Object.keys(runtimeEnvironment).some((name) =>
         name.startsWith("HARNESS_")
       ),
-      services: results,
+      services: serviceResults,
+      staticAssets: staticAssetResults,
     })
   )
 } catch (error) {
@@ -106,9 +144,10 @@ try {
  * @param {string} name
  * @param {readonly string[]} args
  * @param {NodeJS.ProcessEnv} env
+ * @param {string} [executable]
  */
-function startService(name, args, env) {
-  const child = spawn("pnpm", [...args], {
+function startService(name, args, env, executable = "pnpm") {
+  const child = spawn(executable, [...args], {
     detached: process.platform !== "win32",
     env,
     stdio: ["ignore", "pipe", "pipe"],

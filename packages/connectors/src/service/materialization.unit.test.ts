@@ -53,13 +53,14 @@ describe("connectors service materialization", () => {
         organizationId: connection.organizationId,
       })
     )
-    const [resource] = await Effect.runPromise(
+    const resources = await Effect.runPromise(
       service.listExternalResourcesEffect({
         authorization: createConnectorAuthorization(connection.organizationId),
         connectionId: connection.id,
         organizationId: connection.organizationId,
       })
     )
+    const resource = resources.find((candidate) => candidate.displayName === "Security Policy.md")
     if (!resource) {
       throw new Error("Expected mock resource to be created.")
     }

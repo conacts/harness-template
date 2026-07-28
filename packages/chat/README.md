@@ -3,13 +3,19 @@
 Durable AI chat primitives and Vercel Chat SDK integration boundaries
 for the harness template.
 
-This package is intentionally split into two import boundaries:
+This package is intentionally split into three import boundaries:
 
 - the application-owned chat ledger that will persist chats,
   immutable messages, stream state, attachments, citations, and AI/agent links
   through the root `@repo/chat` export;
+- explicit Documents, Evidence, and Storage owner composition through
+  `@repo/chat/owner-validation`; and
 - a thin wrapper around Vercel Chat SDK for platform chat runtime behavior under
   `@repo/chat/sdk`.
+
+The root and `@repo/chat/testing` entry points are provider-neutral. Importing
+either one does not evaluate Documents, Evidence, Storage, AI, their provider
+SDKs, or their environment contracts.
 
 The package shell and Chat SDK wrapper are in place. The durable DB schema lives
 in `packages/db` and is owned operationally by future `packages/chat`
@@ -129,6 +135,36 @@ const chatService = createChatService({
 Use the default database mode when a retained Chat write after an Audit failure
 is unacceptable. Use custom-transaction mode only when the supplied runner and
 root repository alignment have focused tests proving the intended guarantee.
+
+## Owner Validation Composition
+
+`createChatService` defaults to provider-neutral, fail-closed link validators.
+Unknown application resource types remain extensible, but supported Documents,
+Evidence, Storage, AI-generation, and Agent-run links require an explicit owner
+reader before Chat writes them.
+
+Application/server composition imports the owner-backed resource adapter
+deliberately:
+
+```ts
+import { createAgentRunTargetReader, createAgentsService } from "@repo/agents"
+import { createAiGenerationReader } from "@repo/ai"
+import { createChatExecutionLinkValidator, createChatService } from "@repo/chat"
+import { createOwnerPackageChatLinkedResourceValidator } from "@repo/chat/owner-validation"
+
+const agents = createAgentsService()
+const chat = createChatService({
+  executionLinks: createChatExecutionLinkValidator({
+    agentRuns: createAgentRunTargetReader(agents),
+    aiGenerations: createAiGenerationReader(),
+  }),
+  linkedResources: createOwnerPackageChatLinkedResourceValidator(),
+})
+```
+
+The explicit subpath is the only Chat entry point that imports Documents,
+Evidence, or Storage. Tests and provider-free consumers may instead inject the
+narrow `ChatLinkedResourceValidator` and execution-link reader ports directly.
 
 The default SDK state is `@chat-adapter/state-memory`, which is appropriate for
 tests and local shell behavior only. Production platform chat should explicitly

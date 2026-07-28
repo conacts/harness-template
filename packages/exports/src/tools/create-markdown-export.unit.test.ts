@@ -111,23 +111,25 @@ describe("createMarkdownExportToolDefinition", () => {
         toolName: "exports_create_markdown",
       })
       assert.deepStrictEqual(
-        auditEvents.map((event) => ({
-          action: event.action,
-          actorId: event.actorId,
-          actorType: event.actorType,
-          correlationId: event.correlationId,
-          workflowRunId: event.workflowRunId,
-        })),
+        auditEvents
+          .map((event) => ({
+            action: event.action,
+            actorId: event.actorId,
+            actorType: event.actorType,
+            correlationId: event.correlationId,
+            workflowRunId: event.workflowRunId,
+          }))
+          .sort((left, right) => left.action.localeCompare(right.action)),
         [
           {
-            action: exportAuditActions.created,
+            action: exportAuditActions.completed,
             actorId: "agent_1",
             actorType: "ai",
             correlationId: "corr_export_tool",
             workflowRunId: "workflow_run_1",
           },
           {
-            action: exportAuditActions.completed,
+            action: exportAuditActions.created,
             actorId: "agent_1",
             actorType: "ai",
             correlationId: "corr_export_tool",

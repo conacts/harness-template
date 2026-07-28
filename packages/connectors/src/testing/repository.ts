@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 
 import { ConnectorsConflictError } from "../errors.js"
+import { compareRepositoryIds } from "../repository-ordering.js"
 import type {
   ConnectorConnectionRecord,
   ConnectorsRepository,
@@ -129,21 +130,21 @@ export function createMemoryConnectorsRepository(
       Effect.sync(() =>
         [...connections.values()]
           .filter((record) => matchesConnectionListInput(record, input))
-          .sort(sortUpdatedDescending)
+          .sort(sortConnectorConnectionsDescending)
           .slice(0, input.limit)
       ),
     listConnectorExternalArtifactsEffect: (input) =>
       Effect.sync(() =>
         [...artifacts.values()]
           .filter((record) => matchesArtifactListInput(record, input))
-          .sort((left, right) => right.fetchedAt.getTime() - left.fetchedAt.getTime())
+          .sort(sortConnectorExternalArtifactsDescending)
           .slice(0, input.limit)
       ),
     listConnectorExternalResourcesEffect: (input) =>
       Effect.sync(() =>
         [...resources.values()]
           .filter((record) => matchesResourceListInput(record, input))
-          .sort((left, right) => right.lastSeenAt.getTime() - left.lastSeenAt.getTime())
+          .sort(sortConnectorExternalResourcesDescending)
           .slice(0, input.limit)
       ),
     markMissingConnectorExternalResourcesDeletedEffect: (input) =>
@@ -465,15 +466,59 @@ function matchesArtifactListInput(
   )
 }
 
-function sortUpdatedDescending(
-  left: { readonly createdAt: Date; readonly updatedAt: Date },
-  right: { readonly createdAt: Date; readonly updatedAt: Date }
+function sortConnectorConnectionsDescending(
+  left: ConnectorConnectionRecord,
+  right: ConnectorConnectionRecord
 ): number {
+  const createdAtDifference = right.createdAt.getTime() - left.createdAt.getTime()
+
+  if (createdAtDifference !== 0) {
+    return createdAtDifference
+  }
+
   const updatedAtDifference = right.updatedAt.getTime() - left.updatedAt.getTime()
 
   if (updatedAtDifference !== 0) {
     return updatedAtDifference
   }
 
-  return right.createdAt.getTime() - left.createdAt.getTime()
+  return compareRepositoryIds(right.id, left.id)
+}
+
+function sortConnectorExternalArtifactsDescending(
+  left: ConnectorExternalArtifactRecord,
+  right: ConnectorExternalArtifactRecord
+): number {
+  const fetchedAtDifference = right.fetchedAt.getTime() - left.fetchedAt.getTime()
+
+  if (fetchedAtDifference !== 0) {
+    return fetchedAtDifference
+  }
+
+  const createdAtDifference = right.createdAt.getTime() - left.createdAt.getTime()
+
+  if (createdAtDifference !== 0) {
+    return createdAtDifference
+  }
+
+  return compareRepositoryIds(right.id, left.id)
+}
+
+function sortConnectorExternalResourcesDescending(
+  left: ConnectorExternalResourceRecord,
+  right: ConnectorExternalResourceRecord
+): number {
+  const lastSeenAtDifference = right.lastSeenAt.getTime() - left.lastSeenAt.getTime()
+
+  if (lastSeenAtDifference !== 0) {
+    return lastSeenAtDifference
+  }
+
+  const updatedAtDifference = right.updatedAt.getTime() - left.updatedAt.getTime()
+
+  if (updatedAtDifference !== 0) {
+    return updatedAtDifference
+  }
+
+  return compareRepositoryIds(right.id, left.id)
 }

@@ -19,6 +19,10 @@ keeps those contracts separate.
   server-side event capture.
 - `@repo/analytics/next-config` exports PostHog rewrite helpers for app-local
   reverse proxies.
+- `@repo/feature-flags/adapters/posthog` is the explicit server decisioning
+  boundary that composes the optional Node client into repository flags. The
+  providerless feature-flag factory does not import analytics or validate
+  PostHog environment.
 
 ## Env
 

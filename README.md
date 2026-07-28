@@ -151,6 +151,7 @@ pnpm codex:start
 pnpm container:build
 pnpm runtime:setup
 pnpm run doctor
+pnpm runtime:smoke:loopback
 pnpm cli health
 pnpm cli ready
 pnpm cli identity

@@ -12,7 +12,7 @@ import {
 import { ChatRepositoryError } from "../errors.js"
 import { createDefaultChatRepositoryEffect, type ChatRepository } from "../repository/index.js"
 import {
-  createOwnerPackageChatLinkedResourceValidator,
+  createChatLinkedResourceValidator,
   type ChatLinkedResourceValidator,
 } from "./resource-validation.js"
 import {
@@ -90,7 +90,7 @@ export function createChatServiceDependencies(
     createParticipantId: options.createParticipantId ?? createChatParticipantId,
     createStreamId: options.createStreamId ?? createChatStreamId,
     executionLinks: options.executionLinks ?? createChatExecutionLinkValidator(),
-    linkedResources: options.linkedResources ?? createOwnerPackageChatLinkedResourceValidator(),
+    linkedResources: options.linkedResources ?? createChatLinkedResourceValidator(),
     now: options.now ?? (() => new Date()),
     packageName: options.packageName ?? "@repo/chat",
     resolveRepositoryEffect,

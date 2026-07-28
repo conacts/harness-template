@@ -32,14 +32,26 @@ describe("chat import boundaries", () => {
       vi.doMock("@repo/tools", () => {
         throw new Error("Root @repo/chat imports must not load @repo/tools.")
       })
+      vi.doMock("@repo/documents", () => {
+        throw new Error("Root @repo/chat imports must not load @repo/documents.")
+      })
+      vi.doMock("@repo/evidence", () => {
+        throw new Error("Root @repo/chat imports must not load @repo/evidence.")
+      })
+      vi.doMock("@repo/storage", () => {
+        throw new Error("Root @repo/chat imports must not load @repo/storage.")
+      })
 
       const root = await import("@repo/chat")
+      const testing = await import("@repo/chat/testing")
 
       expect(root.createChatId).toEqual(expect.any(Function))
       expect(root.createChatService).toEqual(expect.any(Function))
+      expect(testing.createMemoryChatRepository).toEqual(expect.any(Function))
       expect("createChatSdkEffect" in root).toBe(false)
       expect("createDefaultChatRepositoryEffect" in root).toBe(false)
       expect("createDrizzleChatRepository" in root).toBe(false)
+      expect("createOwnerPackageChatLinkedResourceValidator" in root).toBe(false)
     },
     importBoundaryTimeoutMs
   )
@@ -53,11 +65,20 @@ describe("chat import boundaries", () => {
     expect(offenders).toEqual([])
   })
 
-  it("keeps chat ledger files independent from AI, agents, and tools packages", () => {
+  it("keeps provider and owner packages behind explicit Chat adapter entry points", () => {
     const offenders = collectTypeScriptFiles(chatSourceDirectory)
       .filter((file) => !relative(chatSourceDirectory, file).startsWith("sdk/"))
+      .filter((file) => !relative(chatSourceDirectory, file).endsWith(".test.ts"))
+      .filter((file) => relative(chatSourceDirectory, file) !== "owner-validation.ts")
       .filter((file) =>
-        hasForbiddenImport(readFileSync(file, "utf8"), ["@repo/ai", "@repo/agents", "@repo/tools"])
+        hasForbiddenImport(readFileSync(file, "utf8"), [
+          "@repo/ai",
+          "@repo/agents",
+          "@repo/documents",
+          "@repo/evidence",
+          "@repo/storage",
+          "@repo/tools",
+        ])
       )
       .map((file) => relative(chatSourceDirectory, file))
 
