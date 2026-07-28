@@ -3,9 +3,11 @@ import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import type { ApiActorContext } from "@repo/auth"
 import {
   ChatLinkedResourceNotFoundError,
+  type ChatLinkedResourceValidator,
   type ChatService,
   type CreateChatServiceOptions,
 } from "@repo/chat"
+import type { CreateOwnerPackageChatLinkedResourceValidatorOptions } from "@repo/chat/owner-validation"
 import { chatTestDate, createMemoryChatRepository } from "@repo/chat/testing"
 import { createEvidenceService } from "@repo/evidence"
 import { buildEvidenceClaimRecord, createMemoryEvidenceRepository } from "@repo/evidence/testing"
@@ -13,8 +15,13 @@ import { Effect } from "effect"
 import { assert, beforeEach, describe, it, vi } from "vitest"
 
 const compositionMocks = vi.hoisted(() => ({
-  createChatService: vi.fn(),
-  createOwnerPackageChatLinkedResourceValidator: vi.fn(),
+  createChatService: vi.fn<(options?: CreateChatServiceOptions) => ChatService>(),
+  createOwnerPackageChatLinkedResourceValidator:
+    vi.fn<
+      (
+        options?: CreateOwnerPackageChatLinkedResourceValidatorOptions
+      ) => ChatLinkedResourceValidator
+    >(),
 }))
 
 vi.mock("@repo/chat", async (importOriginal) => {
