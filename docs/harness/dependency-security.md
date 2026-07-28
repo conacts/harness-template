@@ -70,12 +70,13 @@ Every temporary active classification must name:
 Classifications are temporary evidence, not permanent allowlists. Re-evaluate the
 dependency path and source evidence whenever the lockfile, the owning package, or
 the advisory changes. The report verifies that evidence paths are readable files
-and that a workspace owner still prefixes at least one live audit dependency
-path. It also compares the recorded fixed-version range with the live advisory.
-Ownership or fixed-version drift makes the advisory unclassified. Use
-`repository-maintainers` only for dependency paths shared across unrelated
-workspaces. Remove an inactive classification rather than retaining historical
-exceptions in the current policy.
+and that a workspace owner prefixes every live audit dependency path. A
+classification with a path through another workspace must instead use
+`repository-maintainers`; this keeps ownership unambiguous when an advisory is
+shared across unrelated workspaces. It also compares the recorded fixed-version
+range with the live advisory. Ownership or fixed-version drift makes the
+advisory unclassified. Remove an inactive classification rather than retaining
+historical exceptions in the current policy.
 
 Use `runtime-not-reachable` only when source proves the vulnerable operation or
 attacker-controlled input path is absent. If that proof is incomplete, use

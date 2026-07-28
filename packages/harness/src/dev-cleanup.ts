@@ -126,8 +126,13 @@ export function findHarnessPortListenerProcesses(options: {
 function isRepoOwnedHarnessServiceCommand(command: string, repoRoot: string): boolean {
   return (
     command.includes(repoRoot) &&
-    HARNESS_SERVICE_COMMAND_MARKERS.some((marker) => command.includes(marker))
+    (HARNESS_SERVICE_COMMAND_MARKERS.some((marker) => command.includes(marker)) ||
+      isPortlessProxyCommand(command))
   )
+}
+
+function isPortlessProxyCommand(command: string): boolean {
+  return command.includes("portless") && /\bproxy\s+start\b/.test(command)
 }
 
 const HARNESS_SERVICE_COMMAND_MARKERS = [

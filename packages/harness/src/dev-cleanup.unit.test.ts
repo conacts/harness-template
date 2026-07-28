@@ -124,6 +124,23 @@ describe("findHarnessPortListenerProcesses", () => {
     ])
   })
 
+  it("matches the isolated Portless proxy listener", () => {
+    const matches = findHarnessPortListenerProcesses({
+      currentPid: 10,
+      listenersByPort: new Map([[1864, [15]]]),
+      psOutput: " 15 node /repo/node_modules/portless/dist/cli.js proxy start --https -p 1864",
+      repoRoot: "/repo",
+    })
+
+    expect(matches).toEqual([
+      {
+        command: "node /repo/node_modules/portless/dist/cli.js proxy start --https -p 1864",
+        pid: 15,
+        port: 1864,
+      },
+    ])
+  })
+
   it("skips port listeners that are not current-repo harness services", () => {
     const matches = findHarnessPortListenerProcesses({
       currentPid: 10,
