@@ -23,13 +23,22 @@ type RegistryLockOwner = {
 type RegistryLockOwnerState =
   | {
       readonly owner: RegistryLockOwner
+      readonly ownerPath: string
       readonly status: "present"
     }
   | {
-      readonly status: "malformed" | "missing"
+      readonly ownerPath: string
+      readonly status: "malformed"
+    }
+  | {
+      readonly status: "missing"
     }
 
 type AcquireRegistryLockOptions = {
+  /**
+   * Internal seam for deterministically exercising dead-owner reclamation races.
+   */
+  readonly beforeAbandonedOwnerRemoval?: () => Promise<void> | void
   /**
    * Internal seam for deterministically exercising the owner-publication race.
    */
@@ -77,7 +86,7 @@ async function acquireRegistryLock(options: AcquireRegistryLockOptions): Promise
     pid: process.pid,
     token: randomUUID(),
   }
-  const ownerPath = path.join(options.lockPath, "owner.json")
+  const ownerPath = registryLockOwnerPath(options.lockPath, owner.token)
   const deadline = Date.now() + options.timeoutMs
 
   while (Date.now() < deadline) {
@@ -109,10 +118,15 @@ async function acquireRegistryLock(options: AcquireRegistryLockOptions): Promise
 
         throw lockCause
       }
-      const ownerState = await readRegistryLockOwner(ownerPath)
+      const ownerState = await findRegistryLockOwner(options.lockPath)
 
       if (ownerState.status === "present" && !processExists(ownerState.owner.pid)) {
-        await removeAbandonedRegistryLock(options.lockPath, ownerPath, ownerState.owner.token)
+        await removeAbandonedRegistryLock(
+          options.lockPath,
+          ownerState.ownerPath,
+          ownerState.owner.token,
+          options.beforeAbandonedOwnerRemoval
+        )
         continue
       }
 
@@ -126,10 +140,10 @@ async function acquireRegistryLock(options: AcquireRegistryLockOptions): Promise
           if (ownerState.status === "missing") {
             await options.beforeOwnerlessRemoval?.()
 
-            if (await removeOwnerlessRegistryLock(options.lockPath, ownerPath)) {
+            if (await removeOwnerlessRegistryLock(options.lockPath)) {
               continue
             }
-          } else if (await removeMalformedRegistryLock(options.lockPath, ownerPath)) {
+          } else if (await removeMalformedRegistryLock(options.lockPath, ownerState.ownerPath)) {
             continue
           }
         }
@@ -147,40 +161,57 @@ async function acquireRegistryLock(options: AcquireRegistryLockOptions): Promise
 }
 
 async function releaseRegistryLock(lock: RegistryLock): Promise<void> {
-  const ownerState = await readRegistryLockOwner(lock.ownerPath)
+  const ownerState = await readRegistryLockOwnerFile(lock.ownerPath)
 
   if (ownerState.status !== "present" || ownerState.owner.token !== lock.token) {
-    throw new HarnessResourceLeaseError({
-      code: "registry-lock-ownership-lost",
-      filePath: lock.lockPath,
-      message: "Harness resource registry lock ownership changed before release.",
-    })
+    throw lockOwnershipLost(lock.lockPath)
   }
 
-  await fs.rm(lock.lockPath, { force: true, recursive: true })
+  try {
+    await fs.unlink(lock.ownerPath)
+  } catch (cause) {
+    if (readErrorCode(cause) === "ENOENT") {
+      throw lockOwnershipLost(lock.lockPath)
+    }
+
+    throw cause
+  }
+
+  if (!(await removeOwnerlessRegistryLock(lock.lockPath))) {
+    throw lockOwnershipLost(lock.lockPath)
+  }
 }
 
 async function removeAbandonedRegistryLock(
   lockPath: string,
   ownerPath: string,
-  expectedToken: string
+  expectedToken: string,
+  beforeRemoval: (() => Promise<void> | void) | undefined
 ): Promise<void> {
-  const ownerState = await readRegistryLockOwner(ownerPath)
+  const ownerState = await readRegistryLockOwnerFile(ownerPath)
 
   if (
     ownerState.status === "present" &&
     ownerState.owner.token === expectedToken &&
     !processExists(ownerState.owner.pid)
   ) {
-    await fs.rm(lockPath, { force: true, recursive: true })
+    await beforeRemoval?.()
+
+    try {
+      await fs.unlink(ownerPath)
+    } catch (cause) {
+      if (readErrorCode(cause) === "ENOENT") {
+        return
+      }
+
+      throw cause
+    }
+
+    await removeOwnerlessRegistryLock(lockPath)
   }
 }
 
-async function removeOwnerlessRegistryLock(lockPath: string, ownerPath: string): Promise<boolean> {
-  if ((await readRegistryLockOwner(ownerPath)).status !== "missing") {
-    return false
-  }
-
+async function removeOwnerlessRegistryLock(lockPath: string): Promise<boolean> {
   try {
     await fs.rmdir(lockPath)
     return true
@@ -199,7 +230,7 @@ async function removeOwnerlessRegistryLock(lockPath: string, ownerPath: string):
 }
 
 async function removeMalformedRegistryLock(lockPath: string, ownerPath: string): Promise<boolean> {
-  if ((await readRegistryLockOwner(ownerPath)).status !== "malformed") {
+  if ((await readRegistryLockOwnerFile(ownerPath)).status !== "malformed") {
     return false
   }
 
@@ -213,7 +244,7 @@ async function removeMalformedRegistryLock(lockPath: string, ownerPath: string):
     throw cause
   }
 
-  return removeOwnerlessRegistryLock(lockPath, ownerPath)
+  return removeOwnerlessRegistryLock(lockPath)
 }
 
 async function publishRegistryLockOwner(
@@ -244,7 +275,54 @@ async function removeFileIfExists(filePath: string): Promise<void> {
   }
 }
 
-async function readRegistryLockOwner(ownerPath: string): Promise<RegistryLockOwnerState> {
+async function findRegistryLockOwner(lockPath: string): Promise<RegistryLockOwnerState> {
+  let names: string[]
+
+  try {
+    names = await fs.readdir(lockPath)
+  } catch (cause) {
+    if (readErrorCode(cause) === "ENOENT") {
+      return { status: "missing" }
+    }
+
+    throw cause
+  }
+
+  const ownerNames = names.filter(isRegistryLockOwnerFileName).sort()
+
+  if (ownerNames.length === 0) {
+    return { status: "missing" }
+  }
+  if (ownerNames.length > 1) {
+    throw new HarnessResourceLeaseError({
+      code: "registry-lock-invalid",
+      filePath: lockPath,
+      message: `Harness resource registry lock has multiple owner records: ${lockPath}`,
+    })
+  }
+
+  const ownerName = ownerNames[0]
+
+  if (ownerName === undefined) {
+    return { status: "missing" }
+  }
+
+  const ownerPath = path.join(lockPath, ownerName)
+  const ownerState = await readRegistryLockOwnerFile(ownerPath)
+
+  if (ownerState.status !== "present" || ownerName === "owner.json") {
+    return ownerState
+  }
+
+  return ownerName === registryLockOwnerFileName(ownerState.owner.token)
+    ? ownerState
+    : {
+        ownerPath,
+        status: "malformed",
+      }
+}
+
+async function readRegistryLockOwnerFile(ownerPath: string): Promise<RegistryLockOwnerState> {
   let contents: string
 
   try {
@@ -273,6 +351,7 @@ async function readRegistryLockOwner(ownerPath: string): Promise<RegistryLockOwn
           pid: parsed.pid,
           token: parsed.token,
         },
+        ownerPath,
         status: "present",
       }
     }
@@ -282,7 +361,10 @@ async function readRegistryLockOwner(ownerPath: string): Promise<RegistryLockOwn
     }
   }
 
-  return { status: "malformed" }
+  return {
+    ownerPath,
+    status: "malformed",
+  }
 }
 
 async function assertLockPathIsSafe(lockPath: string): Promise<void> {
@@ -317,6 +399,26 @@ function processExists(pid: number): boolean {
   } catch (cause) {
     return readErrorCode(cause) === "EPERM"
   }
+}
+
+function registryLockOwnerPath(lockPath: string, token: string): string {
+  return path.join(lockPath, registryLockOwnerFileName(token))
+}
+
+function registryLockOwnerFileName(token: string): string {
+  return `owner.${token}.json`
+}
+
+function isRegistryLockOwnerFileName(fileName: string): boolean {
+  return fileName === "owner.json" || (fileName.startsWith("owner.") && fileName.endsWith(".json"))
+}
+
+function lockOwnershipLost(lockPath: string): HarnessResourceLeaseError {
+  return new HarnessResourceLeaseError({
+    code: "registry-lock-ownership-lost",
+    filePath: lockPath,
+    message: "Harness resource registry lock ownership changed before release.",
+  })
 }
 
 function delay(durationMs: number): Promise<void> {

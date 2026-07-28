@@ -79,15 +79,88 @@ describe("acquireRegistryLockEffect", () => {
         lockPath,
         timeoutMs: 250,
       })
-      const owner: unknown = JSON.parse(fs.readFileSync(ownerPath, "utf8"))
+      const owner: unknown = JSON.parse(fs.readFileSync(lock.ownerPath, "utf8"))
 
       assert.deepStrictEqual(owner, {
         pid: process.pid,
         token: lock.token,
       })
+      assert.strictEqual(path.basename(lock.ownerPath), `owner.${lock.token}.json`)
 
       yield* releaseRegistryLockEffect(lock)
       assert.isFalse(fs.existsSync(lockPath))
+    })
+  )
+
+  it.effect("reclaims a dead token-addressed owner", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeResourceRegistryFixture
+      const lockPath = `${fixture.registryPath}.lock`
+      const abandonedToken = "abandoned-owner"
+      const abandonedOwnerPath = path.join(lockPath, `owner.${abandonedToken}.json`)
+
+      yield* Effect.sync(() => {
+        fs.mkdirSync(lockPath, { mode: 0o700, recursive: true })
+        fs.writeFileSync(
+          abandonedOwnerPath,
+          `${JSON.stringify({ pid: 999_999, token: abandonedToken })}\n`,
+          { mode: 0o600 }
+        )
+      })
+
+      const lock = yield* acquireRegistryLockEffect({
+        lockPath,
+        timeoutMs: 250,
+      })
+
+      assert.isFalse(fs.existsSync(abandonedOwnerPath))
+      assert.isTrue(fs.existsSync(lock.ownerPath))
+
+      yield* releaseRegistryLockEffect(lock)
+      assert.isFalse(fs.existsSync(lockPath))
+    })
+  )
+
+  it.effect("preserves a successor lock when dead-owner reclamation is delayed", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeResourceRegistryFixture
+      const lockPath = `${fixture.registryPath}.lock`
+      const abandonedOwnerPath = path.join(lockPath, "owner.json")
+      const successorToken = "successor-owner"
+      const successorOwnerPath = path.join(lockPath, `owner.${successorToken}.json`)
+
+      yield* Effect.sync(() => {
+        fs.mkdirSync(lockPath, { mode: 0o700, recursive: true })
+        fs.writeFileSync(
+          abandonedOwnerPath,
+          `${JSON.stringify({ pid: 999_999, token: "abandoned-owner" })}\n`,
+          { mode: 0o600 }
+        )
+      })
+
+      const error = yield* Effect.flip(
+        acquireRegistryLockEffect({
+          beforeAbandonedOwnerRemoval: () => {
+            fs.unlinkSync(abandonedOwnerPath)
+            fs.rmdirSync(lockPath)
+            fs.mkdirSync(lockPath, { mode: 0o700 })
+            fs.writeFileSync(
+              successorOwnerPath,
+              `${JSON.stringify({ pid: process.pid, token: successorToken })}\n`,
+              { mode: 0o600 }
+            )
+          },
+          lockPath,
+          timeoutMs: 100,
+        })
+      )
+
+      assert.strictEqual(error.code, "registry-lock-timeout")
+      assert.isTrue(fs.existsSync(lockPath))
+      assert.deepStrictEqual(JSON.parse(fs.readFileSync(successorOwnerPath, "utf8")), {
+        pid: process.pid,
+        token: successorToken,
+      })
     })
   )
 
