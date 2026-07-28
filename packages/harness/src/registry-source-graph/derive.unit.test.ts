@@ -1051,35 +1051,65 @@ describe("registry source graph", () => {
     Effect.acquireUseRelease(
       Effect.sync(() => {
         const root = fs.mkdtempSync(path.join(os.tmpdir(), "registry-graph-source-names-"))
-        const repositoryRoot = path.resolve(process.cwd(), "../..")
         const credentialBearingName =
           "https://source-user:do-not-print-this-source-token@example.test/package"
-        const classificationDocument = JSON.parse(
-          fs.readFileSync(path.join(repositoryRoot, "repository.classification.json"), "utf8")
-        )
-        const distributionDocument = JSON.parse(
-          fs.readFileSync(path.join(repositoryRoot, "distribution.json"), "utf8")
-        )
+        const classifiedWorkspace = {
+          classificationStatus: "classified" as const,
+          distributionRole: "capability",
+          implementationKind: "durable-primitive",
+          installationStatus: "optional",
+          maturity: "durable",
+          registry: {
+            eligible: true,
+            itemName: credentialBearingName,
+          },
+          workspace: "packages/fixture",
+        }
+        const classificationDocument = {
+          schemaVersion: 1 as const,
+          workspaces: [classifiedWorkspace],
+        }
+        const fixtureDistributionItem = {
+          installedPath: "packages/fixture/source-provenance.json",
+          itemName: "capability-fixture",
+          sourcePath: "packages/fixture/source-provenance.json",
+        }
+        const distributionDocument = {
+          catalogVersion: "1.0.0",
+          license: "UNLICENSED",
+          registryItems: [fixtureDistributionItem],
+          releaseTag: "v1.0.0",
+          repository: "owner/repository",
+          schemaVersion: 1,
+        }
         fs.mkdirSync(path.join(root, "registry"))
         fs.writeFileSync(path.join(root, "registry.json"), JSON.stringify({ items: [] }))
-        fs.copyFileSync(
-          path.join(repositoryRoot, "registry/candidates.json"),
-          path.join(root, "registry/candidates.json")
+        fs.writeFileSync(
+          path.join(root, "registry/candidates.json"),
+          JSON.stringify({
+            candidates: [],
+            defaultQualification: "reference-only",
+            schemaVersion: 1,
+          })
         )
         return {
+          classifiedWorkspace,
           classificationDocument,
           credentialBearingName,
+          fixtureDistributionItem,
           distributionDocument,
           root,
         }
       }),
-      ({ classificationDocument, credentialBearingName, distributionDocument, root }) =>
+      ({
+        classifiedWorkspace,
+        classificationDocument,
+        credentialBearingName,
+        fixtureDistributionItem,
+        distributionDocument,
+        root,
+      }) =>
         Effect.gen(function* () {
-          const classifiedWorkspace = classificationDocument.workspaces.find(
-            (workspace: { registry?: { itemName?: string } }) =>
-              workspace.registry?.itemName !== undefined
-          )
-          classifiedWorkspace.registry.itemName = credentialBearingName
           fs.writeFileSync(
             path.join(root, "repository.classification.json"),
             JSON.stringify(classificationDocument)
@@ -1098,8 +1128,8 @@ describe("registry source graph", () => {
             "do-not-print-this-source-token"
           )
 
-          classifiedWorkspace.registry.itemName = "capability-access"
-          distributionDocument.registryItems[0].itemName = credentialBearingName
+          classifiedWorkspace.registry.itemName = "capability-fixture"
+          fixtureDistributionItem.itemName = credentialBearingName
           fs.writeFileSync(
             path.join(root, "repository.classification.json"),
             JSON.stringify(classificationDocument)
