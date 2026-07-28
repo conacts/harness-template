@@ -241,6 +241,7 @@ describe("registry source graph", () => {
       "https://registry-user:do-not-print-this-token@example.test/package.tgz"
     const credentialBearingRepository =
       "https://registry-user:do-not-print-this-token@github.com/owner/repo"
+    const malformedCredentialBearingRepository = "https://registry-user:do-not-print-this-token@"
     const report = deriveRegistrySourceGraph({
       ...input,
       distribution: {
@@ -283,6 +284,15 @@ describe("registry source graph", () => {
       summary: report.summary,
     })
     const serializedGraph = stringifyRegistrySourceGraph(report)
+    const malformedRepositoryGraph = stringifyRegistrySourceGraph(
+      deriveRegistrySourceGraph({
+        ...input,
+        distribution: {
+          ...input.distribution,
+          repository: malformedCredentialBearingRepository,
+        },
+      })
+    )
 
     assert.strictEqual(
       finding?.message,
@@ -301,6 +311,10 @@ describe("registry source graph", () => {
     assert.notInclude(serializedGraph, "registry-user")
     assert.notInclude(serializedGraph, "do-not-print-this-token")
     assert.include(serializedGraph, "[REDACTED]")
+    assert.notInclude(malformedRepositoryGraph, malformedCredentialBearingRepository)
+    assert.notInclude(malformedRepositoryGraph, "registry-user")
+    assert.notInclude(malformedRepositoryGraph, "do-not-print-this-token")
+    assert.include(malformedRepositoryGraph, '"repository":"[REDACTED]"')
   })
 
   it("retains and rejects absolute or local-file source imports", () => {

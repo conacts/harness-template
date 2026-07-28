@@ -527,7 +527,7 @@ function registryRepositoryForReport(repository: string): string {
     parsed.password = ""
     return parsed.toString().replace(/\/$/, "")
   } catch {
-    return repository
+    return "[REDACTED]"
   }
 }
 
