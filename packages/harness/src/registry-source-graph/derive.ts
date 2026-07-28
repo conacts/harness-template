@@ -69,7 +69,8 @@ import {
 
 export function deriveRegistrySourceGraph(inputs: RegistrySourceInputs): RegistrySourceGraphReport {
   const findings: MutableFinding[] = []
-  const repositoryAddress = registryRepositoryAddress(inputs.distribution.repository)
+  const reportedRepository = registryRepositoryForReport(inputs.distribution.repository)
+  const repositoryAddress = registryRepositoryAddress(reportedRepository)
   const manifests = [...inputs.manifests].sort((left, right) =>
     compareCodeUnits(left.manifestPath, right.manifestPath)
   )
@@ -93,7 +94,7 @@ export function deriveRegistrySourceGraph(inputs: RegistrySourceInputs): Registr
   const itemByName = new Map(itemRecords.map((item) => [item.name, item]))
   const itemById = new Map(itemRecords.map((item) => [item.id, item]))
   const { actualRegistryTargetsByItem, edges, npmNames, registryAdjacency } = deriveGraphEdges(
-    inputs,
+    repositoryAddress,
     itemRecords,
     itemByName,
     workspaces,
@@ -259,7 +260,7 @@ export function deriveRegistrySourceGraph(inputs: RegistrySourceInputs): Registr
     catalog: {
       catalogVersion: inputs.distribution.catalogVersion,
       releaseTag: inputs.distribution.releaseTag,
-      repository: inputs.distribution.repository,
+      repository: reportedRepository,
     },
     consumerPrerequisites,
     edges,
@@ -515,8 +516,23 @@ function registryDependencyAddressForReport(address: string, repositoryAddress: 
     : address
 }
 
+function registryRepositoryForReport(repository: string): string {
+  try {
+    const parsed = new URL(repository)
+    if (parsed.username === "" && parsed.password === "") {
+      return repository
+    }
+
+    parsed.username = ""
+    parsed.password = ""
+    return parsed.toString().replace(/\/$/, "")
+  } catch {
+    return repository
+  }
+}
+
 function deriveGraphEdges(
-  inputs: RegistrySourceInputs,
+  repositoryAddress: string,
   items: readonly ItemRecord[],
   itemByName: ReadonlyMap<string, ItemRecord>,
   workspaces: readonly WorkspaceRecord[],
@@ -542,7 +558,6 @@ function deriveGraphEdges(
   )
   const actualRegistryTargetsByItem = new Map<RegistryItemId, Set<RegistryItemId>>()
   const registryAdjacency = new Map<RegistryItemId, RegistryItemId[]>()
-  const repositoryAddress = registryRepositoryAddress(inputs.distribution.repository)
 
   for (const item of items) {
     const targets = new Set<RegistryItemId>()

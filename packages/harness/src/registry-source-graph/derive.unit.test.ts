@@ -239,8 +239,14 @@ describe("registry source graph", () => {
     const input = fixture()
     const credentialBearingSpecifier =
       "https://registry-user:do-not-print-this-token@example.test/package.tgz"
+    const credentialBearingRepository =
+      "https://registry-user:do-not-print-this-token@github.com/owner/repo"
     const report = deriveRegistrySourceGraph({
       ...input,
+      distribution: {
+        ...input.distribution,
+        repository: credentialBearingRepository,
+      },
       manifests: input.manifests.map((registryManifest) => ({
         ...registryManifest,
         items: registryManifest.items.map((item) =>
@@ -286,10 +292,12 @@ describe("registry source graph", () => {
       report.findings.map((candidate) => candidate.code),
       "REGISTRY_ITEM_ADDRESS_INVALID"
     )
+    assert.strictEqual(report.catalog.repository, "https://github.com/owner/repo")
     assert.notInclude(serializedCheckOutput, credentialBearingSpecifier)
     assert.notInclude(serializedCheckOutput, "registry-user")
     assert.notInclude(serializedCheckOutput, "do-not-print-this-token")
     assert.notInclude(serializedGraph, credentialBearingSpecifier)
+    assert.notInclude(serializedGraph, credentialBearingRepository)
     assert.notInclude(serializedGraph, "registry-user")
     assert.notInclude(serializedGraph, "do-not-print-this-token")
     assert.include(serializedGraph, "[REDACTED]")
