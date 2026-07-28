@@ -148,4 +148,31 @@ describe("resolveResourceWorkspaceSlug", () => {
     expect(resourceSlug.length).toBeLessThanOrEqual(63)
     expect(resourceSlug).toMatch(/-[a-f0-9]{8}$/)
   })
+
+  it("preserves the full implicit workspace identity when adding the user namespace truncates it", () => {
+    const firstWorkspace = resolveWorkspaceIdentity({
+      canonicalRepoRoot: "/worktrees/one/project",
+      cwdBasename: "a".repeat(100),
+      cwdParentBasename: "worktrees",
+    })
+    const secondWorkspace = resolveWorkspaceIdentity({
+      canonicalRepoRoot: "/worktrees/two/project",
+      cwdBasename: "a".repeat(100),
+      cwdParentBasename: "worktrees",
+    })
+    const firstResource = resolveResourceWorkspaceSlug({
+      userName: "alice",
+      workspaceSlug: firstWorkspace.slug,
+    })
+    const secondResource = resolveResourceWorkspaceSlug({
+      userName: "alice",
+      workspaceSlug: secondWorkspace.slug,
+    })
+
+    expect(firstWorkspace.slug.slice(0, 54)).toBe(secondWorkspace.slug.slice(0, 54))
+    expect(firstResource.length).toBeLessThanOrEqual(63)
+    expect(firstResource).toMatch(/^a{45}-[a-f0-9]{8}-[a-f0-9]{8}$/)
+    expect(secondResource).toMatch(/^a{45}-[a-f0-9]{8}-[a-f0-9]{8}$/)
+    expect(firstResource).not.toBe(secondResource)
+  })
 })

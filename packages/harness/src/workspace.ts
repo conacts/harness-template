@@ -33,10 +33,20 @@ export function resolveResourceWorkspaceSlug(options: {
   const userName = options.userName ?? os.userInfo().username
   const userHash = stableHash(`machine-user:${userName}`, 8)
   const workspaceSlug = slugify(options.workspaceSlug)
-  const maxWorkspaceLength = 63 - userHash.length - 1
-  const workspacePrefix = workspaceSlug.slice(0, maxWorkspaceLength).replace(/-+$/g, "")
+  const userSuffixLength = userHash.length + 1
+  const maxWorkspaceLength = 63 - userSuffixLength
+  const workspaceHash =
+    workspaceSlug.length > maxWorkspaceLength
+      ? stableHash(`resource-workspace:${workspaceSlug}`, 8)
+      : null
+  const workspaceSuffixLength = workspaceHash === null ? 0 : workspaceHash.length + 1
+  const maxWorkspacePrefixLength = maxWorkspaceLength - workspaceSuffixLength
+  const workspacePrefix = workspaceSlug.slice(0, maxWorkspacePrefixLength).replace(/-+$/g, "")
+  const readablePrefix = workspacePrefix || "workspace"
 
-  return `${workspacePrefix || "workspace"}-${userHash}`
+  return workspaceHash === null
+    ? `${readablePrefix}-${userHash}`
+    : `${readablePrefix}-${workspaceHash}-${userHash}`
 }
 
 export type HarnessWorkspaceIdentity = {

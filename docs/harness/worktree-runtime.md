@@ -58,7 +58,9 @@ adds an eight-character hash of the current OS account. This isolates the
 machine-wide resources of two users who request the same readable workspace on
 a shared host without exposing their account names. The resource namespace is
 not an operator input and `HARNESS_WORKSPACE` continues to expose the readable
-identity.
+identity. When that namespace would exceed one DNS-label limit, it preserves a
+hash of the full workspace identity before appending the account hash, so
+same-user long checkouts remain distinct.
 
 API, app, web, email, Studio, and Studio bridge direct ports are leased in one
 machine-local transaction. Allocation starts from each workspace's stable
