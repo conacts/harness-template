@@ -7,7 +7,10 @@ import { CheckIcon, CopyIcon, TerminalIcon, Trash2Icon } from "lucide-react"
 import type { ComponentProps, ComponentType, HTMLAttributes } from "react"
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 
-const Ansi = AnsiModule as unknown as ComponentType<{ children?: string }>
+const Ansi = AnsiModule as unknown as ComponentType<{
+  children?: string
+  linkify?: boolean | "fuzzy"
+}>
 
 interface TerminalContextType {
   output: string
@@ -177,7 +180,7 @@ export const TerminalContent = ({ className, children, ...props }: TerminalConte
     >
       {children ?? (
         <pre className="break-words whitespace-pre-wrap">
-          <Ansi>{output}</Ansi>
+          <Ansi linkify={false}>{output}</Ansi>
           {isStreaming && (
             <span className="ml-0.5 inline-block h-4 w-2 animate-pulse bg-zinc-100" />
           )}

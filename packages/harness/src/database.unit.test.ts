@@ -37,6 +37,7 @@ describe("setupHarnessDatabase", () => {
           HARNESS_POSTGRES_URL: "postgres://postgres:postgres@example.neon.tech/postgres",
           HARNESS_WORKSPACE: "agent-one",
         },
+        resourceRegistryPath: testResourceRegistryPath(repoRoot),
       })
 
       const error = yield* Effect.flip(
@@ -59,6 +60,7 @@ describe("setupHarnessDatabase", () => {
           HARNESS_POSTGRES_URL: "http://localhost/postgres",
           HARNESS_WORKSPACE: "agent-one",
         },
+        resourceRegistryPath: testResourceRegistryPath(repoRoot),
       })
 
       const error = yield* Effect.flip(
@@ -85,6 +87,7 @@ describe("setupHarnessDatabase", () => {
         env: {
           HARNESS_WORKSPACE: "agent-one",
         },
+        resourceRegistryPath: testResourceRegistryPath(repoRoot),
       })
       const connectionError = Object.assign(new Error("connect ECONNREFUSED 127.0.0.1:5432"), {
         code: "ECONNREFUSED",
@@ -134,4 +137,8 @@ function createTempHarnessRepo(): string {
   )
 
   return repoRoot
+}
+
+function testResourceRegistryPath(repoRoot: string): string {
+  return path.join(repoRoot, ".test-machine", "resource-leases.json")
 }

@@ -5,8 +5,8 @@ derive unique logical resources from that checkout.
 
 ## Required Properties
 
-- Deterministic: the same checkout resolves to the same workspace slug until the
-  operator overrides it.
+- Deterministic: the same canonical checkout path resolves to the same workspace
+  slug and resource lease until the operator retires or migrates it.
 - Collision-resistant: long or similar names must be hashed where provider
   limits require it.
 - Idempotent: running setup twice should update or confirm the same resources,
@@ -25,11 +25,70 @@ Generated runtime files should live under `.harness/` and stay gitignored.
 - `.harness/local/resolved.env`: merged local env for the current worktree.
 - `.harness/workspace.env`: shell-readable workspace metadata.
 - `.harness/workspace.json`: JSON manifest for agents and diagnostics.
+- `.harness/private/worktree.seed`: random private identity used only to derive
+  stable, purpose-separated local secrets.
+- `.harness/private/resource-lease.json`: private durable pointer to the exact
+  machine registry lease and direct ports owned by this checkout.
 - `.harness/browser/`: browser profiles, cookie jars, or auth state as those
   workflows are introduced.
 
 These paths are the current contract. They can change through an ADR, but
 agents should not invent competing generated env locations.
+
+Harness-owned state directories are mode `0700`. Generated env, manifest, seed,
+and Codex-local env files are mode `0600`. Setup repairs permissive modes on
+rerun and replaces generated files through a same-directory temporary file plus
+atomic rename, so readers never observe a partially written env bundle. The
+private seed uses an atomic no-clobber create so concurrent context resolution
+converges on one complete value. The resource lease is also written atomically
+and must agree with the machine-local registry at
+`~/.harness/resource-leases-v1.json`. Do not copy or commit either private
+file; a different checkout must own different seed and lease material.
+
+Implicit workspace identities combine the checkout directory basename with an
+eight-character hash of the canonical filesystem realpath. Project renames do
+not change that identity, while same-named checkouts in different parent
+directories remain distinct. An explicit `HARNESS_WORKSPACE` retains the
+requested readable identity, but the
+machine registry treats it as an exclusive claim: another live checkout using
+the same override fails loudly and reports the current owner.
+
+API, app, web, email, Studio, and Studio bridge direct ports are leased in one
+machine-local transaction. Allocation starts from each workspace's stable
+preferred port and probes the configured range in deterministic order while
+skipping ports claimed by live worktrees or occupied by another local process.
+A cross-process filesystem lock makes concurrent setup atomic. Repeated setup
+returns the worktree's exact persisted lease. Registry entries whose canonical
+checkout path no longer exists are reclaimed only after all recorded ports stop
+listening; entries for live checkouts are never silently stolen.
+Malformed registries, foreign local lease records, identity changes, and port
+range changes that exclude a persisted port fail before generated runtime state
+is used.
+
+Older checkouts created before the private seed contract rotate their
+deterministically derived local auth and ingress secrets on the first harness
+context resolution and runtime setup after upgrade. That one-time migration can
+invalidate local sessions. Later runs reuse the persisted seed and keep the
+derived secrets stable.
+
+Older checkouts created before collision-safe identity and port leasing receive
+a new implicit workspace slug and resource lease on first context resolution
+after upgrade. This can change the local database name, service routes, browser
+profile path, and direct ports; existing data is not copied automatically.
+Explicit, uniquely owned `HARNESS_WORKSPACE` values retain their slug, and an
+uncontended preferred port remains unchanged. Preserve or migrate old local
+data deliberately before removing the former resources.
+
+Normal context resolution remains fail-closed when an existing lease disagrees
+with a requested explicit identity or excludes a leased port. Stop the current
+worktree services first (`pnpm dev:cleanup`; restore the prior
+`HARNESS_WORKSPACE` or port ranges temporarily if needed), then run
+`pnpm harness resources migrate`. Migration takes the same machine lock,
+refuses identity collisions and listening incumbent ports, retires the old
+private pointer before replacing the registry entry, rewrites the local
+pointer, and regenerates runtime env/manifest files. Repeating the command is
+idempotent. Do not delete one lease copy manually: a missing copy is treated as
+an interrupted write and repaired from the surviving authoritative state.
 
 The workspace manifest also records Git diagnostics. If the checkout is not a
 Git repository yet, the harness deliberately uses the current working directory
@@ -42,7 +101,12 @@ and resource derivation continue to come from the path or explicit
 ## Commands
 
 - `pnpm bootstrap`: install dependencies and perform DB-free preparation.
+- `pnpm harness bootstrap-env`: copy `.env.example` to a private root
+  `.env.local` when it is absent and repair its mode when it already exists.
 - `pnpm runtime:setup`: derive resources and write generated runtime files.
+- `pnpm harness resources migrate`: deliberately replace this worktree's lease
+  after an explicit identity or configured port range change, then rewrite
+  generated runtime files and print a redacted JSON result.
 - `pnpm db:setup`: create the current worktree database if missing and apply
   migrations against local Postgres.
 - `pnpm run doctor`: emit redacted JSON for env, resource, Postgres
@@ -63,7 +127,7 @@ and resource derivation continue to come from the path or explicit
   worktree, record the Git checkout duration, and print where the local result
   was stored.
 - `pnpm start`: build, then start the API, product app, and marketing web app
-  on deterministic direct ports without portless or Studio.
+  on stable leased direct ports without portless or Studio.
 - `pnpm ci:pr`: run the fast source-owned check list while iterating.
 - `pnpm signoff:ci`: after committing and pushing a PR branch, run the
   canonical gate and publish status for the exact SHA.
@@ -106,7 +170,7 @@ worktree-creation path for this repository:
 3. validate the Effect source reference or replace an interrupted checkout with
    a complete clone in ignored `.repos/effect`
 4. `pnpm codex:setup`
-5. copy root `.env.example` to `.env.local` when the local file is missing
+5. `pnpm harness bootstrap-env`
 6. `pnpm runtime:setup`
 7. `pnpm build`
 
@@ -176,7 +240,7 @@ The picker is global to the local portless proxy, so it can show active apps
 from sibling worktrees as well as the current one.
 Local dev commands enable the evlog filesystem drain and write structured
 events to the repository root `.evlog/logs` directory for agent analysis.
-`pnpm dev:direct` starts the same lightweight services on deterministic direct
+`pnpm dev:direct` starts the same lightweight services on stable leased direct
 loopback ports for fallback diagnostics. `pnpm dev:direct:all` adds React Email
 and Studio.
 
@@ -257,7 +321,7 @@ The canonical URLs are portless URLs on the shared HTTPS proxy port `1355`; they
 do not expose each application's direct port. For example, `HARNESS_APP_URL`
 resolves to `https://app.<workspace>.localhost:1355`, while `HARNESS_WEB_URL`
 resolves to `https://web.<workspace>.localhost:1355`. Direct URLs such as
-`HARNESS_APP_DIRECT_URL=http://127.0.0.1:<port>` are deterministic fallback
+`HARNESS_APP_DIRECT_URL=http://127.0.0.1:<port>` are stable leased fallback
 targets for direct runs, smoke tests, and diagnostics. Browser, auth, cookie,
 and agent workflows should prefer the canonical portless URLs.
 

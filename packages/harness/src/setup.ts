@@ -13,6 +13,8 @@ export type HarnessSetupResult = {
   ignoredLocalEnvKeys: string[]
   paths: {
     browserProfile: string
+    resourceLease: string
+    resourceRegistry: string
     resolvedEnv: string
     workspaceEnv: string
     workspaceJson: string
@@ -28,7 +30,9 @@ export type HarnessSetupResult = {
     emailDirectUrl: string
     emailUrl: string
     portlessProxyPort: number
+    resourceLeaseId: string
     slug: string
+    source: "explicit" | "implicit"
     studioBridgeDirectUrl: string
     studioDrizzleUrl: string
     studioDirectUrl: string
@@ -54,20 +58,47 @@ const writeHarnessRuntimeFilesProgram = Effect.fn("harness.setup.writeRuntimeFil
   function* (context: HarnessContext) {
     const fs = yield* HarnessFileSystem
 
-    yield* fs.makeDirectory(context.paths.stateDir, {
+    yield* fs.makePrivateDirectory(context.paths.stateDir, {
       operation: "Creating harness state directory",
+      secureRootDirectory: context.repoRoot,
     })
-    yield* fs.makeDirectory(context.paths.browserProfile, {
+    yield* fs.makePrivateDirectory(context.paths.privateDir, {
+      operation: "Creating private harness state directory",
+      secureRootDirectory: context.repoRoot,
+    })
+    yield* fs.repairPrivateFile(context.paths.privateSeed, {
+      operation: "Securing private harness worktree seed",
+      secureRootDirectory: context.repoRoot,
+    })
+    yield* fs.repairPrivateFile(context.paths.resourceLease, {
+      operation: "Securing private harness resource lease",
+      secureRootDirectory: context.repoRoot,
+    })
+    yield* fs.repairPrivateFile(context.paths.resourceRegistry, {
+      operation: "Securing machine-local harness resource registry",
+    })
+    yield* fs.makePrivateDirectory(path.dirname(context.paths.browserProfile), {
+      operation: "Creating harness browser state directory",
+      secureRootDirectory: context.repoRoot,
+    })
+    yield* fs.makePrivateDirectory(context.paths.browserProfile, {
       operation: "Creating harness browser profile directory",
+      secureRootDirectory: context.repoRoot,
     })
-    yield* fs.makeDirectory(path.dirname(context.paths.resolvedEnv), {
+    yield* fs.makePrivateDirectory(path.dirname(context.paths.resolvedEnv), {
       operation: "Creating harness resolved env directory",
+      secureRootDirectory: context.repoRoot,
     })
 
-    yield* fs.writeText(context.paths.resolvedEnv, stringifyEnvFile(context.env.resolved), {
-      operation: "Writing harness resolved env",
-    })
-    yield* fs.writeText(
+    yield* fs.writePrivateTextAtomic(
+      context.paths.resolvedEnv,
+      stringifyEnvFile(context.env.resolved),
+      {
+        operation: "Writing harness resolved env",
+        secureRootDirectory: context.repoRoot,
+      }
+    )
+    yield* fs.writePrivateTextAtomic(
       context.paths.workspaceEnv,
       stringifyEnvFile(
         createHarnessWorkspaceEnvRecord({
@@ -78,12 +109,18 @@ const writeHarnessRuntimeFilesProgram = Effect.fn("harness.setup.writeRuntimeFil
       ),
       {
         operation: "Writing harness workspace env",
+        secureRootDirectory: context.repoRoot,
       }
     )
 
-    yield* fs.writeText(context.paths.workspaceJson, `${stringifyWorkspaceManifest(context)}\n`, {
-      operation: "Writing harness workspace manifest",
-    })
+    yield* fs.writePrivateTextAtomic(
+      context.paths.workspaceJson,
+      `${stringifyWorkspaceManifest(context)}\n`,
+      {
+        operation: "Writing harness workspace manifest",
+        secureRootDirectory: context.repoRoot,
+      }
+    )
 
     return createHarnessSetupResult(context)
   }
@@ -94,6 +131,8 @@ function stringifyWorkspaceManifest(context: HarnessContext): string {
     {
       workspace: {
         slug: context.workspace.slug,
+        source: context.workspace.source,
+        resourceLeaseId: context.resourceLease.id,
         gitBranch: context.workspace.gitBranch ?? null,
         diagnostics: context.workspace.diagnostics,
       },
@@ -149,6 +188,8 @@ function createHarnessSetupResult(context: HarnessContext): HarnessSetupResult {
     ignoredLocalEnvKeys: context.env.ignoredLocalKeys,
     paths: {
       browserProfile: context.paths.browserProfile,
+      resourceLease: context.paths.resourceLease,
+      resourceRegistry: context.paths.resourceRegistry,
       resolvedEnv: context.paths.resolvedEnv,
       workspaceEnv: context.paths.workspaceEnv,
       workspaceJson: context.paths.workspaceJson,
@@ -164,7 +205,9 @@ function createHarnessSetupResult(context: HarnessContext): HarnessSetupResult {
       emailDirectUrl: context.resources.emailDirectUrl,
       emailUrl: context.resources.emailUrl,
       portlessProxyPort: context.resources.portlessProxyPort,
+      resourceLeaseId: context.resourceLease.id,
       slug: context.workspace.slug,
+      source: context.workspace.source,
       studioBridgeDirectUrl: context.resources.studioBridgeDirectUrl,
       studioDrizzleUrl: context.resources.studioDrizzleUrl,
       studioDirectUrl: context.resources.studioDirectUrl,
@@ -186,7 +229,7 @@ function createHarnessSetupWarnings(context: HarnessContext): string[] {
       `Using the built-in ${context.config.postgres.baseUrlEnvVar} default: ${redactUrl(
         context.config.postgres.defaultBaseUrl
       )}.`,
-      `If local Postgres runs on another host or port, copy .env.example to .env.local and update ${context.config.postgres.baseUrlEnvVar}.`,
+      `If local Postgres runs on another host or port, run pnpm harness bootstrap-env and update ${context.config.postgres.baseUrlEnvVar} in root .env.local.`,
     ].join(" "),
   ]
 }

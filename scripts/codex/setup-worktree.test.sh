@@ -125,8 +125,11 @@ chmod +x \
 expected_commands='install --frozen-lockfile
 skills:install
 codex:setup
+harness bootstrap-env
 runtime:setup
 build'
+expected_repeated_commands="$expected_commands
+$expected_commands"
 
 run_setup_case() {
   case_name="$1"
@@ -220,6 +223,12 @@ run_setup_case() {
       SETUP_NODE_24_BIN="$fixture_dir/node-24/bin" \
       sh "$setup_script"
   )
+
+  repeated_commands="$(cat "$case_log")"
+  if [ "$repeated_commands" != "$expected_repeated_commands" ]; then
+    printf 'Unexpected repeated setup commands for %s:\n%s\n' "$case_name" "$repeated_commands" >&2
+    exit 1
+  fi
 
   if [ "$(wc -l <"$git_log" | tr -d ' ')" != "1" ]; then
     printf 'Expected the Effect checkout to be idempotent for %s\n' "$case_name" >&2

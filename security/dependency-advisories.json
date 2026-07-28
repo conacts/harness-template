@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "advisories": [
+    {
+      "id": "GHSA-67mh-4wv8-2f99",
+      "packageName": "esbuild",
+      "owner": "packages/db",
+      "reachability": "development-only",
+      "disposition": "awaiting-upstream",
+      "justification": "The affected esbuild copy belongs to Drizzle Kit's legacy esbuild-kit tooling chain. The application does not start esbuild's development server, which is the vulnerable behavior.",
+      "expiresOn": "2026-08-27",
+      "fixedVersion": ">=0.25.0",
+      "trackingIssue": "https://linear.app/coldets/issue/HAR-63/maintenance-add-bounded-dependency-update-automation",
+      "evidence": ["packages/db/package.json"]
+    },
+    {
+      "id": "GHSA-qx2v-qp2m-jg93",
+      "packageName": "postcss",
+      "owner": "apps/app",
+      "reachability": "build-only",
+      "disposition": "awaiting-upstream",
+      "justification": "Next.js pins the affected PostCSS copy for compilation. Current builds process repository-authored CSS rather than tenant or provider content.",
+      "expiresOn": "2026-08-27",
+      "fixedVersion": ">=8.5.10",
+      "trackingIssue": "https://linear.app/coldets/issue/HAR-63/maintenance-add-bounded-dependency-update-automation",
+      "evidence": ["apps/app/package.json", "packages/next-config/src/index.ts"]
+    },
+    {
+      "id": "GHSA-22p9-wv53-3rq4",
+      "packageName": "linkify-it",
+      "owner": "packages/ui",
+      "reachability": "runtime-not-reachable",
+      "disposition": "mitigated",
+      "justification": "The dependency is present only through ansi-to-react. The terminal renderer disables linkification, so terminal output does not enter the affected URL scanner.",
+      "expiresOn": "2026-08-27",
+      "fixedVersion": ">=5.0.1",
+      "trackingIssue": "https://linear.app/coldets/issue/HAR-63/maintenance-add-bounded-dependency-update-automation",
+      "evidence": ["packages/ui/src/components/ai-elements/terminal.tsx"]
+    },
+    {
+      "id": "GHSA-v245-v573-v5vm",
+      "packageName": "linkify-it",
+      "owner": "packages/ui",
+      "reachability": "runtime-not-reachable",
+      "disposition": "mitigated",
+      "justification": "The dependency is present only through ansi-to-react. The terminal renderer disables linkification, so terminal output does not enter the affected mailto scanner.",
+      "expiresOn": "2026-08-27",
+      "fixedVersion": ">=5.0.2",
+      "trackingIssue": "https://linear.app/coldets/issue/HAR-63/maintenance-add-bounded-dependency-update-automation",
+      "evidence": ["packages/ui/src/components/ai-elements/terminal.tsx"]
+    },
+    {
+      "id": "GHSA-f88m-g3jw-g9cj",
+      "packageName": "sharp",
+      "owner": "apps/app",
+      "reachability": "runtime-not-reachable",
+      "disposition": "awaiting-upstream",
+      "justification": "Next.js installs the affected optional Sharp release, but the shared Next configuration exposes no remote image sources or tenant-controlled image ingestion path.",
+      "expiresOn": "2026-08-27",
+      "fixedVersion": ">=0.35.0",
+      "trackingIssue": "https://linear.app/coldets/issue/HAR-63/maintenance-add-bounded-dependency-update-automation",
+      "evidence": ["packages/next-config/src/index.ts"]
+    },
+    {
+      "id": "GHSA-6g55-p6wh-862q",
+      "packageName": "postcss",
+      "owner": "apps/app",
+      "reachability": "build-only",
+      "disposition": "awaiting-upstream",
+      "justification": "Next.js pins the affected PostCSS copy for compilation. Current builds process repository-authored CSS and source maps rather than tenant or provider content.",
+      "expiresOn": "2026-08-27",
+      "fixedVersion": ">=8.5.12",
+      "trackingIssue": "https://linear.app/coldets/issue/HAR-63/maintenance-add-bounded-dependency-update-automation",
+      "evidence": ["apps/app/package.json", "packages/next-config/src/index.ts"]
+    },
+    {
+      "id": "GHSA-r28c-9q8g-f849",
+      "packageName": "postcss",
+      "owner": "apps/app",
+      "reachability": "build-only",
+      "disposition": "awaiting-upstream",
+      "justification": "Next.js pins the affected PostCSS copy for compilation. Current builds process repository-authored CSS and source maps rather than tenant or provider content.",
+      "expiresOn": "2026-08-27",
+      "fixedVersion": ">=8.5.18",
+      "trackingIssue": "https://linear.app/coldets/issue/HAR-63/maintenance-add-bounded-dependency-update-automation",
+      "evidence": ["apps/app/package.json", "packages/next-config/src/index.ts"]
+    },
+    {
+      "id": "GHSA-mh99-v99m-4gvg",
+      "packageName": "brace-expansion",
+      "owner": "repository-maintainers",
+      "reachability": "unknown",
+      "disposition": "awaiting-upstream",
+      "justification": "Affected copies are shared by Workflow, queue, React Email, and repository-tooling dependency paths. No product-supplied glob pattern is known, but complete runtime reachability has not yet been proven.",
+      "expiresOn": "2026-08-27",
+      "fixedVersion": ">=5.0.8",
+      "trackingIssue": "https://linear.app/coldets/issue/HAR-63/maintenance-add-bounded-dependency-update-automation",
+      "evidence": [
+        "apps/api/package.json",
+        "apps/email/package.json",
+        "package.json",
+        "packages/queues/package.json",
+        "pnpm-lock.yaml"
+      ]
+    }
+  ]
+}

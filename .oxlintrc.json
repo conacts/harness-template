@@ -154,6 +154,7 @@
       }
     ],
     "vitest/no-conditional-expect": "error",
+    "vitest/no-focused-tests": "error",
     "vitest/require-mock-type-parameters": "error"
   },
   "overrides": [

@@ -49,10 +49,9 @@ checkout cannot be prepared under an unsupported Node version.
 ```bash
 git clone <repo-url> harness-template
 cd harness-template
+git submodule update --init .codex/automations
 corepack enable
-pnpm install
-pnpm skills:install
-pnpm build
+pnpm bootstrap
 ```
 
 `skills-lock.json` is the tracked agent skill manifest. The installed skill
@@ -65,11 +64,21 @@ intentionally adds, removes, or updates a skill package, source, ref, or path,
 or refreshes the baseline alongside a Skills CLI/tooling update. Review that
 manifest diff like any other dependency update.
 
-`pnpm bootstrap` is the one-command install-and-build path:
+`pnpm bootstrap` is the canonical clean-checkout path. Its exact order is
+mechanically enforced:
 
-```bash
-pnpm bootstrap
-```
+1. install dependencies from the frozen lockfile;
+2. restore repository-pinned skills;
+3. create or secure root `.env.local` from `.env.example` without overwriting
+   existing operator values;
+4. derive private, worktree-specific runtime files with
+   `pnpm runtime:setup`; and
+5. build the workspace.
+
+The command is fail-fast, DB-free, and idempotent. Running it twice preserves
+the same root env, private worktree seed, resource identity, and generated
+runtime values. It does not require a reachable Postgres server; database
+creation and migrations remain the later `pnpm db:setup` boundary.
 
 The `prepare` script installs Lefthook locally when the checkout is a Git
 repository. The pre-commit hook runs staged formatting, `pnpm knip`, and
@@ -89,17 +98,26 @@ pnpm rename "Acme Platform" --check
 Review the dry-run JSON before writing. The command updates Git-tracked project
 identity, skips symbolic links and malformed UTF-8, preserves ignored runtime
 state and upstream repository references, and does not rename the `@repo/*`
-workspace scope. After renaming, continue with local harness env and runtime
-setup below. See [`project-rename.md`](./project-rename.md) for the full boundary.
+workspace scope. Because the initial bootstrap already generated runtime files
+and build artifacts, rerun `pnpm runtime:setup` and `pnpm build` after a rename.
+See [`project-rename.md`](./project-rename.md) for the full boundary.
 
 ## Local Harness Env
 
 Root `.env.local` is only for machine-local harness bootstrap values. App
-runtime values belong in `apps/*/.env.local`.
+runtime values belong in `apps/*/.env.local`. The canonical `pnpm bootstrap`
+path has already created or secured this file. To repair a missing file without
+re-running the full bootstrap, use:
 
 ```bash
-cp .env.example .env.local
+pnpm harness bootstrap-env
 ```
+
+The command preserves existing content by default and repairs the target to
+mode `0600`. Use `pnpm harness bootstrap-env --force` only when intentionally
+replacing operator values from `.env.example`; do not use ordinary `cp` for
+this private file. This env-only command does not create `.harness` runtime
+state or acquire worktree resources.
 
 The default local Postgres base URL is:
 
@@ -111,7 +129,7 @@ Edit root `.env.local` only when the local Postgres server uses a different
 host, port, user, password, or database. The harness does not discover a
 Postgres port for you. If `.env.local` is absent, the harness uses its built-in
 fallback URL and `pnpm runtime:setup` warns that machine-local Postgres settings
-may need to be copied from `.env.example`.
+may need to be prepared with `pnpm harness bootstrap-env`.
 
 Do not hand-author generated values such as `DATABASE_URL`,
 `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `HARNESS_API_URL`, or service ports.
@@ -125,24 +143,28 @@ Reference:
 
 ## Runtime Setup
 
-Start local Postgres first, then derive this worktree's resources:
+`pnpm bootstrap` has already derived this worktree's resources without
+connecting to Postgres. Start local Postgres only when database-backed work is
+needed, then continue with:
 
 ```bash
-pnpm runtime:setup
 pnpm db:setup
 pnpm run doctor
 ```
 
-`pnpm runtime:setup` writes ignored files under `.harness/`, including the resolved env
-and workspace manifest for this checkout. The same worktree should derive the
-same names on repeated runs.
+`pnpm runtime:setup` writes ignored private files under `.harness/`, including
+the resolved env and workspace manifest for this checkout. It performs no
+database connection, creation, or migration. Rerun it directly after changing
+root `.env.local`, harness resource configuration, or generated runtime state;
+the same worktree derives the same identity on repeated runs.
 
 `pnpm db:setup` creates the derived local worktree database if it is missing and
-applies migrations. It is safe to run repeatedly and refuses remote Postgres
-hosts. If Postgres is unreachable, the command prints the redacted URL it tried
-and recommended fixes: ensure Docker or local Postgres is running, check whether
-Postgres is listening on another local port, update `HARNESS_POSTGRES_URL` in
-root `.env.local` when needed, then rerun setup.
+applies migrations. It reruns the DB-free runtime setup first, is safe to run
+repeatedly, and refuses remote Postgres hosts. If Postgres is unreachable, the
+command prints the redacted URL it tried and recommended fixes: ensure Docker or
+local Postgres is running, check whether Postgres is listening on another local
+port, update `HARNESS_POSTGRES_URL` in root `.env.local` when needed, then rerun
+setup.
 
 `pnpm runtime:setup` and `pnpm runtime:doctor` are the lower-level harness
 aliases behind these canonical commands. Use `pnpm run doctor`, not
@@ -207,9 +229,9 @@ thread, it runs `.codex/setup-worktree.sh`. The script reads the tracked
 `.nvmrc`, requires Node.js 24.15.0, and selects that installed NVM runtime when
 the ambient Codex process uses another version. It then installs dependencies, restores
 repo-pinned skills, clones the ignored `.repos/effect` source reference when
-missing, prepares `.codex/.env.local`, seeds root
-`.env.local` from `.env.example` when missing, derives the worktree runtime env
-with `pnpm runtime:setup`, and builds. It does not run
+missing, prepares `.codex/.env.local`, runs the same private root env bootstrap
+boundary used by `pnpm bootstrap`, derives the worktree runtime env with
+`pnpm runtime:setup`, and builds. It does not run
 `pnpm db:setup`; run that explicitly when the task needs a migrated local
 database.
 

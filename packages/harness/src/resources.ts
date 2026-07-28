@@ -1,8 +1,14 @@
+import crypto from "node:crypto"
 import path from "node:path"
 
+import type { HarnessResourcePortRanges, HarnessResourcePorts } from "./resource-registry/schema.js"
 import { slugify, stableHash, stableHashNumber } from "./workspace.js"
 
 export const HARNESS_SERVICE_KEYS = ["api", "app", "web", "email", "studio"] as const
+export const HARNESS_STUDIO_BRIDGE_PORT_RANGE = {
+  basePort: 55_000,
+  portRange: 1_000,
+} as const
 
 export type HarnessServiceKey = (typeof HARNESS_SERVICE_KEYS)[number]
 
@@ -120,33 +126,42 @@ export function buildHarnessResources(options: {
   studio: HarnessServiceConfig
   baseDatabaseUrl: string
   databasePrefix: string
+  leasedPorts: HarnessResourcePorts
   portlessProxyPort: number
+  privateSeed: string
   stateDir: string
   workspaceSlug: string
 }): HarnessResources {
+  assertPrivateSeed(options.privateSeed)
+
   const services: HarnessServiceResourceMap = {
     api: buildHarnessServiceResources({
       config: options.api,
+      port: options.leasedPorts.api,
       proxyPort: options.portlessProxyPort,
       workspaceSlug: options.workspaceSlug,
     }),
     app: buildHarnessServiceResources({
       config: options.app,
+      port: options.leasedPorts.app,
       proxyPort: options.portlessProxyPort,
       workspaceSlug: options.workspaceSlug,
     }),
     web: buildHarnessServiceResources({
       config: options.web,
+      port: options.leasedPorts.web,
       proxyPort: options.portlessProxyPort,
       workspaceSlug: options.workspaceSlug,
     }),
     email: buildHarnessServiceResources({
       config: options.email,
+      port: options.leasedPorts.email,
       proxyPort: options.portlessProxyPort,
       workspaceSlug: options.workspaceSlug,
     }),
     studio: buildHarnessServiceResources({
       config: options.studio,
+      port: options.leasedPorts.studio,
       proxyPort: options.portlessProxyPort,
       workspaceSlug: options.workspaceSlug,
     }),
@@ -162,7 +177,7 @@ export function buildHarnessResources(options: {
   )
   assertUniqueServiceValues("port", [
     ...HARNESS_SERVICE_KEYS.map((key) => String(services[key].port)),
-    String(buildStudioBridgePort(services.studio.serviceName)),
+    String(options.leasedPorts.studioBridge),
   ])
 
   const databaseName = buildPostgresDatabaseName({
@@ -170,7 +185,12 @@ export function buildHarnessResources(options: {
     workspaceSlug: options.workspaceSlug,
   })
   const apiUrl = services.api.url
-  const studioBridgePort = buildStudioBridgePort(services.studio.serviceName)
+  assertPortInRange(
+    HARNESS_STUDIO_BRIDGE_PORT_RANGE,
+    options.leasedPorts.studioBridge,
+    "studio bridge"
+  )
+  const studioBridgePort = options.leasedPorts.studioBridge
 
   return {
     apiDirectUrl: services.api.directUrl,
@@ -183,7 +203,10 @@ export function buildHarnessResources(options: {
     appPort: services.app.port,
     appServiceName: services.app.serviceName,
     appUrl: services.app.url,
-    betterAuthSecret: stableHash(`better-auth:${options.workspaceSlug}:${databaseName}`, 40),
+    betterAuthSecret: derivePrivateSecret({
+      privateSeed: options.privateSeed,
+      purpose: "better-auth",
+    }),
     betterAuthUrl: apiUrl,
     browserProfilePath: path.join(options.stateDir, "browser", options.workspaceSlug),
     databaseName,
@@ -196,10 +219,10 @@ export function buildHarnessResources(options: {
     emailPort: services.email.port,
     emailServiceName: services.email.serviceName,
     emailUrl: services.email.url,
-    ingressRateLimitIdentitySecret: stableHash(
-      `ingress-rate-limit-identity:${options.workspaceSlug}:${databaseName}`,
-      40
-    ),
+    ingressRateLimitIdentitySecret: derivePrivateSecret({
+      privateSeed: options.privateSeed,
+      purpose: "ingress-rate-limit-identity",
+    }),
     portlessProxyPort: options.portlessProxyPort,
     studioBridgeDirectUrl: buildDirectUrl(studioBridgePort),
     studioBridgePort,
@@ -220,6 +243,7 @@ export function buildHarnessResources(options: {
 
 function buildHarnessServiceResources(options: {
   config: HarnessServiceConfig
+  port: number
   proxyPort: number
   workspaceSlug: string
 }): HarnessServiceResources {
@@ -228,18 +252,14 @@ function buildHarnessServiceResources(options: {
     serviceName: name,
     workspaceSlug: options.workspaceSlug,
   })
-  const port = buildStablePort({
-    basePort: options.config.basePort,
-    portRange: options.config.portRange,
-    seed: serviceName,
-  })
+  assertPortInRange(options.config, options.port, `${name} service`)
   const host = `${serviceName}.${options.config.hostnameSuffix}`
 
   return {
-    directUrl: buildDirectUrl(port),
+    directUrl: buildDirectUrl(options.port),
     host,
     name,
-    port,
+    port: options.port,
     serviceName,
     url: buildPortlessUrl({
       host,
@@ -280,14 +300,6 @@ function buildPortlessServiceName(options: { serviceName: string; workspaceSlug:
   return `${toDnsLabel(options.serviceName)}.${toDnsLabel(options.workspaceSlug)}`
 }
 
-function buildStudioBridgePort(serviceName: string): number {
-  return buildStablePort({
-    basePort: 55000,
-    portRange: 1000,
-    seed: `${serviceName}:drizzle-bridge`,
-  })
-}
-
 function toDnsLabel(value: string): string {
   const label = slugify(value)
 
@@ -309,4 +321,94 @@ function toPostgresIdentifier(value: string): string {
   }
 
   return `h_${identifier}`
+}
+
+function assertPrivateSeed(privateSeed: string): void {
+  if (!/^[a-f0-9]{64}$/.test(privateSeed)) {
+    throw new Error("Harness private seed must be a 32-byte lowercase hexadecimal value.")
+  }
+}
+
+function derivePrivateSecret(options: { privateSeed: string; purpose: string }): string {
+  return crypto
+    .createHmac("sha256", Buffer.from(options.privateSeed, "hex"))
+    .update(`harness-local-secret:v1:${options.purpose}`)
+    .digest("hex")
+}
+
+export function buildHarnessResourcePortRanges(options: {
+  api: HarnessServiceConfig
+  app: HarnessServiceConfig
+  email: HarnessServiceConfig
+  studio: HarnessServiceConfig
+  web: HarnessServiceConfig
+}): HarnessResourcePortRanges {
+  return {
+    api: pickPortRange(options.api),
+    app: pickPortRange(options.app),
+    email: pickPortRange(options.email),
+    studio: pickPortRange(options.studio),
+    studioBridge: HARNESS_STUDIO_BRIDGE_PORT_RANGE,
+    web: pickPortRange(options.web),
+  }
+}
+
+export function buildPreferredHarnessResourcePorts(options: {
+  api: HarnessServiceConfig
+  app: HarnessServiceConfig
+  email: HarnessServiceConfig
+  studio: HarnessServiceConfig
+  web: HarnessServiceConfig
+  workspaceSlug: string
+}): HarnessResourcePorts {
+  const ranges = buildHarnessResourcePortRanges(options)
+
+  return {
+    api: buildPreferredPort("api", ranges.api, options.workspaceSlug),
+    app: buildPreferredPort("app", ranges.app, options.workspaceSlug),
+    email: buildPreferredPort("email", ranges.email, options.workspaceSlug),
+    studio: buildPreferredPort("studio", ranges.studio, options.workspaceSlug),
+    studioBridge: buildStablePort({
+      ...ranges.studioBridge,
+      seed: `studio.${options.workspaceSlug}:drizzle-bridge`,
+    }),
+    web: buildPreferredPort("web", ranges.web, options.workspaceSlug),
+  }
+}
+
+function buildPreferredPort(
+  serviceKey: HarnessServiceKey,
+  range: { readonly basePort: number; readonly portRange: number },
+  workspaceSlug: string
+): number {
+  return buildStablePort({
+    ...range,
+    seed: `${serviceKey}.${workspaceSlug}`,
+  })
+}
+
+function pickPortRange(config: HarnessServiceConfig): {
+  readonly basePort: number
+  readonly portRange: number
+} {
+  return {
+    basePort: config.basePort,
+    portRange: config.portRange,
+  }
+}
+
+function assertPortInRange(
+  range: { readonly basePort: number; readonly portRange: number },
+  port: number,
+  label: string
+): void {
+  if (
+    !Number.isInteger(port) ||
+    port < range.basePort ||
+    port >= range.basePort + range.portRange
+  ) {
+    throw new Error(
+      `Harness ${label} port ${port} is outside ${range.basePort}-${range.basePort + range.portRange - 1}.`
+    )
+  }
 }

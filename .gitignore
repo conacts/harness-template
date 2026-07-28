@@ -21,6 +21,7 @@ apps/app/next-env.d.ts
 .harness/local/
 .harness/browser/
 .harness/logs/
+.harness/private/
 .harness/tmp/
 .harness/*.env
 .harness/*.json

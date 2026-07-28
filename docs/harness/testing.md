@@ -26,10 +26,13 @@ typecheck and unit-test loop. These commands guide local iteration; the owning
 issue's risk-specific layers and exact-head signoff remain authoritative.
 
 Use `pnpm ci:pr` while iterating as the practical fast confidence path. It
-includes `pnpm lint`, so the exact-SHA `signoff/ci` handoff cannot succeed with
-a lint violation. The root script in `package.json` is the executable source of
-truth for its remaining checks; do not duplicate that list in workflows or
-prose.
+includes lint and workspace typechecking, so the exact-SHA `signoff/ci` handoff
+cannot succeed with a lint violation or TypeScript diagnostic. Workspace
+typechecking includes test sources and therefore owns compile-time contracts
+such as intentional `@ts-expect-error` assertions; Vitest's runtime
+transformation does not replace that proof. The root script in `package.json`
+is the executable source of truth for its remaining checks; do not duplicate
+that list in workflows or prose.
 
 After the pull-request branch is committed and pushed, use `pnpm signoff:ci` as
 the handoff gate. It runs `pnpm ci:pr`, verifies the repository did not change,
@@ -40,6 +43,13 @@ Pair the signoff handoff with targeted DB or e2e checks when the change touches
 persistence, migrations, API runtime behavior, or cross-package journeys. Prefer
 package-scoped commands such as `pnpm --filter @repo/documents test:int` or
 `pnpm --filter @repo/journeys test:e2e` over running the whole repo by habit.
+Harness resource-ownership tests use an injected temporary machine registry;
+they must cover canonical same-named checkout identity, concurrent allocation,
+repeat-setup idempotence, stale checkout reclamation, explicit override
+collision, interruption recovery around registry/local pointer writes, occupied
+candidate ports, listening-port migration refusal, retained orphan listeners,
+and malformed or foreign private leases without touching the developer's real
+`~/.harness` registry.
 Suites that use direct database builders, queries, or cleanup first call
 `assertCurrentWorktreeTestDatabaseTarget` from `@repo/harness/testing/env` in
 `beforeAll`, after loading resolved harness env and before any write. That
@@ -135,9 +145,9 @@ Move a feature to `In Review` only after its targeted layers pass and
 Use `pnpm verify` as the heavier local handoff gate, not the default PR check.
 It checks the workspace script contract and source registry, provisions the
 current worktree database through `pnpm db:setup`, checks OpenAPI drift, then
-runs format, lint, typecheck, build, and standard tests. Keep format,
-typecheck, and build here: unlike lint, they are not required for every fast
-exact-SHA signoff and some need broader generated/runtime coverage.
+runs format, lint, typecheck, build, and standard tests. Keep format and build
+here: unlike lint and typecheck, they are not required for every fast exact-SHA
+signoff and may need broader generated/runtime coverage.
 
 Distribution and project-identity changes have explicit disposable checks:
 
@@ -234,6 +244,12 @@ The shared config package is organized by responsibility:
 Prefer adding a new profile to `packages/vitest-config` before copying config
 logic into a workspace. Keep workspace configs as declarative re-exports unless
 that workspace needs a real local override.
+
+Shared profiles set `allowOnly: false` unconditionally. This makes `it.only`,
+`test.only`, and `describe.only` fail in local runs as well as CI, without
+depending on an ambient `CI` variable. The Oxlint `vitest/no-focused-tests`
+rule provides the matching fast source check. Workspace overrides must not
+weaken either guard.
 
 ## Test Data Helpers
 

@@ -49,13 +49,16 @@ The image intentionally does not start Postgres, portless, browsers, or
 provider emulators. Use the normal host workflow for those:
 
 ```bash
-pnpm runtime:setup
-pnpm skills:install
+pnpm bootstrap
 pnpm db:setup
 pnpm run doctor
 pnpm signoff:setup --check
 pnpm dev
 ```
+
+`pnpm bootstrap` is the DB-free, idempotent clean-checkout boundary. It installs
+frozen dependencies, restores pinned skills, prepares private root env, derives
+worktree runtime state, and builds before the database-backed steps begin.
 
 If you run repository commands from inside the container, point
 `HARNESS_POSTGRES_URL` at a reachable local Postgres server. On Docker Desktop

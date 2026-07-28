@@ -1,3 +1,4 @@
+import crypto from "node:crypto"
 import path from "node:path"
 
 import { Effect } from "effect"
@@ -6,9 +7,18 @@ import { type ResolvedHarnessConfig, loadHarnessConfigEffect } from "./config.js
 import { type EnvRecord, mergeEnvRecords, parseEnvFile } from "./env.js"
 import { HarnessContextResolveError } from "./errors.js"
 import { HarnessFileSystem, HarnessGit, provideHarnessPlatform } from "./platform.js"
-import { type HarnessResources, buildHarnessResources } from "./resources.js"
+import {
+  acquireHarnessResourceLeaseEffect,
+  resolveDefaultHarnessResourceRegistryPath,
+  type AcquireHarnessResourceLeaseOptions,
+} from "./resource-registry/index.js"
+import {
+  type HarnessResources,
+  buildHarnessResourcePortRanges,
+  buildHarnessResources,
+} from "./resources.js"
 import { createHarnessRuntimeEnvRecord } from "./runtime-env.js"
-import { resolveWorkspaceSlug } from "./workspace.js"
+import { resolveWorkspaceIdentity } from "./workspace.js"
 
 export type HarnessContext = {
   config: ResolvedHarnessConfig
@@ -22,6 +32,10 @@ export type HarnessContext = {
   paths: {
     browserProfile: string
     localOverlay: string
+    privateDir: string
+    privateSeed: string
+    resourceLease: string
+    resourceRegistry: string
     resolvedEnv: string
     stateDir: string
     workspaceEnv: string
@@ -32,13 +46,29 @@ export type HarnessContext = {
     baseDatabaseUrlSource: HarnessPostgresBaseDatabaseUrlSource
   }
   repoRoot: string
+  resourceLease: {
+    id: string
+  }
   resources: HarnessResources
   workspace: {
     diagnostics: HarnessWorkspaceDiagnostics
     gitBranch?: string
     slug: string
+    source: "explicit" | "implicit"
   }
 }
+
+export type HarnessContextResolveOptions = {
+  cwd: string
+  env?: NodeJS.ProcessEnv
+  /**
+   * Internal injection seam for isolated tests. Normal runtime commands share the
+   * machine-local registry returned by resolveDefaultHarnessResourceRegistryPath.
+   */
+  resourceRegistryPath?: string
+}
+
+export type HarnessResourceLeaseRequest = Omit<AcquireHarnessResourceLeaseOptions, "lockTimeoutMs">
 
 type HarnessPostgresBaseDatabaseUrlSource = "default" | "local" | "process"
 
@@ -65,126 +95,250 @@ type ResolvedGitBranch = HarnessGitBranchResolution & {
   branch?: string
 }
 
-export async function resolveHarnessContext(options: {
-  cwd: string
-  env?: NodeJS.ProcessEnv
-}): Promise<HarnessContext> {
+export async function resolveHarnessContext(
+  options: HarnessContextResolveOptions
+): Promise<HarnessContext> {
   return Effect.runPromise(resolveHarnessContextEffect(options))
 }
 
-export const resolveHarnessContextEffect = Effect.fn("harness.context.resolve")(
-  function* (options: { cwd: string; env?: NodeJS.ProcessEnv }) {
-    return yield* provideHarnessPlatform(resolveHarnessContextProgram(options))
+export const resolveHarnessContextEffect = Effect.fn("harness.context.resolve")(function* (
+  options: HarnessContextResolveOptions
+) {
+  return yield* provideHarnessPlatform(resolveHarnessContextProgram(options))
+})
+
+export const resolveHarnessRepoRootEffect = Effect.fn("harness.context.resolveRepoRootOnly")(
+  function* (cwd: string) {
+    const resolution = yield* provideHarnessPlatform(resolveCanonicalRepoRootProgram(cwd))
+
+    return resolution.path
   }
 )
 
-const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program")(
-  function* (options: { cwd: string; env?: NodeJS.ProcessEnv }) {
-    const repoRootResolution = yield* resolveRepoRootEffect(options.cwd)
-    const repoRoot = repoRootResolution.path
-    const config = yield* mapContextError(loadHarnessConfigEffect({ cwd: repoRoot }))
-    const processEnv = options.env ?? process.env
-    const localOverlayPath = path.join(repoRoot, ".env.local")
-    const localOverlay = yield* mapContextError(
-      readRootLocalOverlayEnvEffect(localOverlayPath, config)
-    )
-    const localEnv = localOverlay.values
-    const gitBranchResolution = yield* readGitBranchEffect(repoRoot)
-    const workspaceSlug = yield* mapContextError(
-      Effect.try({
-        try: () =>
-          resolveWorkspaceSlug({
-            cwdBasename: path.basename(repoRoot),
-            cwdParentBasename: path.basename(path.dirname(repoRoot)),
-            override:
-              processEnv[config.workspace.envVar] ??
-              localEnv[config.workspace.envVar] ??
-              config.workspace.slug,
-            projectName: config.projectName,
-          }),
-        catch: (cause) => cause,
-      })
-    )
-    const stateDir = path.resolve(repoRoot, config.paths.stateDir)
-    const processBaseDatabaseUrl = processEnv[config.postgres.baseUrlEnvVar]
-    const localBaseDatabaseUrl = localEnv[config.postgres.baseUrlEnvVar]
-    const baseDatabaseUrlSource: HarnessPostgresBaseDatabaseUrlSource =
-      processBaseDatabaseUrl !== undefined
-        ? "process"
-        : localBaseDatabaseUrl !== undefined
-          ? "local"
-          : "default"
-    const baseDatabaseUrl =
-      baseDatabaseUrlSource === "process"
-        ? (processBaseDatabaseUrl ?? "")
-        : baseDatabaseUrlSource === "local"
-          ? (localBaseDatabaseUrl ?? "")
-          : config.postgres.defaultBaseUrl
-    const resources = yield* mapContextError(
-      Effect.try({
-        try: () =>
-          buildHarnessResources({
-            api: config.api,
-            app: config.app,
-            baseDatabaseUrl,
-            databasePrefix: config.postgres.databasePrefix,
-            email: config.email,
-            portlessProxyPort: config.portless.proxyPort,
-            stateDir,
-            studio: config.studio,
-            web: config.web,
-            workspaceSlug,
-          }),
-        catch: (cause) => cause,
-      })
-    )
-    const derivedEnv = createHarnessRuntimeEnvRecord({
-      resources,
-      stateDir,
-      workspaceSlug,
-    })
-    const resolvedEnv = mergeEnvRecords(localEnv, derivedEnv)
+export const resolveHarnessResourceLeaseRequestEffect = Effect.fn(
+  "harness.context.resolveResourceLeaseRequest"
+)(function* (options: HarnessContextResolveOptions) {
+  return yield* provideHarnessPlatform(resolveHarnessResourceLeaseRequestProgram(options))
+})
 
-    return {
-      config,
-      env: {
-        derived: derivedEnv,
-        ignoredLocalKeys: localOverlay.ignoredKeys,
-        local: localEnv,
-        localOverlayExists: localOverlay.exists,
-        resolved: resolvedEnv,
-      },
-      paths: {
-        browserProfile: resources.browserProfilePath,
-        localOverlay: localOverlayPath,
-        resolvedEnv: path.join(stateDir, "local", "resolved.env"),
-        stateDir,
-        workspaceEnv: path.join(stateDir, "workspace.env"),
-        workspaceJson: path.join(stateDir, "workspace.json"),
-      },
-      postgres: {
-        baseDatabaseUrl,
-        baseDatabaseUrlSource,
-      },
+const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program")(function* (
+  options: HarnessContextResolveOptions
+) {
+  const repoRootResolution = yield* resolveCanonicalRepoRootProgram(options.cwd)
+  const repoRoot = repoRootResolution.path
+  const config = yield* mapContextError(loadHarnessConfigEffect({ cwd: repoRoot }))
+  const processEnv = options.env ?? process.env
+  const localOverlayPath = path.join(repoRoot, ".env.local")
+  const localOverlay = yield* mapContextError(
+    readRootLocalOverlayEnvEffect(localOverlayPath, config, repoRoot)
+  )
+  const localEnv = localOverlay.values
+  const gitBranchResolution = yield* readGitBranchEffect(repoRoot)
+  const workspaceIdentity = yield* resolveConfiguredWorkspaceIdentityEffect({
+    config,
+    localEnv,
+    processEnv,
+    repoRoot,
+  })
+  const stateDir = path.resolve(repoRoot, config.paths.stateDir)
+  const privateDir = path.join(stateDir, "private")
+  const privateSeedPath = path.join(privateDir, "worktree.seed")
+  const resourceLeasePath = path.join(privateDir, "resource-lease.json")
+  const resourceRegistryPath = path.resolve(
+    options.resourceRegistryPath ?? resolveDefaultHarnessResourceRegistryPath()
+  )
+  const privateSeed = yield* mapContextError(
+    readOrCreatePrivateSeedEffect(privateSeedPath, repoRoot)
+  )
+  const resourceLease = yield* mapContextError(
+    acquireHarnessResourceLeaseEffect({
+      localLeasePath: resourceLeasePath,
+      portRanges: buildHarnessResourcePortRanges({
+        api: config.api,
+        app: config.app,
+        email: config.email,
+        studio: config.studio,
+        web: config.web,
+      }),
+      registryPath: resourceRegistryPath,
       repoRoot,
-      resources,
-      workspace: {
-        diagnostics: {
-          gitBranch: {
-            status: gitBranchResolution.status,
-            warning: gitBranchResolution.warning,
-          },
-          repoRoot: {
-            source: repoRootResolution.source,
-            warning: repoRootResolution.warning,
-          },
+      workspaceSlug: workspaceIdentity.slug,
+      workspaceSource: workspaceIdentity.source,
+    })
+  )
+  const processBaseDatabaseUrl = processEnv[config.postgres.baseUrlEnvVar]
+  const localBaseDatabaseUrl = localEnv[config.postgres.baseUrlEnvVar]
+  const baseDatabaseUrlSource: HarnessPostgresBaseDatabaseUrlSource =
+    processBaseDatabaseUrl !== undefined
+      ? "process"
+      : localBaseDatabaseUrl !== undefined
+        ? "local"
+        : "default"
+  const baseDatabaseUrl =
+    baseDatabaseUrlSource === "process"
+      ? (processBaseDatabaseUrl ?? "")
+      : baseDatabaseUrlSource === "local"
+        ? (localBaseDatabaseUrl ?? "")
+        : config.postgres.defaultBaseUrl
+  const resources = yield* mapContextError(
+    Effect.try({
+      try: () =>
+        buildHarnessResources({
+          api: config.api,
+          app: config.app,
+          baseDatabaseUrl,
+          databasePrefix: config.postgres.databasePrefix,
+          email: config.email,
+          leasedPorts: resourceLease.ports,
+          portlessProxyPort: config.portless.proxyPort,
+          privateSeed,
+          stateDir,
+          studio: config.studio,
+          web: config.web,
+          workspaceSlug: workspaceIdentity.slug,
+        }),
+      catch: (cause) => cause,
+    })
+  )
+  const derivedEnv = createHarnessRuntimeEnvRecord({
+    resources,
+    stateDir,
+    workspaceSlug: workspaceIdentity.slug,
+  })
+  const resolvedEnv = mergeEnvRecords(localEnv, derivedEnv)
+
+  return {
+    config,
+    env: {
+      derived: derivedEnv,
+      ignoredLocalKeys: localOverlay.ignoredKeys,
+      local: localEnv,
+      localOverlayExists: localOverlay.exists,
+      resolved: resolvedEnv,
+    },
+    paths: {
+      browserProfile: resources.browserProfilePath,
+      localOverlay: localOverlayPath,
+      privateDir,
+      privateSeed: privateSeedPath,
+      resourceLease: resourceLeasePath,
+      resourceRegistry: resourceRegistryPath,
+      resolvedEnv: path.join(stateDir, "local", "resolved.env"),
+      stateDir,
+      workspaceEnv: path.join(stateDir, "workspace.env"),
+      workspaceJson: path.join(stateDir, "workspace.json"),
+    },
+    postgres: {
+      baseDatabaseUrl,
+      baseDatabaseUrlSource,
+    },
+    repoRoot,
+    resourceLease: {
+      id: resourceLease.leaseId,
+    },
+    resources,
+    workspace: {
+      diagnostics: {
+        gitBranch: {
+          status: gitBranchResolution.status,
+          warning: gitBranchResolution.warning,
         },
-        gitBranch: gitBranchResolution.branch,
-        slug: workspaceSlug,
+        repoRoot: {
+          source: repoRootResolution.source,
+          warning: repoRootResolution.warning,
+        },
       },
-    }
+      gitBranch: gitBranchResolution.branch,
+      slug: workspaceIdentity.slug,
+      source: workspaceIdentity.source,
+    },
+  }
+})
+
+const resolveHarnessResourceLeaseRequestProgram = Effect.fn(
+  "harness.context.resolveResourceLeaseRequest.program"
+)(function* (options: HarnessContextResolveOptions) {
+  const repoRoot = yield* resolveHarnessRepoRootProgram(options.cwd)
+  const config = yield* mapContextError(loadHarnessConfigEffect({ cwd: repoRoot }))
+  const processEnv = options.env ?? process.env
+  const localOverlay = yield* mapContextError(
+    readRootLocalOverlayEnvEffect(path.join(repoRoot, ".env.local"), config, repoRoot)
+  )
+  const workspaceIdentity = yield* resolveConfiguredWorkspaceIdentityEffect({
+    config,
+    localEnv: localOverlay.values,
+    processEnv,
+    repoRoot,
+  })
+  const stateDir = path.resolve(repoRoot, config.paths.stateDir)
+
+  return {
+    localLeasePath: path.join(stateDir, "private", "resource-lease.json"),
+    portRanges: buildHarnessResourcePortRanges({
+      api: config.api,
+      app: config.app,
+      email: config.email,
+      studio: config.studio,
+      web: config.web,
+    }),
+    registryPath: path.resolve(
+      options.resourceRegistryPath ?? resolveDefaultHarnessResourceRegistryPath()
+    ),
+    repoRoot,
+    workspaceSlug: workspaceIdentity.slug,
+    workspaceSource: workspaceIdentity.source,
+  } satisfies HarnessResourceLeaseRequest
+})
+
+const resolveConfiguredWorkspaceIdentityEffect = Effect.fn(
+  "harness.context.resolveConfiguredWorkspaceIdentity"
+)(function* (options: {
+  readonly config: ResolvedHarnessConfig
+  readonly localEnv: EnvRecord
+  readonly processEnv: NodeJS.ProcessEnv
+  readonly repoRoot: string
+}) {
+  return yield* mapContextError(
+    Effect.try({
+      try: () =>
+        resolveWorkspaceIdentity({
+          canonicalRepoRoot: options.repoRoot,
+          cwdBasename: path.basename(options.repoRoot),
+          cwdParentBasename: path.basename(path.dirname(options.repoRoot)),
+          override:
+            options.processEnv[options.config.workspace.envVar] ??
+            options.localEnv[options.config.workspace.envVar] ??
+            options.config.workspace.slug,
+          projectName: options.config.projectName,
+        }),
+      catch: (cause) => cause,
+    })
+  )
+})
+
+const resolveHarnessRepoRootProgram = Effect.fn("harness.context.resolveRepoRootOnly.program")(
+  function* (cwd: string) {
+    const resolution = yield* resolveCanonicalRepoRootProgram(cwd)
+    return resolution.path
   }
 )
+
+const resolveCanonicalRepoRootProgram = Effect.fn(
+  "harness.context.resolveCanonicalRepoRoot.program"
+)(function* (cwd: string) {
+  const resolution = yield* resolveRepoRootEffect(cwd)
+  const fileSystem = yield* HarnessFileSystem
+  const canonicalPath = yield* mapContextError(
+    fileSystem.realPath(resolution.path, {
+      operation: "Resolving canonical harness worktree root",
+    })
+  )
+
+  return {
+    ...resolution,
+    path: canonicalPath,
+  }
+})
 
 const resolveRepoRootEffect = Effect.fn("harness.context.resolveRepoRoot")((cwd: string) =>
   Effect.gen(function* () {
@@ -254,7 +408,11 @@ function mapContextError<A, E, R>(
 }
 
 const readRootLocalOverlayEnvEffect = Effect.fn("harness.context.readRootLocalOverlayEnv")(
-  function* (filePath: string, config: Pick<ResolvedHarnessConfig, "postgres" | "workspace">) {
+  function* (
+    filePath: string,
+    config: Pick<ResolvedHarnessConfig, "postgres" | "workspace">,
+    repoRoot: string
+  ) {
     const fs = yield* HarnessFileSystem
     const fileExists = yield* fs.exists(filePath)
 
@@ -266,11 +424,41 @@ const readRootLocalOverlayEnvEffect = Effect.fn("harness.context.readRootLocalOv
       }
     }
 
+    yield* fs.repairPrivateFile(filePath, {
+      operation: "Securing root harness .env.local overlay",
+      secureParentDirectory: false,
+      secureRootDirectory: repoRoot,
+    })
     const contents = yield* fs.readText(filePath, {
       operation: "Reading root harness .env.local overlay",
     })
 
     return readRootLocalOverlayEnv(contents, config)
+  }
+)
+
+const readOrCreatePrivateSeedEffect = Effect.fn("harness.context.readOrCreatePrivateSeed")(
+  function* (filePath: string, repoRoot: string) {
+    const fs = yield* HarnessFileSystem
+    const contents = yield* fs.readOrCreatePrivateText(
+      filePath,
+      () => `${crypto.randomBytes(32).toString("hex")}\n`,
+      {
+        operation: "Reading or creating private harness worktree seed",
+        secureRootDirectory: repoRoot,
+      }
+    )
+    const seed = contents.trim()
+
+    if (!/^[a-f0-9]{64}$/.test(seed)) {
+      return yield* Effect.fail(
+        new Error(
+          `Private harness worktree seed is invalid: ${filePath}. Remove the private seed and rerun setup to rotate local secrets.`
+        )
+      )
+    }
+
+    return seed
   }
 )
 

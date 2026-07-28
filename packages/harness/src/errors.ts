@@ -120,6 +120,20 @@ export class CodexExampleEnvMissingError extends Data.TaggedError("CodexExampleE
   }
 }
 
+export class HarnessRootEnvExampleMissingError extends Data.TaggedError(
+  "HarnessRootEnvExampleMissingError"
+)<{
+  readonly message: string
+  readonly sourcePath: string
+}> {
+  constructor(args: { readonly sourcePath: string }) {
+    super({
+      ...args,
+      message: `Root example env file is missing: ${args.sourcePath}`,
+    })
+  }
+}
+
 export class CodexLocalEnvMissingError extends Data.TaggedError("CodexLocalEnvMissingError")<{
   readonly envPath: string
   readonly message: string
@@ -332,6 +346,8 @@ export class HarnessPostgresSetupConnectionError extends Data.TaggedError(
 
 export type CodexSetupError = CodexExampleEnvMissingError | HarnessFileSystemError
 
+export type HarnessRootEnvSetupError = HarnessFileSystemError | HarnessRootEnvExampleMissingError
+
 export type CodexStartError =
   | CodexLocalEnvMissingError
   | HarnessChildProcessError
@@ -366,6 +382,7 @@ export type CleanupDevProcessesError = HarnessProcessKillError
 export type HarnessCliError =
   | CleanupDevProcessesError
   | HarnessContextResolveError
+  | HarnessConfigError
   | CodexSetupError
   | CodexStartError
   | HarnessDoctorError
@@ -373,6 +390,7 @@ export type HarnessCliError =
   | HarnessCommandError
   | HarnessPortlessRegistrationError
   | HarnessRuntimeEnvError
+  | HarnessRootEnvSetupError
   | HarnessSetupError
   | HarnessUsageError
   | ProjectRenameError

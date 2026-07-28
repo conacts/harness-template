@@ -13,6 +13,9 @@ export const inspectRuntimeFilesEffect = Effect.fn("harness.doctor.inspectRuntim
 
   return {
     browserProfile: yield* fs.exists(context.paths.browserProfile),
+    privateSeed: yield* fs.exists(context.paths.privateSeed),
+    resourceLease: yield* fs.exists(context.paths.resourceLease),
+    resourceRegistry: yield* fs.exists(context.paths.resourceRegistry),
     resolvedEnv: yield* fs.exists(context.paths.resolvedEnv),
     workspaceEnv: yield* fs.exists(context.paths.workspaceEnv),
     workspaceJson: yield* fs.exists(context.paths.workspaceJson),
@@ -121,6 +124,10 @@ function inspectWorkspaceManifestContents(
   const expected = {
     "env.ignoredLocalKeys": context.env.ignoredLocalKeys,
     "paths.browserProfile": context.paths.browserProfile,
+    "paths.privateDir": context.paths.privateDir,
+    "paths.privateSeed": context.paths.privateSeed,
+    "paths.resourceLease": context.paths.resourceLease,
+    "paths.resourceRegistry": context.paths.resourceRegistry,
     "paths.resolvedEnv": context.paths.resolvedEnv,
     "paths.stateDir": context.paths.stateDir,
     "paths.workspaceEnv": context.paths.workspaceEnv,
@@ -149,7 +156,9 @@ function inspectWorkspaceManifestContents(
     "workspace.diagnostics.repoRoot.source": context.workspace.diagnostics.repoRoot.source,
     "workspace.diagnostics.repoRoot.warning": context.workspace.diagnostics.repoRoot.warning,
     "workspace.gitBranch": context.workspace.gitBranch ?? null,
+    "workspace.resourceLeaseId": context.resourceLease.id,
     "workspace.slug": context.workspace.slug,
+    "workspace.source": context.workspace.source,
   }
   const mismatchedKeys = Object.entries(expected)
     .filter(([key, expectedValue]) => !jsonValuesEqual(getJsonPath(manifest, key), expectedValue))

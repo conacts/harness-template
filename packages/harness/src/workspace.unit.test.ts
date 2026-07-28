@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { resolveWorkspaceSlug, slugify } from "./workspace.js"
+import { resolveWorkspaceIdentity, resolveWorkspaceSlug, slugify } from "./workspace.js"
 
 describe("slugify", () => {
   it("normalizes branch-safe resource slugs", () => {
@@ -42,5 +42,78 @@ describe("resolveWorkspaceSlug", () => {
         projectName: "harness-template",
       })
     ).toBe("junction-harness-template")
+  })
+})
+
+describe("resolveWorkspaceIdentity", () => {
+  it("distinguishes same-named checkouts by canonical realpath", () => {
+    const first = resolveWorkspaceIdentity({
+      canonicalRepoRoot: "/worktrees/one/harness-template",
+      cwdBasename: "harness-template",
+      cwdParentBasename: "worktrees",
+      projectName: "harness-template",
+    })
+    const second = resolveWorkspaceIdentity({
+      canonicalRepoRoot: "/worktrees/two/harness-template",
+      cwdBasename: "harness-template",
+      cwdParentBasename: "worktrees",
+      projectName: "harness-template",
+    })
+
+    expect(first.source).toBe("implicit")
+    expect(second.source).toBe("implicit")
+    expect(first.slug).toMatch(/^harness-template-[a-f0-9]{8}$/)
+    expect(second.slug).toMatch(/^harness-template-[a-f0-9]{8}$/)
+    expect(first.slug).not.toBe(second.slug)
+  })
+
+  it("returns the same implicit identity for the same canonical checkout", () => {
+    const options = {
+      canonicalRepoRoot: "/canonical/harness-template",
+      cwdBasename: "harness-template",
+      cwdParentBasename: "canonical",
+      projectName: "harness-template",
+    }
+
+    expect(resolveWorkspaceIdentity(options)).toEqual(resolveWorkspaceIdentity(options))
+  })
+
+  it("keeps implicit identity stable when project metadata changes", () => {
+    const options = {
+      canonicalRepoRoot: "/canonical/harness-template",
+      cwdBasename: "harness-template",
+      cwdParentBasename: "canonical",
+    }
+
+    expect(resolveWorkspaceIdentity({ ...options, projectName: "before" })).toEqual(
+      resolveWorkspaceIdentity({ ...options, projectName: "after" })
+    )
+  })
+
+  it("keeps explicit overrides readable for registry ownership checks", () => {
+    expect(
+      resolveWorkspaceIdentity({
+        canonicalRepoRoot: "/worktrees/one/harness-template",
+        cwdBasename: "harness-template",
+        cwdParentBasename: "worktrees",
+        override: "Shared Agent",
+        projectName: "harness-template",
+      })
+    ).toEqual({
+      slug: "shared-agent",
+      source: "explicit",
+    })
+  })
+
+  it("keeps long implicit identities within one DNS label", () => {
+    const identity = resolveWorkspaceIdentity({
+      canonicalRepoRoot: "/worktrees/one/harness-template",
+      cwdBasename: "a".repeat(100),
+      cwdParentBasename: "worktrees",
+      projectName: "harness-template",
+    })
+
+    expect(identity.slug.length).toBeLessThanOrEqual(63)
+    expect(identity.slug).toMatch(/-[a-f0-9]{8}$/)
   })
 })

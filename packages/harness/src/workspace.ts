@@ -18,6 +18,36 @@ export function stableHashNumber(value: string): number {
   return Number.parseInt(stableHash(value, 8), 16)
 }
 
+export type HarnessWorkspaceIdentity = {
+  readonly slug: string
+  readonly source: "explicit" | "implicit"
+}
+
+export function resolveWorkspaceIdentity(options: {
+  canonicalRepoRoot: string
+  cwdBasename: string
+  cwdParentBasename: string
+  override?: string
+  projectName?: string
+}): HarnessWorkspaceIdentity {
+  if (options.override !== undefined && options.override.length > 0) {
+    return {
+      slug: slugify(options.override),
+      source: "explicit",
+    }
+  }
+
+  const readableSlug = slugify(options.cwdBasename)
+  const identityHash = stableHash(`worktree:${options.canonicalRepoRoot}`, 8)
+  const maxReadableLength = 63 - identityHash.length - 1
+  const readablePrefix = readableSlug.slice(0, maxReadableLength).replace(/-+$/g, "") || "workspace"
+
+  return {
+    slug: `${readablePrefix}-${identityHash}`,
+    source: "implicit",
+  }
+}
+
 export function resolveWorkspaceSlug(options: {
   cwdBasename: string
   cwdParentBasename: string

@@ -77,12 +77,6 @@ run_timed_step() {
   current_step_started_ms=""
 }
 
-bootstrap_local_env() {
-  if [ ! -f .env.local ] && [ -f .env.example ]; then
-    cp .env.example .env.local
-  fi
-}
-
 checkout_effect_source() {
   effect_repo_dir=".repos/effect"
 
@@ -161,7 +155,7 @@ effect_source_ms="$step_duration_ms"
 run_timed_step codex-setup "$pnpm_executable" codex:setup
 codex_setup_ms="$step_duration_ms"
 
-run_timed_step env-bootstrap bootstrap_local_env
+run_timed_step env-bootstrap "$pnpm_executable" harness bootstrap-env
 env_bootstrap_ms="$step_duration_ms"
 
 run_timed_step runtime-setup "$pnpm_executable" runtime:setup

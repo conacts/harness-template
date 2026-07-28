@@ -14,6 +14,14 @@ import {
   HarnessPostgresError,
   HarnessProcessKillError,
 } from "./errors.js"
+import {
+  makePrivateDirectorySync,
+  preparePrivateParentDirectorySync,
+  readOrCreatePrivateTextSync,
+  removePrivateFileSync,
+  repairPrivateFileSync,
+  writePrivateFileAtomicSync,
+} from "./platform-private-files.js"
 
 const { Client } = pg
 
@@ -72,6 +80,15 @@ export type FileOperationOptions = {
   readonly operation: string
 }
 
+export type PrivateFileOperationOptions = FileOperationOptions & {
+  readonly secureParentDirectory?: boolean
+  readonly secureRootDirectory?: string
+}
+
+export type PrivateDirectoryOperationOptions = FileOperationOptions & {
+  readonly secureRootDirectory?: string
+}
+
 export type PostgresClientOptions = {
   readonly databaseUrl: string
   readonly timeoutMs?: number
@@ -90,15 +107,46 @@ export class HarnessFileSystem extends Context.Service<
       targetPath: string,
       options: FileOperationOptions
     ) => Effect.Effect<void, HarnessFileSystemError>
+    readonly copyPrivateFileAtomic: (
+      sourcePath: string,
+      targetPath: string,
+      options: PrivateFileOperationOptions
+    ) => Effect.Effect<void, HarnessFileSystemError>
     readonly exists: (filePath: string) => Effect.Effect<boolean>
     readonly makeDirectory: (
       dirPath: string,
       options: FileOperationOptions
     ) => Effect.Effect<void, HarnessFileSystemError>
+    readonly makePrivateDirectory: (
+      dirPath: string,
+      options: PrivateDirectoryOperationOptions
+    ) => Effect.Effect<void, HarnessFileSystemError>
     readonly readText: (
       filePath: string,
       options: FileOperationOptions
     ) => Effect.Effect<string, HarnessFileSystemError>
+    readonly readOrCreatePrivateText: (
+      filePath: string,
+      createContents: () => string,
+      options: PrivateFileOperationOptions
+    ) => Effect.Effect<string, HarnessFileSystemError>
+    readonly removePrivateFile: (
+      filePath: string,
+      options: PrivateFileOperationOptions
+    ) => Effect.Effect<void, HarnessFileSystemError>
+    readonly realPath: (
+      filePath: string,
+      options: FileOperationOptions
+    ) => Effect.Effect<string, HarnessFileSystemError>
+    readonly repairPrivateFile: (
+      filePath: string,
+      options: PrivateFileOperationOptions
+    ) => Effect.Effect<void, HarnessFileSystemError>
+    readonly writePrivateTextAtomic: (
+      filePath: string,
+      contents: string,
+      options: PrivateFileOperationOptions
+    ) => Effect.Effect<void, HarnessFileSystemError>
     readonly writeText: (
       filePath: string,
       contents: string,
@@ -168,6 +216,21 @@ const HarnessFileSystemLive = Layer.succeed(HarnessFileSystem)({
       catch: (cause) => new HarnessFileSystemError({ cause, operation: options.operation }),
     })
   }),
+  copyPrivateFileAtomic: Effect.fn("harness.platform.fs.copyPrivateFileAtomic")(
+    function* (sourcePath, targetPath, options) {
+      return yield* Effect.try({
+        try: () => {
+          writePrivateFileAtomicSync(
+            targetPath,
+            fs.readFileSync(sourcePath),
+            options.secureParentDirectory,
+            options.secureRootDirectory
+          )
+        },
+        catch: (cause) => new HarnessFileSystemError({ cause, operation: options.operation }),
+      })
+    }
+  ),
   exists: Effect.fn("harness.platform.fs.exists")((filePath) =>
     Effect.sync(() => fs.existsSync(filePath))
   ),
@@ -179,12 +242,82 @@ const HarnessFileSystemLive = Layer.succeed(HarnessFileSystem)({
       catch: (cause) => new HarnessFileSystemError({ cause, operation: options.operation }),
     })
   }),
+  makePrivateDirectory: Effect.fn("harness.platform.fs.makePrivateDirectory")(
+    function* (dirPath, options) {
+      return yield* Effect.try({
+        try: () => {
+          makePrivateDirectorySync(dirPath, options.secureRootDirectory)
+        },
+        catch: (cause) => new HarnessFileSystemError({ cause, operation: options.operation }),
+      })
+    }
+  ),
   readText: Effect.fn("harness.platform.fs.readText")(function* (filePath, options) {
     return yield* Effect.try({
       try: () => fs.readFileSync(filePath, "utf8"),
       catch: (cause) => new HarnessFileSystemError({ cause, operation: options.operation }),
     })
   }),
+  readOrCreatePrivateText: Effect.fn("harness.platform.fs.readOrCreatePrivateText")(
+    function* (filePath, createContents, options) {
+      return yield* Effect.try({
+        try: () =>
+          readOrCreatePrivateTextSync(
+            filePath,
+            createContents,
+            options.secureParentDirectory,
+            options.secureRootDirectory
+          ),
+        catch: (cause) => new HarnessFileSystemError({ cause, operation: options.operation }),
+      })
+    }
+  ),
+  removePrivateFile: Effect.fn("harness.platform.fs.removePrivateFile")(
+    function* (filePath, options) {
+      return yield* Effect.try({
+        try: () => {
+          removePrivateFileSync(filePath, options.secureRootDirectory)
+        },
+        catch: (cause) => new HarnessFileSystemError({ cause, operation: options.operation }),
+      })
+    }
+  ),
+  realPath: Effect.fn("harness.platform.fs.realPath")(function* (filePath, options) {
+    return yield* Effect.try({
+      try: () => fs.realpathSync(filePath),
+      catch: (cause) => new HarnessFileSystemError({ cause, operation: options.operation }),
+    })
+  }),
+  repairPrivateFile: Effect.fn("harness.platform.fs.repairPrivateFile")(
+    function* (filePath, options) {
+      return yield* Effect.try({
+        try: () => {
+          preparePrivateParentDirectorySync(
+            filePath,
+            options.secureParentDirectory,
+            options.secureRootDirectory
+          )
+          repairPrivateFileSync(filePath)
+        },
+        catch: (cause) => new HarnessFileSystemError({ cause, operation: options.operation }),
+      })
+    }
+  ),
+  writePrivateTextAtomic: Effect.fn("harness.platform.fs.writePrivateTextAtomic")(
+    function* (filePath, contents, options) {
+      return yield* Effect.try({
+        try: () => {
+          writePrivateFileAtomicSync(
+            filePath,
+            contents,
+            options.secureParentDirectory,
+            options.secureRootDirectory
+          )
+        },
+        catch: (cause) => new HarnessFileSystemError({ cause, operation: options.operation }),
+      })
+    }
+  ),
   writeText: Effect.fn("harness.platform.fs.writeText")(function* (filePath, contents, options) {
     return yield* Effect.try({
       try: () => {

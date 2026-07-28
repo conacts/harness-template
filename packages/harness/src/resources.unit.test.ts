@@ -2,6 +2,16 @@ import { describe, expect, it } from "vitest"
 
 import { buildHarnessResources, buildPostgresDatabaseName, buildStablePort } from "./resources.js"
 
+const PRIVATE_SEED = "a".repeat(64)
+const LEASED_PORTS = {
+  api: 4_001,
+  app: 3_001,
+  email: 6_001,
+  studio: 5_001,
+  studioBridge: 55_001,
+  web: 7_001,
+} as const
+
 describe("buildPostgresDatabaseName", () => {
   it("uses postgres-safe identifiers", () => {
     expect(
@@ -83,7 +93,9 @@ describe("buildHarnessResources", () => {
       },
       baseDatabaseUrl: "postgres://postgres:secret@localhost:5432/postgres",
       databasePrefix: "harness",
+      leasedPorts: LEASED_PORTS,
       portlessProxyPort: 1355,
+      privateSeed: PRIVATE_SEED,
       stateDir: "/repo/.harness",
       workspaceSlug: "codex-harness",
     })
@@ -96,6 +108,7 @@ describe("buildHarnessResources", () => {
     expect(resources.appHost).toBe("app.codex-harness.localhost")
     expect(resources.appUrl).toBe("https://app.codex-harness.localhost:1355")
     expect(resources.appDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:3\d{3}$/)
+    expect(resources.appPort).toBe(LEASED_PORTS.app)
     expect(resources.webServiceName).toBe("web.codex-harness")
     expect(resources.webHost).toBe("web.codex-harness.localhost")
     expect(resources.webUrl).toBe("https://web.codex-harness.localhost:1355")
@@ -104,11 +117,12 @@ describe("buildHarnessResources", () => {
     expect(resources.apiHost).toBe("api.codex-harness.localhost")
     expect(resources.apiUrl).toBe("https://api.codex-harness.localhost:1355")
     expect(resources.apiDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:4\d{3}$/)
+    expect(resources.apiPort).toBe(LEASED_PORTS.api)
     expect(resources.emailServiceName).toBe("email.codex-harness")
     expect(resources.emailHost).toBe("email.codex-harness.localhost")
     expect(resources.emailUrl).toBe("https://email.codex-harness.localhost:1355")
     expect(resources.emailDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:6\d{3}$/)
-    expect(resources.ingressRateLimitIdentitySecret).toMatch(/^[a-f0-9]{40}$/)
+    expect(resources.ingressRateLimitIdentitySecret).toMatch(/^[a-f0-9]{64}$/)
     expect(resources.ingressRateLimitIdentitySecret).not.toBe(resources.betterAuthSecret)
     expect(resources.studioServiceName).toBe("studio.codex-harness")
     expect(resources.studioUrl).toBe("https://studio.codex-harness.localhost:1355")
@@ -118,7 +132,8 @@ describe("buildHarnessResources", () => {
       `https://local.drizzle.studio?port=${resources.studioBridgePort}`
     )
     expect(resources.studioBridgePort).not.toBe(resources.studioPort)
-    expect(resources.betterAuthSecret).toMatch(/^[a-f0-9]{40}$/)
+    expect(resources.studioBridgePort).toBe(LEASED_PORTS.studioBridge)
+    expect(resources.betterAuthSecret).toMatch(/^[a-f0-9]{64}$/)
     expect(resources.betterAuthUrl).toBe(resources.apiUrl)
     expect(resources.portlessProxyPort).toBe(1355)
     expect(resources.browserProfilePath).toBe("/repo/.harness/browser/codex-harness")
@@ -171,7 +186,9 @@ describe("buildHarnessResources", () => {
       },
       baseDatabaseUrl: "postgres://postgres:secret@localhost:5432/postgres",
       databasePrefix: "harness",
+      leasedPorts: LEASED_PORTS,
       portlessProxyPort: 1355,
+      privateSeed: PRIVATE_SEED,
       stateDir: "/repo/.harness",
       workspaceSlug: "agent-" + "a".repeat(100),
     })
@@ -180,5 +197,71 @@ describe("buildHarnessResources", () => {
     expect(workspaceLabel).toBeDefined()
     expect(workspaceLabel?.length).toBeLessThanOrEqual(63)
     expect(workspaceLabel).toMatch(/-[a-f0-9]{8}$/)
+  })
+
+  it("derives stable purpose-separated secrets from private seed material", () => {
+    const baseOptions: Omit<Parameters<typeof buildHarnessResources>[0], "privateSeed"> = {
+      api: {
+        basePort: 4000,
+        hostnameSuffix: "localhost",
+        name: "api",
+        portRange: 1000,
+        protocol: "https",
+      },
+      app: {
+        basePort: 3000,
+        hostnameSuffix: "localhost",
+        name: "app",
+        portRange: 1000,
+        protocol: "https",
+      },
+      web: {
+        basePort: 7000,
+        hostnameSuffix: "localhost",
+        name: "web",
+        portRange: 1000,
+        protocol: "https",
+      },
+      email: {
+        basePort: 6000,
+        hostnameSuffix: "localhost",
+        name: "email",
+        portRange: 1000,
+        protocol: "https",
+      },
+      studio: {
+        basePort: 5000,
+        hostnameSuffix: "localhost",
+        name: "studio",
+        portRange: 1000,
+        protocol: "https",
+      },
+      baseDatabaseUrl: "postgres://postgres:secret@localhost:5432/postgres",
+      databasePrefix: "harness",
+      leasedPorts: LEASED_PORTS,
+      portlessProxyPort: 1355,
+      stateDir: "/repo/.harness",
+      workspaceSlug: "codex-harness",
+    }
+    const first = buildHarnessResources({
+      ...baseOptions,
+      privateSeed: PRIVATE_SEED,
+    })
+    const repeated = buildHarnessResources({
+      ...baseOptions,
+      privateSeed: PRIVATE_SEED,
+    })
+    const independent = buildHarnessResources({
+      ...baseOptions,
+      privateSeed: "b".repeat(64),
+    })
+
+    expect(first.betterAuthSecret).toBe(repeated.betterAuthSecret)
+    expect(first.ingressRateLimitIdentitySecret).toBe(repeated.ingressRateLimitIdentitySecret)
+    expect(first.betterAuthSecret).not.toBe(first.ingressRateLimitIdentitySecret)
+    expect(first.betterAuthSecret).not.toBe(independent.betterAuthSecret)
+    expect(first.ingressRateLimitIdentitySecret).not.toBe(
+      independent.ingressRateLimitIdentitySecret
+    )
   })
 })

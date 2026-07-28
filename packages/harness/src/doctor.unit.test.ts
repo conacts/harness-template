@@ -64,6 +64,7 @@ describe("createDoctorReport", () => {
       env: {
         HARNESS_WORKSPACE: "agent-one",
       },
+      resourceRegistryPath: testResourceRegistryPath(repoRoot),
     })
 
     writeHarnessRuntimeFilesOrThrow(context)
@@ -127,6 +128,7 @@ describe("createDoctorReport", () => {
       env: {
         HARNESS_WORKSPACE: "agent-one",
       },
+      resourceRegistryPath: testResourceRegistryPath(repoRoot),
     })
 
     writeHarnessRuntimeFilesOrThrow(context)
@@ -168,6 +170,7 @@ describe("createDoctorReport", () => {
     const context = await resolveHarnessContext({
       cwd: repoRoot,
       env: {},
+      resourceRegistryPath: testResourceRegistryPath(repoRoot),
     })
 
     writeHarnessRuntimeFilesOrThrow(context)
@@ -183,7 +186,7 @@ describe("createDoctorReport", () => {
       exists: true,
       ignoredKeys: ["RESEND_API_KEY"],
       loadedKeys: ["HARNESS_WORKSPACE"],
-      sourcePath: path.join(repoRoot, ".env.local"),
+      sourcePath: path.join(fs.realpathSync(repoRoot), ".env.local"),
     })
     expect(report.runtimeEnv.mismatchedKeys).not.toContain("RESEND_API_KEY")
   })
@@ -199,6 +202,7 @@ describe("createDoctorReport", () => {
       env: {
         HARNESS_WORKSPACE: "agent-one",
       },
+      resourceRegistryPath: testResourceRegistryPath(repoRoot),
     })
 
     writeHarnessRuntimeFilesOrThrow(context)
@@ -223,8 +227,8 @@ describe("createDoctorReport", () => {
     expect(report.postgres.recommendedFix).toEqual([
       "Ensure Docker or your local Postgres service is running.",
       "Check whether Postgres is listening on another local port.",
+      "Run `pnpm harness bootstrap-env` before first setup to create the private root .env.local.",
       "If the host or port differs, set HARNESS_POSTGRES_URL in root .env.local.",
-      "Copy .env.example to .env.local before first setup when this machine needs non-default harness values.",
       "Then run `pnpm runtime:setup && pnpm db:setup`.",
     ])
   })
@@ -240,6 +244,7 @@ describe("createDoctorReport", () => {
       env: {
         HARNESS_WORKSPACE: "agent-one",
       },
+      resourceRegistryPath: testResourceRegistryPath(repoRoot),
     })
 
     writeHarnessRuntimeFilesOrThrow(context)
@@ -282,6 +287,7 @@ describe("createDoctorReport", () => {
       env: {
         HARNESS_WORKSPACE: "agent-one",
       },
+      resourceRegistryPath: testResourceRegistryPath(repoRoot),
     })
 
     writeHarnessRuntimeFilesOrThrow(context)
@@ -382,3 +388,7 @@ describe("Postgres doctor checks", () => {
     expect(report.error).toContain("host must be local")
   })
 })
+
+function testResourceRegistryPath(repoRoot: string): string {
+  return path.join(repoRoot, ".test-machine", "resource-leases.json")
+}

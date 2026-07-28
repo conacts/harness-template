@@ -168,7 +168,9 @@ const createDoctorReportProgram = Effect.fn("harness.doctor.createReport.program
     workspace: {
       diagnostics: context.workspace.diagnostics,
       gitBranch: context.workspace.gitBranch ?? null,
+      resourceLeaseId: context.resourceLease.id,
       slug: context.workspace.slug,
+      source: context.workspace.source,
     },
   }
 })
@@ -202,9 +204,9 @@ function createPostgresRecommendedFix(input: {
 
   if (!input.context.env.localOverlayExists) {
     fix.splice(
-      3,
+      2,
       0,
-      "Copy .env.example to .env.local before first setup when this machine needs non-default harness values."
+      "Run `pnpm harness bootstrap-env` before first setup to create the private root .env.local."
     )
   }
 
