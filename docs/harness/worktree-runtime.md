@@ -90,8 +90,11 @@ worktree services first (`pnpm dev:cleanup`; restore the prior
 refuses identity collisions and listening incumbent ports, retires the old
 private pointer before replacing the registry entry, rewrites the local
 pointer, and regenerates runtime env/manifest files. Repeating the command is
-idempotent. Do not delete one lease copy manually: a missing copy is treated as
-an interrupted write and repaired from the surviving authoritative state.
+idempotent. A relocated checkout may migrate its carried private lease only
+when that lease exactly matches the machine registry, the recorded old root no
+longer exists, and every incumbent port is inactive. Do not delete one lease
+copy manually: a missing copy is treated as an interrupted write and repaired
+from the surviving authoritative state.
 
 The workspace manifest also records Git diagnostics. If the checkout is not a
 Git repository yet, the harness deliberately uses the current working directory

@@ -96,6 +96,7 @@ export function leaseMatchesAcquisitionOptions(
   options: AcquireHarnessResourceLeaseOptions
 ): boolean {
   return (
+    lease.repoRoot === options.repoRoot &&
     lease.workspaceSlug === options.workspaceSlug &&
     lease.workspaceSource === options.workspaceSource &&
     HARNESS_LEASED_PORT_KEYS.every((key) =>
@@ -159,7 +160,10 @@ export const validateLocalLeaseOwnershipEffect = Effect.fn(
   "harness.resources.validateLocalLeaseOwnership"
 )(function* (
   localLease: HarnessWorktreeLeaseDocument | null,
-  options: AcquireHarnessResourceLeaseOptions
+  options: AcquireHarnessResourceLeaseOptions,
+  validationOptions: {
+    readonly allowRelocatedWorktree?: boolean
+  } = {}
 ) {
   if (localLease === null) {
     return
@@ -177,7 +181,10 @@ export const validateLocalLeaseOwnershipEffect = Effect.fn(
     })
   }
 
-  if (localLease.lease.repoRoot !== options.repoRoot) {
+  if (
+    localLease.lease.repoRoot !== options.repoRoot &&
+    validationOptions.allowRelocatedWorktree !== true
+  ) {
     return yield* leaseFailure({
       code: "local-lease-foreign-worktree",
       filePath: options.localLeasePath,

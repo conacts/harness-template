@@ -231,6 +231,110 @@ describe("acquireHarnessResourceLeaseEffect", () => {
       })
   )
 
+  it.effect("migrates a matching private lease after its checkout is relocated", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeResourceRegistryFixture
+      const originalRoot = createWorktree(fixture, "relocated-original/project")
+      const options = makeAcquireOptions(fixture, originalRoot, "relocated-project")
+      const original = yield* acquireHarnessResourceLeaseEffect(options)
+      const relocatedRoot = path.join(fixture.root, "worktrees", "relocated-destination", "project")
+
+      yield* Effect.sync(() => {
+        fs.mkdirSync(path.dirname(relocatedRoot), { recursive: true })
+        fs.renameSync(originalRoot, relocatedRoot)
+      })
+
+      const relocatedOptions = makeAcquireOptions(fixture, relocatedRoot, "relocated-project")
+      const acquireError = yield* Effect.flip(acquireHarnessResourceLeaseEffect(relocatedOptions))
+      const migration = yield* migrateHarnessResourceLeaseEffect(relocatedOptions)
+      const acquired = yield* acquireHarnessResourceLeaseEffect(relocatedOptions)
+
+      assert.instanceOf(acquireError, HarnessResourceLeaseError)
+      assert.strictEqual(acquireError.code, "local-lease-foreign-worktree")
+      assert.isTrue(migration.changed)
+      assert.strictEqual(migration.previousLeaseId, original.leaseId)
+      assert.strictEqual(migration.lease.repoRoot, fs.realpathSync(relocatedRoot))
+      assert.notStrictEqual(migration.lease.leaseId, original.leaseId)
+      assert.deepStrictEqual(migration.lease.ports, original.ports)
+      assert.deepStrictEqual(acquired, migration.lease)
+      assert.deepStrictEqual(
+        readRegistryLeases(fixture.registryPath).map((lease) => lease.repoRoot),
+        [fs.realpathSync(relocatedRoot)]
+      )
+    })
+  )
+
+  it.effect("refuses relocated migration when the registry owner no longer matches", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeResourceRegistryFixture
+      const originalRoot = createWorktree(fixture, "relocated-mismatch-original/project")
+      const original = yield* acquireHarnessResourceLeaseEffect(
+        makeAcquireOptions(fixture, originalRoot, "relocated-mismatch")
+      )
+      const relocatedRoot = path.join(
+        fixture.root,
+        "worktrees",
+        "relocated-mismatch-destination",
+        "project"
+      )
+
+      yield* Effect.sync(() => {
+        fs.mkdirSync(path.dirname(relocatedRoot), { recursive: true })
+        fs.renameSync(originalRoot, relocatedRoot)
+        const registry = fs.readFileSync(fixture.registryPath, "utf8")
+        fs.writeFileSync(
+          fixture.registryPath,
+          registry.replace(original.leaseId, `${original.leaseId}-changed`),
+          { mode: 0o600 }
+        )
+      })
+
+      const error = yield* Effect.flip(
+        migrateHarnessResourceLeaseEffect(
+          makeAcquireOptions(fixture, relocatedRoot, "relocated-mismatch")
+        )
+      )
+
+      assert.instanceOf(error, HarnessResourceLeaseError)
+      assert.strictEqual(error.code, "lease-ownership-conflict")
+    })
+  )
+
+  it.effect("refuses relocated migration while an incumbent port is listening", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeResourceRegistryFixture
+      const originalRoot = createWorktree(fixture, "relocated-listening-original/project")
+      const original = yield* acquireHarnessResourceLeaseEffect(
+        makeAcquireOptions(fixture, originalRoot, "relocated-listening")
+      )
+      yield* listenOnPort(original.ports.api)
+      const relocatedRoot = path.join(
+        fixture.root,
+        "worktrees",
+        "relocated-listening-destination",
+        "project"
+      )
+
+      yield* Effect.sync(() => {
+        fs.mkdirSync(path.dirname(relocatedRoot), { recursive: true })
+        fs.renameSync(originalRoot, relocatedRoot)
+      })
+
+      const error = yield* Effect.flip(
+        migrateHarnessResourceLeaseEffect(
+          makeAcquireOptions(fixture, relocatedRoot, "relocated-listening")
+        )
+      )
+
+      assert.instanceOf(error, HarnessResourceLeaseError)
+      assert.strictEqual(error.code, "lease-port-listening")
+      assert.deepStrictEqual(
+        readRegistryLeases(fixture.registryPath).map((lease) => lease.repoRoot),
+        [original.repoRoot]
+      )
+    })
+  )
+
   it.effect("migrates ports only through the explicit lock-protected operator path", () =>
     Effect.gen(function* () {
       const fixture = yield* makeResourceRegistryFixture
@@ -533,7 +637,7 @@ describe("acquireHarnessResourceLeaseEffect", () => {
     })
   )
 
-  it.effect("fails loudly when the local lease belongs to another worktree", () =>
+  it.effect("fails loudly when the local lease belongs to another existing worktree", () =>
     Effect.gen(function* () {
       const fixture = yield* makeResourceRegistryFixture
       const ownerRoot = createWorktree(fixture, "foreign-owner/project")
@@ -555,9 +659,16 @@ describe("acquireHarnessResourceLeaseEffect", () => {
           makeAcquireOptions(fixture, contenderRoot, "foreign-contender")
         )
       )
+      const migrationError = yield* Effect.flip(
+        migrateHarnessResourceLeaseEffect(
+          makeAcquireOptions(fixture, contenderRoot, "foreign-contender")
+        )
+      )
 
       assert.instanceOf(error, HarnessResourceLeaseError)
       assert.strictEqual(error.code, "local-lease-foreign-worktree")
+      assert.instanceOf(migrationError, HarnessResourceLeaseError)
+      assert.strictEqual(migrationError.code, "local-lease-foreign-worktree")
     })
   )
 

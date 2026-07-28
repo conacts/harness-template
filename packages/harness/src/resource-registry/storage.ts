@@ -26,7 +26,7 @@ import {
 export const transactResourceLeaseEffect = Effect.fn("harness.resources.transactLease")(function* (
   options: AcquireHarnessResourceLeaseOptions
 ) {
-  const state = yield* readResourceLeaseStateEffect(options)
+  const state = yield* readResourceLeaseStateEffect(options, "acquire")
   const resolvedLease = yield* resolveLeaseEffect({
     liveLeases: state.liveLeases,
     localLease: state.localLease,
@@ -42,7 +42,7 @@ export const transactResourceLeaseEffect = Effect.fn("harness.resources.transact
 export const migrateResourceLeaseEffect = Effect.fn("harness.resources.migrateLease")(function* (
   options: AcquireHarnessResourceLeaseOptions
 ) {
-  const state = yield* readResourceLeaseStateEffect(options)
+  const state = yield* readResourceLeaseStateEffect(options, "migrate")
   const localRecord = state.localLease?.lease
 
   if (
@@ -65,21 +65,7 @@ export const migrateResourceLeaseEffect = Effect.fn("harness.resources.migrateLe
   const changed = incumbent === undefined || !leaseMatchesAcquisitionOptions(incumbent, options)
 
   if (changed && incumbent !== undefined) {
-    const occupied = yield* inspectLeasePortsEffect(incumbent)
-
-    if (occupied !== null) {
-      return yield* leaseFailure({
-        code: "lease-port-listening",
-        filePath: incumbent.repoRoot,
-        message: [
-          `Cannot migrate resource lease while ${occupied.key} port ${occupied.port} is ${occupied.status}.`,
-          [
-            "Restore the prior HARNESS_WORKSPACE value or port ranges if changed, run `pnpm dev:cleanup`,",
-            "stop any remaining process, then retry `pnpm harness resources migrate`.",
-          ].join(" "),
-        ].join("\n"),
-      })
-    }
+    yield* assertLeasePortsClosedForMigrationEffect(incumbent)
   }
 
   const lease = changed
@@ -108,7 +94,8 @@ export const migrateResourceLeaseEffect = Effect.fn("harness.resources.migrateLe
 })
 
 const readResourceLeaseStateEffect = Effect.fn("harness.resources.readLeaseState")(function* (
-  options: AcquireHarnessResourceLeaseOptions
+  options: AcquireHarnessResourceLeaseOptions,
+  mode: "acquire" | "migrate"
 ) {
   const registry =
     (yield* readOptionalDocumentEffect({
@@ -128,16 +115,95 @@ const readResourceLeaseStateEffect = Effect.fn("harness.resources.readLeaseState
     schema: HarnessWorktreeLeaseDocument,
     secureRootDirectory: options.repoRoot,
   })
-  const liveLeases = yield* pruneStaleLeasesEffect(registry.leases)
+  yield* validateLocalLeaseOwnershipEffect(localLease, options, {
+    allowRelocatedWorktree: mode === "migrate",
+  })
 
+  if (mode === "migrate") {
+    yield* validateRelocatedLocalLeaseEffect(localLease, registry.leases, options)
+  }
+
+  const liveLeases = yield* pruneStaleLeasesEffect(registry.leases)
   yield* validateLiveRegistryEffect(liveLeases, options.registryPath)
-  yield* validateLocalLeaseOwnershipEffect(localLease, options)
 
   return {
     liveLeases,
     localLease,
     registryLease: liveLeases.find((lease) => lease.repoRoot === options.repoRoot),
   }
+})
+
+const validateRelocatedLocalLeaseEffect = Effect.fn(
+  "harness.resources.validateRelocatedLocalLease"
+)(function* (
+  localLease: HarnessWorktreeLeaseDocument | null,
+  registryLeases: readonly HarnessResourceLease[],
+  options: AcquireHarnessResourceLeaseOptions
+) {
+  const localRecord = localLease?.lease
+
+  if (localRecord === undefined || localRecord.repoRoot === options.repoRoot) {
+    return
+  }
+
+  const registeredRecords = registryLeases.filter(
+    (candidate) => candidate.repoRoot === localRecord.repoRoot
+  )
+  const registeredRecord = registeredRecords[0]
+
+  if (
+    registeredRecords.length !== 1 ||
+    registeredRecord === undefined ||
+    !leasesEqual(localRecord, registeredRecord)
+  ) {
+    return yield* leaseFailure({
+      code: "lease-ownership-conflict",
+      filePath: options.localLeasePath,
+      message: [
+        "The relocated private worktree lease does not match its machine registry owner.",
+        `Recorded worktree: ${localRecord.repoRoot}`,
+        `Current worktree: ${options.repoRoot}`,
+        "Refusing to migrate foreign or concurrently changed lease state.",
+      ].join("\n"),
+    })
+  }
+
+  const recordedRootExists = yield* Effect.tryPromise({
+    try: async () => {
+      try {
+        await fs.lstat(localRecord.repoRoot)
+        return true
+      } catch (cause) {
+        if (readErrorCode(cause) === "ENOENT") {
+          return false
+        }
+
+        throw cause
+      }
+    },
+    catch: (cause) =>
+      new HarnessResourceLeaseError({
+        cause,
+        code: "lease-relocation-check-failed",
+        filePath: localRecord.repoRoot,
+        message: `Could not verify the recorded worktree was relocated: ${localRecord.repoRoot}`,
+      }),
+  })
+
+  if (recordedRootExists) {
+    return yield* leaseFailure({
+      code: "local-lease-foreign-worktree",
+      filePath: options.localLeasePath,
+      message: [
+        "The private resource lease belongs to another existing worktree.",
+        `Recorded worktree: ${localRecord.repoRoot}`,
+        `Current worktree: ${options.repoRoot}`,
+        "Relocated lease migration requires the recorded worktree path to be absent.",
+      ].join("\n"),
+    })
+  }
+
+  yield* assertLeasePortsClosedForMigrationEffect(localRecord)
 })
 
 const writeResourceLeaseStateEffect = Effect.fn("harness.resources.writeLeaseState")(function* (
@@ -351,6 +417,26 @@ const inspectLeasePortsEffect = Effect.fn("harness.resources.inspectLeasePorts")
   }
 
   return null
+})
+
+const assertLeasePortsClosedForMigrationEffect = Effect.fn(
+  "harness.resources.assertLeasePortsClosedForMigration"
+)(function* (lease: HarnessResourceLease) {
+  const occupied = yield* inspectLeasePortsEffect(lease)
+
+  if (occupied !== null) {
+    return yield* leaseFailure({
+      code: "lease-port-listening",
+      filePath: lease.repoRoot,
+      message: [
+        `Cannot migrate resource lease while ${occupied.key} port ${occupied.port} is ${occupied.status}.`,
+        [
+          "Restore the prior HARNESS_WORKSPACE value or port ranges if changed, run `pnpm dev:cleanup`,",
+          "stop any remaining process, then retry `pnpm harness resources migrate`.",
+        ].join(" "),
+      ].join("\n"),
+    })
+  }
 })
 
 function readErrorCode(error: unknown): unknown {
