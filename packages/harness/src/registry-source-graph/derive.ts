@@ -52,6 +52,7 @@ import {
   registryDependencySpecifierForReport,
   validateSourceImports,
   validateWorkspaceDependencies,
+  validateWorkspaceLifecycleScripts,
 } from "./validation.js"
 import {
   canonicalizeDefinition,
@@ -635,6 +636,7 @@ function deriveGraphEdges(
   for (const workspace of workspaces) {
     if (validationWorkspaceIds.has(workspace.id)) {
       validateWorkspaceDependencies(workspace, workspaceByName, findings)
+      validateWorkspaceLifecycleScripts(workspace, findings)
       validateSourceImports(workspace, findings)
     }
     for (const dependency of workspace.input.dependencies) {

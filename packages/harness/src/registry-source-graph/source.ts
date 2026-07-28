@@ -85,6 +85,7 @@ const WorkspacePackageDocument = Schema.Struct({
   name: nonEmptyString,
   optionalDependencies: Schema.optionalKey(stringRecord),
   peerDependencies: Schema.optionalKey(stringRecord),
+  scripts: Schema.optionalKey(stringRecord),
 })
 
 const ClassifiedWorkspaceDocument = Schema.Struct({
@@ -406,6 +407,7 @@ const readWorkspaceManifestEffect = Effect.fn("harness.registrySourceGraph.readW
 
     return {
       dependencies: collectWorkspaceDependencies(document),
+      lifecycleScripts: collectWorkspaceLifecycleScripts(document),
       manifestPath,
       packageName: document.name,
       sourceEntries: source.entries,
@@ -415,6 +417,14 @@ const readWorkspaceManifestEffect = Effect.fn("harness.registrySourceGraph.readW
     } satisfies RegistryWorkspaceManifestInput
   }
 )
+
+function collectWorkspaceLifecycleScripts(
+  document: WorkspacePackageDocument
+): RegistryWorkspaceManifestInput["lifecycleScripts"] {
+  const lifecycleScriptNames = ["install", "postinstall", "preinstall"] as const
+
+  return lifecycleScriptNames.filter((name) => document.scripts?.[name] !== undefined)
+}
 
 function collectWorkspaceDependencies(
   document: WorkspacePackageDocument

@@ -133,6 +133,23 @@ export function validateWorkspaceDependencies(
   }
 }
 
+export function validateWorkspaceLifecycleScripts(
+  workspace: WorkspaceRecord,
+  findings: MutableFinding[]
+): void {
+  for (const scriptName of workspace.input.lifecycleScripts) {
+    findings.push(
+      finding(
+        "WORKSPACE_LIFECYCLE_SCRIPT_UNTESTED",
+        `${workspace.input.packageName} declares unsupported dependency lifecycle script ${scriptName}.`,
+        workspace.input.manifestPath,
+        null,
+        workspace.id
+      )
+    )
+  }
+}
+
 export function registryDependencySpecifierForReport(
   dependencyName: string,
   specifier: string

@@ -114,6 +114,33 @@ describe("registry source graph", () => {
     )
   })
 
+  it("rejects untested dependency lifecycle scripts before pack qualification", () => {
+    const input = fixture()
+    const report = deriveRegistrySourceGraph({
+      ...input,
+      workspaces: input.workspaces.map((workspace) =>
+        workspace.packageName === "@repo/a"
+          ? { ...workspace, lifecycleScripts: ["postinstall"] }
+          : workspace
+      ),
+    })
+    const finding = report.findings.find(
+      (candidate) => candidate.code === "WORKSPACE_LIFECYCLE_SCRIPT_UNTESTED"
+    )
+
+    assert.deepEqual(finding, {
+      code: "WORKSPACE_LIFECYCLE_SCRIPT_UNTESTED",
+      itemId: null,
+      message: "@repo/a declares unsupported dependency lifecycle script postinstall.",
+      path: "packages/a/package.json",
+      relatedId: "workspace:@repo/a",
+    })
+    assert.strictEqual(
+      report.packs.find((pack) => pack.itemName === "pack-test")?.qualification,
+      "candidate"
+    )
+  })
+
   it("keeps unpublished candidates reference-only and applies explicit deferral", () => {
     const report = deriveRegistrySourceGraph(fixture({ deferredCandidate: true }))
     const candidate = report.nodes.workspaces.find(
@@ -177,6 +204,7 @@ describe("registry source graph", () => {
         ...input.workspaces,
         {
           dependencies: [],
+          lifecycleScripts: [],
           manifestPath: "packages/d/package.json",
           packageName: "@repo/d",
           sourceEntries: [{ kind: "file", path: "packages/d/package.json" }],
@@ -560,6 +588,7 @@ function fixture(options: FixtureOptions = {}): RegistrySourceInputs {
   const workspaces: RegistryWorkspaceManifestInput[] = [
     {
       dependencies: [{ name: "@repo/b", scope: "runtime", specifier: "workspace:*" }],
+      lifecycleScripts: [],
       manifestPath: "packages/a/package.json",
       packageName: "@repo/a",
       sourceEntries: [
@@ -591,6 +620,7 @@ function fixture(options: FixtureOptions = {}): RegistrySourceInputs {
         options.cycle === true
           ? [{ name: "@repo/a", scope: "runtime", specifier: "workspace:*" }]
           : [],
+      lifecycleScripts: [],
       manifestPath: "packages/b/package.json",
       packageName: "@repo/b",
       sourceEntries: [
@@ -611,6 +641,7 @@ function fixture(options: FixtureOptions = {}): RegistrySourceInputs {
   if (options.deferredCandidate === true) {
     workspaces.push({
       dependencies: [],
+      lifecycleScripts: [],
       manifestPath: "packages/c/package.json",
       packageName: "@repo/c",
       sourceEntries: [{ kind: "file", path: "packages/c/package.json" }],
@@ -803,6 +834,7 @@ function fixtureWithTransitivePrerequisites(): RegistrySourceInputs {
   })
   const typescriptConfig: RegistryWorkspaceManifestInput = {
     dependencies: [],
+    lifecycleScripts: [],
     manifestPath: "packages/typescript-config/package.json",
     packageName: "@repo/typescript-config",
     sourceEntries: [{ kind: "file", path: "packages/typescript-config/package.json" }],
@@ -818,6 +850,7 @@ function fixtureWithTransitivePrerequisites(): RegistrySourceInputs {
         specifier: "workspace:*",
       },
     ],
+    lifecycleScripts: [],
     manifestPath: "packages/vitest-config/package.json",
     packageName: "@repo/vitest-config",
     sourceEntries: [{ kind: "file", path: "packages/vitest-config/package.json" }],

@@ -11,6 +11,7 @@ export type RegistrySupportStatus = "reference-only" | "supported"
 export type RegistryQualificationStatus = "candidate" | "deferred" | "not-eligible" | "qualified"
 export type RegistryDependencyScope = "development-prerequisite" | "optional" | "peer" | "runtime"
 export type RegistryEvidenceStatus = "missing" | "not-applicable" | "present"
+export type RegistryLifecycleScriptName = "install" | "postinstall" | "preinstall"
 
 export type RegistryItemId = `item:${string}`
 export type RegistryWorkspaceId = `workspace:${string}`
@@ -84,6 +85,7 @@ export interface RegistrySurfaceEvidenceInput {
 
 export interface RegistryWorkspaceManifestInput {
   readonly dependencies: readonly RegistryWorkspaceDependencyInput[]
+  readonly lifecycleScripts: readonly RegistryLifecycleScriptName[]
   readonly manifestPath: string
   readonly packageName: string
   readonly sourceEntries: readonly RegistrySourceEntryInput[]
@@ -332,6 +334,7 @@ export const registrySourceGraphFindingCodes = [
   "WORKSPACE_DEPENDENCY_DUPLICATE",
   "WORKSPACE_DEPENDENCY_PROTOCOL_UNSAFE",
   "WORKSPACE_DEPENDENCY_UNKNOWN",
+  "WORKSPACE_LIFECYCLE_SCRIPT_UNTESTED",
   "WORKSPACE_NAME_DUPLICATE",
   "WORKSPACE_REQUIRED_SURFACE_MISSING",
 ] as const

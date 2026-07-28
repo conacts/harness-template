@@ -167,6 +167,8 @@ Registry items:
   dependency, environment, CSS, Tailwind, or inheritance mutations are
   forbidden and their values are redacted from graph diagnostics;
 - preserve package-local workspace and npm dependency fields;
+- reject `preinstall`, `install`, and `postinstall` scripts in every
+  install-relevant workspace before an item or pack can qualify;
 - do not create `.env`, `.env.local`, credentials, or production values;
 - do not edit root action, API, CLI, journey, or generator catalogs;
 - do not silently register product behavior in the receiving application.

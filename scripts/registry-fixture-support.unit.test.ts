@@ -261,6 +261,7 @@ function makeTemporaryDirectory(prefix: string): string {
 function workspaceInput(sourcePath: string): RegistryWorkspaceManifestInput {
   return {
     dependencies: [],
+    lifecycleScripts: [],
     manifestPath: "packages/config/package.json",
     packageName: "@repo/config",
     sourceEntries: [{ kind: "file", path: sourcePath }],

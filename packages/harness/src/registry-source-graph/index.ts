@@ -57,6 +57,7 @@ export {
   type RegistryItemId,
   type RegistryItemKind,
   type RegistryItemNode,
+  type RegistryLifecycleScriptName,
   type RegistryManifestFile,
   type RegistryManifestInput,
   type RegistryNpmDependencyEdge,
