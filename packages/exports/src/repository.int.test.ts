@@ -57,6 +57,10 @@ describe("Drizzle exports repository", () => {
     })
     const timestamp = new Date("2026-07-28T00:00:00.000Z")
     const artifactIds = ["b", "c", "a"].map((suffix) => `export_artifact_order_${runId}_${suffix}`)
+    const orderingArtifactId = artifactIds[0]
+    if (!orderingArtifactId) {
+      throw new Error("Expected an ordering export fixture.")
+    }
     const cleanupIds = ["b", "c", "a"].map(
       (suffix) => `export_storage_cleanup_order_${runId}_${suffix}`
     )
@@ -91,7 +95,7 @@ describe("Drizzle exports repository", () => {
       await Effect.runPromise(
         repository.createExportStorageCleanupRequestEffect({
           createdAt: timestamp,
-          exportArtifactId: artifactIds[0]!,
+          exportArtifactId: orderingArtifactId,
           id,
           idempotencyKey: `export.storage.cleanup:order:${runId}:${index}`,
           organizationId: testOrganization.id,

@@ -145,6 +145,10 @@ describe("Drizzle evidence repository", () => {
     )
     const orderingTimestamp = new Date("2026-07-28T00:00:00.000Z")
     const orderingClaimIds = ["b", "c", "a"].map((suffix) => `eclaim_order_${runId}_${suffix}`)
+    const orderingClaimId = orderingClaimIds[0]
+    if (!orderingClaimId) {
+      throw new Error("Expected an ordering claim fixture.")
+    }
     for (const id of orderingClaimIds) {
       await Effect.runPromise(
         repository.createEvidenceClaimEffect({
@@ -166,7 +170,7 @@ describe("Drizzle evidence repository", () => {
           documentChunkId: chunkId,
           documentId,
           documentVersionId,
-          evidenceClaimId: orderingClaimIds[0]!,
+          evidenceClaimId: orderingClaimId,
           id,
           organizationId: primaryOrganization.id,
           relation: ["supports", "contradicts", "related"][index] as
@@ -307,7 +311,7 @@ describe("Drizzle evidence repository", () => {
     )
     const orderingCitations = await Effect.runPromise(
       repository.listEvidenceCitationsEffect({
-        evidenceClaimId: orderingClaimIds[0]!,
+        evidenceClaimId: orderingClaimId,
         organizationId: primaryOrganization.id,
       })
     )
