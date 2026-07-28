@@ -368,7 +368,13 @@ describe("acquireHarnessResourceLeaseEffect", () => {
             registryScope: "host-shared",
           })
         )
-      }).pipe(Effect.ensuring(Effect.sync(() => fs.chmodSync(foreignParent, 0o700))))
+      }).pipe(
+        Effect.ensuring(
+          Effect.sync(() => {
+            fs.chmodSync(foreignParent, 0o700)
+          })
+        )
+      )
 
       for (const key of HARNESS_LEASED_PORT_KEYS) {
         assert.notStrictEqual(currentLease.ports[key], foreignLease.ports[key])
@@ -609,14 +615,20 @@ describe("acquireHarnessResourceLeaseEffect", () => {
 
       yield* acquireHarnessResourceLeaseEffect(options)
       yield* Effect.sync(() => {
-        const registry = JSON.parse(fs.readFileSync(fixture.registryPath, "utf8")) as {
-          leases: Array<{ ports: Record<string, unknown> }>
-        }
-        const localLease = JSON.parse(fs.readFileSync(options.localLeasePath, "utf8")) as {
-          lease: { ports: Record<string, unknown> }
+        const registry: unknown = JSON.parse(fs.readFileSync(fixture.registryPath, "utf8"))
+        const localLease: unknown = JSON.parse(fs.readFileSync(options.localLeasePath, "utf8"))
+
+        if (!isLegacyRegistryDocument(registry) || !isLegacyLocalLeaseDocument(localLease)) {
+          throw new Error("Expected acquired resource lease documents.")
         }
 
-        delete registry.leases[0]?.ports.portlessProxy
+        const registryLease = registry.leases[0]
+
+        if (registryLease === undefined) {
+          throw new Error("Expected the resource registry to contain the acquired lease.")
+        }
+
+        delete registryLease.ports.portlessProxy
         delete localLease.lease.ports.portlessProxy
         fs.writeFileSync(fixture.registryPath, `${JSON.stringify(registry)}\n`, { mode: 0o600 })
         fs.writeFileSync(options.localLeasePath, `${JSON.stringify(localLease)}\n`, { mode: 0o600 })
@@ -1032,6 +1044,30 @@ function makeAcquireOptions(
 
 function localLeasePath(repoRoot: string): string {
   return path.join(repoRoot, ".harness", "private", "resource-lease.json")
+}
+
+function isLegacyRegistryDocument(
+  value: unknown
+): value is Record<string, unknown> & { leases: Array<LegacyLeaseDocument> } {
+  return isUnknownRecord(value) && Array.isArray(value.leases) && value.leases.every(isLegacyLease)
+}
+
+function isLegacyLocalLeaseDocument(
+  value: unknown
+): value is Record<string, unknown> & { lease: LegacyLeaseDocument } {
+  return isUnknownRecord(value) && isLegacyLease(value.lease)
+}
+
+type LegacyLeaseDocument = Record<string, unknown> & {
+  ports: Record<string, unknown>
+}
+
+function isLegacyLease(value: unknown): value is LegacyLeaseDocument {
+  return isUnknownRecord(value) && isUnknownRecord(value.ports)
+}
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 function readRegistryLeases(registryPath: string): {

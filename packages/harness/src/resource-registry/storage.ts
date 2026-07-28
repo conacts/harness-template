@@ -375,7 +375,7 @@ const readHostSharedRegistryEffect = Effect.fn("harness.resources.readHostShared
           )
         }
 
-        return await fs.readFile(filePath, "utf8")
+        return fs.readFile(filePath, "utf8")
       },
       catch: (cause) =>
         new HarnessResourceLeaseError({

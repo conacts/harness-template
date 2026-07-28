@@ -27,16 +27,14 @@ describe("private path permissions", () => {
   it("fails closed when Windows ACL enforcement fails", () => {
     const fixture = createPrivateFileFixture()
 
-    assert.throws(
-      () =>
-        repairPrivateFileSync(fixture.filePath, {
-          applyWindowsAcl: () => {
-            throw new Error("ACL command failed")
-          },
-          platform: "win32",
-        }),
-      /ACL command failed/
-    )
+    assert.throws(() => {
+      repairPrivateFileSync(fixture.filePath, {
+        applyWindowsAcl: () => {
+          throw new Error("ACL command failed")
+        },
+        platform: "win32",
+      })
+    }, /ACL command failed/)
   })
 })
 
