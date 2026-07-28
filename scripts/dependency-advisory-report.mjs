@@ -482,7 +482,10 @@ function policyOwnerMatchesDependencyPaths(owner, dependencyPaths) {
   }
 
   const workspacePrefix = `${owner.replaceAll("/", "__")}>`
-  return dependencyPaths.some(({ dependencyPath }) => dependencyPath.startsWith(workspacePrefix))
+  return (
+    dependencyPaths.length > 0 &&
+    dependencyPaths.every(({ dependencyPath }) => dependencyPath.startsWith(workspacePrefix))
+  )
 }
 
 /**

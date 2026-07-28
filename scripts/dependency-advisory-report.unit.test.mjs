@@ -176,6 +176,22 @@ void test("report rejects a classification whose owner no longer matches an acti
   assert.equal(postcss.classificationIssue, "owner-path-mismatch")
 })
 
+void test("report rejects a classification when any active dependency path has another owner", () => {
+  const audit = createAuditDocument()
+  audit.advisories[1].findings[0].paths.push("packages__ui>next>postcss")
+  const report = createDependencyAdvisoryReport({
+    auditDocument: audit,
+    auditSource: { kind: "test" },
+    generatedAt: "2026-07-27T12:00:00.000Z",
+    policyDocument: createPolicyDocument(),
+  })
+  const postcss = report.advisories.find(({ id }) => id === "GHSA-qx2v-qp2m-jg93")
+
+  assert.ok(postcss)
+  assert.equal(postcss.policyStatus, "unclassified")
+  assert.equal(postcss.classificationIssue, "owner-path-mismatch")
+})
+
 void test("report rejects a classification whose fixed-version range drifted", () => {
   const policy = createPolicyDocument()
   policy.advisories[0].fixedVersion = ">=9.0.0"

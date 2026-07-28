@@ -8,6 +8,7 @@ import { Effect } from "effect"
 
 import { resolveHarnessContextEffect, resolveHarnessResourceLeaseRequestEffect } from "./context.js"
 import { HarnessContextResolveError } from "./errors.js"
+import { resolveResourceWorkspaceSlug } from "./workspace.js"
 
 describe("resolveHarnessContextEffect", () => {
   it.effect("rejects the repository root as private state before changing its permissions", () =>
@@ -66,11 +67,59 @@ describe("resolveHarnessContextEffect", () => {
           HARNESS_WORKSPACE: "agent-one",
         },
         resourceRegistryPath: testResourceRegistryPath(repoRoot),
+        resourceUserName: "test-user",
       })
 
-      assert.strictEqual(request.portSeeds.api, "backend.agent-one")
-      assert.strictEqual(request.portSeeds.app, "app.agent-one")
-      assert.strictEqual(request.portSeeds.studioBridge, "studio.agent-one:drizzle-bridge")
+      const resourceWorkspaceSlug = resolveResourceWorkspaceSlug({
+        userName: "test-user",
+        workspaceSlug: "agent-one",
+      })
+
+      assert.strictEqual(request.portSeeds.api, `backend.${resourceWorkspaceSlug}`)
+      assert.strictEqual(request.portSeeds.app, `app.${resourceWorkspaceSlug}`)
+      assert.strictEqual(
+        request.portSeeds.studioBridge,
+        `studio.${resourceWorkspaceSlug}:drizzle-bridge`
+      )
+    })
+  )
+
+  it.effect("isolates an explicit workspace across OS users", () =>
+    Effect.gen(function* () {
+      const fixtureRoot = yield* Effect.sync(() =>
+        fs.mkdtempSync(path.join(os.tmpdir(), "harness-context-users-"))
+      )
+      const firstRepoRoot = yield* Effect.sync(() =>
+        createHarnessRepoAt(path.join(fixtureRoot, "alice", "project"))
+      )
+      const secondRepoRoot = yield* Effect.sync(() =>
+        createHarnessRepoAt(path.join(fixtureRoot, "bob", "project"))
+      )
+      const registryPath = path.join(fixtureRoot, "machine", "resource-leases.json")
+      const [alice, bob] = yield* Effect.all(
+        [
+          resolveHarnessContextEffect({
+            cwd: firstRepoRoot,
+            env: { HARNESS_WORKSPACE: "shared-agent" },
+            resourceRegistryPath: registryPath,
+            resourceUserName: "alice",
+          }),
+          resolveHarnessContextEffect({
+            cwd: secondRepoRoot,
+            env: { HARNESS_WORKSPACE: "shared-agent" },
+            resourceRegistryPath: registryPath,
+            resourceUserName: "bob",
+          }),
+        ],
+        { concurrency: "unbounded" }
+      )
+
+      assert.strictEqual(alice.workspace.slug, "shared-agent")
+      assert.strictEqual(bob.workspace.slug, "shared-agent")
+      assert.notStrictEqual(alice.resourceLease.id, bob.resourceLease.id)
+      assert.notStrictEqual(alice.resources.apiServiceName, bob.resources.apiServiceName)
+      assert.notStrictEqual(alice.resources.databaseName, bob.resources.databaseName)
+      assert.notStrictEqual(alice.resources.apiPort, bob.resources.apiPort)
     })
   )
 

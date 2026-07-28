@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { resolveWorkspaceIdentity, resolveWorkspaceSlug, slugify } from "./workspace.js"
+import {
+  resolveResourceWorkspaceSlug,
+  resolveWorkspaceIdentity,
+  resolveWorkspaceSlug,
+  slugify,
+} from "./workspace.js"
 
 describe("slugify", () => {
   it("normalizes branch-safe resource slugs", () => {
@@ -115,5 +120,32 @@ describe("resolveWorkspaceIdentity", () => {
 
     expect(identity.slug.length).toBeLessThanOrEqual(63)
     expect(identity.slug).toMatch(/-[a-f0-9]{8}$/)
+  })
+})
+
+describe("resolveResourceWorkspaceSlug", () => {
+  it("isolates shared resources for OS users while retaining the readable workspace prefix", () => {
+    const alice = resolveResourceWorkspaceSlug({
+      userName: "alice",
+      workspaceSlug: "shared-agent",
+    })
+    const bob = resolveResourceWorkspaceSlug({
+      userName: "bob",
+      workspaceSlug: "shared-agent",
+    })
+
+    expect(alice).toMatch(/^shared-agent-[a-f0-9]{8}$/)
+    expect(bob).toMatch(/^shared-agent-[a-f0-9]{8}$/)
+    expect(alice).not.toBe(bob)
+  })
+
+  it("keeps user-scoped resource identities within one DNS label", () => {
+    const resourceSlug = resolveResourceWorkspaceSlug({
+      userName: "alice",
+      workspaceSlug: "a".repeat(100),
+    })
+
+    expect(resourceSlug.length).toBeLessThanOrEqual(63)
+    expect(resourceSlug).toMatch(/-[a-f0-9]{8}$/)
   })
 })

@@ -52,9 +52,13 @@ Implicit workspace identities combine the checkout directory basename with an
 eight-character hash of the canonical filesystem realpath. Project renames do
 not change that identity, while same-named checkouts in different parent
 directories remain distinct. An explicit `HARNESS_WORKSPACE` retains the
-requested readable identity, but the
-machine registry treats it as an exclusive claim: another live checkout using
-the same override fails loudly and reports the current owner.
+requested readable identity. Before deriving a database name, Portless service
+name, browser profile, direct-port preference, or lease record, the harness
+adds an eight-character hash of the current OS account. This isolates the
+machine-wide resources of two users who request the same readable workspace on
+a shared host without exposing their account names. The resource namespace is
+not an operator input and `HARNESS_WORKSPACE` continues to expose the readable
+identity.
 
 API, app, web, email, Studio, and Studio bridge direct ports are leased in one
 machine-local transaction. Allocation starts from each workspace's stable
@@ -78,9 +82,10 @@ Older checkouts created before collision-safe identity and port leasing receive
 a new implicit workspace slug and resource lease on first context resolution
 after upgrade. This can change the local database name, service routes, browser
 profile path, and direct ports; existing data is not copied automatically.
-Explicit, uniquely owned `HARNESS_WORKSPACE` values retain their slug, and an
-uncontended preferred port remains unchanged. Preserve or migrate old local
-data deliberately before removing the former resources.
+The OS-account resource namespace is also part of the lease identity, so
+existing checkouts require the same deliberate migration after this upgrade.
+`HARNESS_WORKSPACE` remains unchanged for explicit values. Preserve or migrate
+old local data deliberately before removing the former resources.
 
 Normal context resolution remains fail-closed when an existing lease disagrees
 with a requested explicit identity or excludes a leased port. Stop the current

@@ -19,7 +19,7 @@ import {
   buildHarnessResources,
 } from "./resources.js"
 import { createHarnessRuntimeEnvRecord } from "./runtime-env.js"
-import { resolveWorkspaceIdentity } from "./workspace.js"
+import { resolveResourceWorkspaceSlug, resolveWorkspaceIdentity } from "./workspace.js"
 
 export type HarnessContext = {
   config: ResolvedHarnessConfig
@@ -67,6 +67,11 @@ export type HarnessContextResolveOptions = {
    * machine-local registry returned by resolveDefaultHarnessResourceRegistryPath.
    */
   resourceRegistryPath?: string
+  /**
+   * Internal injection seam for deterministic cross-user resource-isolation
+   * tests. Production resolution derives this from the OS account.
+   */
+  resourceUserName?: string
 }
 
 export type HarnessResourceLeaseRequest = Omit<AcquireHarnessResourceLeaseOptions, "lockTimeoutMs">
@@ -141,6 +146,7 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
     processEnv,
     repoRoot,
   })
+  const resourceWorkspaceSlug = resolveContextResourceWorkspaceSlug(workspaceIdentity.slug, options)
   const stateDir = path.resolve(repoRoot, config.paths.stateDir)
   const privateDir = path.join(stateDir, "private")
   const privateSeedPath = path.join(privateDir, "worktree.seed")
@@ -167,11 +173,11 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
         email: config.email,
         studio: config.studio,
         web: config.web,
-        workspaceSlug: workspaceIdentity.slug,
+        workspaceSlug: resourceWorkspaceSlug,
       }),
       registryPath: resourceRegistryPath,
       repoRoot,
-      workspaceSlug: workspaceIdentity.slug,
+      workspaceSlug: resourceWorkspaceSlug,
       workspaceSource: workspaceIdentity.source,
     })
   )
@@ -204,7 +210,7 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
           stateDir,
           studio: config.studio,
           web: config.web,
-          workspaceSlug: workspaceIdentity.slug,
+          workspaceSlug: resourceWorkspaceSlug,
         }),
       catch: (cause) => cause,
     })
@@ -279,6 +285,7 @@ const resolveHarnessResourceLeaseRequestProgram = Effect.fn(
     processEnv,
     repoRoot,
   })
+  const resourceWorkspaceSlug = resolveContextResourceWorkspaceSlug(workspaceIdentity.slug, options)
   const stateDir = path.resolve(repoRoot, config.paths.stateDir)
 
   return {
@@ -296,16 +303,30 @@ const resolveHarnessResourceLeaseRequestProgram = Effect.fn(
       email: config.email,
       studio: config.studio,
       web: config.web,
-      workspaceSlug: workspaceIdentity.slug,
+      workspaceSlug: resourceWorkspaceSlug,
     }),
     registryPath: path.resolve(
       options.resourceRegistryPath ?? resolveDefaultHarnessResourceRegistryPath()
     ),
     repoRoot,
-    workspaceSlug: workspaceIdentity.slug,
+    workspaceSlug: resourceWorkspaceSlug,
     workspaceSource: workspaceIdentity.source,
   } satisfies HarnessResourceLeaseRequest
 })
+
+function resolveContextResourceWorkspaceSlug(
+  workspaceSlug: string,
+  options: HarnessContextResolveOptions
+): string {
+  if (options.resourceRegistryPath !== undefined && options.resourceUserName === undefined) {
+    return workspaceSlug
+  }
+
+  return resolveResourceWorkspaceSlug({
+    userName: options.resourceUserName,
+    workspaceSlug,
+  })
+}
 
 const resolveConfiguredWorkspaceIdentityEffect = Effect.fn(
   "harness.context.resolveConfiguredWorkspaceIdentity"
