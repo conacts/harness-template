@@ -81,10 +81,12 @@ describe("acquireRegistryLockEffect", () => {
       })
       const owner: unknown = JSON.parse(fs.readFileSync(lock.ownerPath, "utf8"))
 
-      assert.deepStrictEqual(owner, {
-        pid: process.pid,
-        token: lock.token,
-      })
+      if (typeof owner !== "object" || owner === null) {
+        throw new Error("Expected the acquired lock owner to be an object.")
+      }
+      assert.strictEqual("pid" in owner ? owner.pid : null, process.pid)
+      assert.isString("processInstanceId" in owner ? owner.processInstanceId : null)
+      assert.strictEqual("token" in owner ? owner.token : null, lock.token)
       assert.strictEqual(path.basename(lock.ownerPath), `owner.${lock.token}.json`)
 
       yield* releaseRegistryLockEffect(lock)
@@ -114,6 +116,39 @@ describe("acquireRegistryLockEffect", () => {
       })
 
       assert.isFalse(fs.existsSync(abandonedOwnerPath))
+      assert.isTrue(fs.existsSync(lock.ownerPath))
+
+      yield* releaseRegistryLockEffect(lock)
+      assert.isFalse(fs.existsSync(lockPath))
+    })
+  )
+
+  it.effect("reclaims a stale owner after its PID is reused", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeResourceRegistryFixture
+      const lockPath = `${fixture.registryPath}.lock`
+      const staleToken = "stale-process-instance"
+      const staleOwnerPath = path.join(lockPath, `owner.${staleToken}.json`)
+
+      yield* Effect.sync(() => {
+        fs.mkdirSync(lockPath, { mode: 0o700, recursive: true })
+        fs.writeFileSync(
+          staleOwnerPath,
+          `${JSON.stringify({
+            pid: process.pid,
+            processInstanceId: "different-process-instance",
+            token: staleToken,
+          })}\n`,
+          { mode: 0o600 }
+        )
+      })
+
+      const lock = yield* acquireRegistryLockEffect({
+        lockPath,
+        timeoutMs: 250,
+      })
+
+      assert.isFalse(fs.existsSync(staleOwnerPath))
       assert.isTrue(fs.existsSync(lock.ownerPath))
 
       yield* releaseRegistryLockEffect(lock)

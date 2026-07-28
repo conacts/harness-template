@@ -1,3 +1,4 @@
+import { execFile } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import fs from "node:fs/promises"
 import path from "node:path"
@@ -17,6 +18,7 @@ export type RegistryLock = {
 
 type RegistryLockOwner = {
   readonly pid: number
+  readonly processInstanceId: string | null
   readonly token: string
 }
 
@@ -82,8 +84,19 @@ export function releaseRegistryLockEffect(
 }
 
 async function acquireRegistryLock(options: AcquireRegistryLockOptions): Promise<RegistryLock> {
+  const processInstanceId = await readProcessInstanceId(process.pid)
+
+  if (processInstanceId === null) {
+    throw new HarnessResourceLeaseError({
+      code: "registry-lock-process-identity-failed",
+      filePath: options.lockPath,
+      message: "Could not resolve the current process instance for registry lock ownership.",
+    })
+  }
+
   const owner: RegistryLockOwner = {
     pid: process.pid,
+    processInstanceId,
     token: randomUUID(),
   }
   const ownerPath = registryLockOwnerPath(options.lockPath, owner.token)
@@ -120,7 +133,7 @@ async function acquireRegistryLock(options: AcquireRegistryLockOptions): Promise
       }
       const ownerState = await findRegistryLockOwner(options.lockPath)
 
-      if (ownerState.status === "present" && !processExists(ownerState.owner.pid)) {
+      if (ownerState.status === "present" && !(await processInstanceExists(ownerState.owner))) {
         await removeAbandonedRegistryLock(
           options.lockPath,
           ownerState.ownerPath,
@@ -193,7 +206,7 @@ async function removeAbandonedRegistryLock(
   if (
     ownerState.status === "present" &&
     ownerState.owner.token === expectedToken &&
-    !processExists(ownerState.owner.pid)
+    !(await processInstanceExists(ownerState.owner))
   ) {
     await beforeRemoval?.()
 
@@ -343,12 +356,15 @@ async function readRegistryLockOwnerFile(ownerPath: string): Promise<RegistryLoc
       Number.isInteger(parsed.pid) &&
       typeof parsed.pid === "number" &&
       parsed.pid > 0 &&
+      (parsed.processInstanceId === undefined ||
+        (typeof parsed.processInstanceId === "string" && parsed.processInstanceId.length > 0)) &&
       typeof parsed.token === "string" &&
       parsed.token.length > 0
     ) {
       return {
         owner: {
           pid: parsed.pid,
+          processInstanceId: parsed.processInstanceId ?? null,
           token: parsed.token,
         },
         ownerPath,
@@ -399,6 +415,94 @@ function processExists(pid: number): boolean {
   } catch (cause) {
     return readErrorCode(cause) === "EPERM"
   }
+}
+
+async function processInstanceExists(owner: RegistryLockOwner): Promise<boolean> {
+  if (!processExists(owner.pid)) {
+    return false
+  }
+  if (owner.processInstanceId === null) {
+    return true
+  }
+
+  const currentInstanceId = await readProcessInstanceId(owner.pid)
+
+  return currentInstanceId === null || currentInstanceId === owner.processInstanceId
+}
+
+async function readProcessInstanceId(pid: number): Promise<string | null> {
+  if (process.platform === "linux") {
+    const linuxInstanceId = await readLinuxProcessInstanceId(pid)
+
+    if (linuxInstanceId !== null) {
+      return linuxInstanceId
+    }
+    if (!processExists(pid)) {
+      return null
+    }
+  }
+
+  if (process.platform === "win32") {
+    const startedAt = await readCommandOutput("powershell.exe", [
+      "-NoLogo",
+      "-NoProfile",
+      "-NonInteractive",
+      "-Command",
+      `(Get-Process -Id ${pid} -ErrorAction Stop).StartTime.ToUniversalTime().Ticks`,
+    ])
+
+    return startedAt === null ? null : `win32:${startedAt}`
+  }
+
+  const startedAt = await readCommandOutput("ps", ["-o", "lstart=", "-p", String(pid)])
+
+  return startedAt === null ? null : `${process.platform}:${startedAt}`
+}
+
+async function readLinuxProcessInstanceId(pid: number): Promise<string | null> {
+  try {
+    const [bootId, processStat] = await Promise.all([
+      fs.readFile("/proc/sys/kernel/random/boot_id", "utf8"),
+      fs.readFile(`/proc/${pid}/stat`, "utf8"),
+    ])
+    const commandEnd = processStat.lastIndexOf(")")
+    const processFields =
+      commandEnd === -1
+        ? []
+        : processStat
+            .slice(commandEnd + 1)
+            .trim()
+            .split(/\s+/u)
+    const startTimeTicks = processFields[19]
+
+    return startTimeTicks === undefined || startTimeTicks.length === 0
+      ? null
+      : `linux:${bootId.trim()}:${startTimeTicks}`
+  } catch {
+    return null
+  }
+}
+
+function readCommandOutput(command: string, args: readonly string[]): Promise<string | null> {
+  return new Promise((resolve) => {
+    execFile(
+      command,
+      [...args],
+      {
+        encoding: "utf8",
+        windowsHide: true,
+      },
+      (error, stdout) => {
+        if (error !== null) {
+          resolve(null)
+          return
+        }
+
+        const output = stdout.trim()
+        resolve(output.length === 0 ? null : output)
+      }
+    )
+  })
 }
 
 function registryLockOwnerPath(lockPath: string, token: string): string {
