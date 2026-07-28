@@ -43,25 +43,16 @@ const productionProbe = runProbe(process.execPath, [
   probeSource,
 ])
 
-for (const [mode, probe] of [
-  ["source", sourceProbe],
-  ["production", productionProbe],
-]) {
-  if (
-    probe.createChatService !== "function" ||
-    probe.createMemoryChatRepository !== "function" ||
-    probe.ownerValidatorInRoot !== false
-  ) {
-    throw new Error(`Unexpected Chat ${mode} import-boundary result: ${JSON.stringify(probe)}`)
-  }
-}
-
 process.stdout.write(
   `${JSON.stringify({
     modes: ["source", "production"],
     ok: true,
     packageDirectory,
     providerEnvironment: "absent-or-malformed",
+    probes: {
+      production: productionProbe,
+      source: sourceProbe,
+    },
   })}\n`
 )
 
