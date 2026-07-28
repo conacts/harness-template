@@ -51,7 +51,19 @@ export function buildCreateStorageObjectRecordInput(
 export function buildStorageObjectRecord(
   overrides: Partial<StorageObjectRecord> = {}
 ): StorageObjectRecord {
-  const input = buildCreateStorageObjectRecordInput()
+  const ownerType = readStorageObjectOwnerType(overrides.ownerType)
+  const purpose = readStorageObjectPurpose(overrides.purpose)
+  const input = buildCreateStorageObjectRecordInput({
+    ...(overrides.id === undefined ? {} : { id: overrides.id }),
+    ...(overrides.objectKey === undefined ? {} : { objectKey: overrides.objectKey }),
+    ...(overrides.organizationId === undefined ? {} : { organizationId: overrides.organizationId }),
+    ...(overrides.originalFilename === undefined
+      ? {}
+      : { originalFilename: overrides.originalFilename }),
+    ...(overrides.ownerId === undefined ? {} : { ownerId: overrides.ownerId }),
+    ...(ownerType === undefined ? {} : { ownerType }),
+    ...(purpose === undefined ? {} : { purpose }),
+  })
 
   return {
     availableAt: null,
@@ -76,6 +88,32 @@ export function buildStorageObjectRecord(
     updatedAt: storageTestDate,
     visibility: input.visibility ?? "private",
     ...overrides,
+  }
+}
+
+function readStorageObjectOwnerType(value: string | undefined): StorageObjectOwnerType | undefined {
+  switch (value) {
+    case undefined:
+    case "organization":
+    case "system":
+    case "user":
+      return value
+    default:
+      throw new Error(`Unsupported storage object owner type: ${value}`)
+  }
+}
+
+function readStorageObjectPurpose(value: string | undefined): StorageObjectPurpose | undefined {
+  switch (value) {
+    case undefined:
+    case "ai_artifact":
+    case "document":
+    case "eval_artifact":
+    case "export":
+    case "upload":
+      return value
+    default:
+      throw new Error(`Unsupported storage object purpose: ${value}`)
   }
 }
 

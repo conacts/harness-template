@@ -73,6 +73,7 @@ export type CreateGoogleDriveClientOptions = {
 
 const defaultGoogleDriveApiBaseUrl = "https://www.googleapis.com"
 const defaultGoogleDrivePageSize = 100
+const googleDriveInvalidResponseCode = "GOOGLE_DRIVE_INVALID_RESPONSE"
 const googleDriveFileFields = [
   "id",
   "name",
@@ -308,9 +309,18 @@ function decodeGoogleDriveFileListResponse(value: unknown): {
   readonly nextPageToken?: string | null
 } {
   if (!isUnknownRecord(value)) {
-    throw new Error("Google Drive file list response must be an object.")
+    throw new GoogleDriveResponseValidationError(
+      "Google Drive file list response must be an object."
+    )
   }
-  const fileValues: unknown[] = Array.isArray(value.files) ? value.files : []
+  const files = value.files
+  if (files !== undefined && !Array.isArray(files)) {
+    throw new GoogleDriveResponseValidationError(
+      "Google Drive file list response field files must be an array when present."
+    )
+  }
+
+  const fileValues: unknown[] = files ?? []
   return {
     files: fileValues.map(decodeGoogleDriveFile),
     nextPageToken: readOptionalNullableString(value, "nextPageToken"),
@@ -319,7 +329,7 @@ function decodeGoogleDriveFileListResponse(value: unknown): {
 
 function decodeGoogleDriveFile(value: unknown): GoogleDriveFile {
   if (!isUnknownRecord(value)) {
-    throw new Error("Google Drive file entries must be objects.")
+    throw new GoogleDriveResponseValidationError("Google Drive file entries must be objects.")
   }
   return {
     exportLinks: readOptionalNullableStringRecord(value, "exportLinks"),
@@ -344,7 +354,9 @@ function readOptionalNullableString(
   if (value === undefined || value === null || typeof value === "string") {
     return value
   }
-  throw new Error(`Google Drive response field ${key} must be a string or null.`)
+  throw new GoogleDriveResponseValidationError(
+    `Google Drive response field ${key} must be a string or null.`
+  )
 }
 
 function readOptionalNullableBoolean(
@@ -355,7 +367,9 @@ function readOptionalNullableBoolean(
   if (value === undefined || value === null || typeof value === "boolean") {
     return value
   }
-  throw new Error(`Google Drive response field ${key} must be a boolean or null.`)
+  throw new GoogleDriveResponseValidationError(
+    `Google Drive response field ${key} must be a boolean or null.`
+  )
 }
 
 function readOptionalNullableStringArray(
@@ -367,11 +381,15 @@ function readOptionalNullableStringArray(
     return value
   }
   if (!Array.isArray(value)) {
-    throw new Error(`Google Drive response field ${key} must be an array or null.`)
+    throw new GoogleDriveResponseValidationError(
+      `Google Drive response field ${key} must be an array or null.`
+    )
   }
   const entries: unknown[] = value
   if (!entries.every((entry) => typeof entry === "string")) {
-    throw new Error(`Google Drive response field ${key} must contain only strings.`)
+    throw new GoogleDriveResponseValidationError(
+      `Google Drive response field ${key} must contain only strings.`
+    )
   }
   return entries.flatMap((entry) => (typeof entry === "string" ? [entry] : []))
 }
@@ -385,16 +403,24 @@ function readOptionalNullableStringRecord(
     return value
   }
   if (!isUnknownRecord(value)) {
-    throw new Error(`Google Drive response field ${key} must be an object or null.`)
+    throw new GoogleDriveResponseValidationError(
+      `Google Drive response field ${key} must be an object or null.`
+    )
   }
   const result: Record<string, string> = {}
   for (const [entryKey, entryValue] of Object.entries(value)) {
     if (typeof entryValue !== "string") {
-      throw new Error(`Google Drive response field ${key} must contain only strings.`)
+      throw new GoogleDriveResponseValidationError(
+        `Google Drive response field ${key} must contain only strings.`
+      )
     }
     result[entryKey] = entryValue
   }
   return result
+}
+
+class GoogleDriveResponseValidationError extends Error {
+  readonly name = "GoogleDriveResponseValidationError"
 }
 
 function isUnknownRecord(value: unknown): value is Record<string, unknown> {
@@ -496,6 +522,16 @@ function mapGoogleDriveClientError(
 ): ConnectorsProviderError {
   if (cause instanceof ConnectorsProviderError) {
     return cause
+  }
+
+  if (cause instanceof GoogleDriveResponseValidationError) {
+    return createGoogleDriveProviderError({
+      code: googleDriveInvalidResponseCode,
+      message: cause.message,
+      operation: input.operation,
+      resourceId: input.resourceId,
+      retryable: false,
+    })
   }
 
   return createGoogleDriveProviderError({
