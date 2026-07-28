@@ -235,12 +235,23 @@ describe("registry source graph", () => {
     assert.include(serialized, "[REDACTED]")
   })
 
-  it("does not disclose unsafe dependency specifiers in findings", () => {
+  it("does not disclose unsafe dependency specifiers or registry addresses", () => {
     const input = fixture()
     const credentialBearingSpecifier =
       "https://registry-user:do-not-print-this-token@example.test/package.tgz"
     const report = deriveRegistrySourceGraph({
       ...input,
+      manifests: input.manifests.map((manifest) => ({
+        ...manifest,
+        items: manifest.items.map((item) =>
+          item.name === "capability-a"
+            ? {
+                ...item,
+                registryDependencies: [...item.registryDependencies, credentialBearingSpecifier],
+              }
+            : item
+        ),
+      })),
       workspaces: input.workspaces.map((workspace) =>
         workspace.packageName === "@repo/a"
           ? {
@@ -270,6 +281,10 @@ describe("registry source graph", () => {
     assert.strictEqual(
       finding?.message,
       "@repo/a uses an unsafe dependency specifier for private-package."
+    )
+    assert.include(
+      report.findings.map((candidate) => candidate.code),
+      "REGISTRY_ITEM_ADDRESS_INVALID"
     )
     assert.notInclude(serializedCheckOutput, credentialBearingSpecifier)
     assert.notInclude(serializedCheckOutput, "registry-user")

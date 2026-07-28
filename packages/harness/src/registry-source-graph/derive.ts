@@ -69,6 +69,7 @@ import {
 
 export function deriveRegistrySourceGraph(inputs: RegistrySourceInputs): RegistrySourceGraphReport {
   const findings: MutableFinding[] = []
+  const repositoryAddress = registryRepositoryAddress(inputs.distribution.repository)
   const manifests = [...inputs.manifests].sort((left, right) =>
     compareCodeUnits(left.manifestPath, right.manifestPath)
   )
@@ -167,7 +168,12 @@ export function deriveRegistrySourceGraph(inputs: RegistrySourceInputs): Registr
               qualification: candidate.qualification,
               reason: candidate.reason,
             },
-      definition: item.definition,
+      definition: {
+        ...item.definition,
+        registryDependencies: item.definition.registryDependencies.map((address) =>
+          registryDependencyAddressForReport(address, repositoryAddress)
+        ),
+      },
       evidence:
         item.itemKind === "atomic"
           ? atomicEvidence(item)
@@ -503,6 +509,12 @@ function validateItemOwner(item: ItemRecord, findings: MutableFinding[]): void {
   }
 }
 
+function registryDependencyAddressForReport(address: string, repositoryAddress: string): string {
+  return parseRegistryDependencyAddress(address, repositoryAddress) === null
+    ? "[REDACTED]"
+    : address
+}
+
 function deriveGraphEdges(
   inputs: RegistrySourceInputs,
   items: readonly ItemRecord[],
@@ -536,11 +548,13 @@ function deriveGraphEdges(
     const targets = new Set<RegistryItemId>()
     const seenAddresses = new Set<string>()
     for (const address of item.definition.registryDependencies) {
+      const dependencyName = parseRegistryDependencyAddress(address, repositoryAddress)
+      const reportedAddress = registryDependencyAddressForReport(address, repositoryAddress)
       if (seenAddresses.has(address)) {
         findings.push(
           finding(
             "REGISTRY_DEPENDENCY_DUPLICATE",
-            `${item.name} declares registry dependency ${address} more than once.`,
+            `${item.name} declares registry dependency ${reportedAddress} more than once.`,
             item.manifestPath,
             item.id
           )
@@ -548,12 +562,11 @@ function deriveGraphEdges(
         continue
       }
       seenAddresses.add(address)
-      const dependencyName = parseRegistryDependencyAddress(address, repositoryAddress)
       if (dependencyName === null) {
         findings.push(
           finding(
             "REGISTRY_ITEM_ADDRESS_INVALID",
-            `Registry dependency ${address} is not a canonical ${repositoryAddress}/<item> address.`,
+            `Registry dependency ${reportedAddress} is not a canonical ${repositoryAddress}/<item> address.`,
             item.manifestPath,
             item.id
           )
