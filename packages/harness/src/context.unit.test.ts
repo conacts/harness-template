@@ -10,6 +10,37 @@ import { resolveHarnessContextEffect, resolveHarnessResourceLeaseRequestEffect }
 import { HarnessContextResolveError } from "./errors.js"
 
 describe("resolveHarnessContextEffect", () => {
+  it.effect("rejects the repository root as private state before changing its permissions", () =>
+    Effect.gen(function* () {
+      const repoRoot = yield* Effect.sync(() => {
+        const root = createTempHarnessRepo()
+
+        fs.writeFileSync(
+          path.join(root, "harness.config.ts"),
+          "export default { projectName: 'example', paths: { stateDir: '.' } };\n"
+        )
+        fs.chmodSync(root, 0o755)
+
+        return root
+      })
+      const registryPath = testResourceRegistryPath(repoRoot)
+      const error = yield* Effect.flip(
+        resolveHarnessContextEffect({
+          cwd: repoRoot,
+          env: {
+            HARNESS_WORKSPACE: "agent-one",
+          },
+          resourceRegistryPath: registryPath,
+        })
+      )
+
+      assert.instanceOf(error, HarnessContextResolveError)
+      assert.include(error.message, "strict descendant directory")
+      assert.strictEqual(fileMode(repoRoot), 0o755)
+      assert.isFalse(fs.existsSync(registryPath))
+    })
+  )
+
   it.effect("passes configured service names into resource lease port seeds", () =>
     Effect.gen(function* () {
       const repoRoot = yield* Effect.sync(() => {

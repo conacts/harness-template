@@ -336,7 +336,7 @@ function validateResolvedHarnessConfig(config: ResolvedHarnessConfig): void {
   validateEnvVarName("workspace.envVar", config.workspace.envVar, issues)
   validateName("postgres.databasePrefix", config.postgres.databasePrefix, issues)
   validatePostgresUrl("postgres.defaultBaseUrl", config.postgres.defaultBaseUrl, issues)
-  validateRequiredString("paths.stateDir", config.paths.stateDir, issues)
+  validateStateDirectory(config.paths.stateDir, issues)
   validateTcpPort("portless.proxyPort", config.portless.proxyPort, issues)
 
   for (const serviceKey of HARNESS_SERVICE_KEYS) {
@@ -462,6 +462,27 @@ function validateEnvVarName(label: string, value: string, issues: string[]): voi
 
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(value)) {
     issues.push(`${label} must be a valid environment variable name.`)
+  }
+}
+
+function validateStateDirectory(value: string, issues: string[]): void {
+  validateRequiredString("paths.stateDir", value, issues)
+
+  if (typeof value !== "string" || value.trim() === "") {
+    return
+  }
+
+  const normalized = path.normalize(value)
+
+  if (
+    path.isAbsolute(value) ||
+    normalized === "." ||
+    normalized === ".." ||
+    normalized.startsWith(`..${path.sep}`)
+  ) {
+    issues.push(
+      "paths.stateDir must be a repository-relative path to a strict descendant directory."
+    )
   }
 }
 

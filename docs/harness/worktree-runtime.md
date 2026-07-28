@@ -34,6 +34,9 @@ Generated runtime files should live under `.harness/` and stay gitignored.
 
 These paths are the current contract. They can change through an ADR, but
 agents should not invent competing generated env locations.
+`paths.stateDir` must remain a repository-relative strict descendant; values
+that resolve to the repository root or escape it are rejected before private
+directory permissions are applied.
 
 Harness-owned state directories are mode `0700`. Generated env, manifest, seed,
 and Codex-local env files are mode `0600`. Setup repairs permissive modes on

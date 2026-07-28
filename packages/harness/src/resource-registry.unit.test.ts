@@ -16,7 +16,7 @@ import {
   type HarnessResourcePortRanges,
   type HarnessResourcePortSeeds,
 } from "./resource-registry/index.js"
-import { acquireRegistryLockEffect } from "./resource-registry/lock.js"
+import { acquireRegistryLockEffect, releaseRegistryLockEffect } from "./resource-registry/lock.js"
 import { buildStablePort } from "./resources.js"
 
 const TEST_PORT_RANGES: HarnessResourcePortRanges = {
@@ -62,6 +62,35 @@ describe("buildDeterministicPortCandidates", () => {
 })
 
 describe("acquireRegistryLockEffect", () => {
+  it.effect("reclaims a stale malformed owner published by an interrupted writer", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeResourceRegistryFixture
+      const lockPath = `${fixture.registryPath}.lock`
+      const ownerPath = path.join(lockPath, "owner.json")
+      const oldDate = new Date(Date.now() - 5_000)
+
+      yield* Effect.sync(() => {
+        fs.mkdirSync(lockPath, { mode: 0o700, recursive: true })
+        fs.writeFileSync(ownerPath, '{"pid":', { mode: 0o600 })
+        fs.utimesSync(lockPath, oldDate, oldDate)
+      })
+
+      const lock = yield* acquireRegistryLockEffect({
+        lockPath,
+        timeoutMs: 250,
+      })
+      const owner: unknown = JSON.parse(fs.readFileSync(ownerPath, "utf8"))
+
+      assert.deepStrictEqual(owner, {
+        pid: process.pid,
+        token: lock.token,
+      })
+
+      yield* releaseRegistryLockEffect(lock)
+      assert.isFalse(fs.existsSync(lockPath))
+    })
+  )
+
   it.effect("preserves a live owner published before stale ownerless removal", () =>
     Effect.gen(function* () {
       const fixture = yield* makeResourceRegistryFixture

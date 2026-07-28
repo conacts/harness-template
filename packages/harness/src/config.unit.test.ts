@@ -58,6 +58,21 @@ describe("resolveHarnessConfig", () => {
     ).toThrow(/postgres\.baseUrlEnvVar must be a valid environment variable name/)
   })
 
+  it.each([".", "nested/..", "../shared-state", "/tmp/harness-state"])(
+    "rejects a state directory that is not a strict repository descendant: %s",
+    (stateDir) => {
+      expect(() =>
+        resolveHarnessConfig({
+          paths: {
+            stateDir,
+          },
+        })
+      ).toThrow(
+        /paths\.stateDir must be a repository-relative path to a strict descendant directory/
+      )
+    }
+  )
+
   it("loads config through an Effect boundary", async () => {
     const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-config-"))
     fs.writeFileSync(
