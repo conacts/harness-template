@@ -67,13 +67,18 @@ service or its authorized caller continues to enforce the recorded boundary.
 
 Within `ServiceMethodAccessClassifications<Service, ActionId>`,
 `required-authorization` is intentionally narrower than the standalone
-classification vocabulary. The classified method must have a first required
+classification vocabulary. Classified service members must use
+property-function signatures. The property function must have a first required
 parameter that structurally requires `readonly authorization: unknown`, and
-every branch of a union method must satisfy that shape. Optional, missing, or
-later-argument authorization and uninspectable or zero-argument methods fail
-the compile-time mapping. This proves only that the required field exists; it
-does not validate the value or replace runtime authorization. Other
-classifications remain independent of method input shape.
+every branch of a property-function union must satisfy that shape. Overloaded
+method declarations are unsupported because TypeScript conditional inference
+exposes only their final overload; model those callable paths as separate
+property functions or an explicit property-function union instead. Optional,
+missing, or later-argument authorization and uninspectable or zero-argument
+methods fail the compile-time mapping inside this supported boundary. This
+proves only that the required field exists; it does not validate the value or
+replace runtime authorization. Other classifications remain independent of
+method input shape.
 
 API middleware remains useful as a transport gate. For example, a route can
 require an API key with coarse `organization:write` permission before it parses

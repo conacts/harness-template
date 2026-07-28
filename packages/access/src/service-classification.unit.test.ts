@@ -60,6 +60,22 @@ describe("service method access classifications", () => {
     expect(Object.keys(classifications)).toHaveLength(4)
   })
 
+  it("documents overloaded declarations as outside the property-function contract", () => {
+    interface UnsupportedOverloadedService {
+      overloaded(input: { readonly id: string }): void
+      overloaded(input: { readonly authorization: unknown }): void
+    }
+
+    // TypeScript conditional inference sees only the final overload, so this compiles even
+    // though the earlier overload has no authorization. Classified services must instead use
+    // separate property functions or a property-function union, whose branches are all checked.
+    const classifications = {
+      overloaded: requiredAuthorization,
+    } satisfies ServiceMethodAccessClassifications<UnsupportedOverloadedService, ActionId>
+
+    expect(classifications.overloaded.enforcement).toBe("required-authorization")
+  })
+
   it("rejects required authorization for uninspectable or insufficient method inputs", () => {
     type Service = {
       // oxlint-disable-next-line typescript/no-explicit-any -- The contract must reject `any`.
