@@ -10,8 +10,9 @@
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "test": "vitest run --passWithNoTests",
+    "test:imports": "node scripts/check-import-boundary.mjs",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
-    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests && pnpm test:imports",
     "test:watch": "vitest --watch --passWithNoTests",
     "typecheck": "tsc --noEmit"
   },
@@ -31,6 +32,14 @@
       },
       "types": "./src/actions.ts",
       "default": "./src/actions.ts"
+    },
+    "./owner-validation": {
+      "production": {
+        "types": "./dist/owner-validation.d.ts",
+        "default": "./dist/owner-validation.js"
+      },
+      "types": "./src/owner-validation.ts",
+      "default": "./src/owner-validation.ts"
     },
     "./testing": {
       "production": {
@@ -69,6 +78,7 @@
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^24.13.3",
+    "tsx": "^4.23.1",
     "typescript": "^5.9.3",
     "vitest": "^4.1.10"
   }

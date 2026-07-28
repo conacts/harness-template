@@ -157,6 +157,15 @@ import their repositories. Both readers receive the resolved Chat organization,
 and workspace equality is exact, including `null`, so organization-only and
 workspace-scoped records cannot be mixed.
 
+The root `@repo/chat` and `@repo/chat/testing` entry points stay
+provider-neutral. Documents, Evidence, and Storage owner composition is
+available only from the explicit `@repo/chat/owner-validation` subpath.
+Provider-neutral defaults fail closed for supported owner resource types until
+the application supplies that adapter or equivalent narrow readers. Agents
+exports `createAgentRunTargetReader` so application composition does not repeat
+the field translation between Chat's run-reader port and the Agents
+resource-link service.
+
 `packages/chat` uses Vercel Chat SDK 4.34, whose peer contract supports AI SDK
 v7. Keep its direct `ai` dependency aligned with `@repo/ai`, `@repo/agents`,
 and `@repo/tools`. Do not import raw `ai` or `@ai-sdk/*` types into the durable

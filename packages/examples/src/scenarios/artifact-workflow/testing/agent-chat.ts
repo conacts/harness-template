@@ -2,6 +2,7 @@ import { Effect } from "effect"
 
 import type { AccessPermissionGrant } from "@repo/access"
 import {
+  createAgentRunTargetReader,
   createAgentsService,
   createAgentArtifactLinkValidator,
   type AgentOrganizationContext,
@@ -128,14 +129,7 @@ export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
     createParticipantId: createSequenceIdFactory(`chatpart_examples_int_${input.runId}`),
     createStreamId: createSequenceIdFactory(`chatstream_examples_int_${input.runId}`),
     executionLinks: createChatExecutionLinkValidator({
-      agentRuns: {
-        getAgentRunTargetEffect: ({ agentRunId, organizationId }) =>
-          agentsService.getAgentResourceLinkTargetEffect({
-            organizationId,
-            resourceId: agentRunId,
-            resourceType: "agent_run",
-          }),
-      },
+      agentRuns: createAgentRunTargetReader(agentsService),
     }),
   })
   const chatContext = {
