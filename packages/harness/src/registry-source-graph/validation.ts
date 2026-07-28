@@ -1,4 +1,7 @@
+import path from "node:path"
+
 import type { ItemRecord, MutableFinding, WorkspaceRecord } from "./internal.js"
+import { isRelativeImportSpecifier } from "./imports.js"
 import { atomicEvidence, isConsumerPrerequisite } from "./qualification.js"
 import { isForbiddenRegistryImportSpecifier, isSafeRegistryRelativePath } from "./safety.js"
 import type { RegistryItemId, RegistryManifestInput, RegistrySourceInputs } from "./schema.js"
@@ -183,6 +186,28 @@ export function validateSourceImports(
 ): void {
   const declarations = groupBy(workspace.input.dependencies, (dependency) => dependency.name)
   for (const sourceImport of workspace.input.sourceImports) {
+    if (isRelativeImportSpecifier(sourceImport.specifier)) {
+      const resolvedPath = path.posix.normalize(
+        path.posix.join(path.posix.dirname(sourceImport.path), sourceImport.specifier)
+      )
+      const staysWithinWorkspace =
+        resolvedPath === workspace.input.workspacePath ||
+        resolvedPath.startsWith(`${workspace.input.workspacePath}/`)
+
+      if (!staysWithinWorkspace) {
+        findings.push(
+          finding(
+            "SOURCE_IMPORT_UNDECLARED",
+            `${sourceImport.path} imports a relative path outside its owning workspace.`,
+            sourceImport.path,
+            null,
+            workspace.id
+          )
+        )
+      }
+      continue
+    }
+
     if (isForbiddenRegistryImportSpecifier(sourceImport.specifier)) {
       findings.push(
         finding(

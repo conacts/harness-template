@@ -507,11 +507,10 @@ const readWorkspaceSourceEntriesEffect = Effect.fn(
 
           if (/\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(entry.name)) {
             const source = yield* readTextEffect(root, relativePath)
-            const sourceKind =
-              !relativePath.startsWith(`${workspacePath}/src/`) ||
-              /\.(?:test|spec)\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(entry.name)
-                ? "test"
-                : "runtime"
+            const workspaceRelativePath = relativePath.slice(workspacePath.length + 1)
+            const sourceKind = isDevelopmentOnlySourcePath(workspaceRelativePath)
+              ? "test"
+              : "runtime"
 
             for (const specifier of extractPackageImports(source)) {
               imports.push({ path: relativePath, sourceKind, specifier })
@@ -536,6 +535,17 @@ const readWorkspaceSourceEntriesEffect = Effect.fn(
     ),
   }
 })
+
+function isDevelopmentOnlySourcePath(workspaceRelativePath: string): boolean {
+  const segments = workspaceRelativePath.split("/")
+  const fileName = segments.at(-1) ?? ""
+
+  return (
+    /\.(?:test|spec)\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(fileName) ||
+    /\.config\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(fileName) ||
+    segments.some((segment) => ["__tests__", "test", "tests"].includes(segment))
+  )
+}
 
 const readProvenanceEffect = Effect.fn("harness.registrySourceGraph.readProvenance")(function* (
   root: string,

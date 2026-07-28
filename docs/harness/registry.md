@@ -186,10 +186,12 @@ environment, credential, runtime-state, symlink, or parent-worktree reference
 created by installation. Source imports cannot use absolute or local-file
 specifiers, and literal TypeScript import-type references participate in the
 same direct-dependency validation as runtime imports, declaration imports,
-`require.resolve`, and `import.meta.resolve` package lookups. Source/target paths
-must remain portable across POSIX and Windows names, including case, reserved
-device names, trailing dot/space aliases, and alternate data stream syntax. The
-fixture compares the pre/post install tree with the graph's exact file claims,
+`require.resolve`, and `import.meta.resolve` package lookups. Relative imports
+must remain inside their owning workspace, and non-test/config source outside
+`src/` retains runtime dependency rules. Source/target paths must remain
+portable across POSIX and Windows names, including case, reserved device names,
+trailing dot/space aliases, and alternate data stream syntax. The fixture
+compares the pre/post install tree with the graph's exact file claims,
 snapshots the complete dependency-installed tree around package typecheck,
 build, unit, and verification tasks while excluding only declared Turbo caches,
 Vitest caches, and package build-output roots, verifies every installed file

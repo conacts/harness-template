@@ -18,8 +18,9 @@ export function extractPackageImports(source: string): readonly string[] {
   const recordSpecifier = (specifier: string): void => {
     if (isForbiddenRegistryImportSpecifier(specifier)) {
       matches.add(specifier)
+    } else if (isRelativeImportSpecifier(specifier)) {
+      matches.add(specifier)
     } else if (
-      !specifier.startsWith(".") &&
       !specifier.startsWith("#") &&
       !specifier.startsWith("bun:") &&
       !isBuiltin(specifier)
@@ -81,6 +82,15 @@ export function extractPackageImports(source: string): readonly string[] {
   visit(sourceFile)
 
   return [...matches].sort(compareCodeUnits)
+}
+
+export function isRelativeImportSpecifier(specifier: string): boolean {
+  return (
+    specifier === "." ||
+    specifier === ".." ||
+    specifier.startsWith("./") ||
+    specifier.startsWith("../")
+  )
 }
 
 function toImportedPackageName(specifier: string): string {

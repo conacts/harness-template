@@ -559,6 +559,46 @@ describe("registry source graph", () => {
     ])
   })
 
+  it("retains relative imports and rejects only workspace escapes", () => {
+    const specifiers = ["../shared.js", "../../b/src/index.js"]
+    const extracted = extractPackageImports(
+      specifiers.map((specifier) => `import ${JSON.stringify(specifier)}`).join("\n")
+    )
+    const input = fixture()
+    const report = deriveRegistrySourceGraph({
+      ...input,
+      workspaces: input.workspaces.map((workspace) =>
+        workspace.packageName === "@repo/a"
+          ? {
+              ...workspace,
+              sourceImports: [
+                ...workspace.sourceImports,
+                ...specifiers.map((specifier) => ({
+                  path: "packages/a/src/index.ts",
+                  sourceKind: "runtime" as const,
+                  specifier,
+                })),
+              ],
+            }
+          : workspace
+      ),
+    })
+    const relativeFindings = report.findings.filter(
+      (finding) =>
+        finding.code === "SOURCE_IMPORT_UNDECLARED" &&
+        finding.message.includes("relative path outside")
+    )
+
+    assert.deepEqual(extracted, [...specifiers].sort())
+    assert.strictEqual(relativeFindings.length, 1)
+    assert.strictEqual(relativeFindings[0]?.path, "packages/a/src/index.ts")
+    assert.strictEqual(relativeFindings[0]?.relatedId, "workspace:@repo/a")
+    assert.strictEqual(
+      report.packs.find((pack) => pack.itemName === "pack-test")?.qualification,
+      "candidate"
+    )
+  })
+
   it("does not disclose unsafe dependency specifiers, registry addresses, or metadata", () => {
     const input = fixture()
     const credentialBearingSpecifier =
@@ -1344,6 +1384,105 @@ describe("registry source graph", () => {
           fs.rmSync(root, { force: true, recursive: true })
         })
     )
+  )
+
+  it.effect(
+    "classifies root and bin source as runtime while reserving configs for development",
+    () =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => {
+          const fixtureRoot = createRegistrySourceLoaderFixture()
+          fs.mkdirSync(path.join(fixtureRoot.root, "packages/fixture/bin"))
+          fs.writeFileSync(
+            path.join(fixtureRoot.root, "packages/fixture/package.json"),
+            JSON.stringify({
+              bin: "./bin/cli.ts",
+              devDependencies: {
+                "bin-runtime-dependency": "^1.0.0",
+                "config-development-dependency": "^1.0.0",
+                "root-runtime-dependency": "^1.0.0",
+              },
+              exports: {
+                ".": "./entry.ts",
+              },
+              name: "@repo/fixture",
+            })
+          )
+          fs.writeFileSync(
+            path.join(fixtureRoot.root, "packages/fixture/entry.ts"),
+            'import "root-runtime-dependency"\n'
+          )
+          fs.writeFileSync(
+            path.join(fixtureRoot.root, "packages/fixture/bin/cli.ts"),
+            'import "bin-runtime-dependency"\n'
+          )
+          fs.writeFileSync(
+            path.join(fixtureRoot.root, "packages/fixture/vitest.config.ts"),
+            'import "config-development-dependency"\n'
+          )
+          return fixtureRoot
+        }),
+        ({ root }) =>
+          Effect.gen(function* () {
+            const inputs = yield* loadRegistrySourceInputsEffect({ root })
+            const workspace = inputs.workspaces.find(
+              (candidate) => candidate.workspacePath === "packages/fixture"
+            )
+            const importsByPath = new Map(
+              workspace?.sourceImports.map((sourceImport) => [sourceImport.path, sourceImport]) ??
+                []
+            )
+
+            assert.strictEqual(
+              importsByPath.get("packages/fixture/entry.ts")?.sourceKind,
+              "runtime"
+            )
+            assert.strictEqual(
+              importsByPath.get("packages/fixture/bin/cli.ts")?.sourceKind,
+              "runtime"
+            )
+            assert.strictEqual(
+              importsByPath.get("packages/fixture/vitest.config.ts")?.sourceKind,
+              "test"
+            )
+
+            const input = fixture()
+            const report = deriveRegistrySourceGraph({
+              ...input,
+              workspaces: input.workspaces.map((candidate) =>
+                candidate.packageName === "@repo/a" && workspace !== undefined
+                  ? {
+                      ...candidate,
+                      dependencies: [...candidate.dependencies, ...workspace.dependencies],
+                      sourceImports: [
+                        ...candidate.sourceImports,
+                        ...workspace.sourceImports.map((sourceImport) => ({
+                          ...sourceImport,
+                          path: sourceImport.path.replace("packages/fixture", "packages/a"),
+                        })),
+                      ],
+                    }
+                  : candidate
+              ),
+            })
+            const runtimeFindings = report.findings.filter(
+              (finding) => finding.code === "SOURCE_IMPORT_UNDECLARED"
+            )
+
+            assert.deepEqual(
+              runtimeFindings.map((finding) => finding.path),
+              ["packages/a/bin/cli.ts", "packages/a/entry.ts"]
+            )
+            assert.strictEqual(
+              report.packs.find((pack) => pack.itemName === "pack-test")?.qualification,
+              "candidate"
+            )
+          }),
+        ({ root }) =>
+          Effect.sync(() => {
+            fs.rmSync(root, { force: true, recursive: true })
+          })
+      )
   )
 })
 
