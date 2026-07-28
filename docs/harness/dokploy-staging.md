@@ -115,11 +115,13 @@ pnpm deployment:smoke:self-hosted
 ```
 
 The smoke command removes all `HARNESS_*` variables, builds the repository in
-`self-hosted` mode, starts the real API, app, and web production wrappers on
-isolated ports, verifies the API through a non-loopback network interface, and
-then stops every process it started. It uses the current harness database and
-secrets only as local test inputs; it does not create or alter deployment
-configuration.
+`self-hosted` mode, starts the real API production wrapper plus the app and web
+standalone servers on isolated ports, verifies all three through a non-loopback
+network interface, and then stops every process it started. The app and web
+servers run with the same `HOSTNAME=0.0.0.0` ingress contract as their container
+targets rather than the loopback-only local `next start` scripts. The smoke
+uses the current harness database and secrets only as local test inputs; it
+does not create or alter deployment configuration.
 
 ## Container Image Targets
 

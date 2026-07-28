@@ -47,6 +47,10 @@ and resource derivation continue to come from the path or explicit
   migrations against local Postgres.
 - `pnpm run doctor`: emit redacted JSON for env, resource, Postgres
   connectivity, app, browser, and auth readiness.
+- `pnpm runtime:smoke:loopback`: start the supported root development and
+  production-style local paths in sequence, verify app/web canonical and direct
+  health where applicable, prove their listeners reject a non-loopback
+  interface, and require both process trees to release their ports.
 - `pnpm dev:cleanup`: stop current-worktree portless service processes after an
   interrupted dev session.
 - `pnpm harness portless service <service> -- <command>`: launch one
@@ -203,9 +207,11 @@ development should retain the defaults.
 artifacts for the API, product app, and marketing web app on direct loopback
 ports, so it should be used for production-style local checks instead of
 browser, auth, cookie, or portless-routing workflows.
-The app and web process wrappers preserve an operator-supplied `PORT` for
-self-hosted runtimes and use the generated `HARNESS_*_PORT` only as the local
-fallback.
+The app and web local Next.js commands bind explicitly to `127.0.0.1`. Their
+process wrappers preserve an operator-supplied `PORT` and use the generated
+`HARNESS_*_PORT` only as the local fallback. Self-hosted app and web containers
+do not use these local CLI commands; their standalone servers retain
+`HOSTNAME=0.0.0.0` for container ingress.
 
 ## Package Boundary
 
