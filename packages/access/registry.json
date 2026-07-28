@@ -79,6 +79,11 @@
           "type": "registry:file"
         },
         {
+          "path": "src/service-classification.unit.test.ts",
+          "target": "~/packages/access/src/service-classification.unit.test.ts",
+          "type": "registry:file"
+        },
+        {
           "path": "src/service.ts",
           "target": "~/packages/access/src/service.ts",
           "type": "registry:file"
