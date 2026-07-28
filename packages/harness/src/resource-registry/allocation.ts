@@ -131,6 +131,14 @@ export const validateAcquireOptionsEffect = Effect.fn("harness.resources.validat
     }
 
     for (const key of HARNESS_LEASED_PORT_KEYS) {
+      if (options.portSeeds[key].length === 0) {
+        return yield* leaseFailure({
+          code: "port-seed-invalid",
+          filePath: null,
+          message: `Harness resource port seed must not be empty for ${key}.`,
+        })
+      }
+
       yield* Effect.try({
         try: () => {
           validatePortRange(options.portRanges[key], key)
@@ -301,7 +309,7 @@ const allocatePortsEffect = Effect.fn("harness.resources.allocatePorts")(functio
   for (const key of HARNESS_LEASED_PORT_KEYS) {
     const candidates = buildDeterministicPortCandidates(
       options.portRanges[key],
-      portCandidateSeed(key, options.workspaceSlug)
+      options.portSeeds[key]
     )
     let selected: number | undefined
 
@@ -378,12 +386,6 @@ function validatePortRange(range: HarnessResourcePortRange, key: string): void {
 
 function portRangeContains(range: HarnessResourcePortRange, port: number): boolean {
   return port >= range.basePort && port < range.basePort + range.portRange
-}
-
-function portCandidateSeed(key: HarnessLeasedPortKey, workspaceSlug: string): string {
-  return key === "studioBridge"
-    ? `studio.${workspaceSlug}:drizzle-bridge`
-    : `${key}.${workspaceSlug}`
 }
 
 function leasedPortValues(ports: HarnessResourcePorts): number[] {

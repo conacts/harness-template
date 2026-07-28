@@ -96,5 +96,6 @@ export type {
   HarnessResourceLeaseMigration,
   HarnessResourcePortRange,
   HarnessResourcePortRanges,
+  HarnessResourcePortSeeds,
   HarnessResourcePorts,
 } from "./schema.js"

@@ -69,6 +69,7 @@ export {
   HARNESS_SERVICE_KEYS,
   HARNESS_STUDIO_BRIDGE_PORT_RANGE,
   buildHarnessResourcePortRanges,
+  buildHarnessResourcePortSeeds,
   buildPreferredHarnessResourcePorts,
   buildPostgresDatabaseName,
   buildPostgresDatabaseUrl,
@@ -89,6 +90,7 @@ export type {
   HarnessResourceLeaseMigration,
   HarnessResourcePortRange,
   HarnessResourcePortRanges,
+  HarnessResourcePortSeeds,
   HarnessResourcePorts,
 } from "./resource-registry/index.js"
 export type {

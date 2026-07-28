@@ -6,10 +6,43 @@ import path from "node:path"
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
-import { resolveHarnessContextEffect } from "./context.js"
+import { resolveHarnessContextEffect, resolveHarnessResourceLeaseRequestEffect } from "./context.js"
 import { HarnessContextResolveError } from "./errors.js"
 
 describe("resolveHarnessContextEffect", () => {
+  it.effect("passes configured service names into resource lease port seeds", () =>
+    Effect.gen(function* () {
+      const repoRoot = yield* Effect.sync(() => {
+        const root = createTempHarnessRepo()
+
+        fs.writeFileSync(
+          path.join(root, "harness.config.ts"),
+          [
+            "export default {",
+            "  projectName: 'example',",
+            "  api: { name: 'backend' },",
+            "  postgres: { databasePrefix: 'example' },",
+            "};",
+            "",
+          ].join("\n")
+        )
+
+        return root
+      })
+      const request = yield* resolveHarnessResourceLeaseRequestEffect({
+        cwd: repoRoot,
+        env: {
+          HARNESS_WORKSPACE: "agent-one",
+        },
+        resourceRegistryPath: testResourceRegistryPath(repoRoot),
+      })
+
+      assert.strictEqual(request.portSeeds.api, "backend.agent-one")
+      assert.strictEqual(request.portSeeds.app, "app.agent-one")
+      assert.strictEqual(request.portSeeds.studioBridge, "studio.agent-one:drizzle-bridge")
+    })
+  )
+
   it.effect("isolates concurrent same-named checkouts with implicit canonical identities", () =>
     Effect.gen(function* () {
       const fixtureRoot = yield* Effect.sync(() =>

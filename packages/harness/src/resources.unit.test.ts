@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest"
 
-import { buildHarnessResources, buildPostgresDatabaseName, buildStablePort } from "./resources.js"
+import {
+  buildHarnessResourcePortSeeds,
+  buildHarnessResources,
+  buildPostgresDatabaseName,
+  buildStablePort,
+} from "./resources.js"
 
 const PRIVATE_SEED = "a".repeat(64)
 const LEASED_PORTS = {
@@ -50,6 +55,35 @@ describe("buildStablePort", () => {
         seed: "codex-harness-web",
       })
     )
+  })
+})
+
+describe("buildHarnessResourcePortSeeds", () => {
+  it("derives legacy-compatible seeds from normalized configured service names", () => {
+    const sharedConfig = {
+      basePort: 3_000,
+      hostnameSuffix: "localhost",
+      portRange: 1_000,
+      protocol: "https" as const,
+    }
+
+    expect(
+      buildHarnessResourcePortSeeds({
+        api: { ...sharedConfig, name: "Backend API" },
+        app: { ...sharedConfig, name: "Product App" },
+        email: { ...sharedConfig, name: "Email Preview" },
+        studio: { ...sharedConfig, name: "DB Studio" },
+        web: { ...sharedConfig, name: "Marketing Web" },
+        workspaceSlug: "agent-one",
+      })
+    ).toEqual({
+      api: "backend-api.agent-one",
+      app: "product-app.agent-one",
+      email: "email-preview.agent-one",
+      studio: "db-studio.agent-one",
+      studioBridge: "db-studio.agent-one:drizzle-bridge",
+      web: "marketing-web.agent-one",
+    })
   })
 })
 

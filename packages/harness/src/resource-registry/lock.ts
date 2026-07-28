@@ -20,10 +20,18 @@ type RegistryLockOwner = {
   readonly token: string
 }
 
-export function acquireRegistryLockEffect(options: {
+type AcquireRegistryLockOptions = {
+  /**
+   * Internal seam for deterministically exercising the owner-publication race.
+   */
+  readonly beforeOwnerlessRemoval?: () => Promise<void> | void
   readonly lockPath: string
   readonly timeoutMs: number
-}): Effect.Effect<RegistryLock, HarnessResourceLeaseError> {
+}
+
+export function acquireRegistryLockEffect(
+  options: AcquireRegistryLockOptions
+): Effect.Effect<RegistryLock, HarnessResourceLeaseError> {
   return Effect.tryPromise({
     try: () => acquireRegistryLock(options),
     catch: (cause) =>
@@ -55,10 +63,7 @@ export function releaseRegistryLockEffect(
   })
 }
 
-async function acquireRegistryLock(options: {
-  readonly lockPath: string
-  readonly timeoutMs: number
-}): Promise<RegistryLock> {
+async function acquireRegistryLock(options: AcquireRegistryLockOptions): Promise<RegistryLock> {
   const owner: RegistryLockOwner = {
     pid: process.pid,
     token: randomUUID(),
@@ -107,8 +112,11 @@ async function acquireRegistryLock(options: {
           continue
         }
         if (isOlder) {
-          await fs.rm(options.lockPath, { force: true, recursive: true })
-          continue
+          await options.beforeOwnerlessRemoval?.()
+
+          if (await removeOwnerlessRegistryLock(options.lockPath, ownerPath)) {
+            continue
+          }
         }
       }
 
@@ -146,6 +154,28 @@ async function removeAbandonedRegistryLock(
 
   if (owner?.token === expectedToken && !processExists(owner.pid)) {
     await fs.rm(lockPath, { force: true, recursive: true })
+  }
+}
+
+async function removeOwnerlessRegistryLock(lockPath: string, ownerPath: string): Promise<boolean> {
+  if ((await readRegistryLockOwner(ownerPath)) !== null) {
+    return false
+  }
+
+  try {
+    await fs.rmdir(lockPath)
+    return true
+  } catch (cause) {
+    const code = readErrorCode(cause)
+
+    if (code === "ENOENT") {
+      return true
+    }
+    if (code === "EEXIST" || code === "ENOTEMPTY") {
+      return false
+    }
+
+    throw cause
   }
 }
 

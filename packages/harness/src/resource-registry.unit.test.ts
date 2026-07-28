@@ -14,7 +14,9 @@ import {
   migrateHarnessResourceLeaseEffect,
   type AcquireHarnessResourceLeaseOptions,
   type HarnessResourcePortRanges,
+  type HarnessResourcePortSeeds,
 } from "./resource-registry/index.js"
+import { acquireRegistryLockEffect } from "./resource-registry/lock.js"
 import { buildStablePort } from "./resources.js"
 
 const TEST_PORT_RANGES: HarnessResourcePortRanges = {
@@ -24,6 +26,15 @@ const TEST_PORT_RANGES: HarnessResourcePortRanges = {
   email: { basePort: 44_000, portRange: 8 },
   studio: { basePort: 45_000, portRange: 8 },
   studioBridge: { basePort: 46_000, portRange: 8 },
+}
+
+const TEST_PORT_SEEDS: HarnessResourcePortSeeds = {
+  api: "api.test",
+  app: "app.test",
+  email: "email.test",
+  studio: "studio.test",
+  studioBridge: "studio.test:drizzle-bridge",
+  web: "web.test",
 }
 
 type ResourceRegistryFixture = {
@@ -50,7 +61,74 @@ describe("buildDeterministicPortCandidates", () => {
   })
 })
 
+describe("acquireRegistryLockEffect", () => {
+  it.effect("preserves a live owner published before stale ownerless removal", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeResourceRegistryFixture
+      const lockPath = `${fixture.registryPath}.lock`
+      const ownerPath = path.join(lockPath, "owner.json")
+      const oldDate = new Date(Date.now() - 5_000)
+      let ownerPublished = false
+
+      yield* Effect.sync(() => {
+        fs.mkdirSync(lockPath, { mode: 0o700, recursive: true })
+        fs.utimesSync(lockPath, oldDate, oldDate)
+      })
+
+      const error = yield* Effect.flip(
+        acquireRegistryLockEffect({
+          beforeOwnerlessRemoval: () => {
+            if (ownerPublished) {
+              return
+            }
+
+            fs.writeFileSync(
+              ownerPath,
+              `${JSON.stringify({ pid: process.pid, token: "live-owner" })}\n`,
+              { flag: "wx", mode: 0o600 }
+            )
+            ownerPublished = true
+          },
+          lockPath,
+          timeoutMs: 100,
+        })
+      )
+
+      assert.strictEqual(error.code, "registry-lock-timeout")
+      assert.isTrue(fs.existsSync(lockPath))
+      assert.deepStrictEqual(JSON.parse(fs.readFileSync(ownerPath, "utf8")), {
+        pid: process.pid,
+        token: "live-owner",
+      })
+    })
+  )
+})
+
 describe("acquireHarnessResourceLeaseEffect", () => {
+  it.effect("uses configured service names for uncontended preferred ports", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeResourceRegistryFixture
+      const repoRoot = createWorktree(fixture, "custom-service/project")
+      const apiSeed = "backend.custom-service"
+      const lease = yield* acquireHarnessResourceLeaseEffect(
+        makeAcquireOptions(fixture, repoRoot, "custom-service", {
+          portSeeds: {
+            ...TEST_PORT_SEEDS,
+            api: apiSeed,
+          },
+        })
+      )
+
+      assert.strictEqual(
+        lease.ports.api,
+        buildStablePort({
+          ...TEST_PORT_RANGES.api,
+          seed: apiSeed,
+        })
+      )
+    })
+  )
+
   it.effect("atomically assigns distinct ports to concurrent live worktrees", () =>
     Effect.gen(function* () {
       const fixture = yield* makeResourceRegistryFixture
@@ -529,12 +607,14 @@ function makeAcquireOptions(
   workspaceSlug: string,
   overrides: {
     readonly portRanges?: HarnessResourcePortRanges
+    readonly portSeeds?: HarnessResourcePortSeeds
     readonly workspaceSource?: "explicit" | "implicit"
   } = {}
 ): AcquireHarnessResourceLeaseOptions {
   return {
     localLeasePath: localLeasePath(repoRoot),
     portRanges: overrides.portRanges ?? TEST_PORT_RANGES,
+    portSeeds: overrides.portSeeds ?? TEST_PORT_SEEDS,
     registryPath: fixture.registryPath,
     repoRoot,
     workspaceSlug,

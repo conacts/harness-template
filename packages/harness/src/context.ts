@@ -15,6 +15,7 @@ import {
 import {
   type HarnessResources,
   buildHarnessResourcePortRanges,
+  buildHarnessResourcePortSeeds,
   buildHarnessResources,
 } from "./resources.js"
 import { createHarnessRuntimeEnvRecord } from "./runtime-env.js"
@@ -160,6 +161,14 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
         studio: config.studio,
         web: config.web,
       }),
+      portSeeds: buildHarnessResourcePortSeeds({
+        api: config.api,
+        app: config.app,
+        email: config.email,
+        studio: config.studio,
+        web: config.web,
+        workspaceSlug: workspaceIdentity.slug,
+      }),
       registryPath: resourceRegistryPath,
       repoRoot,
       workspaceSlug: workspaceIdentity.slug,
@@ -280,6 +289,14 @@ const resolveHarnessResourceLeaseRequestProgram = Effect.fn(
       email: config.email,
       studio: config.studio,
       web: config.web,
+    }),
+    portSeeds: buildHarnessResourcePortSeeds({
+      api: config.api,
+      app: config.app,
+      email: config.email,
+      studio: config.studio,
+      web: config.web,
+      workspaceSlug: workspaceIdentity.slug,
     }),
     registryPath: path.resolve(
       options.resourceRegistryPath ?? resolveDefaultHarnessResourceRegistryPath()

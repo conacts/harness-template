@@ -72,11 +72,13 @@ export type HarnessResourcePortRange = {
 }
 
 export type HarnessResourcePortRanges = Record<HarnessLeasedPortKey, HarnessResourcePortRange>
+export type HarnessResourcePortSeeds = Record<HarnessLeasedPortKey, string>
 
 export type AcquireHarnessResourceLeaseOptions = {
   readonly localLeasePath: string
   readonly lockTimeoutMs?: number
   readonly portRanges: HarnessResourcePortRanges
+  readonly portSeeds: HarnessResourcePortSeeds
   readonly registryPath: string
   readonly repoRoot: string
   readonly workspaceSlug: string

@@ -1,7 +1,11 @@
 import crypto from "node:crypto"
 import path from "node:path"
 
-import type { HarnessResourcePortRanges, HarnessResourcePorts } from "./resource-registry/schema.js"
+import type {
+  HarnessResourcePortRanges,
+  HarnessResourcePortSeeds,
+  HarnessResourcePorts,
+} from "./resource-registry/schema.js"
 import { slugify, stableHash, stableHashNumber } from "./workspace.js"
 
 export const HARNESS_SERVICE_KEYS = ["api", "app", "web", "email", "studio"] as const
@@ -353,6 +357,30 @@ export function buildHarnessResourcePortRanges(options: {
   }
 }
 
+export function buildHarnessResourcePortSeeds(options: {
+  api: HarnessServiceConfig
+  app: HarnessServiceConfig
+  email: HarnessServiceConfig
+  studio: HarnessServiceConfig
+  web: HarnessServiceConfig
+  workspaceSlug: string
+}): HarnessResourcePortSeeds {
+  const api = buildHarnessServicePortSeed(options.api, options.workspaceSlug)
+  const app = buildHarnessServicePortSeed(options.app, options.workspaceSlug)
+  const email = buildHarnessServicePortSeed(options.email, options.workspaceSlug)
+  const studio = buildHarnessServicePortSeed(options.studio, options.workspaceSlug)
+  const web = buildHarnessServicePortSeed(options.web, options.workspaceSlug)
+
+  return {
+    api,
+    app,
+    email,
+    studio,
+    studioBridge: `${studio}:drizzle-bridge`,
+    web,
+  }
+}
+
 export function buildPreferredHarnessResourcePorts(options: {
   api: HarnessServiceConfig
   app: HarnessServiceConfig
@@ -362,28 +390,32 @@ export function buildPreferredHarnessResourcePorts(options: {
   workspaceSlug: string
 }): HarnessResourcePorts {
   const ranges = buildHarnessResourcePortRanges(options)
+  const seeds = buildHarnessResourcePortSeeds(options)
 
   return {
-    api: buildPreferredPort("api", ranges.api, options.workspaceSlug),
-    app: buildPreferredPort("app", ranges.app, options.workspaceSlug),
-    email: buildPreferredPort("email", ranges.email, options.workspaceSlug),
-    studio: buildPreferredPort("studio", ranges.studio, options.workspaceSlug),
-    studioBridge: buildStablePort({
-      ...ranges.studioBridge,
-      seed: `studio.${options.workspaceSlug}:drizzle-bridge`,
-    }),
-    web: buildPreferredPort("web", ranges.web, options.workspaceSlug),
+    api: buildPreferredPort(ranges.api, seeds.api),
+    app: buildPreferredPort(ranges.app, seeds.app),
+    email: buildPreferredPort(ranges.email, seeds.email),
+    studio: buildPreferredPort(ranges.studio, seeds.studio),
+    studioBridge: buildPreferredPort(ranges.studioBridge, seeds.studioBridge),
+    web: buildPreferredPort(ranges.web, seeds.web),
   }
 }
 
 function buildPreferredPort(
-  serviceKey: HarnessServiceKey,
   range: { readonly basePort: number; readonly portRange: number },
-  workspaceSlug: string
+  seed: string
 ): number {
   return buildStablePort({
     ...range,
-    seed: `${serviceKey}.${workspaceSlug}`,
+    seed,
+  })
+}
+
+function buildHarnessServicePortSeed(config: HarnessServiceConfig, workspaceSlug: string): string {
+  return buildPortlessServiceName({
+    serviceName: config.name,
+    workspaceSlug,
   })
 }
 
