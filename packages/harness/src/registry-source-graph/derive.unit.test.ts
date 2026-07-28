@@ -241,9 +241,9 @@ describe("registry source graph", () => {
       "https://registry-user:do-not-print-this-token@example.test/package.tgz"
     const report = deriveRegistrySourceGraph({
       ...input,
-      manifests: input.manifests.map((manifest) => ({
-        ...manifest,
-        items: manifest.items.map((item) =>
+      manifests: input.manifests.map((registryManifest) => ({
+        ...registryManifest,
+        items: registryManifest.items.map((item) =>
           item.name === "capability-a"
             ? {
                 ...item,
