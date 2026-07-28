@@ -115,9 +115,7 @@ export function validateWorkspaceDependencies(
       )
     }
     for (const dependency of dependencies) {
-      const safe = dependency.name.startsWith("@repo/")
-        ? dependency.specifier === "workspace:*"
-        : isSafeExternalDependencySpecifier(dependency.specifier)
+      const safe = isSafeRegistryDependencySpecifier(dependency.name, dependency.specifier)
       if (!safe) {
         findings.push(
           finding(
@@ -133,6 +131,19 @@ export function validateWorkspaceDependencies(
       }
     }
   }
+}
+
+export function registryDependencySpecifierForReport(
+  dependencyName: string,
+  specifier: string
+): string {
+  return isSafeRegistryDependencySpecifier(dependencyName, specifier) ? specifier : "[REDACTED]"
+}
+
+function isSafeRegistryDependencySpecifier(dependencyName: string, specifier: string): boolean {
+  return dependencyName.startsWith("@repo/")
+    ? specifier === "workspace:*"
+    : isSafeExternalDependencySpecifier(specifier)
 }
 
 export function validateSourceImports(

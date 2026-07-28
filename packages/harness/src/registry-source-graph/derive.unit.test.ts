@@ -265,6 +265,7 @@ describe("registry source graph", () => {
       schemaVersion: report.schemaVersion,
       summary: report.summary,
     })
+    const serializedGraph = stringifyRegistrySourceGraph(report)
 
     assert.strictEqual(
       finding?.message,
@@ -273,6 +274,10 @@ describe("registry source graph", () => {
     assert.notInclude(serializedCheckOutput, credentialBearingSpecifier)
     assert.notInclude(serializedCheckOutput, "registry-user")
     assert.notInclude(serializedCheckOutput, "do-not-print-this-token")
+    assert.notInclude(serializedGraph, credentialBearingSpecifier)
+    assert.notInclude(serializedGraph, "registry-user")
+    assert.notInclude(serializedGraph, "do-not-print-this-token")
+    assert.include(serializedGraph, "[REDACTED]")
   })
 
   it("retains and rejects absolute or local-file source imports", () => {

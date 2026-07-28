@@ -48,6 +48,7 @@ import {
   validateInstallMetadata,
   validateRegistryCycles,
   validateRequiredSurfaces,
+  registryDependencySpecifierForReport,
   validateSourceImports,
   validateWorkspaceDependencies,
 } from "./validation.js"
@@ -615,7 +616,7 @@ function deriveGraphEdges(
           id: `workspace-dependency:${workspace.id}->${targetWorkspace.id}:${dependency.scope}`,
           kind: "workspace-dependency",
           scope: dependency.scope,
-          specifier: dependency.specifier,
+          specifier: registryDependencySpecifierForReport(dependency.name, dependency.specifier),
           to: targetWorkspace.id,
         } satisfies RegistryWorkspaceDependencyEdge)
       } else {
@@ -625,7 +626,7 @@ function deriveGraphEdges(
           id: `npm-dependency:${workspace.id}->${npmId(dependency.name)}:${dependency.scope}`,
           kind: "npm-dependency",
           scope: dependency.scope === "development-prerequisite" ? "development" : dependency.scope,
-          specifier: dependency.specifier,
+          specifier: registryDependencySpecifierForReport(dependency.name, dependency.specifier),
           to: npmId(dependency.name),
         } satisfies RegistryNpmDependencyEdge)
       }
