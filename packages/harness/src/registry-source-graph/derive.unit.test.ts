@@ -1046,7 +1046,112 @@ describe("registry source graph", () => {
         })
     )
   )
+
+  it.effect("rejects noncanonical classification and distribution item names before output", () =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), "registry-graph-source-names-"))
+        const repositoryRoot = path.resolve(process.cwd(), "../..")
+        const credentialBearingName =
+          "https://source-user:do-not-print-this-source-token@example.test/package"
+        const classificationDocument = JSON.parse(
+          fs.readFileSync(path.join(repositoryRoot, "repository.classification.json"), "utf8")
+        )
+        const distributionDocument = JSON.parse(
+          fs.readFileSync(path.join(repositoryRoot, "distribution.json"), "utf8")
+        )
+        fs.mkdirSync(path.join(root, "registry"))
+        fs.writeFileSync(path.join(root, "registry.json"), JSON.stringify({ items: [] }))
+        fs.copyFileSync(
+          path.join(repositoryRoot, "registry/candidates.json"),
+          path.join(root, "registry/candidates.json")
+        )
+        return {
+          classificationDocument,
+          credentialBearingName,
+          distributionDocument,
+          root,
+        }
+      }),
+      ({ classificationDocument, credentialBearingName, distributionDocument, root }) =>
+        Effect.gen(function* () {
+          const classifiedWorkspace = classificationDocument.workspaces.find(
+            (workspace: { registry?: { itemName?: string } }) =>
+              workspace.registry?.itemName !== undefined
+          )
+          classifiedWorkspace.registry.itemName = credentialBearingName
+          fs.writeFileSync(
+            path.join(root, "repository.classification.json"),
+            JSON.stringify(classificationDocument)
+          )
+          fs.writeFileSync(
+            path.join(root, "distribution.json"),
+            JSON.stringify(distributionDocument)
+          )
+
+          const classificationError = yield* Effect.flip(loadRegistrySourceInputsEffect({ root }))
+          assertRejectedItemName(
+            classificationError,
+            "repository.classification.json",
+            credentialBearingName,
+            "source-user",
+            "do-not-print-this-source-token"
+          )
+
+          classifiedWorkspace.registry.itemName = "capability-access"
+          distributionDocument.registryItems[0].itemName = credentialBearingName
+          fs.writeFileSync(
+            path.join(root, "repository.classification.json"),
+            JSON.stringify(classificationDocument)
+          )
+          fs.writeFileSync(
+            path.join(root, "distribution.json"),
+            JSON.stringify(distributionDocument)
+          )
+
+          const distributionError = yield* Effect.flip(loadRegistrySourceInputsEffect({ root }))
+          assertRejectedItemName(
+            distributionError,
+            "distribution.json",
+            credentialBearingName,
+            "source-user",
+            "do-not-print-this-source-token"
+          )
+        }),
+      ({ root }) =>
+        Effect.sync(() => {
+          fs.rmSync(root, { force: true, recursive: true })
+        })
+    )
+  )
 })
+
+function assertRejectedItemName(
+  error: {
+    readonly _tag: string
+    readonly code: string
+    readonly filePath: string | null
+    readonly message: string
+  },
+  filePath: string,
+  credentialBearingName: string,
+  credentialUser: string,
+  credentialToken: string
+) {
+  const graphCommandOutput = JSON.stringify(error)
+  const checkCommandOutput = error.message
+
+  assert.strictEqual(error._tag, "RegistrySourceGraphError")
+  assert.strictEqual(error.code, "REGISTRY_SOURCE_SCHEMA_DECODE_FAILED")
+  assert.strictEqual(error.filePath, filePath)
+  assert.strictEqual(error.message, `Registry source document is invalid: ${filePath}.`)
+  assert.notInclude(graphCommandOutput, credentialBearingName)
+  assert.notInclude(graphCommandOutput, credentialUser)
+  assert.notInclude(graphCommandOutput, credentialToken)
+  assert.notInclude(checkCommandOutput, credentialBearingName)
+  assert.notInclude(checkCommandOutput, credentialUser)
+  assert.notInclude(checkCommandOutput, credentialToken)
+}
 
 type FixtureOptions = {
   readonly cycle?: boolean

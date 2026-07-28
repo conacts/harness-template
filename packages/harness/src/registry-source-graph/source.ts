@@ -99,7 +99,7 @@ const ClassifiedWorkspaceDocument = Schema.Struct({
   maturity: nonEmptyString,
   registry: Schema.Struct({
     eligible: Schema.Boolean,
-    itemName: Schema.optionalKey(nonEmptyString),
+    itemName: Schema.optionalKey(registryItemNameString),
   }),
   requiredSurfaces: Schema.optionalKey(Schema.Array(nonEmptyString)),
   workspace: workspacePathString,
@@ -122,7 +122,7 @@ const DistributionDocument = Schema.Struct({
   registryItems: Schema.Array(
     Schema.Struct({
       installedPath: nonEmptyString,
-      itemName: nonEmptyString,
+      itemName: registryItemNameString,
       sourcePath: nonEmptyString,
     })
   ),
@@ -146,7 +146,7 @@ const CandidatePolicyDocument = Schema.Struct({
 
 const ProvenanceDocument = Schema.Struct({
   catalogVersion: nonEmptyString,
-  itemName: nonEmptyString,
+  itemName: registryItemNameString,
   license: nonEmptyString,
   releaseTag: nonEmptyString,
   repository: nonEmptyString,
