@@ -62,12 +62,9 @@ const setupCodexLocalEnvProgram = Effect.fn("harness.codex.setupLocalEnv.program
   const targetExists = yield* fs.exists(envPath)
 
   if (targetExists && !force) {
-    yield* fs.makePrivateDirectory(targetDir, {
-      operation: "Securing local Codex env directory",
-      secureRootDirectory: repoRoot,
-    })
     yield* fs.repairPrivateFile(envPath, {
       operation: "Securing local Codex env",
+      secureParentDirectory: false,
       secureRootDirectory: repoRoot,
     })
 
@@ -78,12 +75,9 @@ const setupCodexLocalEnvProgram = Effect.fn("harness.codex.setupLocalEnv.program
     }
   }
 
-  yield* fs.makePrivateDirectory(targetDir, {
-    operation: "Preparing local Codex env directory",
-    secureRootDirectory: repoRoot,
-  })
   yield* fs.copyPrivateFileAtomic(envExamplePath, envPath, {
     operation: "Preparing local Codex env",
+    secureParentDirectory: false,
     secureRootDirectory: repoRoot,
   })
 
@@ -118,6 +112,7 @@ const startCodexProgram = Effect.fn("harness.codex.start.program")(function* ({
 
   yield* fs.repairPrivateFile(envPath, {
     operation: "Securing local Codex env before launch",
+    secureParentDirectory: false,
     secureRootDirectory: repoRoot,
   })
   const localEnvText = yield* fs.readText(envPath, {

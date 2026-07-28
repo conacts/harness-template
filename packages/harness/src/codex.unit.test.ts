@@ -13,8 +13,12 @@ describe("setupCodexLocalEnv", () => {
     Effect.gen(function* () {
       const repoRoot = yield* Effect.sync(() => createTempRepo())
 
-      fs.mkdirSync(path.join(repoRoot, ".codex"))
-      fs.writeFileSync(path.join(repoRoot, ".codex", ".env.example"), "RESEND_API_KEY=\n")
+      const codexDir = path.join(repoRoot, ".codex")
+
+      fs.mkdirSync(codexDir)
+      fs.chmodSync(codexDir, 0o755)
+      fs.writeFileSync(path.join(codexDir, ".env.example"), "RESEND_API_KEY=\n")
+      fs.writeFileSync(path.join(codexDir, "config.toml"), "enabled = false\n")
 
       const result = yield* setupCodexLocalEnvEffect({ repoRoot })
 
@@ -23,7 +27,8 @@ describe("setupCodexLocalEnv", () => {
         fs.readFileSync(path.join(repoRoot, ".codex", ".env.local"), "utf8"),
         "RESEND_API_KEY=\n"
       )
-      assert.strictEqual(fileMode(path.join(repoRoot, ".codex")), 0o700)
+      assert.strictEqual(fileMode(codexDir), 0o755)
+      assert.strictEqual(fileMode(path.join(codexDir, "config.toml")), 0o644)
       assert.strictEqual(fileMode(path.join(repoRoot, ".codex", ".env.local")), 0o600)
     })
   )
@@ -34,6 +39,7 @@ describe("setupCodexLocalEnv", () => {
     const targetPath = path.join(repoRoot, ".codex", ".env.local")
 
     fs.mkdirSync(path.dirname(examplePath))
+    fs.chmodSync(path.dirname(examplePath), 0o755)
     fs.writeFileSync(examplePath, "example\n")
     fs.writeFileSync(targetPath, "local\n")
 
@@ -41,13 +47,14 @@ describe("setupCodexLocalEnv", () => {
 
     assert.isFalse(skipped.created)
     assert.strictEqual(fs.readFileSync(targetPath, "utf8"), "local\n")
-    assert.strictEqual(fileMode(path.dirname(targetPath)), 0o700)
+    assert.strictEqual(fileMode(path.dirname(targetPath)), 0o755)
     assert.strictEqual(fileMode(targetPath), 0o600)
 
     const overwritten = setupCodexLocalEnvOrThrow({ force: true, repoRoot })
 
     assert.isTrue(overwritten.created)
     assert.strictEqual(fs.readFileSync(targetPath, "utf8"), "example\n")
+    assert.strictEqual(fileMode(path.dirname(targetPath)), 0o755)
     assert.strictEqual(fileMode(targetPath), 0o600)
   })
 
@@ -98,6 +105,7 @@ describe("setupCodexLocalEnv", () => {
         const envPath = path.join(codexDir, ".env.local")
 
         fs.mkdirSync(codexDir)
+        fs.chmodSync(codexDir, 0o755)
         fs.mkdirSync(binDir)
         fs.writeFileSync(envPath, "CODEX_TEST=1\n", { mode: 0o644 })
         fs.chmodSync(envPath, 0o644)
@@ -117,6 +125,7 @@ describe("setupCodexLocalEnv", () => {
       })
 
       assert.strictEqual(result.exitCode, 0)
+      assert.strictEqual(fileMode(path.dirname(fixture.envPath)), 0o755)
       assert.strictEqual(fileMode(fixture.envPath), 0o600)
     })
   )
