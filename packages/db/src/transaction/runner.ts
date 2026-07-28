@@ -25,7 +25,7 @@ export function runDatabaseTransactionWithEffect<TTransaction, A, E, R>(
   database: DatabaseExecutor<TTransaction>,
   run: (transaction: TTransaction) => Effect.Effect<A, E, R>
 ): Effect.Effect<A, E | DatabaseTransactionError, R> {
-  const transactionFailures = new Map<Error, E>()
+  const transactionFailures = new Map<Error, { readonly error: E }>()
 
   return Effect.gen(function* () {
     const context = yield* Effect.context<R>()
@@ -37,7 +37,7 @@ export function runDatabaseTransactionWithEffect<TTransaction, A, E, R>(
             await Effect.runPromiseExit(Effect.provide(run(transaction), context)),
             (error) => {
               const failure = new Error("Transaction Effect failed.")
-              transactionFailures.set(failure, error)
+              transactionFailures.set(failure, { error })
 
               return failure
             }
@@ -48,7 +48,7 @@ export function runDatabaseTransactionWithEffect<TTransaction, A, E, R>(
           const transactionFailure = transactionFailures.get(cause)
 
           if (transactionFailure !== undefined) {
-            return transactionFailure
+            return transactionFailure.error
           }
         }
 

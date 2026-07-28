@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import { z } from "zod"
 
 import { createSha256Hash } from "../hash.js"
-import { createFakeAiProvider } from "./fake.js"
+import { createFakeAiProvider, type FakeAiObjectResolver } from "./fake.js"
 
 describe("createFakeAiProvider", () => {
   it.effect("returns stable text for the same prompt and profile", () =>
@@ -58,6 +58,39 @@ describe("createFakeAiProvider", () => {
         modelProfile: "document-ocr",
         promptHash: createSha256Hash(input.prompt),
         result: "fake",
+      })
+    })
+  )
+
+  it.effect("resolves input-dependent fake objects", () =>
+    Effect.gen(function* () {
+      const resolveObject: FakeAiObjectResolver = (input) => ({
+        generationId: input.generationId,
+        modelProfile: input.modelProfile,
+        prompt: input.prompt,
+      })
+      const provider = createFakeAiProvider({
+        object: resolveObject,
+      })
+      const model = yield* provider.selectModelEffect({
+        modelProfile: "document-ocr",
+      })
+      const result = yield* provider.generateObjectEffect({
+        generationId: "ai_gen_resolver",
+        model,
+        modelProfile: "document-ocr",
+        prompt: "Extract the resolver input.",
+        schema: z.object({
+          generationId: z.string(),
+          modelProfile: z.string(),
+          prompt: z.string(),
+        }),
+      })
+
+      assert.deepStrictEqual(result.value, {
+        generationId: "ai_gen_resolver",
+        modelProfile: "document-ocr",
+        prompt: "Extract the resolver input.",
       })
     })
   )

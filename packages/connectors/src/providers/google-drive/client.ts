@@ -288,13 +288,15 @@ function decodeGoogleDriveAboutResponse(value: unknown): {
   readonly user?: GoogleDriveCurrentUser | null
 } {
   if (!isUnknownRecord(value)) {
-    throw new Error("Google Drive about response must be an object.")
+    throw new GoogleDriveResponseValidationError("Google Drive about response must be an object.")
   }
   if (value.user === undefined || value.user === null) {
     return { user: value.user }
   }
   if (!isUnknownRecord(value.user)) {
-    throw new Error("Google Drive about response user must be an object.")
+    throw new GoogleDriveResponseValidationError(
+      "Google Drive about response user must be an object."
+    )
   }
   return {
     user: {

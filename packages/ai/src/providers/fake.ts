@@ -93,6 +93,10 @@ function resolveText(
 }
 
 function resolveObject(object: unknown, input: AiProviderGenerateObjectInput<unknown>) {
+  if (isFakeAiObjectResolver(object)) {
+    return object(input)
+  }
+
   if (object !== undefined) {
     return object
   }
@@ -102,6 +106,10 @@ function resolveObject(object: unknown, input: AiProviderGenerateObjectInput<unk
     promptHash: createSha256Hash(input.prompt),
     result: "fake",
   }
+}
+
+function isFakeAiObjectResolver(value: unknown): value is FakeAiObjectResolver {
+  return typeof value === "function"
 }
 
 function createTokenUsage(input: string, output: string) {

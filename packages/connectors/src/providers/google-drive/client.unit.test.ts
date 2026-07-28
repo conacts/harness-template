@@ -146,6 +146,41 @@ describe("google drive client", () => {
     })
   })
 
+  it.each([
+    {
+      body: [],
+      message: "Google Drive about response must be an object.",
+      shape: "a non-object root",
+    },
+    {
+      body: { user: [] },
+      message: "Google Drive about response user must be an object.",
+      shape: "a non-object user",
+    },
+  ])("rejects an about response with $shape", async ({ body, message }) => {
+    const client = createGoogleDriveClient({
+      baseUrl: "https://drive.example.test",
+      fetch: vi.fn<typeof fetch>(async () => Response.json(body)),
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        client.getCurrentUserEffect({
+          accessToken: "access_token_test",
+        })
+      )
+    )
+
+    expect(error).toBeInstanceOf(ConnectorsProviderError)
+    expect(error).toMatchObject({
+      code: "GOOGLE_DRIVE_INVALID_RESPONSE",
+      message,
+      operation: "health",
+      providerId: "google_drive",
+      retryable: false,
+    })
+  })
+
   it("exports native files as bytes", async () => {
     const requests: Array<{ readonly init?: RequestInit; readonly url: string }> = []
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
