@@ -36,11 +36,15 @@ export async function stageStandaloneStaticAssets(
   return `/_next/static/${publicPath}`
 }
 
-/** @param {string} directory */
+/**
+ * @param {string} directory
+ * @returns {Promise<string | undefined>}
+ */
 async function findFirstFile(directory) {
   const entries = await readdir(directory, { withFileTypes: true })
+  entries.sort((left, right) => left.name.localeCompare(right.name))
 
-  for (const entry of entries.toSorted((left, right) => left.name.localeCompare(right.name))) {
+  for (const entry of entries) {
     const entryPath = join(directory, entry.name)
 
     if (entry.isFile()) {
