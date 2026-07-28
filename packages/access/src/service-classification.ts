@@ -89,11 +89,13 @@ type ServiceMethodAccessClassificationFor<Method, ActionId extends string> =
 /**
  * Exhaustively classifies the callable property-function members of `Service`.
  *
- * The `required-authorization` guard can inspect property-function signatures,
- * including every branch of a property-function union. Overloaded method
- * declarations are unsupported because TypeScript conditional inference exposes
- * only their final overload; classified service contracts must use separate
- * property functions or an explicit union of property-function signatures.
+ * The `required-authorization` guard can inspect single-signature property
+ * functions, including every branch of an explicit union of those functions.
+ * Multi-signature callables are unsupported, whether they come from a method
+ * declaration, an overloaded callable property, or an intersection, because
+ * TypeScript conditional inference exposes only their final call signature.
+ * Classified service contracts must use separate properties or an explicit
+ * union of single-signature property functions.
  */
 export type ServiceMethodAccessClassifications<Service, ActionId extends string = string> = {
   readonly [Key in ServiceMethodKey<Service>]: ServiceMethodAccessClassificationFor<

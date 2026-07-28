@@ -60,20 +60,37 @@ describe("service method access classifications", () => {
     expect(Object.keys(classifications)).toHaveLength(4)
   })
 
-  it("documents overloaded declarations as outside the property-function contract", () => {
+  it("documents multi-signature callables as outside the property-function contract", () => {
+    interface UnsupportedOverloadedCallable {
+      (input: { readonly id: string }): void
+      (input: { readonly authorization: unknown }): void
+    }
+
     interface UnsupportedOverloadedService {
       overloaded(input: { readonly id: string }): void
       overloaded(input: { readonly authorization: unknown }): void
     }
 
-    // TypeScript conditional inference sees only the final overload, so this compiles even
-    // though the earlier overload has no authorization. Classified services must instead use
-    // separate property functions or a property-function union, whose branches are all checked.
-    const classifications = {
+    type UnsupportedCallablePropertyService = {
+      readonly intersectionProperty: ((input: { readonly id: string }) => void) &
+        ((input: { readonly authorization: unknown }) => void)
+      readonly overloadedProperty: UnsupportedOverloadedCallable
+    }
+
+    // TypeScript conditional inference sees only the final call signature, so these compile even
+    // though an earlier signature has no authorization. Classified services must instead use
+    // separate properties or an explicit union of single-signature property functions.
+    const methodClassifications = {
       overloaded: requiredAuthorization,
     } satisfies ServiceMethodAccessClassifications<UnsupportedOverloadedService, ActionId>
 
-    expect(classifications.overloaded.enforcement).toBe("required-authorization")
+    const propertyClassifications = {
+      intersectionProperty: requiredAuthorization,
+      overloadedProperty: requiredAuthorization,
+    } satisfies ServiceMethodAccessClassifications<UnsupportedCallablePropertyService, ActionId>
+
+    expect(methodClassifications.overloaded.enforcement).toBe("required-authorization")
+    expect(Object.keys(propertyClassifications)).toHaveLength(2)
   })
 
   it("rejects required authorization for uninspectable or insufficient method inputs", () => {

@@ -125,18 +125,21 @@ responsible for the recorded constraint.
 
 The per-service `ServiceMethodAccessClassifications<Service, ActionId>` mapping
 also binds `required-authorization` to the classified method signature. That
-mapping supports service members declared as property-function values. For a
-union of property-function signatures, `required-authorization` is available
-only when every union branch has a first required parameter that structurally
-requires `readonly authorization: unknown`. Overloaded method declarations are
-unsupported because TypeScript conditional inference exposes only their final
-overload; use separate property functions or an explicit property-function
-union instead. Optional or missing authorization, authorization in a later
-argument, zero-argument methods, and uninspectable `any` or `never` methods
-cannot claim that classification inside the supported boundary. This is a
-one-way compile-time presence check; it does not validate the authorization
-value or replace the method's runtime access check. Other classifications remain
-available regardless of the method input shape.
+mapping supports single-signature property-function values and explicit unions
+of single-signature property functions. For a union,
+`required-authorization` is available only when every branch has a first
+required parameter that structurally requires
+`readonly authorization: unknown`. Multi-signature callable types are
+unsupported, including overloaded method declarations, overloaded callable
+properties, and function intersections, because TypeScript conditional
+inference exposes only their final call signature. Use separate properties or
+an explicit union of single-signature property functions instead. Optional or
+missing authorization, authorization in a later argument, zero-argument
+methods, and uninspectable `any` or `never` methods cannot claim that
+classification inside the supported boundary. This is a one-way compile-time
+presence check; it does not validate the authorization value or replace the
+method's runtime access check. Other classifications remain available
+regardless of the method input shape.
 
 ## Vocabulary Rules
 
