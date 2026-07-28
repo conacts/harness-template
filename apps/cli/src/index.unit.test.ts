@@ -174,7 +174,7 @@ describe("CLI entrypoint", () => {
       commandOptions: {
         env,
         fetch: async (_input, init) => {
-          const headers = init?.headers as Headers
+          const headers = new Headers(init?.headers)
 
           expect(headers.get("x-api-key")).toBe("test-key")
 
@@ -212,7 +212,7 @@ describe("CLI entrypoint", () => {
       commandOptions: {
         env,
         fetch: async (input, init) => {
-          const headers = init?.headers as Headers
+          const headers = new Headers(init?.headers)
 
           expect(readFetchInputUrl(input)).toBe("https://api.example.test/workspaces")
           expect(headers.get("x-api-key")).toBe("test-key")
@@ -280,7 +280,7 @@ describe("CLI entrypoint", () => {
       commandOptions: {
         env,
         fetch: async (input, init) => {
-          const headers = init?.headers as Headers
+          const headers = new Headers(init?.headers)
 
           expect(readFetchInputUrl(input)).toBe("https://api.example.test/agents/runs")
           expect(headers.get("x-api-key")).toBe("test-key")
@@ -400,7 +400,7 @@ describe("CLI entrypoint", () => {
       commandOptions: {
         env,
         fetch: async (input, init) => {
-          const headers = init?.headers as Headers
+          const headers = new Headers(init?.headers)
 
           expect(readFetchInputUrl(input)).toBe(
             "https://api.example.test/agents/runs/agent_run_123/tool-invocations"
@@ -416,12 +416,26 @@ describe("CLI entrypoint", () => {
           return Response.json(
             {
               agentRunId: "agent_run_123",
+              aiGenerationId: null,
               approvalRequired: false,
+              canceledAt: null,
+              completedAt: "2026-05-21T00:00:00.000Z",
               createdAt: "2026-05-21T00:00:00.000Z",
+              deniedAt: null,
+              errorCode: null,
+              errorMessage: null,
+              failedAt: null,
               id: "agent_tool_123",
+              inputHash: null,
               organizationId: "org_123",
+              outputHash: null,
+              redactedInputJson: null,
+              redactedOutputJson: null,
+              startedAt: "2026-05-21T00:00:00.000Z",
               status: "completed",
+              toolCallId: null,
               toolId: "documents.parse",
+              toolName: "parseDocument",
               updatedAt: "2026-05-21T00:00:00.000Z",
               workspaceId: null,
             },
@@ -519,7 +533,7 @@ describe("CLI entrypoint", () => {
       commandOptions: {
         env,
         fetch: async (input, init) => {
-          const headers = init?.headers as Headers
+          const headers = new Headers(init?.headers)
 
           expect(readFetchInputUrl(input)).toBe(
             "https://api.example.test/documents/versions/docver_123/parse/text"
@@ -594,7 +608,7 @@ describe("CLI entrypoint", () => {
       commandOptions: {
         env,
         fetch: async (input, init) => {
-          const headers = init?.headers as Headers
+          const headers = new Headers(init?.headers)
 
           expect(readFetchInputUrl(input)).toBe(
             "https://api.example.test/connectors/connections/conn_123/sync"
@@ -672,7 +686,7 @@ describe("CLI entrypoint", () => {
       commandOptions: {
         env,
         fetch: async (input, init) => {
-          const headers = init?.headers as Headers
+          const headers = new Headers(init?.headers)
 
           expect(readFetchInputUrl(input)).toBe(
             "https://api.example.test/evidence/claims/eclaim_123/citations"
@@ -766,7 +780,7 @@ describe("CLI entrypoint", () => {
       commandOptions: {
         env,
         fetch: async (input, init) => {
-          const headers = init?.headers as Headers
+          const headers = new Headers(init?.headers)
 
           expect(readFetchInputUrl(input)).toBe("https://api.example.test/exports")
           expect(headers.get("x-api-key")).toBe("test-key")
@@ -876,7 +890,7 @@ describe("CLI entrypoint", () => {
       commandOptions: {
         env,
         fetch: async (input, init) => {
-          const headers = init?.headers as Headers
+          const headers = new Headers(init?.headers)
 
           expect(readFetchInputUrl(input)).toBe("https://api.example.test/chats/chat_123/messages")
           expect(headers.get("x-api-key")).toBe("test-key")

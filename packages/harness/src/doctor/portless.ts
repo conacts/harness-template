@@ -303,13 +303,11 @@ function parsePortlessRoutes(value: unknown): PortlessRouteRecord[] {
   }
 
   return value.flatMap((route) => {
-    if (typeof route !== "object" || route === null) {
+    if (!isUnknownRecord(route)) {
       return []
     }
 
-    const hostname = (route as { hostname?: unknown }).hostname
-    const pid = (route as { pid?: unknown }).pid
-    const port = (route as { port?: unknown }).port
+    const { hostname, pid, port } = route
 
     if (typeof hostname !== "string") {
       return []
@@ -323,6 +321,10 @@ function parsePortlessRoutes(value: unknown): PortlessRouteRecord[] {
       },
     ]
   })
+}
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 const readIntegerFileEffect = Effect.fn("harness.doctor.readIntegerFile")(function* (

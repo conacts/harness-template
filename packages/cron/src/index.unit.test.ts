@@ -56,14 +56,12 @@ describe("cron definitions", () => {
   })
 
   it("keeps apps/api/vercel.json aligned with package definitions", () => {
-    const vercelConfig = JSON.parse(
+    const vercelConfig: unknown = JSON.parse(
       readFileSync(new URL("../../../apps/api/vercel.json", import.meta.url), "utf8")
-    ) as {
-      crons?: ReturnType<typeof createVercelCronDefinitions>
-    }
+    )
 
     expect(() => {
-      assertVercelCronDefinitions(vercelConfig.crons)
+      assertVercelCronDefinitions(readCronDefinitions(vercelConfig))
     }).not.toThrow()
   })
 
@@ -101,7 +99,7 @@ describe("cron definitions", () => {
         description: "Invalid test job.",
         id: "organization-digest",
         routePath: "/organization-digest",
-        schedule: "not-valid" as never,
+        schedule: "not-valid",
         status: "disabled-example",
       })
     ).toThrow(/five-field cron syntax/)
@@ -178,7 +176,7 @@ describe("cron definitions", () => {
         first: organizationDigestCronJob,
         second: defineCronJob({
           description: "Invalid duplicate path test job.",
-          id: "other" as never,
+          id: "other",
           routePath: "/organization-digest",
           schedule: "1 8 * * *",
           status: "disabled-example",
@@ -193,7 +191,7 @@ describe("cron definitions", () => {
         first: organizationDigestCronJob,
         second: defineCronJob({
           description: "Same schedule test job.",
-          id: "other" as never,
+          id: "other",
           routePath: "/other",
           schedule: "0 8 * * *",
           status: "disabled-example",
@@ -202,3 +200,38 @@ describe("cron definitions", () => {
     ).not.toThrow()
   })
 })
+
+function readCronDefinitions(value: unknown): ReturnType<typeof createVercelCronDefinitions> {
+  if (
+    typeof value !== "object" ||
+    value === null ||
+    !("crons" in value) ||
+    !isUnknownArray(value.crons)
+  ) {
+    throw new Error("Expected apps/api/vercel.json to define a cron array.")
+  }
+
+  return value.crons.map((cron) => {
+    if (
+      typeof cron !== "object" ||
+      cron === null ||
+      !("path" in cron) ||
+      typeof cron.path !== "string" ||
+      !("schedule" in cron) ||
+      typeof cron.schedule !== "string"
+    ) {
+      throw new Error(
+        "Expected every Vercel cron entry to contain string path and schedule fields."
+      )
+    }
+
+    return {
+      path: cron.path,
+      schedule: cron.schedule,
+    }
+  })
+}
+
+function isUnknownArray(value: unknown): value is unknown[] {
+  return Array.isArray(value)
+}

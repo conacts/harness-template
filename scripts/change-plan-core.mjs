@@ -1,3 +1,35 @@
+/**
+ * @typedef {{ readonly name: string, readonly directory: string }} WorkspaceOwner
+ * @typedef {{ readonly workspace: string, readonly task: string }} PlannedTask
+ * @typedef {{ readonly affectedWorkspaces: readonly string[], readonly plannedTasks: readonly PlannedTask[] }} TurboPlan
+ * @typedef {{ readonly command: string, readonly reason: string }} Recommendation
+ * @typedef {{ readonly path: string, readonly reason: string }} ConflictSurface
+ * @typedef {{
+ *   readonly baseCommit: string,
+ *   readonly headCommit: string,
+ *   readonly mergeBase: string,
+ *   readonly workingTreeOverlayIncluded: boolean,
+ *   readonly changedFiles: readonly string[],
+ *   readonly committed?: readonly string[],
+ *   readonly staged?: readonly string[],
+ *   readonly unstaged?: readonly string[],
+ *   readonly untracked?: readonly string[],
+ * }} GitChangeSet
+ * @typedef {{
+ *   readonly matches: (file: string) => boolean,
+ *   readonly command: string,
+ *   readonly reason: string,
+ *   readonly documentationSafe?: boolean,
+ * }} FocusedCheckRule
+ * @typedef {{
+ *   readonly exact?: readonly string[],
+ *   readonly prefixes?: readonly string[],
+ *   readonly suffixes?: readonly string[],
+ *   readonly includes?: readonly string[],
+ * }} PathMatcherOptions
+ */
+
+/** @type {ReadonlyMap<string, string>} */
 const CONFLICT_SURFACES = new Map([
   ["AGENTS.md", "Root agent guidance is edited frequently and affects every contributor."],
   ["README.md", "The root repository shape map is a shared documentation surface."],
@@ -16,68 +48,87 @@ const CONFLICT_SURFACES = new Map([
   ["pnpm-lock.yaml", "The workspace lockfile is shared by dependency changes across all packages."],
 ])
 
+/** @type {(file: string) => boolean} */
 const isDocumentationPath = pathMatcher({
   exact: ["AGENTS.md", "README.md"],
   prefixes: ["docs/"],
   suffixes: ["/AGENTS.md", "/README.md", ".md"],
 })
+/** @type {(file: string) => boolean} */
 const isWorkspaceContractPath = pathMatcher({
   exact: ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "turbo.json"],
   suffixes: ["/package.json", "/tsconfig.json"],
 })
+/** @type {(file: string) => boolean} */
 const isTopLevelWorkspaceManifestPath = (file) =>
   /^(?:apps|packages)\/[^/]+\/package\.json$/u.test(file)
+/** @type {(file: string) => boolean} */
 const isWorkspaceProducingGeneratorPath = pathMatcher({
   prefixes: [
     "turbo/generators/templates/package/",
     "turbo/generators/templates/product-domain/package/",
   ],
 })
+/** @type {(file: string) => boolean} */
 const isWorkspaceVerificationPath = (file) =>
   isWorkspaceContractPath(file) || isWorkspaceProducingGeneratorPath(file)
+/** @type {(file: string) => boolean} */
 const isGeneratorPath = pathMatcher({ prefixes: ["turbo/generators/", "scripts/fixtures/"] })
+/** @type {(file: string) => boolean} */
 const isApiContractPath = pathMatcher({
   exact: ["actions.manifest.ts"],
   prefixes: ["packages/api/src/", "packages/api-client/src/openapi"],
 })
+/** @type {(file: string) => boolean} */
 const isActionContractPath = pathMatcher({
   exact: ["actions.manifest.ts"],
   prefixes: ["packages/journeys/"],
   suffixes: ["/src/actions.ts"],
 })
+/** @type {(file: string) => boolean} */
 const isActionCatalogSourcePath = pathMatcher({
   exact: ["repository.classification.json", "scripts/actions/coverage-catalog.ts"],
   prefixes: ["apps/cli/src/"],
   suffixes: ["/src/action-surfaces.ts"],
 })
+/** @type {(file: string) => boolean} */
 const isProductToolPath = (file) => /^packages\/[^/]+\/src\/tools\//u.test(file)
+/** @type {(file: string) => boolean} */
 const isActionVerificationPath = (file) =>
   isActionContractPath(file) ||
   isApiContractPath(file) ||
   isActionCatalogSourcePath(file) ||
   isProductToolPath(file)
+/** @type {(file: string) => boolean} */
 const isDatabasePath = pathMatcher({
   prefixes: ["packages/db/src/schema/", "packages/db/src/migrations/", "packages/db/drizzle/"],
   includes: ["/migrations/"],
 })
+/** @type {(file: string) => boolean} */
 const isArchitectureContractPath = pathMatcher({
   exact: ["actions.manifest.ts", "pnpm-workspace.yaml", "tsconfig.json", "turbo.json"],
   prefixes: ["turbo/generators/templates/"],
   suffixes: ["/package.json", "/tsconfig.json"],
   includes: ["/repository/transactions/", "/service/transactions/"],
 })
+/** @type {(file: string) => boolean} */
 const isPackageSourcePath = (file) =>
   /^packages\/[^/]+\/src\/.+\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/u.test(file)
+/** @type {(file: string) => boolean} */
 const isPackageCapabilityPath = (file) =>
   /^packages\/[^/]+\/src\/(?:audit|queues)(?:\/|$)/u.test(file)
+/** @type {(file: string) => boolean} */
 const isArchitecturePath = (file) =>
   isArchitectureContractPath(file) || isPackageSourcePath(file) || isPackageCapabilityPath(file)
+/** @type {(file: string) => boolean} */
 const isSourceCodePath = (file) => /\.(?:cjs|cts|js|jsx|mjs|mts|ts|tsx)$/u.test(file)
+/** @type {(file: string) => boolean} */
 const isBrowserPath = pathMatcher({
   prefixes: ["apps/app/", "apps/web/"],
   suffixes: [".e2e.test.ts", ".e2e.test.tsx"],
   includes: ["/e2e/"],
 })
+/** @type {(file: string) => boolean} */
 const isRegistryDistributionPath = pathMatcher({
   exact: [
     "distribution.json",
@@ -91,19 +142,25 @@ const isRegistryDistributionPath = pathMatcher({
   prefixes: [".changeset/", "registry/", "packages/harness/src/distribution-policy/"],
   suffixes: ["/registry.json"],
 })
+/** @type {(file: string) => boolean} */
 const isRegistryPilotPath = pathMatcher({
   prefixes: ["packages/actions/", "packages/logger/", "packages/queues/"],
 })
+/** @type {(file: string) => boolean} */
 const matchesDistributionPolicyInputPath = pathMatcher({
   exact: ["distribution.json", "LICENSE", "package.json", "SECURITY.md"],
   suffixes: ["/source-provenance.json"],
 })
+/** @type {(file: string) => boolean} */
 const isDistributionPolicyInputPath = (file) =>
   isTopLevelWorkspaceManifestPath(file) || matchesDistributionPolicyInputPath(file)
+/** @type {(file: string) => boolean} */
 const isRegistryValidationPath = (file) =>
   isDistributionPolicyInputPath(file) || isRegistryPilotPath(file)
+/** @type {(file: string) => boolean} */
 const isRegistryVerificationPath = (file) =>
   isRegistryDistributionPath(file) || isRegistryPilotPath(file)
+/** @type {(file: string) => boolean} */
 const isDeploymentContainerPath = pathMatcher({
   exact: [
     ".dockerignore",
@@ -115,17 +172,23 @@ const isDeploymentContainerPath = pathMatcher({
   suffixes: ["/.dockerignore", "/docker-compose.yaml", "/docker-compose.yml", "/vercel.json"],
   includes: ["/Dockerfile"],
 })
+/** @type {(file: string) => boolean} */
 const isCodexWorktreeSetupPath = pathMatcher({
   prefixes: [".codex/", "scripts/codex/", "packages/harness/src/codex"],
 })
+/** @type {(file: string) => boolean} */
 const isLintConfigPath = pathMatcher({ exact: [".oxlintrc.json"] })
+/** @type {(file: string) => boolean} */
 const isFormatConfigPath = pathMatcher({ exact: [".oxfmtrc.json"] })
+/** @type {(file: string) => boolean} */
 const isKnipConfigPath = pathMatcher({ exact: ["knip.json"] })
+/** @type {(file: string) => boolean} */
 const isRepositoryAutomationPath = pathMatcher({
   exact: [".oxfmtrc.json", ".oxlintrc.json", "knip.json", "package.json", "turbo.json"],
   prefixes: [".github/workflows/", "scripts/"],
 })
 
+/** @type {readonly FocusedCheckRule[]} */
 const FOCUSED_CHECK_RULES = [
   {
     matches: isWorkspaceVerificationPath,
@@ -238,12 +301,22 @@ const FOCUSED_CHECK_RULES = [
   },
 ]
 
+/**
+ * @param {readonly unknown[]} values
+ * @returns {string[]}
+ */
 export function sortUniqueStrings(values) {
-  return [...new Set(values.filter((value) => typeof value === "string" && value.length > 0))].sort(
-    compareStrings
-  )
+  /** @type {string[]} */
+  const strings = []
+  for (const value of values) {
+    if (typeof value === "string" && value.length > 0) {
+      strings.push(value)
+    }
+  }
+  return [...new Set(strings)].sort(compareStrings)
 }
 
+/** @param {string} value */
 export function normalizeRepositoryPath(value) {
   return value
     .replaceAll("\\", "/")
@@ -251,10 +324,12 @@ export function normalizeRepositoryPath(value) {
     .replace(/\/+/gu, "/")
 }
 
+/** @param {string} output */
 export function parseNulSeparatedPaths(output) {
   return sortUniqueStrings(output.split("\0").filter(Boolean).map(normalizeRepositoryPath))
 }
 
+/** @param {string} output */
 export function parseNulSeparatedNameStatus(output) {
   const entries = output.split("\0")
   if (entries.at(-1) === "") {
@@ -265,7 +340,7 @@ export function parseNulSeparatedNameStatus(output) {
   for (let index = 0; index < entries.length;) {
     const status = entries[index]
     index += 1
-    const statusCode = status?.at(0)
+    const statusCode = status.at(0)
     if (statusCode === undefined || !"ACDMRTUXB".includes(statusCode)) {
       throw new Error("Git returned a malformed NUL-separated name-status change set.")
     }
@@ -283,6 +358,10 @@ export function parseNulSeparatedNameStatus(output) {
   return sortUniqueStrings(paths)
 }
 
+/**
+ * @param {readonly string[]} changedFiles
+ * @param {readonly WorkspaceOwner[]} workspaceOwners
+ */
 export function findDirectlyChangedWorkspaces(changedFiles, workspaceOwners) {
   const owners = []
   for (const workspace of workspaceOwners) {
@@ -294,6 +373,10 @@ export function findDirectlyChangedWorkspaces(changedFiles, workspaceOwners) {
   return sortUniqueStrings(owners)
 }
 
+/**
+ * @param {readonly string[]} changedFiles
+ * @param {readonly WorkspaceOwner[]} workspaceOwners
+ */
 export function selectDirtyWorkspaces(changedFiles, workspaceOwners) {
   const files = sortUniqueStrings(changedFiles.map(normalizeRepositoryPath))
   const directlyChangedWorkspaces = findDirectlyChangedWorkspaces(files, workspaceOwners)
@@ -311,6 +394,12 @@ export function selectDirtyWorkspaces(changedFiles, workspaceOwners) {
   return sortUniqueStrings(workspaceOwners.map((workspace) => workspace.name))
 }
 
+/**
+ * @param {readonly string[]} changedFiles
+ * @param {readonly WorkspaceOwner[]} survivingWorkspaceOwners
+ * @param {readonly WorkspaceOwner[]} previousWorkspaceOwners
+ * @param {readonly WorkspaceOwner[]} currentWorkspaceOwners
+ */
 export function selectSurvivingWorkspacesForChangedOwners(
   changedFiles,
   survivingWorkspaceOwners,
@@ -337,6 +426,7 @@ export function selectSurvivingWorkspacesForChangedOwners(
     : []
 }
 
+/** @param {GitChangeSet} gitChangeSet */
 export function collectWorkingTreeOverlayPaths(gitChangeSet) {
   if (!gitChangeSet.workingTreeOverlayIncluded) {
     return []
@@ -348,12 +438,21 @@ export function collectWorkingTreeOverlayPaths(gitChangeSet) {
   ])
 }
 
+/** @param {string} output */
 export function parseTurboDryRun(output) {
   const document = parseJsonDocument(output, "Turbo dry-run")
+  if (!isUnknownRecord(document)) {
+    throw new Error("Turbo dry-run JSON must be an object.")
+  }
+
   const tasks = Array.isArray(document.tasks) ? document.tasks : []
+  /** @type {PlannedTask[]} */
   const plannedTasks = []
 
   for (const task of tasks) {
+    if (!isUnknownRecord(task)) {
+      continue
+    }
     const workspace = typeof task.package === "string" ? task.package : splitTaskId(task.taskId, 0)
     const taskName = typeof task.task === "string" ? task.task : splitTaskId(task.taskId, 1)
 
@@ -362,9 +461,15 @@ export function parseTurboDryRun(output) {
     }
   }
 
-  const declaredPackages = Array.isArray(document.packages)
-    ? document.packages.filter((workspace) => typeof workspace === "string" && workspace !== "//")
-    : []
+  /** @type {string[]} */
+  const declaredPackages = []
+  if (Array.isArray(document.packages)) {
+    for (const workspace of document.packages) {
+      if (typeof workspace === "string" && workspace !== "//") {
+        declaredPackages.push(workspace)
+      }
+    }
+  }
 
   return {
     affectedWorkspaces: sortUniqueStrings([
@@ -375,16 +480,23 @@ export function parseTurboDryRun(output) {
   }
 }
 
+/** @param {readonly TurboPlan[]} plans */
 export function mergeTurboPlans(plans) {
   return {
-    affectedWorkspaces: sortUniqueStrings(plans.flatMap((plan) => plan.affectedWorkspaces ?? [])),
-    plannedTasks: deduplicateAndSortTasks(plans.flatMap((plan) => plan.plannedTasks ?? [])),
+    affectedWorkspaces: sortUniqueStrings(plans.flatMap((plan) => plan.affectedWorkspaces)),
+    plannedTasks: deduplicateAndSortTasks(plans.flatMap((plan) => plan.plannedTasks)),
   }
 }
 
+/**
+ * @param {readonly string[]} changedFiles
+ * @param {{ readonly baseRef: string, readonly headRef: string }} refs
+ */
 export function createRecommendations(changedFiles, { baseRef, headRef }) {
   const files = sortUniqueStrings(changedFiles.map(normalizeRepositoryPath))
+  /** @type {Recommendation[]} */
   const focusedChecks = []
+  /** @type {Recommendation[]} */
   const escalations = []
   const docsOnly = files.length > 0 && files.every(isDocumentationPath)
   const affectedCommand = `pnpm change:check --base ${shellQuote(baseRef)} --head ${shellQuote(headRef)}`
@@ -440,7 +552,9 @@ export function createRecommendations(changedFiles, { baseRef, headRef }) {
   }
 }
 
+/** @param {readonly string[]} changedFiles */
 export function findConflictSurfaces(changedFiles) {
+  /** @type {ConflictSurface[]} */
   const surfaces = []
   for (const file of sortUniqueStrings(changedFiles.map(normalizeRepositoryPath))) {
     const reason = CONFLICT_SURFACES.get(file)
@@ -451,6 +565,16 @@ export function findConflictSurfaces(changedFiles) {
   return surfaces
 }
 
+/**
+ * @param {{
+ *   readonly baseRef: string,
+ *   readonly headRef: string,
+ *   readonly gitChangeSet: GitChangeSet,
+ *   readonly workspaceOwners: readonly WorkspaceOwner[],
+ *   readonly dirtyWorkspaces?: readonly string[],
+ *   readonly turboPlan: TurboPlan,
+ * }} options
+ */
 export function buildChangePlan({
   baseRef,
   headRef,
@@ -499,7 +623,12 @@ export function buildChangePlan({
   }
 }
 
+/**
+ * @param {string} headCommit
+ * @param {boolean} workingTreeDirty
+ */
 function createHandoff(headCommit, workingTreeDirty) {
+  /** @type {Array<readonly [string, string]>} */
   const commands = workingTreeDirty
     ? [
         ["git commit", "Create the commit whose exact identity will be pushed and signed."],
@@ -524,15 +653,12 @@ function createHandoff(headCommit, workingTreeDirty) {
   }
 }
 
+/** @param {readonly PlannedTask[]} tasks */
 function deduplicateAndSortTasks(tasks) {
+  /** @type {Map<string, PlannedTask>} */
   const uniqueTasks = new Map()
   for (const task of tasks) {
-    if (typeof task?.workspace === "string" && typeof task?.task === "string") {
-      uniqueTasks.set(`${task.workspace}\0${task.task}`, {
-        workspace: task.workspace,
-        task: task.task,
-      })
-    }
+    uniqueTasks.set(`${task.workspace}\0${task.task}`, task)
   }
   return [...uniqueTasks.values()].sort(
     (left, right) =>
@@ -540,6 +666,10 @@ function deduplicateAndSortTasks(tasks) {
   )
 }
 
+/**
+ * @param {unknown} taskId
+ * @param {0 | 1} part
+ */
 function splitTaskId(taskId, part) {
   if (typeof taskId !== "string" || !taskId.includes("#")) {
     return undefined
@@ -548,20 +678,33 @@ function splitTaskId(taskId, part) {
   return part === 0 ? taskId.slice(0, separator) : taskId.slice(separator + 1)
 }
 
+/**
+ * @param {string} output
+ * @param {string} label
+ * @returns {unknown}
+ */
 function parseJsonDocument(output, label) {
   try {
-    return JSON.parse(output.trim())
+    /** @type {unknown} */
+    const document = JSON.parse(output.trim())
+    return document
   } catch (error) {
     throw new Error(`${label} did not emit valid JSON.`, { cause: error })
   }
 }
 
+/**
+ * @param {Recommendation[]} recommendations
+ * @param {string} command
+ * @param {string} reason
+ */
 function addRecommendation(recommendations, command, reason) {
   if (!recommendations.some((recommendation) => recommendation.command === command)) {
     recommendations.push({ command, reason })
   }
 }
 
+/** @param {Recommendation[]} recommendations */
 function sortRecommendations(recommendations) {
   return recommendations.sort(
     (left, right) =>
@@ -570,6 +713,7 @@ function sortRecommendations(recommendations) {
   )
 }
 
+/** @param {string} command */
 function recommendationSortKey(command) {
   if (command === "pnpm registry:sync") {
     return "pnpm registry:0-sync"
@@ -586,6 +730,10 @@ function recommendationSortKey(command) {
   return command
 }
 
+/**
+ * @param {PathMatcherOptions} options
+ * @returns {(file: string) => boolean}
+ */
 function pathMatcher({ exact = [], prefixes = [], suffixes = [], includes = [] }) {
   const exactPaths = new Set(exact)
   return (file) =>
@@ -595,6 +743,7 @@ function pathMatcher({ exact = [], prefixes = [], suffixes = [], includes = [] }
     includes.some((fragment) => file.includes(fragment))
 }
 
+/** @param {string} file */
 function isClassifiedPath(file) {
   return (
     /^(?:apps|packages)\/[^/]+\//u.test(file) ||
@@ -604,6 +753,7 @@ function isClassifiedPath(file) {
   )
 }
 
+/** @param {string} value */
 function shellQuote(value) {
   if (/^[A-Za-z0-9_./:@^+-]+$/u.test(value)) {
     return value
@@ -611,6 +761,18 @@ function shellQuote(value) {
   return `'${value.replaceAll("'", "'\\''")}'`
 }
 
+/**
+ * @param {string} left
+ * @param {string} right
+ */
 function compareStrings(left, right) {
   return left < right ? -1 : left > right ? 1 : 0
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isUnknownRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }

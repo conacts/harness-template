@@ -73,6 +73,7 @@ export type CreateGoogleDriveClientOptions = {
 
 const defaultGoogleDriveApiBaseUrl = "https://www.googleapis.com"
 const defaultGoogleDrivePageSize = 100
+const googleDriveInvalidResponseCode = "GOOGLE_DRIVE_INVALID_RESPONSE"
 const googleDriveFileFields = [
   "id",
   "name",
@@ -121,38 +122,41 @@ export function createGoogleDriveClient(
         urlBase: baseUrl,
       }),
     getCurrentUserEffect: (credential) =>
-      requestGoogleDriveJsonEffect<{
-        readonly user?: GoogleDriveCurrentUser | null
-      }>(fetchImpl, {
-        credential,
-        operation: "health",
-        path: "/drive/v3/about",
-        query: {
-          fields: "user(displayName,emailAddress)",
+      requestGoogleDriveJsonEffect(
+        fetchImpl,
+        {
+          credential,
+          operation: "health",
+          path: "/drive/v3/about",
+          query: {
+            fields: "user(displayName,emailAddress)",
+          },
+          urlBase: baseUrl,
         },
-        urlBase: baseUrl,
-      }).pipe(Effect.map((response) => response.user ?? {})),
+        decodeGoogleDriveAboutResponse
+      ).pipe(Effect.map((response) => response.user ?? {})),
     listFilesEffect: (credential, input) =>
-      requestGoogleDriveJsonEffect<{
-        readonly files?: readonly GoogleDriveFile[]
-        readonly nextPageToken?: string | null
-      }>(fetchImpl, {
-        credential,
-        operation: "sync",
-        path: "/drive/v3/files",
-        query: {
-          corpora: "user",
-          fields: `nextPageToken,files(${googleDriveFileFields})`,
-          includeItemsFromAllDrives: "true",
-          orderBy: "modifiedTime desc",
-          pageSize: String(input.pageSize ?? pageSize),
-          q: "mimeType != 'application/vnd.google-apps.folder'",
-          spaces: "drive",
-          supportsAllDrives: "true",
-          ...(input.pageToken ? { pageToken: input.pageToken } : {}),
+      requestGoogleDriveJsonEffect(
+        fetchImpl,
+        {
+          credential,
+          operation: "sync",
+          path: "/drive/v3/files",
+          query: {
+            corpora: "user",
+            fields: `nextPageToken,files(${googleDriveFileFields})`,
+            includeItemsFromAllDrives: "true",
+            orderBy: "modifiedTime desc",
+            pageSize: String(input.pageSize ?? pageSize),
+            q: "mimeType != 'application/vnd.google-apps.folder'",
+            spaces: "drive",
+            supportsAllDrives: "true",
+            ...(input.pageToken ? { pageToken: input.pageToken } : {}),
+          },
+          urlBase: baseUrl,
         },
-        urlBase: baseUrl,
-      }).pipe(
+        decodeGoogleDriveFileListResponse
+      ).pipe(
         Effect.map((response) => ({
           files: response.files ?? [],
           nextPageToken: response.nextPageToken ?? null,
@@ -163,7 +167,8 @@ export function createGoogleDriveClient(
 
 function requestGoogleDriveJsonEffect<T>(
   fetchImpl: typeof fetch,
-  input: GoogleDriveRequestInput
+  input: GoogleDriveRequestInput,
+  decode: (value: unknown) => T
 ): Effect.Effect<T, ConnectorsProviderError> {
   return Effect.tryPromise({
     try: async () => {
@@ -176,7 +181,8 @@ function requestGoogleDriveJsonEffect<T>(
         throw await createGoogleDriveHttpError(response, input)
       }
 
-      return (await response.json()) as T
+      const body: unknown = await response.json()
+      return decode(body)
     },
     catch: (cause) => mapGoogleDriveClientError(cause, input),
   })
@@ -257,28 +263,170 @@ async function readGoogleDriveErrorBody(response: Response): Promise<{
   readonly reasons: readonly string[]
 }> {
   try {
-    const body = (await response.json()) as {
-      readonly error?: {
-        readonly errors?: readonly {
-          readonly reason?: string | null
-        }[]
-        readonly message?: string
-      }
+    const body: unknown = await response.json()
+    if (!isUnknownRecord(body) || !isUnknownRecord(body.error)) {
+      return { reasons: [] }
     }
+    const errors: unknown[] = Array.isArray(body.error.errors) ? body.error.errors : []
 
     return {
-      message: body.error?.message,
-      reasons:
-        body.error?.errors
-          ?.map((error) => error.reason)
-          .filter((reason): reason is string => typeof reason === "string" && reason.length > 0) ??
-        [],
+      message: typeof body.error.message === "string" ? body.error.message : undefined,
+      reasons: errors.flatMap((error) =>
+        isUnknownRecord(error) && typeof error.reason === "string" && error.reason.length > 0
+          ? [error.reason]
+          : []
+      ),
     }
   } catch {
     return {
       reasons: [],
     }
   }
+}
+
+function decodeGoogleDriveAboutResponse(value: unknown): {
+  readonly user?: GoogleDriveCurrentUser | null
+} {
+  if (!isUnknownRecord(value)) {
+    throw new GoogleDriveResponseValidationError("Google Drive about response must be an object.")
+  }
+  if (value.user === undefined || value.user === null) {
+    return { user: value.user }
+  }
+  if (!isUnknownRecord(value.user)) {
+    throw new GoogleDriveResponseValidationError(
+      "Google Drive about response user must be an object."
+    )
+  }
+  return {
+    user: {
+      displayName: readOptionalNullableString(value.user, "displayName"),
+      emailAddress: readOptionalNullableString(value.user, "emailAddress"),
+    },
+  }
+}
+
+function decodeGoogleDriveFileListResponse(value: unknown): {
+  readonly files?: readonly GoogleDriveFile[]
+  readonly nextPageToken?: string | null
+} {
+  if (!isUnknownRecord(value)) {
+    throw new GoogleDriveResponseValidationError(
+      "Google Drive file list response must be an object."
+    )
+  }
+  const files = value.files
+  if (files !== undefined && !Array.isArray(files)) {
+    throw new GoogleDriveResponseValidationError(
+      "Google Drive file list response field files must be an array when present."
+    )
+  }
+
+  const fileValues: unknown[] = files ?? []
+  return {
+    files: fileValues.map(decodeGoogleDriveFile),
+    nextPageToken: readOptionalNullableString(value, "nextPageToken"),
+  }
+}
+
+function decodeGoogleDriveFile(value: unknown): GoogleDriveFile {
+  if (!isUnknownRecord(value)) {
+    throw new GoogleDriveResponseValidationError("Google Drive file entries must be objects.")
+  }
+  return {
+    exportLinks: readOptionalNullableStringRecord(value, "exportLinks"),
+    id: readOptionalNullableString(value, "id"),
+    md5Checksum: readOptionalNullableString(value, "md5Checksum"),
+    mimeType: readOptionalNullableString(value, "mimeType"),
+    modifiedTime: readOptionalNullableString(value, "modifiedTime"),
+    name: readOptionalNullableString(value, "name"),
+    parents: readOptionalNullableStringArray(value, "parents"),
+    size: readOptionalNullableString(value, "size"),
+    trashed: readOptionalNullableBoolean(value, "trashed"),
+    version: readOptionalNullableString(value, "version"),
+    webViewLink: readOptionalNullableString(value, "webViewLink"),
+  }
+}
+
+function readOptionalNullableString(
+  record: Readonly<Record<string, unknown>>,
+  key: string
+): string | null | undefined {
+  const value = record[key]
+  if (value === undefined || value === null || typeof value === "string") {
+    return value
+  }
+  throw new GoogleDriveResponseValidationError(
+    `Google Drive response field ${key} must be a string or null.`
+  )
+}
+
+function readOptionalNullableBoolean(
+  record: Readonly<Record<string, unknown>>,
+  key: string
+): boolean | null | undefined {
+  const value = record[key]
+  if (value === undefined || value === null || typeof value === "boolean") {
+    return value
+  }
+  throw new GoogleDriveResponseValidationError(
+    `Google Drive response field ${key} must be a boolean or null.`
+  )
+}
+
+function readOptionalNullableStringArray(
+  record: Readonly<Record<string, unknown>>,
+  key: string
+): readonly string[] | null | undefined {
+  const value = record[key]
+  if (value === undefined || value === null) {
+    return value
+  }
+  if (!Array.isArray(value)) {
+    throw new GoogleDriveResponseValidationError(
+      `Google Drive response field ${key} must be an array or null.`
+    )
+  }
+  const entries: unknown[] = value
+  if (!entries.every((entry) => typeof entry === "string")) {
+    throw new GoogleDriveResponseValidationError(
+      `Google Drive response field ${key} must contain only strings.`
+    )
+  }
+  return entries.flatMap((entry) => (typeof entry === "string" ? [entry] : []))
+}
+
+function readOptionalNullableStringRecord(
+  record: Readonly<Record<string, unknown>>,
+  key: string
+): Record<string, string> | null | undefined {
+  const value = record[key]
+  if (value === undefined || value === null) {
+    return value
+  }
+  if (!isUnknownRecord(value)) {
+    throw new GoogleDriveResponseValidationError(
+      `Google Drive response field ${key} must be an object or null.`
+    )
+  }
+  const result: Record<string, string> = {}
+  for (const [entryKey, entryValue] of Object.entries(value)) {
+    if (typeof entryValue !== "string") {
+      throw new GoogleDriveResponseValidationError(
+        `Google Drive response field ${key} must contain only strings.`
+      )
+    }
+    result[entryKey] = entryValue
+  }
+  return result
+}
+
+class GoogleDriveResponseValidationError extends Error {
+  readonly name = "GoogleDriveResponseValidationError"
+}
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 function classifyGoogleDriveHttpFailure(
@@ -376,6 +524,16 @@ function mapGoogleDriveClientError(
 ): ConnectorsProviderError {
   if (cause instanceof ConnectorsProviderError) {
     return cause
+  }
+
+  if (cause instanceof GoogleDriveResponseValidationError) {
+    return createGoogleDriveProviderError({
+      code: googleDriveInvalidResponseCode,
+      message: cause.message,
+      operation: input.operation,
+      resourceId: input.resourceId,
+      retryable: false,
+    })
   }
 
   return createGoogleDriveProviderError({

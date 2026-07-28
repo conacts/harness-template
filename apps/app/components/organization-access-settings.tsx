@@ -228,7 +228,9 @@ export function OrganizationAccessSettingsView({
                     className="w-full"
                     id="invitation-role"
                     onChange={(event) => {
-                      setInviteRole(event.target.value as OrganizationRole)
+                      if (isOrganizationRole(event.target.value)) {
+                        setInviteRole(event.target.value)
+                      }
                     }}
                     value={inviteRole}
                   >
@@ -390,7 +392,9 @@ function MemberRow({
           disabled={!canUpdateMembers || !canManageTarget || busy}
           id={`member-role-${member.id}`}
           onChange={(event) => {
-            setRole(event.target.value as OrganizationRole)
+            if (isOrganizationRole(event.target.value)) {
+              setRole(event.target.value)
+            }
           }}
           size="sm"
           value={role}

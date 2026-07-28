@@ -436,17 +436,23 @@ function parseMessageSource(value: string): ChatMessagePostOptions["source"] {
 function parseChatMessageParts(value: string): ChatMessageParts {
   const parsed = parseJson(value)
 
-  if (
-    !Array.isArray(parsed) ||
-    parsed.length === 0 ||
-    !parsed.every((part) => isJsonObject(part) && typeof part.type === "string")
-  ) {
+  if (!Array.isArray(parsed) || parsed.length === 0) {
     throw new InvalidArgumentError(
       "Expected a non-empty JSON array of message parts with string type fields."
     )
   }
 
-  return parsed as ChatMessageParts
+  const entries: unknown[] = parsed
+  const parts: ChatMessageParts = []
+  for (const part of entries) {
+    if (!isJsonObject(part) || typeof part.type !== "string") {
+      throw new InvalidArgumentError(
+        "Expected a non-empty JSON array of message parts with string type fields."
+      )
+    }
+    parts.push({ ...part, type: part.type })
+  }
+  return parts
 }
 
 function parseJsonObject(value: string): JsonObject {

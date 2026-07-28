@@ -1,4 +1,4 @@
-import { QueryBuilder } from "drizzle-orm/pg-core"
+import { drizzle } from "drizzle-orm/node-postgres"
 import { describe, expect, it } from "vitest"
 
 import {
@@ -59,7 +59,7 @@ describe("Documents citation-source query", () => {
 })
 
 function createQueryBuilder(): DocumentsCitationSourceDatabase {
-  return new QueryBuilder() as unknown as DocumentsCitationSourceDatabase
+  return drizzle.mock()
 }
 
 function expectForbiddenTargetContentToBeAbsent(sql: string) {

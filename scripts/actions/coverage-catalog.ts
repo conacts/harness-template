@@ -93,9 +93,7 @@ function collectIntentionalCliAbsences(): ActionIntentionalCliAbsence[] {
       throw new Error("CLI absence classification is missing its workspace or exceptions.")
     }
 
-    const absenceException = value.exceptions.find(
-      (exception) => isRecord(exception) && exception.code === "allow-cli-absence"
-    )
+    const absenceException = findRecordByCode(value.exceptions, "allow-cli-absence")
 
     if (
       !isRecord(absenceException) ||
@@ -178,23 +176,37 @@ function parseCliCommandCatalogEntry(value: unknown): CliCommandCatalogEntry {
     return { command: value.command, owner: value.owner, scope: "product" }
   }
 
-  if (!nonProductCliCommandScopes.has(value.scope)) {
+  if (!isNonProductCliCommandScope(value.scope)) {
     throw new Error(`CLI command ${value.command} has an unknown scope: ${value.scope}.`)
   }
 
   return {
     command: value.command,
-    scope: value.scope as NonProductCliCommandScope,
+    scope: value.scope,
   }
 }
-
-const nonProductCliCommandScopes = new Set(["auth-local", "out-of-action-scope", "system"])
 
 type NonProductCliCommandScope = "auth-local" | "out-of-action-scope" | "system"
 
 type CliCommandCatalogEntry =
   | { readonly command: string; readonly owner: string; readonly scope: "product" }
   | { readonly command: string; readonly scope: NonProductCliCommandScope }
+
+function isNonProductCliCommandScope(value: unknown): value is NonProductCliCommandScope {
+  return value === "auth-local" || value === "out-of-action-scope" || value === "system"
+}
+
+function findRecordByCode(
+  values: readonly unknown[],
+  code: string
+): Record<string, unknown> | undefined {
+  for (const value of values) {
+    if (isRecord(value) && value.code === code) {
+      return value
+    }
+  }
+  return undefined
+}
 
 function readOpenApiDocument(): unknown {
   return parseJsonFile(new URL("../../packages/api-client/src/openapi.json", import.meta.url))

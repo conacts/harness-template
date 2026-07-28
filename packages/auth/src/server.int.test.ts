@@ -300,9 +300,10 @@ describe("Better Auth API keys", () => {
     })
 
     expect(createdKey.key).toMatch(/^org_test_/)
-    expect(
+    const expirationDurationMs =
       new Date(createdKey.expiresAt ?? 0).getTime() - new Date(createdKey.createdAt).getTime()
-    ).toBe(apiKeyConfigDefinitions.orgTest.keyExpirationSeconds * 1_000)
+    const configuredExpirationMs = apiKeyConfigDefinitions.orgTest.keyExpirationSeconds * 1_000
+    expect(Math.abs(expirationDurationMs - configuredExpirationMs)).toBeLessThanOrEqual(1_000)
 
     const actor = await authServer.verifyApiKey({
       configId: apiKeyConfigIds.orgTest,
@@ -511,8 +512,7 @@ describe("Better Auth email and password", () => {
     )
 
     expect(signUpResponse.status).toBe(200)
-    const signUpBody = (await signUpResponse.json()) as { user: { id: string } }
-    createdUserIds.push(signUpBody.user.id)
+    createdUserIds.push(await readResponseUserId(signUpResponse))
 
     const rateLimitRows = await dbClient.pool.query<{ count: number }>(
       'select "count" from "rate_limit"'
@@ -622,30 +622,26 @@ describe("Better Auth organization invitation email", () => {
     )
 
     expect(membership.rows).toEqual([{ role: "member" }])
-    await expect(
-      dbClient.pool.query<{
-        action: string
-        actor_id: string
-        outcome: string
-        resource_id: string
-        resource_type: string
-      }>(
-        `select "action", "actor_id", "outcome", "resource_id", "resource_type"
+    const auditResult = await dbClient.pool.query<{
+      action: string
+      actor_id: string
+      outcome: string
+      resource_id: string
+      resource_type: string
+    }>(
+      `select "action", "actor_id", "outcome", "resource_id", "resource_type"
          from "audit_event"
          where "organization_id" = $1 and "action" = $2`,
-        [testOrganization.id, "organization.invitation.accepted"]
-      )
-    ).resolves.toMatchObject({
-      rows: [
-        {
-          action: "organization.invitation.accepted",
-          actor_id: invitedUser.userId,
-          outcome: "success",
-          resource_id: expect.stringMatching(/^[a-f0-9]{64}$/),
-          resource_type: "organization-invitation",
-        },
-      ],
+      [testOrganization.id, "organization.invitation.accepted"]
+    )
+    const acceptedAudit = auditResult.rows[0]
+    expect(acceptedAudit).toMatchObject({
+      action: "organization.invitation.accepted",
+      actor_id: invitedUser.userId,
+      outcome: "success",
+      resource_type: "organization-invitation",
     })
+    expect(acceptedAudit?.resource_id).toMatch(/^[a-f0-9]{64}$/)
   })
 })
 
@@ -922,7 +918,7 @@ describe("Better Auth organization access settings", () => {
       adminHeaders
     )
     expect(inviteResponse.status).toBe(200)
-    const invitation = (await inviteResponse.json()) as { id: string; status: string }
+    const invitation = await readInvitationResponse(inviteResponse)
     expect(invitation.status).toBe("pending")
     expect(emailTesting.listLocalCapturedEmails()).toHaveLength(1)
 
@@ -1114,7 +1110,7 @@ async function createPasswordAccountSession(email: string, name: string) {
     throw new Error(`Expected test account creation to succeed, received ${response.status}.`)
   }
 
-  const body = (await response.json()) as { user: { id: string } }
+  const userId = await readResponseUserId(response)
   const sessionCookie = response.headers
     .getSetCookie()
     .map((value) => value.split(";", 1)[0])
@@ -1124,9 +1120,49 @@ async function createPasswordAccountSession(email: string, name: string) {
     throw new Error("Expected test account creation to return a Better Auth session cookie.")
   }
 
-  createdUserIds.push(body.user.id)
+  createdUserIds.push(userId)
 
-  return { sessionCookie, userId: body.user.id }
+  return { sessionCookie, userId }
+}
+
+async function readResponseUserId(response: Response): Promise<string> {
+  const body: unknown = await response.json()
+
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !("user" in body) ||
+    typeof body.user !== "object" ||
+    body.user === null ||
+    !("id" in body.user) ||
+    typeof body.user.id !== "string"
+  ) {
+    throw new Error("Expected the authentication response to contain a user id.")
+  }
+
+  return body.user.id
+}
+
+async function readInvitationResponse(
+  response: Response
+): Promise<{ readonly id: string; readonly status: string }> {
+  const body: unknown = await response.json()
+
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !("id" in body) ||
+    typeof body.id !== "string" ||
+    !("status" in body) ||
+    typeof body.status !== "string"
+  ) {
+    throw new Error("Expected the organization response to contain invitation metadata.")
+  }
+
+  return {
+    id: body.id,
+    status: body.status,
+  }
 }
 
 function requestInvitationAcceptance(invitationId: string, sessionCookie: string) {

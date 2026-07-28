@@ -1,4 +1,5 @@
 import { assert, describe, expect, it } from "@effect/vitest"
+import type { OperationResponse } from "@repo/api-client"
 import { readFetchInputUrl, readRequestBodyText } from "@repo/vitest-config/fetch"
 import { Effect } from "effect"
 
@@ -29,6 +30,7 @@ describe("createApiClient", () => {
         return Response.json(
           {
             ok: true,
+            service: "api",
           },
           {
             status: 200,
@@ -41,11 +43,12 @@ describe("createApiClient", () => {
         fetch,
       })
 
-      const response = yield* client.getJsonEffect<{ ok: true }>("/health")
+      const response = yield* client.getJsonEffect<OperationResponse<"getHealth", 200>>("/health")
 
       assert.deepStrictEqual(response, {
         data: {
           ok: true,
+          service: "api",
         },
         status: 200,
         target: "https://api.example.test/health",
@@ -54,7 +57,7 @@ describe("createApiClient", () => {
       const headers = requestInit?.headers
 
       expect(headers).toBeInstanceOf(Headers)
-      expect((headers as Headers).get("x-api-key")).toBe("test-key")
+      expect(new Headers(headers).get("x-api-key")).toBe("test-key")
     })
   )
 
@@ -69,18 +72,32 @@ describe("createApiClient", () => {
         apiKey: "test-key",
         baseUrl: "https://api.example.test",
         fetch: async (input, init) => {
+          const target = readFetchInputUrl(input)
           requests.push({
             body: readRequestBodyText(init?.body),
             method: init?.method,
-            target: readFetchInputUrl(input),
+            target,
           })
+
+          if (init?.method === "DELETE") {
+            return Response.json({
+              deleted: true,
+              workspaceId: "workspace_123",
+            })
+          }
 
           return Response.json(
             {
-              ok: true,
+              createdAt: "2026-05-19T00:00:00.000Z",
+              description: null,
+              id: "workspace_123",
+              name: "Control Plane",
+              organizationId: "org_123",
+              slug: "control-plane",
+              updatedAt: "2026-05-19T00:00:00.000Z",
             },
             {
-              status: 200,
+              status: init?.method === "POST" ? 201 : 200,
             }
           )
         },
@@ -126,6 +143,7 @@ describe("createApiClient", () => {
           Response.json(
             {
               ok: true,
+              service: "api",
             },
             {
               status: 200,
@@ -133,10 +151,11 @@ describe("createApiClient", () => {
           ),
       })
 
-      const response = yield* getJsonEffect<{ ok: true }>("/health")
+      const response = yield* getJsonEffect<OperationResponse<"getHealth", 200>>("/health")
 
       assert.deepStrictEqual(response.data, {
         ok: true,
+        service: "api",
       })
       assert.strictEqual(response.target, "https://api.example.test/health")
     })
@@ -239,16 +258,12 @@ describe("createApiClient", () => {
       const client = createApiClient({
         baseUrl: "https://api.example.test",
         fetch: async () =>
-          ({
+          new UnreadableResponse(null, {
             headers: new Headers({
               "content-type": "application/json",
             }),
-            ok: true,
             status: 200,
-            text: async () => {
-              throw new Error("read failed")
-            },
-          }) as unknown as Response,
+          }),
       })
 
       const error = yield* expectApiClientError(client.getJsonEffect("/health"))
@@ -259,6 +274,12 @@ describe("createApiClient", () => {
     })
   )
 })
+
+class UnreadableResponse extends Response {
+  override async text(): Promise<string> {
+    throw new Error("read failed")
+  }
+}
 
 function expectApiClientError<T>(
   effect: Effect.Effect<ApiClientResponse<T>, ApiClientError>

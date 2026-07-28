@@ -3,8 +3,11 @@ import {
   type AgentArtifactLinkValidationInput,
 } from "@repo/agents"
 import { DocumentsNotFoundError } from "@repo/documents"
+import type { DocumentRecord } from "@repo/documents"
 import { ExportNotFoundError } from "@repo/exports"
+import { buildExportsRecord } from "@repo/exports/testing"
 import { StorageObjectNotFoundError } from "@repo/storage"
+import { buildStorageObjectRecord } from "@repo/storage/testing"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 
@@ -28,22 +31,37 @@ const baseInput = {
   workspaceId: "workspace_1",
 } satisfies AgentArtifactLinkValidationInput
 
+const hiddenOwnerResourceTypes: ReadonlyArray<"document" | "export_artifact" | "storage_object"> = [
+  "document",
+  "export_artifact",
+  "storage_object",
+]
+
 describe("API agent artifact link composition", () => {
   it("validates export, document, and storage links through owner services", async () => {
     const getDocumentEffect = vi.fn<
       ApiAgentArtifactLinkOwnerServices["documents"]["getDocumentEffect"]
-    >(() => Effect.succeed({ id: "document_1", organizationId: "org_1" } as never))
+    >(() => Effect.succeed(buildDocumentRecord()))
     const getExportEffect = vi.fn<ApiAgentArtifactLinkOwnerServices["exports"]["getExportEffect"]>(
       () =>
-        Effect.succeed({
-          id: "export_1",
-          organizationId: "org_1",
-          workspaceId: "workspace_1",
-        } as never)
+        Effect.succeed(
+          buildExportsRecord({
+            id: "export_1",
+            organizationId: "org_1",
+            workspaceId: "workspace_1",
+          })
+        )
     )
     const getStorageObjectEffect = vi.fn<
       ApiAgentArtifactLinkOwnerServices["storage"]["getStorageObjectEffect"]
-    >(() => Effect.succeed({ id: "storage_1", organizationId: "org_1" } as never))
+    >(() =>
+      Effect.succeed(
+        buildStorageObjectRecord({
+          id: "storage_1",
+          organizationId: "org_1",
+        })
+      )
+    )
     const validator = createApiAgentArtifactLinkValidator({
       documents: { getDocumentEffect },
       exports: { getExportEffect },
@@ -63,19 +81,42 @@ describe("API agent artifact link composition", () => {
     expect(getStorageObjectEffect).toHaveBeenCalledTimes(1)
   })
 
-  it.each([
-    [
-      "document",
-      new DocumentsNotFoundError({ resourceId: "document_foreign", resourceType: "document" }),
-    ],
-    ["export_artifact", new ExportNotFoundError({ exportArtifactId: "export_foreign" })],
-    ["storage_object", new StorageObjectNotFoundError({ storageObjectId: "storage_foreign" })],
-  ])("hides %s owner not-found failures", async (resourceType, ownerError) => {
-    const validator = createApiAgentArtifactLinkValidator({
-      documents: { getDocumentEffect: () => Effect.fail(ownerError as never) },
-      exports: { getExportEffect: () => Effect.fail(ownerError as never) },
-      storage: { getStorageObjectEffect: () => Effect.fail(ownerError as never) },
-    })
+  it.each(hiddenOwnerResourceTypes)("hides %s owner not-found failures", async (resourceType) => {
+    const unusedOwner = () => Effect.die(new Error("Unexpected owner service call."))
+    const validator =
+      resourceType === "document"
+        ? createApiAgentArtifactLinkValidator({
+            documents: {
+              getDocumentEffect: () =>
+                Effect.fail(
+                  new DocumentsNotFoundError({
+                    resourceId: "document_foreign",
+                    resourceType: "document",
+                  })
+                ),
+            },
+            exports: { getExportEffect: unusedOwner },
+            storage: { getStorageObjectEffect: unusedOwner },
+          })
+        : resourceType === "export_artifact"
+          ? createApiAgentArtifactLinkValidator({
+              documents: { getDocumentEffect: unusedOwner },
+              exports: {
+                getExportEffect: () =>
+                  Effect.fail(new ExportNotFoundError({ exportArtifactId: "export_foreign" })),
+              },
+              storage: { getStorageObjectEffect: unusedOwner },
+            })
+          : createApiAgentArtifactLinkValidator({
+              documents: { getDocumentEffect: unusedOwner },
+              exports: { getExportEffect: unusedOwner },
+              storage: {
+                getStorageObjectEffect: () =>
+                  Effect.fail(
+                    new StorageObjectNotFoundError({ storageObjectId: "storage_foreign" })
+                  ),
+              },
+            })
 
     const error = await Effect.runPromise(
       Effect.flip(
@@ -91,3 +132,18 @@ describe("API agent artifact link composition", () => {
     expect(error.message).toBe("Agent artifact linked resource was not found or is unavailable.")
   })
 })
+
+function buildDocumentRecord(): DocumentRecord {
+  const now = new Date("2026-07-01T00:00:00.000Z")
+  return {
+    createdAt: now,
+    createdByUserId: "user_1",
+    description: null,
+    id: "document_1",
+    organizationId: "org_1",
+    sourceType: "fixture",
+    status: "active",
+    title: "Document",
+    updatedAt: now,
+  }
+}

@@ -261,7 +261,10 @@ describe("AI service transaction integration", () => {
     const persistedGeneration = await getGeneration(generationId, organizationRecord.id)
 
     expect(error).toBeInstanceOf(AiInputError)
-    expect((error as AiInputError).field).toBe("workspaceId")
+    if (!(error instanceof AiInputError)) {
+      throw new Error("Expected an AI input error.")
+    }
+    expect(error.field).toBe("workspaceId")
     expect(providerCalls).toBe(0)
     expect(persistedGeneration).toBeNull()
   })

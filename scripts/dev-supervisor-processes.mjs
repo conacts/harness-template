@@ -1,19 +1,30 @@
+/**
+ * @param {string | undefined} value
+ * @param {number} fallback
+ */
 export function parsePositiveInteger(value, fallback) {
   const parsed = Number.parseInt(value ?? "", 10)
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback
 }
 
+/**
+ * @param {string} output
+ * @param {number} rootPid
+ */
 export function summarizeProcessTree(output, rootPid) {
-  const processes = output
-    .split("\n")
-    .map((line) => line.match(/^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/))
-    .filter(Boolean)
-    .map((match) => ({
-      command: match[4],
-      parentPid: Number(match[2]),
-      pid: Number(match[1]),
-      rssKb: Number(match[3]),
-    }))
+  /** @type {Array<{ command: string, parentPid: number, pid: number, rssKb: number }>} */
+  const processes = []
+  for (const line of output.split("\n")) {
+    const match = line.match(/^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/)
+    if (match?.[1] && match[2] && match[3] && match[4]) {
+      processes.push({
+        command: match[4],
+        parentPid: Number(match[2]),
+        pid: Number(match[1]),
+        rssKb: Number(match[3]),
+      })
+    }
+  }
   const descendantPids = new Set([rootPid])
   let foundDescendant = true
 

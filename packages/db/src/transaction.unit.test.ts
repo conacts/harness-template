@@ -60,6 +60,22 @@ describe("database transaction helpers", () => {
     expect(database.rollbacks).toBe(1)
   })
 
+  it("rolls back and preserves an undefined typed failure", async () => {
+    const database = createFakeTransactionDatabase({
+      id: "tx_1",
+    })
+
+    const exit = await Effect.runPromiseExit(
+      runDatabaseTransactionWithEffect(database, () => Effect.fail(undefined))
+    )
+
+    expect(Exit.isFailure(exit)).toBe(true)
+    expect(findFailedError(exit)).toBeUndefined()
+    expect(database.calls).toBe(1)
+    expect(database.commits).toBe(0)
+    expect(database.rollbacks).toBe(1)
+  })
+
   it("maps transaction wrapper failures to a database transaction error", async () => {
     const cause = new Error("database unavailable")
     const database = createFakeTransactionDatabase(

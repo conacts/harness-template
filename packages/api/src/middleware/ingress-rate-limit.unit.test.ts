@@ -36,17 +36,13 @@ describe("ingress route policy", () => {
 describe("trusted ingress request forwarding", () => {
   it("reconstructs a brand-incompatible POST request without losing its body", async () => {
     const payload = { email: "local-owner@harness.test", password: "not-a-real-password" }
-    const request = Object.create(Request.prototype) as Request
-
-    Object.defineProperties(request, {
-      body: { value: new Blob([JSON.stringify(payload)]).stream() },
-      headers: { value: new Headers({ "content-type": "application/json" }) },
-      method: { value: "POST" },
-      signal: { value: new AbortController().signal },
-      url: { value: "http://api.test/api/auth/sign-in/email" },
-    })
-
-    expect(() => new Request(request)).toThrow(/private member/)
+    const request = {
+      body: new Blob([JSON.stringify(payload)]).stream(),
+      headers: new Headers({ "content-type": "application/json" }),
+      method: "POST",
+      signal: new AbortController().signal,
+      url: "http://api.test/api/auth/sign-in/email",
+    } satisfies Pick<Request, "body" | "headers" | "method" | "signal" | "url">
 
     const forwarded = createTrustedIngressRequest(request)
 
@@ -160,9 +156,8 @@ describe("ingress rate-limit enforcement", () => {
       headers: { "x-api-key": "org_test_another_secret" },
     })
 
-    expect(consume).toHaveBeenCalledWith(
-      expect.objectContaining({ key: expect.not.stringContaining("org_test_secret_value") })
-    )
+    expect(consume).toHaveBeenCalled()
+    expect(consume.mock.calls[0]?.[0]?.key).not.toContain("org_test_secret_value")
     expect(consume.mock.calls[0]?.[0]?.key).toMatch(/^ingress:api_key:[a-f0-9]{64}$/)
     expect(consume.mock.calls[1]?.[0]?.key).toBe(consume.mock.calls[0]?.[0]?.key)
   })

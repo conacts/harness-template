@@ -106,6 +106,7 @@
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "@turbo/gen": "^2.10.5",
+    "@types/node": "^24.13.3",
     "effect": "4.0.0-beta.69",
     "knip": "^6.27.0",
     "lefthook": "^2.1.10",

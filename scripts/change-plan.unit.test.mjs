@@ -26,6 +26,14 @@ import {
   runTurboPlanningPasses,
 } from "./change-plan-runtime.mjs"
 
+/**
+ * @typedef {{
+ *   readonly command: string,
+ *   readonly arguments_: readonly string[],
+ *   readonly options: { readonly env: NodeJS.ProcessEnv },
+ * }} CommandInvocation
+ */
+
 void test("package-only changes use affected checks without escalating to the full PR gate", () => {
   const recommendations = createRecommendations(
     ["packages/auth/src/session.ts", "packages/auth/src/session.unit.test.ts"],
@@ -586,11 +594,17 @@ void test("dirty root paths select every workspace for conservative checks", () 
 
   try {
     write(repositoryRoot, "turbo.json", '{"tasks":{}}\n')
+    /** @type {CommandInvocation[]} */
     const invocations = []
     const status = executeChangeChecks({
       repositoryRoot,
       baseRef: "HEAD",
       headRef: "HEAD",
+      /**
+       * @param {string} command
+       * @param {readonly string[]} arguments_
+       * @param {{ readonly env: NodeJS.ProcessEnv }} options
+       */
       runTurbo(command, arguments_, options) {
         invocations.push({ command, arguments_, options })
         return { status: 0 }
@@ -613,11 +627,17 @@ void test("deleted dirty workspaces conservatively select every remaining worksp
 
   try {
     git(repositoryRoot, ["rm", "-r", "packages/removed"])
+    /** @type {CommandInvocation[]} */
     const invocations = []
     const plan = createChangePlan({
       repositoryRoot,
       baseRef: "HEAD",
       headRef: "HEAD",
+      /**
+       * @param {string} command
+       * @param {readonly string[]} arguments_
+       * @param {{ readonly env: NodeJS.ProcessEnv }} options
+       */
       runTurbo(command, arguments_, options) {
         invocations.push({ command, arguments_, options })
         return {
@@ -660,11 +680,17 @@ void test("dirty workspace package renames conservatively select every current w
       )?.name,
       "@repo/renamed"
     )
+    /** @type {CommandInvocation[]} */
     const invocations = []
     const plan = createChangePlan({
       repositoryRoot,
       baseRef: "HEAD",
       headRef: "HEAD",
+      /**
+       * @param {string} command
+       * @param {readonly string[]} arguments_
+       * @param {{ readonly env: NodeJS.ProcessEnv }} options
+       */
       runTurbo(command, arguments_, options) {
         invocations.push({ command, arguments_, options })
         return {
@@ -694,11 +720,17 @@ void test("clean committed workspace deletions conservatively check every remain
     git(repositoryRoot, ["commit", "-m", "remove workspace"])
     assert.equal(git(repositoryRoot, ["status", "--porcelain"]), "")
 
+    /** @type {CommandInvocation[]} */
     const invocations = []
     const status = executeChangeChecks({
       repositoryRoot,
       baseRef: "HEAD^",
       headRef: "HEAD",
+      /**
+       * @param {string} command
+       * @param {readonly string[]} arguments_
+       * @param {{ readonly env: NodeJS.ProcessEnv }} options
+       */
       runTurbo(command, arguments_, options) {
         invocations.push({ command, arguments_, options })
         return { status: 0 }
@@ -754,6 +786,7 @@ void test("Turbo dry-run parsing is minimal, deduplicated, and deterministic", (
 })
 
 void test("Turbo planning uses separate affected and dirty-workspace passes", () => {
+  /** @type {CommandInvocation[]} */
   const invocations = []
   const outputs = [
     JSON.stringify({
@@ -768,6 +801,11 @@ void test("Turbo planning uses separate affected and dirty-workspace passes", ()
       ],
     }),
   ]
+  /**
+   * @param {string} command
+   * @param {readonly string[]} arguments_
+   * @param {{ readonly env: NodeJS.ProcessEnv }} options
+   */
   const run = (command, arguments_, options) => {
     invocations.push({ command, arguments_, options })
     return {
@@ -839,7 +877,11 @@ void test("pnpm silent change plan emits parseable JSON without command banners"
       stdio: ["ignore", "pipe", "pipe"],
     }
   )
+  /** @type {unknown} */
   const plan = JSON.parse(output)
+  if (!isUnknownRecord(plan)) {
+    assert.fail("Expected change:plan to emit a JSON object.")
+  }
 
   assert.equal(plan.schemaVersion, 1)
   assert.equal(plan.baseRef, "HEAD")
@@ -869,6 +911,7 @@ void test("change plan remains importable when argv has no script path", () => {
 })
 
 void test("Turbo checks fail if either pass fails and skip the dirty pass when empty", () => {
+  /** @type {CommandInvocation[]} */
   const failedInvocations = []
   const statuses = [0, 7]
   const failedStatus = runTurboCheckPasses({
@@ -876,6 +919,11 @@ void test("Turbo checks fail if either pass fails and skip the dirty pass when e
     mergeBase: "base-sha",
     headCommit: "head-sha",
     dirtyWorkspaces: ["@repo/auth"],
+    /**
+     * @param {string} command
+     * @param {readonly string[]} arguments_
+     * @param {{ readonly env: NodeJS.ProcessEnv }} options
+     */
     run(command, arguments_, options) {
       failedInvocations.push({ command, arguments_, options })
       return { status: statuses.shift() }
@@ -1019,6 +1067,10 @@ void test("dirty plans name dirty workspace owners and require commit before pus
   )
 })
 
+/**
+ * @param {string} repositoryRoot
+ * @param {readonly string[]} arguments_
+ */
 function git(repositoryRoot, arguments_) {
   return execFileSync("git", arguments_, {
     cwd: repositoryRoot,
@@ -1027,12 +1079,18 @@ function git(repositoryRoot, arguments_) {
   })
 }
 
+/**
+ * @param {string} repositoryRoot
+ * @param {string} relativePath
+ * @param {string} contents
+ */
 function write(repositoryRoot, relativePath, contents) {
   const destination = path.join(repositoryRoot, relativePath)
   mkdirSync(path.dirname(destination), { recursive: true })
   writeFileSync(destination, contents, "utf8")
 }
 
+/** @param {readonly string[]} workspaceNames */
 function createWorkspaceRepository(workspaceNames) {
   const repositoryRoot = mkdtempSync(path.join(os.tmpdir(), "change-plan-workspaces-"))
   git(repositoryRoot, ["init", "--initial-branch=main"])
@@ -1055,17 +1113,32 @@ function createWorkspaceRepository(workspaceNames) {
   return repositoryRoot
 }
 
+/** @param {number[]} statuses */
 function sequenceStatusRunner(statuses) {
   return () => {
-    return { status: statuses.shift() }
+    return { status: statuses.shift() ?? 1, stdout: "", stderr: "" }
   }
 }
 
+/**
+ * @param {() => unknown} callback
+ * @returns {Error}
+ */
 function captureError(callback) {
   try {
     callback()
   } catch (error) {
-    return error
+    return error instanceof Error
+      ? error
+      : new Error("Non-Error value was thrown.", { cause: error })
   }
   assert.fail("Expected callback to throw.")
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isUnknownRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }

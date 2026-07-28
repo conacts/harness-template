@@ -6,7 +6,7 @@ import {
   expectAgentMarkdownExportForeignSourceDeniedFlow,
   expectAuditActionsFlow,
 } from "../flows/index.js"
-import type { JourneyHttpError } from "../errors.js"
+import { JourneyHttpError } from "../errors.js"
 import { createOrganizationAdminWorkspaceJourney } from "../scenario.js"
 import { createAgentProfileStep, startAgentRunStep } from "../steps/index.js"
 import { describe, expect, test } from "../test.js"
@@ -102,8 +102,8 @@ describe("agent export tool journey", () => {
         workspaceId: scenario.workspaceId,
       })
 
-      await expect(
-        scenario.api.recordAgentArtifact(
+      const error = await scenario.api
+        .recordAgentArtifact(
           { agentRunId: run.id },
           {
             artifactType: "markdown_export",
@@ -112,10 +112,14 @@ describe("agent export tool journey", () => {
             storageObjectId: foreign.storageObject.id,
           }
         )
-      ).rejects.toMatchObject({
-        body: expect.stringContaining('"code":"AGENT_ARTIFACT_LINK_NOT_FOUND"'),
-        status: 404,
-      } satisfies Partial<JourneyHttpError>)
+        .catch((cause: unknown) => cause)
+
+      expect(error).toBeInstanceOf(JourneyHttpError)
+      if (!(error instanceof JourneyHttpError)) {
+        throw new Error("Expected a journey HTTP error for a foreign artifact link.")
+      }
+      expect(error.body).toContain('"code":"AGENT_ARTIFACT_LINK_NOT_FOUND"')
+      expect(error.status).toBe(404)
     } finally {
       await foreignScenario.cleanup()
     }

@@ -10,6 +10,7 @@ import type { ConnectorsServiceDependencies } from "./dependencies.js"
 import type {
   ConnectorsService,
   CreateConnectorConnectionInput,
+  GetConnectorConnectionInput,
   ListConnectorConnectionsInput,
   RecordConnectorConnectionHealthCheckInput,
 } from "./types.js"
@@ -98,7 +99,9 @@ export function createConnectorConnectionOperations(
     )
   })
 
-  const getConnectionEffect = Effect.fn("connectors.service.getConnection")(function* (input) {
+  const getConnectionEffect = Effect.fn("connectors.service.getConnection")(function* (
+    input: GetConnectorConnectionInput
+  ) {
     yield* requireConnectorActionAccessEffect({
       actionId: "connectors.connection.get",
       authorization: input.authorization,

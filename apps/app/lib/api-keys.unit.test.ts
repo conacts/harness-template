@@ -88,14 +88,12 @@ describe("API key settings data", () => {
       status: "success",
       value: { id: "key_123", key: "org_test_secret" },
     })
-    expect(request).toHaveBeenCalledWith(
-      "/api/product/api-keys",
-      expect.objectContaining({
-        body: expect.stringContaining('"name":"CI key"'),
-        credentials: "same-origin",
-        method: "POST",
-      })
-    )
+    expect(request).toHaveBeenCalledOnce()
+    const requestCall = request.mock.calls[0]
+    expect(requestCall?.[0]).toBe("/api/product/api-keys")
+    expect(requestCall?.[1]?.credentials).toBe("same-origin")
+    expect(requestCall?.[1]?.method).toBe("POST")
+    expect(requestCall?.[1]?.body).toContain('"name":"CI key"')
   })
 
   it("does not submit empty permission grants and maps revoke authorization failures", async () => {

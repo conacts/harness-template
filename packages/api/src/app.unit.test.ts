@@ -10,6 +10,7 @@ import {
 } from "@repo/workspaces"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
+import { z } from "zod"
 
 import { createApiApp, type CreateApiAppOptions } from "./app.js"
 import { apiKeyHeaderName } from "./middleware/api-key-auth.js"
@@ -158,6 +159,52 @@ const exportArtifactResponse = {
   updatedAt: "2026-05-23T00:00:00.000Z",
   workspaceId: "workspace_123",
 } satisfies ExportArtifactResponse
+
+const openApiResponseSchema = z
+  .object({
+    content: z
+      .record(
+        z.string(),
+        z
+          .object({
+            schema: z.unknown().optional(),
+          })
+          .loose()
+      )
+      .optional(),
+    description: z.string().optional(),
+    headers: z.record(z.string(), z.unknown()).optional(),
+  })
+  .loose()
+const openApiOperationSchema = z
+  .object({
+    parameters: z.array(z.unknown()).optional(),
+    requestBody: z.unknown().optional(),
+    responses: z.record(z.string(), openApiResponseSchema),
+    security: z.array(z.record(z.string(), z.array(z.string()))).optional(),
+  })
+  .loose()
+const openApiPathSchema = z
+  .object({
+    get: openApiOperationSchema.optional(),
+    patch: openApiOperationSchema.optional(),
+    post: openApiOperationSchema.optional(),
+  })
+  .loose()
+const openApiDocumentSchema = z
+  .object({
+    components: z.object({
+      schemas: z.record(z.string(), z.unknown()),
+      securitySchemes: z.record(z.string(), z.unknown()),
+    }),
+    info: z.object({ title: z.string() }).loose(),
+    paths: z.record(z.string(), openApiPathSchema),
+  })
+  .loose()
+
+type OpenApiDocument = z.infer<typeof openApiDocumentSchema>
+type OpenApiOperation = z.infer<typeof openApiOperationSchema>
+type OpenApiPath = z.infer<typeof openApiPathSchema>
 
 describe("api app", () => {
   it("can be constructed with injected dependencies", () => {
@@ -660,14 +707,16 @@ describe("api app", () => {
   it("exposes an OpenAPI document", async () => {
     const app = createApiTestApp()
     const response = await app.request("/openapi.json")
-    const document = await response.json()
+    const document = openApiDocumentSchema.parse(await response.json())
+    const healthGet = requireOpenApiOperation(document, "/health", "get")
+    const readyGet = requireOpenApiOperation(document, "/ready", "get")
 
     expect(response.status).toBe(200)
     expect(document.info.title).toBe("Harness Template API")
     expect(document.paths["/health"]).toBeDefined()
     expect(document.paths["/ready"]).toBeDefined()
-    expect(document.paths["/health"].get.responses["429"]).toBeUndefined()
-    expect(document.paths["/ready"].get.responses["429"]).toMatchObject({
+    expect(healthGet.responses["429"]).toBeUndefined()
+    expect(readyGet.responses["429"]).toMatchObject({
       description: "The ingress rate limit was exceeded.",
       headers: {
         "RateLimit-Reset": {
@@ -678,18 +727,19 @@ describe("api app", () => {
         },
       },
     })
-    expect(document.paths["/ready"].get.responses["503"]).toMatchObject({
+    expect(readyGet.responses["503"]).toMatchObject({
       description: "The shared ingress rate-limit store is temporarily unavailable.",
     })
     const operationsMissingIngressResponse: string[] = []
 
     for (const [pathname, pathItem] of Object.entries(document.paths)) {
-      for (const operation of Object.values(pathItem as Record<string, unknown>)) {
-        if (typeof operation !== "object" || operation === null || !("responses" in operation)) {
+      for (const operation of Object.values(pathItem)) {
+        const parsedOperation = openApiOperationSchema.safeParse(operation)
+        if (!parsedOperation.success) {
           continue
         }
 
-        const responses = (operation as { responses: Record<string, unknown> }).responses
+        const responses = parsedOperation.data.responses
 
         if (pathname !== "/health" && (!responses["429"] || !responses["503"])) {
           operationsMissingIngressResponse.push(pathname)
@@ -699,20 +749,21 @@ describe("api app", () => {
     expect(operationsMissingIngressResponse).toEqual([])
     expect(document.paths["/api/cron/organization-digest"]).toBeUndefined()
     expect(document.paths["/identity"] ?? document.paths["/identity/"]).toBeDefined()
-    expect(document.paths["/identity/session/context"].get.security).toEqual([
+    expect(requireOpenApiOperation(document, "/identity/session/context", "get").security).toEqual([
       {
         BrowserSessionAuth: [],
       },
     ])
-    expect(document.components.securitySchemes.BrowserSessionAuth).toEqual({
+    expect(document.components.securitySchemes["BrowserSessionAuth"]).toEqual({
       in: "cookie",
       name: "better-auth.session_token",
       type: "apiKey",
     })
-    const workspacesPath = document.paths["/workspaces"] ?? document.paths["/workspaces/"]
+    const workspacesPath = requireOpenApiPath(document, "/workspaces")
+    const workspacesGet = requirePathOperation(workspacesPath, "/workspaces", "get")
+    const workspacesPost = requirePathOperation(workspacesPath, "/workspaces", "post")
 
-    expect(workspacesPath).toBeDefined()
-    expect(workspacesPath.get.security).toEqual([
+    expect(workspacesGet.security).toEqual([
       {
         ApiKeyAuth: [],
       },
@@ -720,7 +771,7 @@ describe("api app", () => {
         BrowserSessionAuth: [],
       },
     ])
-    expect(workspacesPath.post.security).toEqual([
+    expect(workspacesPost.security).toEqual([
       {
         ApiKeyAuth: [],
       },
@@ -728,7 +779,7 @@ describe("api app", () => {
         BrowserSessionAuth: [],
       },
     ])
-    expect(Object.keys(workspacesPath.post.responses).sort()).toEqual([
+    expect(Object.keys(workspacesPost.responses).sort()).toEqual([
       "201",
       "400",
       "401",
@@ -738,7 +789,7 @@ describe("api app", () => {
       "500",
       "503",
     ])
-    expect(document.paths["/workspaces/{workspaceId}"].get.security).toEqual([
+    expect(requireOpenApiOperation(document, "/workspaces/{workspaceId}", "get").security).toEqual([
       {
         ApiKeyAuth: [],
       },
@@ -746,48 +797,62 @@ describe("api app", () => {
         BrowserSessionAuth: [],
       },
     ])
-    expect(Object.keys(document.paths["/workspaces/{workspaceId}"].patch.responses).sort()).toEqual(
-      ["200", "400", "401", "403", "404", "409", "429", "500", "503"]
-    )
-    const documentsPath = document.paths["/documents"] ?? document.paths["/documents/"]
+    expect(
+      Object.keys(
+        requireOpenApiOperation(document, "/workspaces/{workspaceId}", "patch").responses
+      ).sort()
+    ).toEqual(["200", "400", "401", "403", "404", "409", "429", "500", "503"])
+    const documentsPost = requireOpenApiOperation(document, "/documents", "post")
 
-    expect(documentsPath).toBeDefined()
-    expect(documentsPath.post.security).toEqual([
-      {
-        ApiKeyAuth: [],
-      },
-    ])
-    expect(document.paths["/documents/{documentId}/versions/text"].post.security).toEqual([
+    expect(documentsPost.security).toEqual([
       {
         ApiKeyAuth: [],
       },
     ])
     expect(
-      document.paths["/documents/versions/{documentVersionId}/parse/text"].post.security
+      requireOpenApiOperation(document, "/documents/{documentId}/versions/text", "post").security
     ).toEqual([
       {
         ApiKeyAuth: [],
       },
     ])
-    expect(document.paths["/documents/versions/{documentVersionId}/chunks"].get.security).toEqual([
-      {
-        ApiKeyAuth: [],
-      },
-    ])
-    expect(document.paths["/ai/generations/text"].post.security).toEqual([
-      {
-        ApiKeyAuth: [],
-      },
-    ])
-    expect(document.paths["/payments/checkout-sessions"].post.security).toEqual([
+    expect(
+      requireOpenApiOperation(
+        document,
+        "/documents/versions/{documentVersionId}/parse/text",
+        "post"
+      ).security
+    ).toEqual([
       {
         ApiKeyAuth: [],
       },
     ])
     expect(
-      Object.keys(document.paths["/payments/checkout-sessions"].post.responses).sort()
+      requireOpenApiOperation(document, "/documents/versions/{documentVersionId}/chunks", "get")
+        .security
+    ).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(requireOpenApiOperation(document, "/ai/generations/text", "post").security).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(
+      requireOpenApiOperation(document, "/payments/checkout-sessions", "post").security
+    ).toEqual([
+      {
+        ApiKeyAuth: [],
+      },
+    ])
+    expect(
+      Object.keys(
+        requireOpenApiOperation(document, "/payments/checkout-sessions", "post").responses
+      ).sort()
     ).toEqual(["201", "400", "401", "403", "404", "409", "429", "500", "503"])
-    expect(document.paths["/payments/status"].get.security).toEqual([
+    expect(requireOpenApiOperation(document, "/payments/status", "get").security).toEqual([
       {
         ApiKeyAuth: [],
       },
@@ -795,7 +860,21 @@ describe("api app", () => {
         BrowserSessionAuth: [],
       },
     ])
-    const stripeWebhookOperation = document.paths["/webhooks/stripe"].post
+    const stripeWebhookOperation = requireOpenApiOperation(document, "/webhooks/stripe", "post")
+    const stripeRequestBody = z
+      .object({
+        content: z.object({
+          "application/json": z.object({
+            schema: z.object({
+              description: z.string(),
+              example: z.unknown(),
+              type: z.string(),
+            }),
+          }),
+        }),
+        required: z.boolean(),
+      })
+      .parse(stripeWebhookOperation.requestBody)
 
     expect(stripeWebhookOperation.security).toBeUndefined()
     expect(stripeWebhookOperation.parameters).toEqual(
@@ -807,11 +886,13 @@ describe("api app", () => {
         }),
       ])
     )
-    expect(stripeWebhookOperation.requestBody).toMatchObject({
+    expect(stripeRequestBody.content["application/json"].schema.description).toContain(
+      "exact raw request body"
+    )
+    expect(stripeRequestBody).toMatchObject({
       content: {
         "application/json": {
           schema: {
-            description: expect.stringContaining("exact raw request body"),
             example: {
               id: "evt_123",
               type: "checkout.session.completed",
@@ -829,20 +910,20 @@ describe("api app", () => {
       "500",
       "503",
     ])
-    const exportsPath = document.paths["/exports"] ?? document.paths["/exports/"]
+    const exportsGet = requireOpenApiOperation(document, "/exports", "get")
+    const exportsPost = requireOpenApiOperation(document, "/exports", "post")
 
-    expect(exportsPath).toBeDefined()
-    expect(exportsPath.get.security).toEqual([
+    expect(exportsGet.security).toEqual([
       {
         ApiKeyAuth: [],
       },
     ])
-    expect(exportsPath.post.security).toEqual([
+    expect(exportsPost.security).toEqual([
       {
         ApiKeyAuth: [],
       },
     ])
-    expect(Object.keys(exportsPath.post.responses).sort()).toEqual([
+    expect(Object.keys(exportsPost.responses).sort()).toEqual([
       "201",
       "400",
       "401",
@@ -853,47 +934,52 @@ describe("api app", () => {
       "502",
       "503",
     ])
-    expect(document.paths["/exports/{exportId}"].get.security).toEqual([
+    expect(requireOpenApiOperation(document, "/exports/{exportId}", "get").security).toEqual([
       {
         ApiKeyAuth: [],
       },
     ])
-    expect(document.paths["/exports/{exportId}/complete"].post.security).toEqual([
+    expect(
+      requireOpenApiOperation(document, "/exports/{exportId}/complete", "post").security
+    ).toEqual([
       {
         ApiKeyAuth: [],
       },
     ])
-    expect(document.paths["/exports/{exportId}/fail"].post.security).toEqual([
+    expect(requireOpenApiOperation(document, "/exports/{exportId}/fail", "post").security).toEqual([
       {
         ApiKeyAuth: [],
       },
     ])
-    const chatsPath = document.paths["/chats"] ?? document.paths["/chats/"]
-
-    expect(chatsPath).toBeDefined()
-    expect(chatsPath.get.security).toEqual([
+    expect(requireOpenApiOperation(document, "/chats", "get").security).toEqual([
       {
         ApiKeyAuth: [],
       },
     ])
-    expect(chatsPath.post.security).toEqual([
+    expect(requireOpenApiOperation(document, "/chats", "post").security).toEqual([
       {
         ApiKeyAuth: [],
       },
     ])
-    expect(document.paths["/chats/{chatId}"].get.security).toEqual([
+    expect(requireOpenApiOperation(document, "/chats/{chatId}", "get").security).toEqual([
       {
         ApiKeyAuth: [],
       },
     ])
-    expect(document.components.securitySchemes.ApiKeyAuth).toEqual({
+    expect(document.components.securitySchemes["ApiKeyAuth"]).toEqual({
       in: "header",
       name: "x-api-key",
       type: "apiKey",
     })
-    expect(document.components.schemas.ApiErrorCode.enum).toContain("API_KEY_INVALID")
-    expect(document.components.schemas.ErrorResponse.required).toEqual(["code", "error"])
-    expect(document.components.schemas.ConnectorMaterializationErrorDetails).toEqual({
+    const apiErrorCodeSchema = z
+      .object({ enum: z.array(z.string()) })
+      .parse(document.components.schemas["ApiErrorCode"])
+
+    expect(apiErrorCodeSchema.enum).toContain("API_KEY_INVALID")
+    expect(document.components.schemas["ErrorResponse"]).toMatchObject({
+      required: ["code", "error"],
+    })
+    expect(document.components.schemas["ConnectorMaterializationErrorDetails"]).toEqual({
       properties: {
         storageObjectId: {
           description:
@@ -905,13 +991,23 @@ describe("api app", () => {
       required: ["storageObjectId"],
       type: "object",
     })
+    const materializationFailure = requireOpenApiResponse(
+      requireOpenApiOperation(
+        document,
+        "/connectors/resources/{externalResourceId}/materialize",
+        "post"
+      ),
+      "500"
+    )
     expect(
-      document.paths["/connectors/resources/{externalResourceId}/materialize"].post.responses[500]
-        .content["application/json"].schema
+      requireValue(
+        materializationFailure.content?.["application/json"],
+        "OpenAPI materialization JSON response"
+      ).schema
     ).toEqual({
       $ref: "#/components/schemas/ConnectorMaterializationErrorResponse",
     })
-    expect(document.paths["/identity/api-key/context"].get.security).toEqual([
+    expect(requireOpenApiOperation(document, "/identity/api-key/context", "get").security).toEqual([
       {
         ApiKeyAuth: [],
       },
@@ -924,6 +1020,41 @@ function createApiTestApp(options: CreateApiAppOptions = {}) {
     logger: false,
     ...options,
   })
+}
+
+function requireOpenApiPath(document: OpenApiDocument, pathname: string): OpenApiPath {
+  return requireValue(
+    document.paths[pathname] ?? document.paths[`${pathname}/`],
+    `OpenAPI path ${pathname}`
+  )
+}
+
+function requireOpenApiOperation(
+  document: OpenApiDocument,
+  pathname: string,
+  method: "get" | "patch" | "post"
+): OpenApiOperation {
+  return requirePathOperation(requireOpenApiPath(document, pathname), pathname, method)
+}
+
+function requirePathOperation(
+  path: OpenApiPath,
+  pathname: string,
+  method: "get" | "patch" | "post"
+): OpenApiOperation {
+  return requireValue(path[method], `OpenAPI operation ${method.toUpperCase()} ${pathname}`)
+}
+
+function requireOpenApiResponse(operation: OpenApiOperation, status: string) {
+  return requireValue(operation.responses[status], `OpenAPI response ${status}`)
+}
+
+function requireValue<T>(value: T | null | undefined, label: string): T {
+  if (value === null || value === undefined) {
+    throw new Error(`${label} is missing.`)
+  }
+
+  return value
 }
 
 function createSilentTestLoggerEnv() {

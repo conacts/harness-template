@@ -14,7 +14,6 @@ import {
   createAgentsService,
   type AgentsPersistenceMode,
   type AgentsRepositoryResolver,
-  type CreateAgentsServiceOptions,
   type RecordAgentArtifactInput,
   type RecordAgentStepInput,
   type RecordAgentToolInvocationInput,
@@ -23,6 +22,7 @@ import {
 } from "../index.js"
 import type { AgentsRepository } from "../repository/index.js"
 import { createMemoryAgentsRepository } from "../testing/repository.js"
+import { validateAgentsPersistenceOptions } from "./dependencies.js"
 
 const testDate = new Date("2026-07-25T00:00:00.000Z")
 
@@ -354,10 +354,7 @@ describe("agents persistence composition", () => {
         auditService,
         repository,
       })
-    const invalidCases: readonly {
-      readonly message: RegExp
-      readonly options: unknown
-    }[] = [
+    const invalidCases = [
       {
         message: /Select direct or custom-transaction persistence explicitly/,
         options: { audit: auditService },
@@ -436,10 +433,9 @@ describe("agents persistence composition", () => {
     ]
 
     for (const invalidCase of invalidCases) {
-      assert.throws(
-        () => createAgentsService(invalidCase.options as CreateAgentsServiceOptions),
-        invalidCase.message
-      )
+      assert.throws(() => {
+        validateAgentsPersistenceOptions(invalidCase.options)
+      }, invalidCase.message)
     }
   })
 
@@ -473,33 +469,19 @@ function createTestTool(): RegisteredTool {
   }
 }
 
-function guardLifecycleInput<T>(
-  value: T,
-  assertOutsideLifecycleCallback: () => void,
-  proxies: WeakMap<object, object> = new WeakMap()
-): T {
+function guardLifecycleInput<T>(value: T, assertOutsideLifecycleCallback: () => void): T {
   if (typeof value !== "object" || value === null || value instanceof Date) {
     return value
   }
 
-  const existing = proxies.get(value)
-
-  if (existing) {
-    return existing as T
-  }
-
-  const proxy = new Proxy(value, {
+  return new Proxy(value, {
     get(target, property, receiver) {
       assertOutsideLifecycleCallback()
 
       return guardLifecycleInput(
         Reflect.get(target, property, receiver),
-        assertOutsideLifecycleCallback,
-        proxies
+        assertOutsideLifecycleCallback
       )
     },
   })
-  proxies.set(value, proxy)
-
-  return proxy
 }

@@ -64,20 +64,18 @@ describe("workspaces service transaction integration", () => {
       idempotencyKey: `workspace.created:${record.id}`,
       workspaceId: record.id,
     })
-    await expect(
-      listWorkspaceOutboxEvents(record.id, organizationRecord.id)
-    ).resolves.toMatchObject([
-      {
-        attemptCount: 0,
-        deliveredAt: expect.any(Date),
-        eventName: "workspace.created",
-        idempotencyKey: `workspace.created:${record.id}`,
-        payloadJson: {
-          workspaceId: record.id,
-        },
-        status: "delivered",
+    const outboxEvents = await listWorkspaceOutboxEvents(record.id, organizationRecord.id)
+    expect(outboxEvents).toHaveLength(1)
+    expect(outboxEvents[0]).toMatchObject({
+      attemptCount: 0,
+      eventName: "workspace.created",
+      idempotencyKey: `workspace.created:${record.id}`,
+      payloadJson: {
+        workspaceId: record.id,
       },
-    ])
+      status: "delivered",
+    })
+    expect(outboxEvents[0]?.deliveredAt).toBeInstanceOf(Date)
   })
 
   it("rolls back workspace creation and skips queue fan-out when required audit fails", async () => {

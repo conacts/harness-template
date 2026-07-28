@@ -522,19 +522,23 @@ describe("connectors service materialization", () => {
     )
 
     expect(error).toBeInstanceOf(ConnectorsMaterializationError)
+    if (!(error instanceof ConnectorsMaterializationError)) {
+      throw new Error("Expected connector materialization cleanup to fail.")
+    }
     expect(cleanupSuccessError).toMatchObject({
       operation: "createDocumentVersion",
       storageObjectId: null,
     })
-    expect(error).toMatchObject({
-      cause: {
-        cleanupCause,
-        materializationCause: expect.anything(),
-        storageObjectId: "obj_test_2",
-      },
-      operation: "cleanupStorageObjectAfterDocumentVersionFailure",
+    expect(error.operation).toBe("cleanupStorageObjectAfterDocumentVersionFailure")
+    expect(error.storageObjectId).toBe("obj_test_2")
+    expect(error.cause).toMatchObject({
+      cleanupCause,
       storageObjectId: "obj_test_2",
     })
+    if (!isUnknownRecord(error.cause)) {
+      throw new Error("Expected connector materialization failure details.")
+    }
+    expect(error.cause.materializationCause).toBeDefined()
     expect(storageObjects).toHaveLength(2)
     expect(storageObjects[0]).toMatchObject({
       id: "obj_test_1",
@@ -546,6 +550,10 @@ describe("connectors service materialization", () => {
     })
   })
 })
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
 
 function createAgentConnectorAuthorization(
   organizationId: string,

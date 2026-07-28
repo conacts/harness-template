@@ -1,23 +1,18 @@
-import { PgDialect, QueryBuilder } from "drizzle-orm/pg-core"
+import { PgDialect } from "drizzle-orm/pg-core"
+import { drizzle } from "drizzle-orm/node-postgres"
 import { describe, expect, it } from "vitest"
 
-import {
-  createExportCompletionStorageObjectEligibilityPredicate,
-  type StorageObjectEligibilityDatabase,
-} from "./export-completion.js"
+import { createExportCompletionStorageObjectEligibilityPredicate } from "./export-completion.js"
 
 describe("export completion storage object eligibility", () => {
   it("publishes the complete transaction-capable Storage predicate", () => {
-    const queryBuilder = new QueryBuilder()
-    const predicate = createExportCompletionStorageObjectEligibilityPredicate(
-      queryBuilder as unknown as StorageObjectEligibilityDatabase,
-      {
-        byteSize: 1024,
-        checksumSha256: "sha256:export",
-        organizationId: "org_123",
-        storageObjectId: "obj_123",
-      }
-    )
+    const queryBuilder = drizzle.mock()
+    const predicate = createExportCompletionStorageObjectEligibilityPredicate(queryBuilder, {
+      byteSize: 1024,
+      checksumSha256: "sha256:export",
+      organizationId: "org_123",
+      storageObjectId: "obj_123",
+    })
 
     const query = new PgDialect().sqlToQuery(predicate)
 

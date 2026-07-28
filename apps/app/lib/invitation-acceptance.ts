@@ -12,11 +12,11 @@ export type InvitationAcceptanceErrorCode = keyof typeof invitationAcceptanceErr
 export function getInvitationAcceptanceErrorMessage(value: unknown): string | undefined {
   const code = firstQueryValue(value)
 
-  if (!code || !(code in invitationAcceptanceErrorMessages)) {
+  if (!code || !isInvitationAcceptanceErrorCode(code)) {
     return undefined
   }
 
-  return invitationAcceptanceErrorMessages[code as InvitationAcceptanceErrorCode]
+  return invitationAcceptanceErrorMessages[code]
 }
 
 export function getInvitationId(value: unknown): string | undefined {
@@ -32,7 +32,19 @@ export function getInvitationReturnTo(invitationId: string): string {
 }
 
 function firstQueryValue(value: unknown): string | undefined {
-  const candidate = Array.isArray(value) ? value[0] : value
+  const candidate = firstArrayEntry(value)
 
   return typeof candidate === "string" ? candidate : undefined
+}
+
+function firstArrayEntry(value: unknown): unknown {
+  if (!Array.isArray(value)) {
+    return value
+  }
+  const entries: unknown[] = value
+  return entries[0]
+}
+
+function isInvitationAcceptanceErrorCode(value: string): value is InvitationAcceptanceErrorCode {
+  return Object.hasOwn(invitationAcceptanceErrorMessages, value)
 }

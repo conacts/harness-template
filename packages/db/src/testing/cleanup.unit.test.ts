@@ -85,7 +85,10 @@ describe("database cleanup helpers", () => {
       missingTables: ["connector_connection"],
       name: "TestDatabaseNotReadyError",
     })
-    expect((error as Error).message).toContain("Run `pnpm db:setup`")
+    if (!(error instanceof Error)) {
+      throw new Error("Expected database readiness failure to be an Error.")
+    }
+    expect(error.message).toContain("Run `pnpm db:setup`")
   })
 
   it("reports every missing current-schema table before DB-backed test work begins", async () => {
@@ -106,7 +109,10 @@ describe("database cleanup helpers", () => {
       missingTables: ["rate_limit", "verification", "workspace_outbox_event"],
       name: "TestDatabaseNotReadyError",
     })
-    expect((error as Error).message).toContain("Run `pnpm db:setup`")
+    if (!(error instanceof Error)) {
+      throw new Error("Expected database readiness failure to be an Error.")
+    }
+    expect(error.message).toContain("Run `pnpm db:setup`")
   })
 
   it("deletes test resources in dependency order using unique ids", async () => {

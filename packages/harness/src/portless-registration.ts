@@ -18,7 +18,7 @@ const SIGNAL_EXIT_CODES: Partial<Record<NodeJS.Signals, number>> = {
   SIGQUIT: 131,
   SIGTERM: 143,
 }
-const SUPPORTED_SIGNALS = Object.keys(SIGNAL_EXIT_CODES) as NodeJS.Signals[]
+const SUPPORTED_SIGNALS: readonly NodeJS.Signals[] = ["SIGHUP", "SIGINT", "SIGQUIT", "SIGTERM"]
 
 type RegistrationLockOwner = {
   pid: number
@@ -202,12 +202,11 @@ async function readLockOwner(ownerPath: string): Promise<RegistrationLockOwner |
     const parsed: unknown = JSON.parse(await fs.readFile(ownerPath, "utf8"))
 
     if (
-      typeof parsed === "object" &&
-      parsed !== null &&
-      typeof (parsed as { pid?: unknown }).pid === "number" &&
-      typeof (parsed as { token?: unknown }).token === "string"
+      isUnknownRecord(parsed) &&
+      typeof parsed.pid === "number" &&
+      typeof parsed.token === "string"
     ) {
-      return parsed as RegistrationLockOwner
+      return { pid: parsed.pid, token: parsed.token }
     }
   } catch (cause) {
     if (readErrorCode(cause) !== "ENOENT" && !(cause instanceof SyntaxError)) {
@@ -279,11 +278,10 @@ async function readPortlessRoutes(routesPath: string): Promise<PortlessRouteReco
 
     return parsed.filter(
       (route): route is PortlessRouteRecord =>
-        typeof route === "object" &&
-        route !== null &&
-        typeof (route as { hostname?: unknown }).hostname === "string" &&
-        typeof (route as { pid?: unknown }).pid === "number" &&
-        typeof (route as { port?: unknown }).port === "number"
+        isUnknownRecord(route) &&
+        typeof route.hostname === "string" &&
+        typeof route.pid === "number" &&
+        typeof route.port === "number"
     )
   } catch (cause) {
     if (readErrorCode(cause) !== "ENOENT" && !(cause instanceof SyntaxError)) {
@@ -355,9 +353,11 @@ function processExists(pid: number): boolean {
 }
 
 function readErrorCode(cause: unknown): string | undefined {
-  return cause instanceof Error && "code" in cause
-    ? String((cause as NodeJS.ErrnoException).code)
-    : undefined
+  return cause instanceof Error && "code" in cause ? String(cause.code) : undefined
+}
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 function delay(milliseconds: number): Promise<void> {

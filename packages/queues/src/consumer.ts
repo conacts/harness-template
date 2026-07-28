@@ -65,8 +65,8 @@ export type VercelQueueNodeCallbackHandler = ReturnType<
 >
 
 export type VercelQueueHandlerClient = {
-  readonly handleCallback: <T = unknown>(
-    handler: MessageHandler<T>,
+  readonly handleCallback: (
+    handler: MessageHandler,
     options?: {
       retry?: RetryHandler
       visibilityTimeoutSeconds?: number
@@ -75,8 +75,8 @@ export type VercelQueueHandlerClient = {
 }
 
 export type VercelQueueNodeHandlerClient = {
-  readonly handleNodeCallback: <T = unknown>(
-    handler: MessageHandler<T>,
+  readonly handleNodeCallback: (
+    handler: MessageHandler,
     options?: {
       retry?: RetryHandler
       visibilityTimeoutSeconds?: number

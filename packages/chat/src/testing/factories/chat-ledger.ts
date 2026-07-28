@@ -220,7 +220,7 @@ export function buildCreateChatStreamRecordInput(
 }
 
 export function buildChatStreamRecord(overrides: Partial<ChatStreamRecord> = {}): ChatStreamRecord {
-  const input = buildCreateChatStreamRecordInput(overrides as Partial<CreateChatStreamRecordInput>)
+  const input = buildCreateChatStreamRecordInput()
 
   return {
     agentRunId: input.agentRunId ?? null,

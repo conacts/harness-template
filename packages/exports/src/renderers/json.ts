@@ -105,7 +105,7 @@ function isPlainRecord(value: unknown): value is Readonly<Record<string, unknown
     return false
   }
 
-  const prototype = Object.getPrototypeOf(value)
+  const prototype = Reflect.getPrototypeOf(value)
 
   return prototype === Object.prototype || prototype === null
 }

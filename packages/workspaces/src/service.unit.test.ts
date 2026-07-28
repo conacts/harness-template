@@ -57,11 +57,12 @@ describe("workspaces service", () => {
       expect(calls.createWorkspace).toHaveLength(1)
       expect(createdWorkspaceInput).toEqual({
         description: null,
-        id: expect.stringMatching(/^workspace_/),
+        id: createdWorkspaceInput.id,
         name: "Control Plane",
         organizationId: "org_123",
         slug: "control-plane",
       })
+      expect(createdWorkspaceInput.id).toMatch(/^workspace_/)
       expect(workspace.updatedAt).toEqual(now)
       expect(queuePublisher.publishWorkspaceCreatedEffect).toHaveBeenCalledWith({
         idempotencyKey: `workspace.created:${workspace.id}`,

@@ -164,12 +164,16 @@ function inspectWorkspaceManifestContents(
 
 function getJsonPath(value: unknown, path: string): unknown {
   return path.split(".").reduce<unknown>((current, segment) => {
-    if (typeof current !== "object" || current === null) {
+    if (!isUnknownRecord(current)) {
       return undefined
     }
 
-    return (current as Record<string, unknown>)[segment]
+    return current[segment]
   }, value)
+}
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 function jsonValuesEqual(left: unknown, right: unknown): boolean {

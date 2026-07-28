@@ -207,7 +207,7 @@ function isJsonExportInput(value: unknown): value is JsonExportInput {
     return false
   }
 
-  const prototype = Object.getPrototypeOf(value)
+  const prototype = Reflect.getPrototypeOf(value)
 
   if (prototype !== Object.prototype && prototype !== null) {
     return false

@@ -8,25 +8,46 @@ import {
 } from "@repo/cron"
 import { defineConfig } from "nitro"
 
-type VercelConfig = {
-  crons?: VercelCronDefinition[]
-}
-
 type NitroOutputOptionsWithCodeSplitting = {
   inlineDynamicImports?: boolean
   manualChunks?: unknown
   codeSplitting?: boolean
 }
 
-const vercelConfig = JSON.parse(
-  readFileSync(new URL("./vercel.json", import.meta.url), "utf8")
-) as VercelConfig
+const vercelConfig = parseVercelConfig(
+  JSON.parse(readFileSync(new URL("./vercel.json", import.meta.url), "utf8"))
+)
 const cronDefinitions = createVercelCronDefinitions()
 const workflowsEnabled =
   hasEnabledCronJobs() &&
   (process.env.VERCEL === "1" || process.env.WORKFLOW_RUNTIME_ENABLED === "1")
 
 assertVercelCronDefinitions(vercelConfig.crons, cronDefinitions)
+
+function parseVercelConfig(value: unknown): { crons?: VercelCronDefinition[] } {
+  if (!isUnknownRecord(value) || value.crons === undefined) {
+    return {}
+  }
+  if (!Array.isArray(value.crons)) {
+    throw new Error("vercel.json crons must be an array.")
+  }
+  const crons: VercelCronDefinition[] = []
+  for (const cron of value.crons) {
+    if (
+      !isUnknownRecord(cron) ||
+      typeof cron.path !== "string" ||
+      typeof cron.schedule !== "string"
+    ) {
+      throw new Error("vercel.json contains an invalid cron definition.")
+    }
+    crons.push({ path: cron.path, schedule: cron.schedule })
+  }
+  return { crons }
+}
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
 
 export default defineConfig({
   modules: workflowsEnabled ? ["workflow/nitro"] : [],

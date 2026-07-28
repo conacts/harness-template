@@ -50,6 +50,7 @@ process.stdout.write(
   )}\n`
 )
 
+/** @param {readonly string[]} args */
 function parseArgs(args) {
   /** @type {{
    * directory: string
@@ -121,6 +122,11 @@ function parseArgs(args) {
   return parsedOptions
 }
 
+/**
+ * @param {readonly string[]} args
+ * @param {number} index
+ * @param {string} flag
+ */
 function readRequiredValue(args, index, flag) {
   const value = args[index + 1]
 
@@ -131,6 +137,7 @@ function readRequiredValue(args, index, flag) {
   return value
 }
 
+/** @param {string} value */
 function parseLimit(value) {
   const limit = Number.parseInt(value, 10)
 
@@ -141,6 +148,7 @@ function parseLimit(value) {
   return limit
 }
 
+/** @param {string} directory */
 async function readEvents(directory) {
   if (!existsSync(directory)) {
     return []
@@ -151,6 +159,7 @@ async function readEvents(directory) {
     .filter((entry) => entry.isFile() && entry.name.endsWith(".jsonl"))
     .map((entry) => path.join(directory, entry.name))
     .sort()
+  /** @type {Array<Record<string, unknown>>} */
   const collectedEvents = []
 
   for (const file of files) {
@@ -164,7 +173,12 @@ async function readEvents(directory) {
       }
 
       try {
-        collectedEvents.push(JSON.parse(trimmed))
+        /** @type {unknown} */
+        const event = JSON.parse(trimmed)
+        if (!isUnknownRecord(event)) {
+          fail(`Expected ${file} to contain JSON objects.`)
+        }
+        collectedEvents.push(event)
       } catch (error) {
         fail(`Failed to parse ${file}: ${error instanceof Error ? error.message : String(error)}`)
       }
@@ -174,6 +188,10 @@ async function readEvents(directory) {
   return collectedEvents.sort(compareEventsByTimestamp)
 }
 
+/**
+ * @param {Readonly<Record<string, unknown>>} left
+ * @param {Readonly<Record<string, unknown>>} right
+ */
 function compareEventsByTimestamp(left, right) {
   const leftTimestamp = typeof left.timestamp === "string" ? Date.parse(left.timestamp) : 0
   const rightTimestamp = typeof right.timestamp === "string" ? Date.parse(right.timestamp) : 0
@@ -181,6 +199,7 @@ function compareEventsByTimestamp(left, right) {
   return leftTimestamp - rightTimestamp
 }
 
+/** @param {Readonly<Record<string, unknown>>} event */
 function isErrorEvent(event) {
   return [
     event.level === "error",
@@ -190,6 +209,7 @@ function isErrorEvent(event) {
   ].some(Boolean)
 }
 
+/** @param {unknown} status */
 function isErrorStatus(status) {
   if (typeof status !== "number") {
     return false
@@ -215,7 +235,16 @@ Options:
 `)
 }
 
+/** @param {string} message */
 function fail(message) {
   process.stderr.write(`${message}\n`)
   process.exit(1)
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isUnknownRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }

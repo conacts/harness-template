@@ -1,9 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
-import { readdirSync, readFileSync, statSync } from "node:fs"
-import { extname, join, relative } from "node:path"
-import { fileURLToPath } from "node:url"
+import ts from "typescript"
 
-const toolsSourceDirectory = fileURLToPath(new URL(".", import.meta.url))
+const toolsSourceDirectory = ts.sys.resolvePath("src")
 
 describe("tools import boundaries", () => {
   it("keeps root imports free of AI SDK runtime adapters", async () => {
@@ -31,9 +29,9 @@ describe("tools import boundaries", () => {
 
   it("keeps AI SDK runtime imports isolated to @repo/tools/ai-sdk", () => {
     const offenders = collectProductionTypeScriptFiles(toolsSourceDirectory)
-      .filter((file) => relative(toolsSourceDirectory, file) !== "ai-sdk.ts")
-      .filter((file) => hasRuntimeAiSdkImport(readFileSync(file, "utf8")))
-      .map((file) => relative(toolsSourceDirectory, file))
+      .filter((file) => relativeSourcePath(file) !== "ai-sdk.ts")
+      .filter((file) => hasRuntimeAiSdkImport(readSourceFile(file)))
+      .map(relativeSourcePath)
 
     expect(offenders).toEqual([])
   })
@@ -41,7 +39,7 @@ describe("tools import boundaries", () => {
   it("keeps tools independent from AI, chat, and agents packages", () => {
     const offenders = collectProductionTypeScriptFiles(toolsSourceDirectory)
       .filter((file) =>
-        hasForbiddenImport(readFileSync(file, "utf8"), [
+        hasForbiddenImport(readSourceFile(file), [
           "@repo/ai",
           "@repo/chat",
           "@repo/agents",
@@ -51,34 +49,30 @@ describe("tools import boundaries", () => {
           "@ai-sdk/workflow",
         ])
       )
-      .map((file) => relative(toolsSourceDirectory, file))
+      .map(relativeSourcePath)
 
     expect(offenders).toEqual([])
   })
 })
 
 function collectProductionTypeScriptFiles(directory: string): string[] {
-  const files: string[] = []
+  return ts.sys
+    .readDirectory(directory, [".ts"], undefined, ["**/*.ts"])
+    .filter((file) => !file.endsWith(".unit.test.ts") && !file.endsWith(".int.test.ts"))
+}
 
-  for (const entry of readdirSync(directory)) {
-    const absolutePath = join(directory, entry)
-    const stat = statSync(absolutePath)
-
-    if (stat.isDirectory()) {
-      files.push(...collectProductionTypeScriptFiles(absolutePath))
-      continue
-    }
-
-    if (
-      extname(absolutePath) === ".ts" &&
-      !absolutePath.endsWith(".unit.test.ts") &&
-      !absolutePath.endsWith(".int.test.ts")
-    ) {
-      files.push(absolutePath)
-    }
+function readSourceFile(file: string): string {
+  const source = ts.sys.readFile(file)
+  if (source === undefined) {
+    throw new Error(`Unable to read tools source file: ${relativeSourcePath(file)}`)
   }
 
-  return files
+  return source
+}
+
+function relativeSourcePath(file: string): string {
+  const prefix = `${toolsSourceDirectory}/`
+  return file.startsWith(prefix) ? file.slice(prefix.length) : file
 }
 
 function hasRuntimeAiSdkImport(source: string): boolean {

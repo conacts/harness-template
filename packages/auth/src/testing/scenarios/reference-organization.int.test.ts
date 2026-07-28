@@ -279,13 +279,15 @@ describe("reference organization testing scenario", () => {
     )
 
     expect(failure).toBeInstanceOf(AggregateError)
-    const aggregate = failure as AggregateError
-    expect(aggregate.message).toBe(
+    if (!(failure instanceof AggregateError)) {
+      throw new Error("Expected acquisition and cleanup failures to be aggregated.")
+    }
+    expect(failure.message).toBe(
       "Reference organization acquisition failed and cleanup could not complete."
     )
-    expect(aggregate.errors).toHaveLength(2)
-    expect(aggregate.errors[1]).toBe(cleanupFailure)
-    expect(aggregate.cause).toBe(aggregate.errors[0])
+    expect(failure.errors).toHaveLength(2)
+    expect(failure.errors[1]).toBe(cleanupFailure)
+    expect(failure.cause).toBe(failure.errors[0])
     await expect(
       dbClient.pool.query<{ name: string }>(`select "name" from "organization" where "id" = $1`, [
         organizationId,

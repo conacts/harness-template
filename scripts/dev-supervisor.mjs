@@ -6,12 +6,14 @@ const defaultMaxRssMb = 8_192
 const defaultMaxPostcssWorkers = 32
 const monitorIntervalMs = 1_000
 
+/** @type {Partial<Record<NodeJS.Signals, number>>} */
 const signalExitCodes = {
   SIGHUP: 129,
   SIGINT: 130,
   SIGTERM: 143,
 }
-const supportedSignals = Object.keys(signalExitCodes)
+/** @type {readonly NodeJS.Signals[]} */
+const supportedSignals = ["SIGHUP", "SIGINT", "SIGTERM"]
 const mode = process.argv[2]
 
 if (mode !== "services" && mode !== "all") {
@@ -21,6 +23,7 @@ if (mode !== "services" && mode !== "all") {
   void run(mode)
 }
 
+/** @param {"services" | "all"} selectedMode */
 async function run(selectedMode) {
   const preflightCleanupExitCode = await runCleanup()
 
@@ -41,14 +44,16 @@ async function run(selectedMode) {
     stdio: "inherit",
   })
 
+  /** @type {NodeJS.Signals | undefined} */
   let forwardedSignal
+  /** @type {ReturnType<typeof setTimeout> | undefined} */
   let forceKillTimer
   let monitorRunning = false
+  /** @type {number | undefined} */
   let guardExitCode
   let peakRssMb = 0
   let peakPostcssWorkers = 0
   let finalizing = false
-  const isFinalizing = () => finalizing
   const signalHandlers = new Map(
     supportedSignals.map((signal) => [
       signal,
@@ -58,6 +63,7 @@ async function run(selectedMode) {
     ])
   )
 
+  /** @param {NodeJS.Signals} signal */
   const forwardSignal = (signal) => {
     if (forwardedSignal) {
       terminateChild(child, "SIGKILL")
@@ -113,14 +119,19 @@ async function run(selectedMode) {
         }, 2_000)
       }
     } catch (error) {
-      if (!isFinalizing() && !forwardedSignal && !guardExitCode) {
-        process.stderr.write(`Unable to inspect dev process usage: ${error.message}\n`)
+      if (shouldReportInspectionFailure()) {
+        process.stderr.write(`Unable to inspect dev process usage: ${formatError(error)}\n`)
       }
     } finally {
       monitorRunning = false
     }
   }
 
+  function shouldReportInspectionFailure() {
+    return forwardedSignal === undefined && guardExitCode === undefined
+  }
+
+  /** @param {number} childExitCode */
   async function finalize(childExitCode) {
     if (finalizing) {
       return
@@ -147,6 +158,10 @@ async function run(selectedMode) {
   }
 }
 
+/**
+ * @param {number} rootPid
+ * @returns {Promise<{ readonly postcssWorkers: number, readonly rssMb: number }>}
+ */
 function inspectProcessTree(rootPid) {
   return new Promise((resolve, reject) => {
     const ps = spawn("ps", ["-axo", "pid=,ppid=,rss=,command="])
@@ -154,10 +169,10 @@ function inspectProcessTree(rootPid) {
     let errorOutput = ""
 
     ps.stdout.on("data", (chunk) => {
-      output += chunk
+      output += String(chunk)
     })
     ps.stderr.on("data", (chunk) => {
-      errorOutput += chunk
+      errorOutput += String(chunk)
     })
     ps.on("error", reject)
     ps.on("close", (code) => {
@@ -171,6 +186,10 @@ function inspectProcessTree(rootPid) {
   })
 }
 
+/**
+ * @param {import("node:child_process").ChildProcess} child
+ * @param {NodeJS.Signals} signal
+ */
 function terminateChild(child, signal) {
   if (!child.pid) {
     return
@@ -187,6 +206,7 @@ function terminateChild(child, signal) {
   }
 }
 
+/** @returns {Promise<number>} */
 function runCleanup() {
   return new Promise((resolve) => {
     const cleanup = spawn("pnpm", ["harness", "cleanup-dev"], {
@@ -202,4 +222,9 @@ function runCleanup() {
       resolve(code ?? 1)
     })
   })
+}
+
+/** @param {unknown} error */
+function formatError(error) {
+  return error instanceof Error ? error.message : String(error)
 }

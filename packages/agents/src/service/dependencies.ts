@@ -145,7 +145,9 @@ type AgentsPersistenceOptionsValidationInput = {
   readonly runLifecycleTransactionEffect?: unknown
 }
 
-function validateAgentsPersistenceOptions(options: AgentsPersistenceOptionsValidationInput): void {
+export function validateAgentsPersistenceOptions(
+  options: AgentsPersistenceOptionsValidationInput
+): void {
   const persistenceMode = options.persistenceMode
 
   switch (persistenceMode) {

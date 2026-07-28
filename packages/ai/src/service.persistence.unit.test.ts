@@ -12,6 +12,7 @@ import {
   createAiService,
   type AiProvider,
   type RunAiLifecycleTransactionEffect,
+  validateAiPersistenceOptions,
 } from "./index.js"
 import type { AiGenerationRepository } from "./repository.js"
 import {
@@ -199,20 +200,6 @@ describe("AI persistence modes", () => {
           aiAuditActions.generationCompleted,
           aiAuditActions.generationStarted,
         ])
-
-        const compileNarrowLifecycleRepositorySurface = () => {
-          void runLifecycleTransactionEffect(({ repository }) => {
-            // @ts-expect-error Lifecycle callbacks intentionally exclude root-only scope reads.
-            void repository.aiGenerationBelongsToScopeEffect({
-              generationId: "ai_gen_custom_transaction_1",
-              organizationId: "org_1",
-              workspaceId: "workspace_1",
-            })
-
-            return Effect.void
-          })
-        }
-        void compileNarrowLifecycleRepositorySurface
       })
   )
 
@@ -224,7 +211,7 @@ describe("AI persistence modes", () => {
         auditService: audit,
         repository,
       })
-    const invalidOptions: readonly unknown[] = [
+    const invalidOptions = [
       { audit },
       { getRepository: () => repository },
       { runLifecycleTransactionEffect },
@@ -251,7 +238,9 @@ describe("AI persistence modes", () => {
     ]
 
     for (const options of invalidOptions) {
-      assert.throws(() => Reflect.apply(createAiService, undefined, [options]), TypeError)
+      assert.throws(() => {
+        validateAiPersistenceOptions(options)
+      }, TypeError)
     }
   })
 

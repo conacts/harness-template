@@ -24,7 +24,7 @@ type Snapshot = {
 
 type RegisteredGenerator = {
   readonly name: string
-  readonly config: Record<string, unknown>
+  readonly config: Parameters<GeneratorRegistry["setGenerator"]>[1]
 }
 
 type GeneratorSnapshot = {
@@ -135,8 +135,6 @@ function collectGenerators(): RegisteredGenerator[] {
         name,
         config,
       })
-
-      return config as never
     },
   }
 
@@ -600,9 +598,9 @@ function renderGeneratorOutput(
     throw new Error(`Generator ${generatorName} is not registered.`)
   }
 
-  const actions = readProperty(generator.config, "actions")
+  const actions = generator.config.actions
 
-  if (!Array.isArray(actions)) {
+  if (!actions) {
     throw new Error(`Generator ${generatorName} must define an action array.`)
   }
 
@@ -610,7 +608,7 @@ function renderGeneratorOutput(
   const files = new Map<string, string>()
 
   for (const action of actions) {
-    if (typeof action === "function") {
+    if (typeof action !== "object") {
       continue
     }
 
@@ -618,7 +616,7 @@ function renderGeneratorOutput(
       continue
     }
 
-    const skip = readProperty(action, "skip")
+    const skip = action.skip
 
     if (typeof skip === "function" && skip(answers)) {
       continue

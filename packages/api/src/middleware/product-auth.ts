@@ -66,8 +66,10 @@ export function requireProductActor(
   }
 }
 
-export function getProductActor(c: Context): ProductActorContext {
-  const actor = Reflect.get(c.var, "productActor") as ProductActorContext | undefined
+export function getProductActor(c: {
+  readonly var: Partial<ProductAuthVariables>
+}): ProductActorContext {
+  const actor = c.var.productActor
 
   if (!actor) {
     throw new Error(
@@ -78,8 +80,10 @@ export function getProductActor(c: Context): ProductActorContext {
   return actor
 }
 
-export function getSessionActor(c: Context): UserActorContext {
-  const actor = Reflect.get(c.var, "sessionActor") as UserActorContext | undefined
+export function getSessionActor(c: {
+  readonly var: Partial<SessionAuthVariables>
+}): UserActorContext {
+  const actor = c.var.sessionActor
 
   if (!actor) {
     throw new Error(

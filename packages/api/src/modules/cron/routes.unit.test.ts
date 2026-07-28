@@ -111,10 +111,9 @@ describe("cron routes", () => {
     })
     expect(response.status).toBe(202)
     expect(workflows.startOrganizationDigest).toHaveBeenCalledOnce()
-    expect(workflows.startOrganizationDigest).toHaveBeenCalledWith({
-      requestedAt: expect.any(String),
-      trigger: "cron",
-    })
+    const startInput = workflows.startOrganizationDigest.mock.calls[0]?.[0]
+    expect(startInput?.trigger).toBe("cron")
+    expect(typeof startInput?.requestedAt).toBe("string")
   })
 })
 

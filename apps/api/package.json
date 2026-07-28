@@ -9,7 +9,7 @@
     "dev": "pnpm --dir ../.. harness exec sh -c 'exec pnpm --filter api dev:server'",
     "dev:server": "sh -c 'exec nitro dev --port \"${PORT:-${HARNESS_API_PORT:-3000}}\" --host \"${HOST:-127.0.0.1}\"'",
     "dev:services": "pnpm --dir ../.. harness portless service api -- pnpm --filter api dev:server",
-    "build": "pnpm --dir ../.. exec turbo build --filter=api^... && pnpm typecheck && nitro build && node scripts/build-vercel-queue-consumers.mjs",
+    "build": "pnpm --dir ../.. exec turbo build --filter=api^... && pnpm typecheck && nitro build && tsx scripts/build-vercel-queue-consumers.ts",
     "start": "pnpm --dir ../.. harness exec sh -c 'exec pnpm --filter api start:node'",
     "start:node": "sh -c 'exec env NODE_ENV=production PORT=\"${PORT:-${HARNESS_API_PORT:-3000}}\" HOST=\"${HOST:-127.0.0.1}\" node --conditions=production .output/server/index.mjs'",
     "format": "oxfmt .",
@@ -19,7 +19,7 @@
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
     "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
     "test:watch": "vitest --watch --passWithNoTests",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p scripts/tsconfig.json"
   },
   "dependencies": {
     "@opentelemetry/api": "^1.9.1",

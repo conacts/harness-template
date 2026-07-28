@@ -1,10 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import {
-  buildCreateStorageObjectRecordInput,
-  buildStorageObjectRecord,
-  storageObjectRecordInputBuilder,
-} from "./index.js"
+import { buildStorageObjectRecord, storageObjectRecordInputBuilder } from "./index.js"
 
 describe("storage testing helpers", () => {
   it("builds deterministic storage record inputs", () => {
@@ -30,12 +26,11 @@ describe("storage testing helpers", () => {
   })
 
   it("builds full storage records for memory scenarios", () => {
-    const input = buildCreateStorageObjectRecordInput({
+    const record = buildStorageObjectRecord({
       id: "obj_demo",
       organizationId: "org_demo",
       ownerId: "org_demo",
     })
-    const record = buildStorageObjectRecord(input)
 
     expect(record).toMatchObject({
       id: "obj_demo",
@@ -43,5 +38,8 @@ describe("storage testing helpers", () => {
       provider: "local_fake",
       status: "pending",
     })
+    expect(record.objectKey).toContain("orgs/org_demo/documents/obj_demo/")
+    expect(record.objectKey).not.toContain("org_storage_test")
+    expect(record.objectKey).not.toContain("obj_storage_test")
   })
 })

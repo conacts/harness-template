@@ -4,7 +4,7 @@ import type { QueueEventEnvelopeFactoryInput } from "../types.js"
 export type QueueEventEnvelopeBuilder = {
   readonly build: () => ReturnType<typeof buildQueueEventEnvelope>
   readonly event: (value: string) => QueueEventEnvelopeBuilder
-  readonly id: (value: string) => QueueEventEnvelopeBuilder
+  readonly id: (value: `evt_${string}`) => QueueEventEnvelopeBuilder
   readonly occurredAt: (value: string) => QueueEventEnvelopeBuilder
   readonly payload: (value: unknown) => QueueEventEnvelopeBuilder
   readonly version: (value: number) => QueueEventEnvelopeBuilder
@@ -28,7 +28,7 @@ export function queueEventEnvelopeBuilder(
     id: (value) => {
       values = {
         ...values,
-        id: value as `evt_${string}`,
+        id: value,
       }
 
       return builder

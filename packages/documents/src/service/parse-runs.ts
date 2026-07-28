@@ -408,7 +408,7 @@ const getStorageBackedTextStorageObjectIdWithOptionsEffect = Effect.fn(
     readonly sourceTypes: readonly StorageBackedDocumentVersionSourceType[]
   }
 ) {
-  if (!options.sourceTypes.includes(version.sourceType as StorageBackedDocumentVersionSourceType)) {
+  if (!isAllowedStorageBackedSourceType(version.sourceType, options.sourceTypes)) {
     return yield* Effect.fail(
       new DocumentsInputError({
         field: "sourceType",
@@ -438,6 +438,13 @@ const getStorageBackedTextStorageObjectIdWithOptionsEffect = Effect.fn(
 
   return version.storageObjectId
 })
+
+function isAllowedStorageBackedSourceType(
+  value: string,
+  allowedTypes: readonly StorageBackedDocumentVersionSourceType[]
+): value is StorageBackedDocumentVersionSourceType {
+  return allowedTypes.some((sourceType) => sourceType === value)
+}
 
 const requireGuardedParseRunUpdateEffect = Effect.fn(
   "documents.service.requireGuardedParseRunUpdate"

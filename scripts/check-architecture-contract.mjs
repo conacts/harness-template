@@ -19,6 +19,10 @@ const ignoredDirectories = new Set([
   "node_modules",
 ])
 
+/**
+ * @param {string} directory
+ * @returns {string[]}
+ */
 function walkFiles(directory) {
   const entries = readDirectoryEntries(directory)
 
@@ -42,6 +46,7 @@ function walkFiles(directory) {
   })
 }
 
+/** @param {unknown} error */
 function isMissingPathError(error) {
   return (
     error !== null &&
@@ -51,6 +56,7 @@ function isMissingPathError(error) {
   )
 }
 
+/** @param {string} directory */
 function readDirectoryEntries(directory) {
   try {
     return readdirSync(directory)
@@ -63,6 +69,7 @@ function readDirectoryEntries(directory) {
   }
 }
 
+/** @param {string} absolutePath */
 function statPath(absolutePath) {
   try {
     return statSync(absolutePath)
@@ -83,36 +90,44 @@ function listPackageDirectories() {
     .filter((absolutePath) => existsSync(path.join(absolutePath, "package.json")))
 }
 
+/** @param {string} absolutePath */
 function relative(absolutePath) {
   return path.relative(root, absolutePath)
 }
 
+/** @param {string} absolutePath */
 function readText(absolutePath) {
   return readFileSync(absolutePath, "utf8")
 }
 
+/** @param {string} relativePath */
 function isTypeScriptSource(relativePath) {
   return /\.(cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(relativePath)
 }
 
+/** @param {string} relativePath */
 function isTestSource(relativePath) {
   return /\.(test|spec)\.(cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(relativePath)
 }
 
+/** @param {string} relativePath */
 function isPackageServiceTransactionPath(relativePath) {
   return /^packages\/[^/]+\/src\/service\/transactions\/.+\.(cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(
     relativePath
   )
 }
 
+/** @param {string} relativePath */
 function isPackageSourcePath(relativePath) {
   return /^packages\/[^/]+\/src\/.+\.(cjs|cts|js|jsx|mjs|mts|ts|tsx)$/.test(relativePath)
 }
 
+/** @param {string} relativePath */
 function isPackageAuditImplementationPath(relativePath) {
   return /^packages\/(?:audit\/src\/|[^/]+\/src\/audit\/)/.test(relativePath)
 }
 
+/** @param {string} sourceText */
 function hasRequiredAuditWrite(sourceText) {
   return (
     /\brecord[A-Za-z0-9]+AuditEffect\s*\(/.test(sourceText) ||
@@ -120,15 +135,18 @@ function hasRequiredAuditWrite(sourceText) {
   )
 }
 
+/** @param {string} sourceText */
 function usesLifecycleTransactionRunner(sourceText) {
   return /\brunLifecycleTransactionEffect\b/.test(sourceText)
 }
 
+/** @param {string} sourceText */
 function hasRequiredAuditOutsideTransactionException(sourceText) {
   return /architecture-allow\s+required-audit-outside-transaction\b/.test(sourceText)
 }
 
 function checkCapabilityFolders() {
+  /** @type {string[]} */
   const failures = []
 
   for (const packageDirectory of listPackageDirectories()) {
@@ -156,6 +174,7 @@ function checkCapabilityFolders() {
 }
 
 function checkTransactionBoundaries() {
+  /** @type {string[]} */
   const failures = []
 
   for (const absolutePath of walkFiles(root)) {
@@ -176,6 +195,7 @@ function checkTransactionBoundaries() {
 }
 
 function checkRequiredAuditWritesUseTransactions() {
+  /** @type {string[]} */
   const failures = []
 
   for (const absolutePath of walkFiles(root)) {
@@ -219,6 +239,7 @@ function checkRequiredAuditWritesUseTransactions() {
 }
 
 function checkNoPackageImportsApps() {
+  /** @type {string[]} */
   const failures = []
   const importPattern =
     /\bfrom\s+["'](?:\.\.\/)*apps\/|import\(["'](?:\.\.\/)*apps\/|from\s+["']@repo\/apps\//

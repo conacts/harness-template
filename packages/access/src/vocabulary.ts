@@ -163,15 +163,15 @@ export type CreateAccessDeniedDecisionInput = {
 }
 
 export function isAccessActorType(value: string): value is AccessActorType {
-  return accessActorTypes.includes(value as AccessActorType)
+  return accessActorTypes.some((actorType) => actorType === value)
 }
 
 export function isAccessTrustedActorType(value: string): value is AccessTrustedActorType {
-  return accessTrustedActorTypes.includes(value as AccessTrustedActorType)
+  return accessTrustedActorTypes.some((actorType) => actorType === value)
 }
 
 export function isAccessDenialReasonCode(value: string): value is AccessDenialReasonCode {
-  return accessDenialReasonCodes.includes(value as AccessDenialReasonCode)
+  return accessDenialReasonCodes.some((reasonCode) => reasonCode === value)
 }
 
 export function createAccessPermissionKey(input: {

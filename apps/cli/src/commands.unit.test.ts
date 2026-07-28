@@ -392,7 +392,7 @@ describe("CLI command handlers", () => {
     const result = await runApiKeyContext({
       env,
       fetch: async (_input, init) => {
-        const headers = init?.headers as Headers
+        const headers = new Headers(init?.headers)
 
         expect(headers.get("x-api-key")).toBe("test-key")
 
@@ -455,7 +455,7 @@ describe("CLI command handlers", () => {
       apiKey: "test-key",
       env,
       fetch: async (input, init) => {
-        const headers = init?.headers as Headers
+        const headers = new Headers(init?.headers)
 
         expect(readFetchInputUrl(input)).toBe(
           "https://api.example.test/workspaces?organizationId=org_123"
@@ -487,13 +487,12 @@ describe("CLI command handlers", () => {
       },
     })
 
-    expect(result).toMatchObject({
-      command: "workspaces list",
-      error: {
-        message: expect.stringContaining("Invalid CLI environment."),
-      },
-      ok: false,
-    })
+    expect(result.command).toBe("workspaces list")
+    expect(result.ok).toBe(false)
+    if (result.ok) {
+      throw new Error("Expected workspace list to fail.")
+    }
+    expect(result.error.message).toContain("Invalid CLI environment.")
   })
 
   it("preserves operation client error messages without API error bodies", async () => {

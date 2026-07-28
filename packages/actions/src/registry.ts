@@ -14,6 +14,7 @@ import {
   type ActionSurfaceReference,
   type ActionToolLink,
   type ActionToolSurfaceReference,
+  type ActionTrustedActorType,
 } from "./vocabulary.js"
 
 export const actionIdPattern =
@@ -59,7 +60,7 @@ export type ActionRegistry = {
 }
 
 export type DefineActionRegistryInput = {
-  readonly actions: readonly ActionDefinition[]
+  readonly actions: readonly ActionDefinitionCandidate[]
 }
 
 export const defineActionRegistry = Effect.fn("actions.registry.define")(function* (
@@ -67,7 +68,8 @@ export const defineActionRegistry = Effect.fn("actions.registry.define")(functio
 ) {
   yield* validateActionsEffect(input.actions)
 
-  const actionsById = new Map(input.actions.map((action) => [action.id, action]))
+  const actions = input.actions.map(normalizeValidatedAction)
+  const actionsById = new Map(actions.map((action) => [action.id, action]))
 
   const getActionEffect = Effect.fn("actions.registry.getAction")(function* (actionId: string) {
     const action = actionsById.get(actionId)
@@ -79,9 +81,7 @@ export const defineActionRegistry = Effect.fn("actions.registry.define")(functio
     return action
   })
 
-  const listActionsEffect = Effect.fn("actions.registry.listActions")(() =>
-    Effect.succeed(input.actions)
-  )
+  const listActionsEffect = Effect.fn("actions.registry.listActions")(() => Effect.succeed(actions))
 
   return {
     getActionEffect,
@@ -89,8 +89,12 @@ export const defineActionRegistry = Effect.fn("actions.registry.define")(functio
   } satisfies ActionRegistry
 })
 
+export type ActionDefinitionCandidate = Omit<ActionDefinition, "trustedActorTypes"> & {
+  readonly trustedActorTypes: readonly string[]
+}
+
 const validateActionsEffect = Effect.fn("actions.registry.validateActions")(function* (
-  actions: readonly ActionDefinition[]
+  actions: readonly ActionDefinitionCandidate[]
 ) {
   const seenActionIds = new Set<string>()
 
@@ -111,7 +115,7 @@ const validateActionsEffect = Effect.fn("actions.registry.validateActions")(func
 })
 
 const validateActionEffect = Effect.fn("actions.registry.validateAction")(function* (
-  action: ActionDefinition
+  action: ActionDefinitionCandidate
 ) {
   if (!actionIdPattern.test(action.id)) {
     return yield* Effect.fail(
@@ -189,7 +193,7 @@ const validateActionEffect = Effect.fn("actions.registry.validateAction")(functi
 })
 
 const validateAuditPolicyEffect = Effect.fn("actions.registry.validateAuditPolicy")(function* (
-  action: ActionDefinition
+  action: ActionDefinitionCandidate
 ) {
   if (action.auditOptOutReason !== undefined) {
     if (action.auditOptOutReason.trim().length === 0) {
@@ -236,7 +240,7 @@ const validateAuditPolicyEffect = Effect.fn("actions.registry.validateAuditPolic
 })
 
 const validateToolLinkEffect = Effect.fn("actions.registry.validateToolLink")(function* (
-  action: ActionDefinition
+  action: ActionDefinitionCandidate
 ) {
   const toolSurface = getStructuredToolSurface(action.surfaces)
   const hasToolSurface = action.surfaces.some((surface) => getActionSurfaceType(surface) === "tool")
@@ -298,7 +302,7 @@ const validateToolLinkEffect = Effect.fn("actions.registry.validateToolLink")(fu
 })
 
 const validateTrustedActorTypesEffect = Effect.fn("actions.registry.validateTrustedActorTypes")(
-  function* (action: ActionDefinition) {
+  function* (action: ActionDefinitionCandidate) {
     yield* validateUniqueValuesEffect({
       actionId: action.id,
       label: "Trusted actor types",
@@ -317,6 +321,17 @@ const validateTrustedActorTypesEffect = Effect.fn("actions.registry.validateTrus
     }
   }
 )
+
+function normalizeValidatedAction(action: ActionDefinitionCandidate): ActionDefinition {
+  return {
+    ...action,
+    trustedActorTypes: action.trustedActorTypes.filter(isActionTrustedActorType),
+  }
+}
+
+function isActionTrustedActorType(value: string): value is ActionTrustedActorType {
+  return actionTrustedActorTypeSet.has(value)
+}
 
 const validateActionSurfaceEffect = Effect.fn("actions.registry.validateActionSurface")(function* (
   actionId: string,

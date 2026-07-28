@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process"
 import { existsSync } from "node:fs"
-import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -13,7 +13,7 @@ if (!existsSync(productionEntry)) {
   throw new Error("Missing Payments build output. Run pnpm --filter @repo/payments build.")
 }
 
-const consumerDirectory = await mkdtemp(join(tmpdir(), "payments-consumer-"))
+const consumerDirectory = await realpath(await mkdtemp(join(tmpdir(), "payments-consumer-")))
 const typeRoots = join(packageDirectory, "node_modules", "@types")
 const typeScriptExecutable = join(packageDirectory, "node_modules", ".bin", "tsc")
 
@@ -79,13 +79,9 @@ try {
     ),
   ])
 
-  const expectedTypeEntrypoints = {
-    production: join(consumerDirectory, "dist", "env.d.ts"),
-    source: join(consumerDirectory, "src", "env.ts"),
-  }
-
   for (const mode of ["source", "production"]) {
     const project = `tsconfig.${mode}.json`
+    const expectedTypeEntrypoint = getExpectedTypeEntrypoint(mode)
 
     execFileSync(typeScriptExecutable, ["--project", project], {
       cwd: consumerDirectory,
@@ -102,12 +98,21 @@ try {
       }
     )
 
-    if (!compiledFiles.split("\n").includes(expectedTypeEntrypoints[mode])) {
-      throw new Error(`The ${mode} consumer did not resolve ${expectedTypeEntrypoints[mode]}.`)
+    if (!compiledFiles.split("\n").includes(expectedTypeEntrypoint)) {
+      const paymentFiles = compiledFiles
+        .split("\n")
+        .filter((file) => file.endsWith("/src/env.ts") || file.endsWith("/dist/env.d.ts"))
+
+      throw new Error(
+        [
+          `The ${mode} consumer did not resolve ${expectedTypeEntrypoint}.`,
+          `Observed Payments files: ${JSON.stringify(paymentFiles)}`,
+        ].join("\n")
+      )
     }
   }
 
-  const runtimeResult = readJson(
+  const runtimeResult = readRuntimeResult(
     execFileSync(
       process.execPath,
       ["--conditions=production", join(consumerDirectory, "runtime-probe.mjs")],
@@ -141,6 +146,25 @@ try {
   })
 }
 
+/**
+ * @param {string} mode
+ */
+function getExpectedTypeEntrypoint(mode) {
+  if (mode === "production") {
+    return join(consumerDirectory, "dist", "env.d.ts")
+  }
+
+  if (mode === "source") {
+    return join(consumerDirectory, "src", "env.ts")
+  }
+
+  throw new Error(`Unsupported Payments consumer mode: ${mode}`)
+}
+
+/**
+ * @param {string} nodeTypeRoots
+ * @param {readonly string[]} customConditions
+ */
 function createTypeScriptConfig(nodeTypeRoots, customConditions) {
   return `${JSON.stringify(
     {
@@ -161,12 +185,31 @@ function createTypeScriptConfig(nodeTypeRoots, customConditions) {
   )}\n`
 }
 
-function readJson(source) {
+/**
+ * @param {string} source
+ */
+function readRuntimeResult(source) {
+  /** @type {unknown} */
   const parsed = JSON.parse(source)
 
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new Error("Expected a JSON object.")
+  if (
+    !isRecord(parsed) ||
+    typeof parsed.secretKey !== "string" ||
+    typeof parsed.missingSecret !== "string"
+  ) {
+    throw new Error("Expected a Payments runtime result with string result fields.")
   }
 
-  return parsed
+  return {
+    missingSecret: parsed.missingSecret,
+    secretKey: parsed.secretKey,
+  }
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }

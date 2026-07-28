@@ -50,7 +50,10 @@ type BetterAuthOrganization = {
   readonly slug: string
 }
 
-export type ApplicationContextAuthApi = SessionAuthApi & {
+export type ApplicationContextAuthApi = Omit<SessionAuthApi, "getSession"> & {
+  readonly getSession: (input: {
+    readonly headers: Headers
+  }) => Promise<BetterAuthApplicationSession | null>
   readonly listOrganizations: (input: {
     readonly headers: Headers
   }) => Promise<readonly BetterAuthOrganization[]>
@@ -81,7 +84,7 @@ export const resolveApplicationSessionContextEffect = Effect.fn(
     return yield* Effect.fail(new SessionUnauthenticatedError())
   }
 
-  const session = result as BetterAuthApplicationSession
+  const session = result
 
   if (session.session.userId !== session.user.id) {
     return yield* Effect.fail(

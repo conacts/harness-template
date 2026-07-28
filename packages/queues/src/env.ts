@@ -1,3 +1,5 @@
+import process from "node:process"
+
 import { createEnv } from "@t3-oss/env-core"
 import type { PollingQueueClientOptions, QueueClientOptions, VercelRegion } from "@vercel/queue"
 import { Effect } from "effect"

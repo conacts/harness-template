@@ -343,7 +343,7 @@
           "kind": "object",
           "type": "required-modify",
           "path": "packages/workflows/src/service.unit.test.ts",
-          "template": "start{{ workflowPascalName }}: expect.any(Function),\n      start{{ workflowPascalName }}Effect: expect.any(Function),\n      // Generator insertion point: workflow starter expectations.",
+          "template": "expect(typeof starter.start{{ workflowPascalName }}).toBe(\"function\")\n    expect(typeof starter.start{{ workflowPascalName }}Effect).toBe(\"function\")\n    // Generator insertion point: workflow starter expectations.",
           "pattern": "/\\/\\/ Generator insertion point: workflow starter expectations\\./"
         },
         {

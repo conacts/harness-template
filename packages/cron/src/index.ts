@@ -4,13 +4,13 @@ export const cronJobIds = {
   organizationDigest: "organization-digest",
 } as const
 
-export type CronJobId = (typeof cronJobIds)[keyof typeof cronJobIds]
+export type CronJobId = string
 
 export type CronRoutePath = `/${string}`
 
-export type CronApiPath = `${typeof cronPathPrefix}${CronRoutePath}`
+export type CronApiPath = string
 
-export type CronSchedule = `${string} ${string} ${string} ${string} ${string}`
+export type CronSchedule = string
 
 export const cronJobStatuses = ["disabled-example", "enabled-product"] as const
 
@@ -257,7 +257,13 @@ function assertUniqueCronJobField(
 }
 
 function getCronJobList(jobs: CronJobRegistry | readonly CronJobDefinition[]): CronJobDefinition[] {
-  return Array.isArray(jobs) ? [...jobs] : Object.values(jobs)
+  return isCronJobDefinitionArray(jobs) ? [...jobs] : Object.values(jobs)
+}
+
+function isCronJobDefinitionArray(
+  jobs: CronJobRegistry | readonly CronJobDefinition[]
+): jobs is readonly CronJobDefinition[] {
+  return Array.isArray(jobs)
 }
 
 function normalizeVercelCronDefinitions(

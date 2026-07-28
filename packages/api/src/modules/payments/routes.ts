@@ -25,7 +25,6 @@ import {
   stripeWebhookHeadersSchema,
   stripeWebhookPayloadOpenApiSchema,
   stripeWebhookSyncResponseSchema,
-  type BillingStatusQuery,
 } from "./schemas.js"
 import { createPaymentsApiService, type PaymentsApiService } from "./service.js"
 
@@ -131,7 +130,24 @@ const getBillingStatusRoute = createRoute({
   tags: ["Payments"],
 })
 
-const syncStripeWebhookRoute = createRoute({
+const syncStripeWebhookRuntimeRoute = createRoute({
+  hide: true,
+  method: "post",
+  operationId: "syncStripeWebhook",
+  path: "/stripe",
+  request: {
+    headers: stripeWebhookHeadersSchema,
+  },
+  responses: {
+    200: jsonResponse("The Stripe webhook sync result.", stripeWebhookSyncResponseSchema),
+    400: invalidBodyResponse,
+    500: paymentsUnexpectedFailureResponse,
+  },
+  summary: "Sync a verified Stripe webhook event.",
+  tags: ["Payments"],
+})
+
+const syncStripeWebhookOpenApiRoute = createRoute({
   method: "post",
   operationId: "syncStripeWebhook",
   path: "/stripe",
@@ -139,9 +155,7 @@ const syncStripeWebhookRoute = createRoute({
     body: {
       content: {
         [jsonContentType]: {
-          // Keep requestBody docs without registering a Zod JSON validator before
-          // Stripe signature verification captures the raw request body.
-          schema: stripeWebhookPayloadOpenApiSchema as never,
+          schema: stripeWebhookPayloadOpenApiSchema,
         },
       },
       required: true,
@@ -194,7 +208,7 @@ export function createPaymentRoutes(options: CreatePaymentRoutesOptions) {
     async (c) => {
       return c.json(
         await runPaymentsRouteEffect(
-          service.getBillingStatusEffect(getProductActor(c), c.req.query() as BillingStatusQuery)
+          service.getBillingStatusEffect(getProductActor(c), c.req.valid("query"))
         ),
         200
       )
@@ -210,7 +224,11 @@ export function createPaymentWebhookRoutes(
   const app = new OpenAPIHono()
   const service = options.service ?? createPaymentsApiService()
 
-  app.openapi(syncStripeWebhookRoute, async (c) => {
+  // Register the documented JSON body separately from the hidden runtime route.
+  // The runtime route must not install Hono's JSON validator before Stripe
+  // verifies the signature against the exact raw request bytes.
+  app.openAPIRegistry.registerPath(syncStripeWebhookOpenApiRoute)
+  app.openapi(syncStripeWebhookRuntimeRoute, async (c) => {
     return c.json(
       await runPaymentsRouteEffect(
         service.syncStripeWebhookEffect({

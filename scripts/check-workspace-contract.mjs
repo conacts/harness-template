@@ -2,8 +2,29 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+/**
+ * @typedef {"dependencies" | "devDependencies" | "optionalDependencies" | "peerDependencies"} DependencyField
+ * @typedef {{
+ *   readonly name: string,
+ *   readonly private: unknown,
+ *   readonly scripts: Readonly<Record<string, string>>,
+ *   readonly dependencies: Readonly<Record<string, string>>,
+ *   readonly devDependencies: Readonly<Record<string, string>>,
+ *   readonly optionalDependencies: Readonly<Record<string, string>>,
+ *   readonly peerDependencies: Readonly<Record<string, string>>,
+ *   readonly sherifIgnoreDependency: unknown,
+ * }} PackageManifest
+ * @typedef {{
+ *   readonly failures: string[],
+ *   readonly pkg: PackageManifest,
+ *   readonly relativeDir: string,
+ *   readonly scripts: Readonly<Record<string, string>>,
+ * }} WorkspaceCheck
+ */
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const workspaceRoots = ["apps", "packages"]
+/** @type {readonly DependencyField[]} */
 const dependencyFields = [
   "dependencies",
   "devDependencies",
@@ -55,8 +76,14 @@ const portlessServiceScripts = new Map([
   ["apps/web", "web"],
 ])
 
+/** @param {string} relativePath */
 function readJson(relativePath) {
-  return JSON.parse(readFileSync(path.join(root, relativePath), "utf8"))
+  /** @type {unknown} */
+  const document = JSON.parse(readFileSync(path.join(root, relativePath), "utf8"))
+  if (!isUnknownRecord(document)) {
+    throw new Error(`${relativePath} must contain a JSON object.`)
+  }
+  return document
 }
 
 function listWorkspacePackageFiles() {
@@ -69,6 +96,10 @@ function listWorkspacePackageFiles() {
   })
 }
 
+/**
+ * @param {string} directory
+ * @returns {string[]}
+ */
 function walkFiles(directory) {
   if (!existsSync(directory)) {
     return []
@@ -90,12 +121,27 @@ function walkFiles(directory) {
   })
 }
 
+/**
+ * @param {string} relativeDirectory
+ * @param {(relativePath: string) => boolean} predicate
+ * @returns {boolean}
+ */
 function hasAnyFile(relativeDirectory, predicate) {
   return walkFiles(path.join(root, relativeDirectory)).some((absolutePath) =>
     predicate(path.relative(root, absolutePath))
   )
 }
 
+/**
+ * @param {{
+ *   readonly failures: string[],
+ *   readonly pkg: PackageManifest,
+ *   readonly relativeDir: string,
+ *   readonly scripts: Readonly<Record<string, string>>,
+ *   readonly reason: string,
+ *   readonly requiredScripts: readonly string[],
+ * }} options
+ */
 function requireScripts({ failures, pkg, relativeDir, scripts, reason, requiredScripts }) {
   for (const script of requiredScripts) {
     if (!scripts[script]) {
@@ -106,10 +152,12 @@ function requireScripts({ failures, pkg, relativeDir, scripts, reason, requiredS
   }
 }
 
+/** @param {string} relativePackagePath */
 function checkWorkspacePackage(relativePackagePath) {
   const relativeDir = path.dirname(relativePackagePath)
-  const pkg = readJson(relativePackagePath)
-  const scripts = pkg.scripts ?? {}
+  const pkg = readPackageManifest(relativePackagePath)
+  const scripts = pkg.scripts
+  /** @type {string[]} */
   const failures = []
   const hasTsConfig = existsSync(path.join(root, relativeDir, "tsconfig.json"))
   const hasBuildConfig = existsSync(path.join(root, relativeDir, "tsconfig.build.json"))
@@ -129,7 +177,7 @@ function checkWorkspacePackage(relativePackagePath) {
   }
 
   for (const dependencyField of dependencyFields) {
-    const typeScriptSpecifier = pkg[dependencyField]?.typescript
+    const typeScriptSpecifier = pkg[dependencyField].typescript
 
     if (typeScriptSpecifier !== undefined && typeScriptSpecifier !== workspaceTypeScriptSpecifier) {
       failures.push(
@@ -257,9 +305,10 @@ function checkWorkspacePackage(relativePackagePath) {
   return { failures, pkg, relativeDir, scripts }
 }
 
+/** @param {readonly WorkspaceCheck[]} workspaces */
 function checkTurboTasks(workspaces) {
   const turbo = readJson("turbo.json")
-  const turboTasks = turbo.tasks ?? {}
+  const turboTasks = isUnknownRecord(turbo.tasks) ? turbo.tasks : {}
   const workspaceScripts = new Set(
     workspaces.flatMap(({ scripts }) =>
       Object.keys(scripts).filter((script) => turboScriptTasks.includes(script))
@@ -271,7 +320,7 @@ function checkTurboTasks(workspaces) {
     .map((script) => `turbo.json is missing task "${script}" used by one or more workspaces.`)
 
   for (const variable of requiredTurboGlobalEnv) {
-    if (!turbo.globalEnv?.includes(variable)) {
+    if (!readStringArray(turbo.globalEnv).includes(variable)) {
       failures.push(
         `turbo.json globalEnv must include "${variable}" so root tasks receive and hash the deployment runtime contract.`
       )
@@ -279,7 +328,7 @@ function checkTurboTasks(workspaces) {
   }
 
   for (const variable of requiredTurboGlobalPassThroughEnv) {
-    if (!turbo.globalPassThroughEnv?.includes(variable)) {
+    if (!readStringArray(turbo.globalPassThroughEnv).includes(variable)) {
       failures.push(
         `turbo.json globalPassThroughEnv must include "${variable}" so root tasks receive runtime-only process configuration.`
       )
@@ -290,8 +339,8 @@ function checkTurboTasks(workspaces) {
 }
 
 function checkRootDevScripts() {
-  const pkg = readJson("package.json")
-  const scripts = pkg.scripts ?? {}
+  const pkg = readPackageManifest("package.json")
+  const scripts = pkg.scripts
   const supervisedScripts = new Map([
     ["dev", "services"],
     ["dev:all", "all"],
@@ -331,14 +380,14 @@ function checkRootDevScripts() {
     )
   }
 
-  if (pkg.devDependencies?.typescript !== rootTypeScriptSpecifier) {
+  if (pkg.devDependencies.typescript !== rootTypeScriptSpecifier) {
     failures.push(
       `root devDependencies.typescript must stay pinned to "${rootTypeScriptSpecifier}".`
     )
   }
 
   const typeScriptSherifIgnore = `typescript@${rootTypeScriptSpecifier}`
-  const sherifIgnoreDependencies = pkg.sherif?.ignoreDependency
+  const sherifIgnoreDependencies = pkg.sherifIgnoreDependency
   const typeScriptIgnoreDependencies = Array.isArray(sherifIgnoreDependencies)
     ? sherifIgnoreDependencies.filter(
         (dependency) =>
@@ -503,3 +552,61 @@ if (failures.length > 0) {
 }
 
 console.log(`Workspace contract check passed for ${workspaces.length} workspaces.`)
+
+/** @param {string} relativePath */
+function readPackageManifest(relativePath) {
+  const document = readJson(relativePath)
+  if (typeof document.name !== "string" || document.name.length === 0) {
+    throw new Error(`${relativePath} must define a non-empty package name.`)
+  }
+
+  const sherif = isUnknownRecord(document.sherif) ? document.sherif : {}
+  return {
+    name: document.name,
+    private: document.private,
+    scripts: readStringRecord(document.scripts),
+    dependencies: readStringRecord(document.dependencies),
+    devDependencies: readStringRecord(document.devDependencies),
+    optionalDependencies: readStringRecord(document.optionalDependencies),
+    peerDependencies: readStringRecord(document.peerDependencies),
+    sherifIgnoreDependency: sherif.ignoreDependency,
+  }
+}
+
+/**
+ * @param {unknown} value
+ * @returns {Record<string, string>}
+ */
+function readStringRecord(value) {
+  if (!isUnknownRecord(value)) {
+    return {}
+  }
+
+  /** @type {Record<string, string>} */
+  const strings = {}
+  for (const [key, entry] of Object.entries(value)) {
+    if (typeof entry === "string") {
+      strings[key] = entry
+    }
+  }
+  return strings
+}
+
+/**
+ * @param {unknown} value
+ * @returns {string[]}
+ */
+function readStringArray(value) {
+  if (!Array.isArray(value)) {
+    return []
+  }
+  return value.flatMap((entry) => (typeof entry === "string" ? [entry] : []))
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isUnknownRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}

@@ -407,7 +407,7 @@ function createNodeQueueClientStub(): VercelQueueNodeHandlerClient & {
       capturedHandler = handler
 
       return callback
-    }) as unknown as VercelQueueNodeHandlerClient["handleNodeCallback"],
+    }),
     invoke: async (message, callbackMetadata) => {
       if (!capturedHandler) {
         throw new Error("Expected handleNodeCallback to capture a message handler.")
@@ -433,7 +433,7 @@ function createQueueClientStub(): VercelQueueHandlerClient & {
       capturedHandler = handler
 
       return callback
-    }) as unknown as VercelQueueHandlerClient["handleCallback"],
+    }),
     invoke: async (message, callbackMetadata) => {
       if (!capturedHandler) {
         throw new Error("Expected handleCallback to capture a message handler.")

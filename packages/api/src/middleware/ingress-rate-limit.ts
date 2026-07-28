@@ -206,7 +206,9 @@ function getIngressIdentity(c: Pick<Context, "req">): string {
  * normalized process-edge identity used by the application limiter. Raw
  * forwarding and signed transport headers are stripped before delegation.
  */
-export function createTrustedIngressRequest(request: Request): Request {
+type TrustedIngressRequestInput = Pick<Request, "body" | "headers" | "method" | "signal" | "url">
+
+export function createTrustedIngressRequest(request: TrustedIngressRequestInput): Request {
   const headers = new Headers(request.headers)
   const clientIp = normalizeTrustedClientIp(headers.get(trustedClientIpHeader))
   const untrustedForwardingHeaders: string[] = []

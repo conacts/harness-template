@@ -14,6 +14,7 @@ import type {
   CompleteConnectorSyncJobInput,
   ConnectorsService,
   FailConnectorSyncJobInput,
+  GetConnectorSyncJobInput,
   StartConnectorSyncJobInput,
   SyncConnectorExternalResourceInput,
 } from "./types.js"
@@ -93,7 +94,9 @@ export function createConnectorSyncJobOperations(
     )
   })
 
-  const getSyncJobEffect = Effect.fn("connectors.service.getSyncJob")(function* (input) {
+  const getSyncJobEffect = Effect.fn("connectors.service.getSyncJob")(function* (
+    input: GetConnectorSyncJobInput
+  ) {
     const repository = yield* dependencies.resolveRepositoryEffect()
 
     return yield* getSyncJobRecordEffect(repository, input)

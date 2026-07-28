@@ -75,7 +75,7 @@ behavior is explicitly under test.
 `apps/api/vercel.json` is the source of truth for API project cron and queue
 trigger configuration. `apps/api/nitro.config.ts` copies cron definitions into
 Nitro's Vercel Build Output API config, and
-`apps/api/scripts/build-vercel-queue-consumers.mjs` copies queue trigger
+`apps/api/scripts/build-vercel-queue-consumers.ts` copies queue trigger
 definitions into generated Vercel function configs. This keeps local Nitro
 builds, Vercel prebuilt output, and platform deployment settings aligned.
 

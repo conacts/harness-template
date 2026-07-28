@@ -34,6 +34,7 @@ describe("api queue consumer", () => {
 
     const callback = createApiQueueConsumer({
       dispatcher,
+      now: () => new Date("2026-05-19T00:00:01.000Z"),
       queueClient,
     })
 
@@ -67,7 +68,7 @@ describe("api queue consumer", () => {
         version: 1,
       },
       metadata,
-      receivedAt: expect.any(Date),
+      receivedAt: new Date("2026-05-19T00:00:01.000Z"),
     })
   })
 
@@ -137,7 +138,7 @@ function createNodeQueueClientStub(): VercelQueueNodeHandlerClient & {
         handler: QueueMessageHandler,
         options?: unknown
       ) => ReturnType<VercelQueueNodeHandlerClient["handleNodeCallback"]>
-    >(() => callback) as unknown as VercelQueueNodeHandlerClient["handleNodeCallback"],
+    >(() => callback),
   }
 }
 
@@ -159,7 +160,7 @@ function createQueueClientStub(): VercelQueueHandlerClient & {
       capturedHandler = handler
 
       return callback
-    }) as unknown as VercelQueueHandlerClient["handleCallback"],
+    }),
     invoke: async (message, callbackMetadata) => {
       if (!capturedHandler) {
         throw new Error("Expected handleCallback to capture a message handler.")

@@ -21,19 +21,16 @@ describe("PostgreSQL ingress rate-limit store", () => {
     const store = await createPostgresIngressRateLimitStore()
 
     try {
-      await expect(
-        dbClient.pool.query<{ indexdef: string }>(
-          `
+      const indexResult = await dbClient.pool.query<{ indexdef: string }>(
+        `
             select "indexdef"
             from "pg_indexes"
             where "schemaname" = current_schema()
               and "tablename" = 'ingress_rate_limit'
               and "indexname" = 'ingress_rate_limit_window_expires_at_idx'
           `
-        )
-      ).resolves.toMatchObject({
-        rows: [{ indexdef: expect.stringContaining("(window_expires_at)") }],
-      })
+      )
+      expect(indexResult.rows[0]?.indexdef).toContain("(window_expires_at)")
       await dbClient.pool.query(
         `
           insert into "ingress_rate_limit" (

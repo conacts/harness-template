@@ -86,12 +86,16 @@ async function isApiReady(baseUrl: string): Promise<boolean> {
       return false
     }
 
-    const body = (await response.json()) as { ok?: unknown; service?: unknown }
+    const body: unknown = await response.json()
 
-    return body.ok === true && body.service === "api"
+    return isUnknownRecord(body) && body.ok === true && body.service === "api"
   } catch {
     return false
   }
+}
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 function createManagedServices(): ManagedService[] {

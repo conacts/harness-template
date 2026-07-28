@@ -109,15 +109,13 @@ describe("organization access settings loader", () => {
       includeInvitations: false,
     })
 
-    expect(state).toMatchObject({
-      data: {
-        members: expect.arrayContaining([
-          expect.objectContaining({ id: "member_100", userId: "user_100" }),
-        ]),
-        totalMembers: 101,
-      },
-      status: "ready",
-    })
+    expect(state.status).toBe("ready")
+    if (state.status !== "ready") {
+      throw new Error("Expected organization access settings to be ready.")
+    }
+    expect(state.data.totalMembers).toBe(101)
+    const member = state.data.members.find((candidate) => candidate.id === "member_100")
+    expect(member).toMatchObject({ id: "member_100", userId: "user_100" })
     expect(
       request.mock.calls.map(([input]) =>
         new URL(readFetchInputUrl(input)).searchParams.get("offset")

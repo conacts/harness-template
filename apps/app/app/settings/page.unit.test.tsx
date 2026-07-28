@@ -1,5 +1,5 @@
 import type { ApplicationOrganizationContext, ApplicationSessionContext } from "@repo/auth"
-import type { ReactElement, ReactNode } from "react"
+import { isValidElement, type ReactElement, type ReactNode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import Page from "./page"
@@ -102,11 +102,24 @@ function authenticatedContext(
 }
 
 function getApiKeySettings(page: ReactElement<{ readonly children: ReactNode }>): ReactElement {
-  const grid = page.props.children as ReactElement<{ readonly children: ReactNode }>
-  const children = grid.props.children as readonly ReactElement[]
+  const grid = page.props.children
+
+  if (!isValidElement<{ readonly children: ReactNode }>(grid)) {
+    throw new Error("Expected the settings page to render its settings grid")
+  }
+
+  const children = grid.props.children
+  if (!isReactNodeArray(children)) {
+    throw new Error("Expected the settings grid children to be an array")
+  }
+
   const apiKeySettings = children[3]
-  if (!apiKeySettings) {
+  if (!isValidElement(apiKeySettings)) {
     throw new Error("Expected API key settings in the settings page")
   }
   return apiKeySettings
+}
+
+function isReactNodeArray(value: ReactNode): value is readonly ReactNode[] {
+  return Array.isArray(value)
 }

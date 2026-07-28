@@ -1,20 +1,31 @@
 import { spawn } from "node:child_process"
 import { networkInterfaces } from "node:os"
 
+/**
+ * @typedef {{
+ *   readonly child: import("node:child_process").ChildProcessByStdio<null, import("node:stream").Readable, import("node:stream").Readable>,
+ *   logs: string,
+ *   readonly name: string,
+ * }} ServiceProcess
+ */
+
 const ports = {
   api: 44_101,
   app: 44_100,
   web: 44_102,
 }
+/** @type {ServiceProcess[]} */
 const processes = []
 const logLimit = 16_384
 
-const inheritedEnvironment = Object.fromEntries(
-  Object.entries(process.env).filter(
-    ([name, value]) =>
-      value !== undefined && !name.startsWith("HARNESS_") && name !== "HOST" && name !== "PORT"
-  )
-)
+/** @type {NodeJS.ProcessEnv} */
+const inheritedEnvironment = {}
+for (const [name, value] of Object.entries(process.env)) {
+  if (value !== undefined && !name.startsWith("HARNESS_") && name !== "HOST" && name !== "PORT") {
+    inheritedEnvironment[name] = value
+  }
+}
+/** @type {NodeJS.ProcessEnv} */
 const runtimeEnvironment = {
   ...inheritedEnvironment,
   BETTER_AUTH_URL: `http://127.0.0.1:${ports.api}`,
@@ -91,8 +102,13 @@ try {
   await stopServices()
 }
 
+/**
+ * @param {string} name
+ * @param {readonly string[]} args
+ * @param {NodeJS.ProcessEnv} env
+ */
 function startService(name, args, env) {
-  const child = spawn("pnpm", args, {
+  const child = spawn("pnpm", [...args], {
     detached: process.platform !== "win32",
     env,
     stdio: ["ignore", "pipe", "pipe"],
@@ -104,8 +120,13 @@ function startService(name, args, env) {
   collectLogs(service, child.stderr)
 }
 
+/**
+ * @param {string} name
+ * @param {readonly string[]} args
+ * @param {NodeJS.ProcessEnv} env
+ */
 async function runToCompletion(name, args, env) {
-  const child = spawn("pnpm", args, {
+  const child = spawn("pnpm", [...args], {
     env,
     stdio: ["ignore", "pipe", "pipe"],
   })
@@ -114,22 +135,35 @@ async function runToCompletion(name, args, env) {
   collectLogs(service, child.stdout)
   collectLogs(service, child.stderr)
 
-  const exitCode = await new Promise((resolve, reject) => {
+  /** @type {Promise<number | null>} */
+  const exitPromise = new Promise((resolve, reject) => {
     child.once("error", reject)
-    child.once("exit", resolve)
+    child.once("exit", (code) => {
+      resolve(code)
+    })
   })
+  const exitCode = await exitPromise
 
   if (exitCode !== 0) {
     throw new Error(`${name} exited with code ${String(exitCode)}.\n${redact(service.logs)}`)
   }
 }
 
+/**
+ * @param {ServiceProcess} service
+ * @param {NodeJS.ReadableStream} stream
+ */
 function collectLogs(service, stream) {
   stream.on("data", (chunk) => {
     service.logs = `${service.logs}${String(chunk)}`.slice(-logLimit)
   })
 }
 
+/**
+ * @param {string} name
+ * @param {string} url
+ * @param {(response: Response) => boolean} accepts
+ */
 async function waitForHttp(name, url, accepts) {
   const deadline = Date.now() + 30_000
   let lastFailure = "service did not respond"
@@ -166,7 +200,9 @@ async function waitForHttp(name, url, accepts) {
     }
 
     await new Promise((resolve) => {
-      setTimeout(resolve, 250)
+      setTimeout(() => {
+        resolve()
+      }, 250)
     })
   }
 
@@ -206,6 +242,7 @@ async function stopServices() {
         return
       }
 
+      /** @type {ReturnType<typeof setTimeout> | undefined} */
       let timeout
       const timeoutReached = new Promise((resolve) => {
         timeout = setTimeout(() => {
@@ -226,17 +263,20 @@ async function stopServices() {
       })
 
       await Promise.race([childExited, timeoutReached])
-      clearTimeout(timeout)
+      if (timeout !== undefined) {
+        clearTimeout(timeout)
+      }
     })
   )
 
   for (const { child } of processes) {
-    child.stdout?.destroy()
-    child.stderr?.destroy()
+    child.stdout.destroy()
+    child.stderr.destroy()
     child.unref()
   }
 }
 
+/** @param {string} value */
 function redact(value) {
   let redacted = value
 
@@ -251,16 +291,24 @@ function redact(value) {
   return redacted
 }
 
+/**
+ * @param {number | undefined} pid
+ * @param {NodeJS.Signals} signal
+ */
 function safelyKillProcessGroup(pid, signal) {
+  if (pid === undefined) {
+    throw new Error("Cannot stop a child process before it has a process ID.")
+  }
   try {
     process.kill(-pid, signal)
   } catch (error) {
-    if (error?.code !== "ESRCH") {
+    if (!isErrorWithCode(error, "ESRCH")) {
       throw error
     }
   }
 }
 
+/** @param {string} message */
 function fail(message) {
   console.error(
     JSON.stringify({
@@ -270,4 +318,12 @@ function fail(message) {
     })
   )
   process.exitCode = 1
+}
+
+/**
+ * @param {unknown} error
+ * @param {string} code
+ */
+function isErrorWithCode(error, code) {
+  return error instanceof Error && "code" in error && error.code === code
 }

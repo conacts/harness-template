@@ -64,8 +64,7 @@ describe("self-hosted HTTP browser authentication", () => {
     })
 
     expect(signUpResponse.status).toBe(200)
-    const signUpBody = (await signUpResponse.json()) as { user: { id: string } }
-    userId = signUpBody.user.id
+    userId = await readResponseUserId(signUpResponse)
     assertHostScopedHttpSessionCookie(signUpResponse)
 
     const signUpCookie = getSessionCookie(signUpResponse)
@@ -161,6 +160,24 @@ describe("self-hosted HTTP browser authentication", () => {
     }
   })
 })
+
+async function readResponseUserId(response: Response): Promise<string> {
+  const body: unknown = await response.json()
+
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !("user" in body) ||
+    typeof body.user !== "object" ||
+    body.user === null ||
+    !("id" in body.user) ||
+    typeof body.user.id !== "string"
+  ) {
+    throw new Error("Expected the authentication response to contain a user id.")
+  }
+
+  return body.user.id
+}
 
 function requestAuth(
   pathname: string,

@@ -395,7 +395,7 @@ type AiPersistenceOptionsValidationInput = {
   readonly runLifecycleTransactionEffect?: unknown
 }
 
-function validateAiPersistenceOptions(options: AiPersistenceOptionsValidationInput): void {
+export function validateAiPersistenceOptions(options: AiPersistenceOptionsValidationInput): void {
   const persistenceMode = options.persistenceMode
 
   switch (persistenceMode) {

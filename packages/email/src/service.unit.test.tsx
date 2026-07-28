@@ -35,10 +35,8 @@ describe("EmailService", () => {
       const captured = transport.list()
 
       assert.deepStrictEqual(secondReceipt, firstReceipt)
-      expect(firstReceipt).toMatchObject({
-        deliveryId: expect.stringMatching(/^capture_/),
-        mode: "capture",
-      })
+      expect(firstReceipt.mode).toBe("capture")
+      expect(firstReceipt.deliveryId).toMatch(/^capture_/)
       expect(captured).toHaveLength(1)
       expect(captured[0]).toMatchObject({
         capturedAt: "2030-01-01T12:00:00.000Z",

@@ -39,7 +39,7 @@ export type CreateExportArtifactRecordInput = {
   readonly workspaceId?: string | null
 }
 
-type ExportWorkspaceOwnershipInput = {
+export type ExportWorkspaceOwnershipInput = {
   readonly organizationId: string
   readonly workspaceId: string
 }

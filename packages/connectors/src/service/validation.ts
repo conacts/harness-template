@@ -141,7 +141,7 @@ export const normalizeRequiredByteSizeEffect = Effect.fn(
 
 export const normalizeNonNegativeIntegerEffect = Effect.fn(
   "connectors.service.normalizeNonNegativeInteger"
-)(function* (field: string, value: number | undefined, defaultValue = 0) {
+)(function* (field: string, value: number | undefined, defaultValue: number = 0) {
   const effectiveValue = value ?? defaultValue
 
   if (!Number.isSafeInteger(effectiveValue) || effectiveValue < 0) {

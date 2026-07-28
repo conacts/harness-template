@@ -46,10 +46,13 @@ describe("invitation acceptance page", () => {
     expect(markup).toContain('method="post"')
     expect(markup).toContain('name="invitationId" value="invite_123"')
     expect(markup).toContain("Accept invitation")
-    expect(loadApplicationContext).toHaveBeenCalledWith("better-auth.session_token=redacted", {
+    expect(loadApplicationContext).toHaveBeenCalledOnce()
+    const applicationContextCall = loadApplicationContext.mock.calls[0]
+    expect(applicationContextCall?.[0]).toBe("better-auth.session_token=redacted")
+    expect(applicationContextCall?.[1]).toMatchObject({
       apiUrl: "https://api.invitation.example.test",
-      trustedHeaders: expect.any(Headers),
     })
+    expect(applicationContextCall?.[1].trustedHeaders).toBeInstanceOf(Headers)
   })
 
   it("offers sign-in and account creation while preserving the invitation path", async () => {

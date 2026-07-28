@@ -62,6 +62,6 @@ export function isOrganizationApiKeyError(error: unknown): error is Organization
     "code" in error &&
     typeof error.code === "string" &&
     (error.code.startsWith("AUTH_API_KEY_") ||
-      organizationApiKeyErrorCodes.includes(error.code as OrganizationApiKeyErrorCode))
+      organizationApiKeyErrorCodes.some((code) => code === error.code))
   )
 }
