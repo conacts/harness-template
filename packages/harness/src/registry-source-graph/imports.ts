@@ -59,11 +59,17 @@ export function extractPackageImports(source: string): readonly string[] {
         ts.isIdentifier(node.expression.expression) &&
         node.expression.expression.text === "require" &&
         node.expression.name.text === "resolve"
+      const isImportMetaResolveCall =
+        ts.isPropertyAccessExpression(node.expression) &&
+        ts.isMetaProperty(node.expression.expression) &&
+        node.expression.expression.keywordToken === ts.SyntaxKind.ImportKeyword &&
+        node.expression.expression.name.text === "meta" &&
+        node.expression.name.text === "resolve"
 
       if (
         argument !== undefined &&
         ts.isStringLiteralLike(argument) &&
-        (isImportCall || isRequireCall || isRequireResolveCall)
+        (isImportCall || isRequireCall || isRequireResolveCall || isImportMetaResolveCall)
       ) {
         recordSpecifier(argument.text)
       }

@@ -531,7 +531,7 @@ describe("registry source graph", () => {
     assert.deepEqual(extracted, ["sqlite", "test"])
   })
 
-  it("ignores import examples in comments and literals and recognizes require.resolve", () => {
+  it("ignores import examples in comments and literals and recognizes resolver calls", () => {
     const extracted = extractPackageImports(
       [
         '// import "comment-only"',
@@ -543,6 +543,7 @@ describe("registry source graph", () => {
         'import dependency = require("import-equals-package/subpath")',
         'type ImportedModel = import("import-type-package/subpath").Model',
         'const resolved = require.resolve("@scope/resolved/runtime")',
+        'const importMetaResolved = import.meta.resolve("import-meta-resolve-package/subpath")',
         'const dynamic = import("dynamic-package")',
       ].join("\n")
     )
@@ -552,6 +553,7 @@ describe("registry source graph", () => {
       "@scope/resolved",
       "dynamic-package",
       "import-equals-package",
+      "import-meta-resolve-package",
       "import-type-package",
       "runtime-package",
     ])
