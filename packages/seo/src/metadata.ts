@@ -92,7 +92,7 @@ export function createMetadata({
 
   const metadata = merge({}, defaultMetadata, properties)
 
-  if (image !== undefined) {
+  if (hasMetadataImage(image)) {
     metadata.openGraph = merge({}, metadata.openGraph, {
       images: [normalizeImage(title, image)],
     })
@@ -107,6 +107,10 @@ function formatTitle(title: string, site: SeoSiteConfig): string {
   }
 
   return title === site.applicationName ? title : `${title} | ${site.applicationName}`
+}
+
+function hasMetadataImage(image: MetadataImage | undefined): image is MetadataImage {
+  return image !== undefined && (typeof image !== "string" || image.length > 0)
 }
 
 function normalizeImage(title: string, image: MetadataImage) {

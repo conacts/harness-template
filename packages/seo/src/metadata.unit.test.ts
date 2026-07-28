@@ -63,4 +63,14 @@ describe("createMetadata", () => {
 
     expect(metadata.metadataBase).toBe(siteUrl)
   })
+
+  it("omits an empty image string", () => {
+    const metadata = createMetadata({
+      title: "Docs",
+      description: "Project documentation.",
+      image: "",
+    })
+
+    expect(metadata.openGraph).not.toHaveProperty("images")
+  })
 })

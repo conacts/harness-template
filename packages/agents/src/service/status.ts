@@ -230,11 +230,7 @@ export function normalizeLimit(
   defaultLimit: number,
   maxLimit: number
 ): number {
-  if (value === undefined || value === 0) {
-    return defaultLimit
-  }
-
-  if (value < 1) {
+  if (value === undefined || !Number.isFinite(value) || value < 1) {
     return defaultLimit
   }
 
