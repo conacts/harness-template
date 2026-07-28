@@ -9,9 +9,10 @@
     "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --passWithNoTests && pnpm test:imports",
+    "test:imports": "node scripts/check-import-boundary.mjs",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
-    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests && pnpm test:imports",
     "test:watch": "vitest --watch --passWithNoTests",
     "typecheck": "tsc --noEmit"
   },
@@ -31,6 +32,14 @@
       },
       "types": "./src/access.ts",
       "default": "./src/access.ts"
+    },
+    "./adapters/posthog": {
+      "production": {
+        "types": "./dist/adapters/posthog.d.ts",
+        "default": "./dist/adapters/posthog.js"
+      },
+      "types": "./src/adapters/posthog.ts",
+      "default": "./src/adapters/posthog.ts"
     },
     "./components/toolbar": {
       "production": {
