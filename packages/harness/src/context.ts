@@ -11,6 +11,7 @@ import {
   acquireHarnessResourceLeaseEffect,
   resolveDefaultHarnessResourceRegistryPath,
   type AcquireHarnessResourceLeaseOptions,
+  type HarnessResourceRegistryScope,
 } from "./resource-registry/index.js"
 import {
   type HarnessResources,
@@ -37,6 +38,7 @@ export type HarnessContext = {
     privateSeed: string
     resourceLease: string
     resourceRegistry: string
+    resourceRegistryScope: HarnessResourceRegistryScope
     resolvedEnv: string
     stateDir: string
     workspaceEnv: string
@@ -241,6 +243,7 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
       privateSeed: privateSeedPath,
       resourceLease: resourceLeasePath,
       resourceRegistry: resourceRegistryPath,
+      resourceRegistryScope,
       resolvedEnv: path.join(stateDir, "local", "resolved.env"),
       stateDir,
       workspaceEnv: path.join(stateDir, "workspace.env"),

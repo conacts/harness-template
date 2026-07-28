@@ -161,6 +161,32 @@ describe("writeHarnessRuntimeFiles", () => {
     })
   )
 
+  it.effect("preserves shared registry permissions when writing runtime files", () =>
+    Effect.gen(function* () {
+      const repoRoot = yield* Effect.sync(() => createTempHarnessRepo())
+      const context = yield* resolveHarnessContextEffect({
+        cwd: repoRoot,
+        env: {
+          HARNESS_WORKSPACE: "agent-one",
+        },
+        resourceRegistryPath: testResourceRegistryPath(repoRoot),
+      })
+
+      fs.chmodSync(path.dirname(context.paths.resourceRegistry), 0o777)
+      fs.chmodSync(context.paths.resourceRegistry, 0o666)
+
+      yield* writeHarnessRuntimeFilesEffect({
+        ...context,
+        paths: {
+          ...context.paths,
+          resourceRegistryScope: "host-shared",
+        },
+      })
+
+      assert.strictEqual(fileMode(context.paths.resourceRegistry), 0o666)
+    })
+  )
+
   it.effect("only loads harness bootstrap keys from root .env.local", () =>
     Effect.gen(function* () {
       const repoRoot = yield* Effect.sync(() => {

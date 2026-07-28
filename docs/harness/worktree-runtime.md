@@ -48,7 +48,8 @@ and must agree with the host-shared machine registry at
 `/var/tmp/harness/resource-leases-v1.json` on Unix-like hosts (or the Windows
 public runtime directory). This registry contains only worktree paths, resource
 slugs, and direct-port claims; it is mode `0666` inside a mode `0777` directory
-so all local OS accounts coordinate one lease transaction. Do not copy or
+so all local OS accounts coordinate one lease transaction. Runtime setup
+preserves the shared registry mode after acquiring a lease. Do not copy or
 commit either private file; a different checkout must own different seed and
 lease material.
 

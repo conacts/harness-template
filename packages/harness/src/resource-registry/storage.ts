@@ -427,13 +427,22 @@ const pruneStaleLeasesEffect = Effect.fn("harness.resources.pruneStaleLeases")(f
   const live: HarnessResourceLease[] = []
 
   for (const lease of leases) {
-    const stats = yield* Effect.tryPromise({
+    const root = yield* Effect.tryPromise({
       try: async () => {
         try {
-          return await fs.lstat(lease.repoRoot)
+          return {
+            stats: await fs.lstat(lease.repoRoot),
+            status: "present" as const,
+          }
         } catch (cause) {
-          if (readErrorCode(cause) === "ENOENT") {
-            return null
+          const code = readErrorCode(cause)
+
+          if (code === "ENOENT") {
+            return { status: "missing" as const }
+          }
+
+          if (code === "EACCES" || code === "EPERM") {
+            return { status: "inaccessible" as const }
           }
 
           throw cause
@@ -448,12 +457,19 @@ const pruneStaleLeasesEffect = Effect.fn("harness.resources.pruneStaleLeases")(f
         }),
     })
 
-    if (stats === null) {
+    if (root.status === "inaccessible") {
+      live.push(lease)
+      continue
+    }
+
+    if (root.status === "missing") {
       if ((yield* inspectLeasePortsEffect(lease)) !== null) {
         live.push(lease)
       }
       continue
     }
+
+    const { stats } = root
 
     if (!stats.isDirectory() || stats.isSymbolicLink()) {
       return yield* leaseFailure({

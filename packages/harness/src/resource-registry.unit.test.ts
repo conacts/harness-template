@@ -328,6 +328,58 @@ describe("acquireHarnessResourceLeaseEffect", () => {
     })
   )
 
+  it.effect("retains inaccessible foreign worktree leases in host-shared registries", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeResourceRegistryFixture
+      const foreignParent = path.join(fixture.root, "foreign-home")
+      const foreignRoot = path.join(foreignParent, "project")
+      const currentRoot = createWorktree(fixture, "current-project")
+
+      fs.mkdirSync(foreignRoot, { recursive: true })
+
+      const foreignLease = yield* acquireHarnessResourceLeaseEffect(
+        makeAcquireOptions(fixture, foreignRoot, "foreign-project", {
+          registryScope: "host-shared",
+        })
+      )
+
+      const currentLease = yield* Effect.gen(function* () {
+        yield* Effect.sync(() => {
+          fs.chmodSync(foreignParent, 0o000)
+          let error: unknown
+
+          try {
+            fs.lstatSync(foreignRoot)
+          } catch (cause) {
+            error = cause
+          }
+
+          assert.isTrue(
+            typeof error === "object" && error !== null && "code" in error
+              ? error.code === "EACCES"
+              : false
+          )
+        })
+
+        return yield* acquireHarnessResourceLeaseEffect(
+          makeAcquireOptions(fixture, currentRoot, "current-project", {
+            registryScope: "host-shared",
+          })
+        )
+      }).pipe(Effect.ensuring(Effect.sync(() => fs.chmodSync(foreignParent, 0o700))))
+
+      for (const key of HARNESS_LEASED_PORT_KEYS) {
+        assert.notStrictEqual(currentLease.ports[key], foreignLease.ports[key])
+      }
+      assert.deepStrictEqual(
+        readRegistryLeases(fixture.registryPath)
+          .map((lease) => lease.repoRoot)
+          .sort(),
+        [fs.realpathSync(foreignRoot), fs.realpathSync(currentRoot)].sort()
+      )
+    })
+  )
+
   it.effect("migrates a private registry lease into the host-shared registry", () =>
     Effect.gen(function* () {
       const fixture = yield* makeResourceRegistryFixture

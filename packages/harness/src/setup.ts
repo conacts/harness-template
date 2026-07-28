@@ -74,9 +74,11 @@ const writeHarnessRuntimeFilesProgram = Effect.fn("harness.setup.writeRuntimeFil
       operation: "Securing private harness resource lease",
       secureRootDirectory: context.repoRoot,
     })
-    yield* fs.repairPrivateFile(context.paths.resourceRegistry, {
-      operation: "Securing machine-local harness resource registry",
-    })
+    if (context.paths.resourceRegistryScope === "private") {
+      yield* fs.repairPrivateFile(context.paths.resourceRegistry, {
+        operation: "Securing machine-local harness resource registry",
+      })
+    }
     yield* fs.makePrivateDirectory(path.dirname(context.paths.browserProfile), {
       operation: "Creating harness browser state directory",
       secureRootDirectory: context.repoRoot,
