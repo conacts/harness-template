@@ -440,6 +440,7 @@ function isSafeExternalDependencySpecifier(specifier: string): boolean {
     !specifier.includes("\\") &&
     !specifier.includes("\0") &&
     !specifier.startsWith("/") &&
+    !specifier.startsWith("./") &&
     !specifier.startsWith("../") &&
     !specifier.includes("/../")
   )

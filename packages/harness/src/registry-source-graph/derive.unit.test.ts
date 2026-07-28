@@ -563,6 +563,57 @@ describe("registry source graph", () => {
     assert.include(malformedRepositoryGraph, '"repository":"[REDACTED]"')
   })
 
+  it("rejects relative local filesystem dependency specifiers", () => {
+    const localDependencies = [
+      { name: "local-folder-package", specifier: "./vendor/package" },
+      { name: "local-tarball-package", specifier: "./vendor/package.tgz" },
+    ]
+    const input = replaceItem(fixture(), "capability-a", (item) => ({
+      ...item,
+      dependencies: localDependencies.map((dependency) => dependency.name),
+    }))
+    const report = deriveRegistrySourceGraph({
+      ...input,
+      workspaces: input.workspaces.map((workspace) =>
+        workspace.packageName === "@repo/a"
+          ? {
+              ...workspace,
+              dependencies: [
+                ...workspace.dependencies,
+                ...localDependencies.map((dependency) => ({
+                  ...dependency,
+                  scope: "runtime" as const,
+                })),
+              ],
+            }
+          : workspace
+      ),
+    })
+
+    assert.deepEqual(
+      report.findings
+        .filter((finding) => finding.code === "WORKSPACE_DEPENDENCY_PROTOCOL_UNSAFE")
+        .map((finding) => finding.message),
+      [
+        "@repo/a uses an unsafe dependency specifier for local-folder-package.",
+        "@repo/a uses an unsafe dependency specifier for local-tarball-package.",
+      ]
+    )
+    assert.deepEqual(
+      report.edges.flatMap((edge) =>
+        edge.kind === "npm-dependency" &&
+        (edge.to === "npm:local-folder-package" || edge.to === "npm:local-tarball-package")
+          ? [edge.specifier]
+          : []
+      ),
+      ["[REDACTED]", "[REDACTED]"]
+    )
+    assert.strictEqual(
+      report.packs.find((pack) => pack.itemName === "pack-test")?.qualification,
+      "candidate"
+    )
+  })
+
   it("retains and rejects absolute or local-file source imports", () => {
     const specifiers = [
       "/Users/example/.codex/worktrees/1234/harness-template/packages/b/src/index.ts",
