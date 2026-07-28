@@ -127,7 +127,7 @@ export function createOrganizationLifecycleAuditHook(
 
       const organizationId = session.session.activeOrganizationId
 
-      if (!organizationId) {
+      if (organizationId === null || organizationId === undefined || organizationId.length === 0) {
         return
       }
 
@@ -181,7 +181,9 @@ export async function recordOrganizationInvitationDeliveryFailure(
 function isAuditedOrganizationMutationPath(
   path: string | undefined
 ): path is keyof typeof auditedOrganizationMutationPaths {
-  return Boolean(path && Object.hasOwn(auditedOrganizationMutationPaths, path))
+  return (
+    path !== undefined && path.length > 0 && Object.hasOwn(auditedOrganizationMutationPaths, path)
+  )
 }
 
 function readOrganizationMutationResource(

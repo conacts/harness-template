@@ -35,7 +35,9 @@ function normalizeExampleGraph(input: ExampleGraphInput): ExampleGraph {
   const resources = normalizeResources(input.resources)
   const resourceKeys = resources.map((resource) => resource.resourceKey)
   const primaryResourceKey =
-    input.primaryResourceKey && resourceKeys.includes(input.primaryResourceKey)
+    typeof input.primaryResourceKey === "string" &&
+    input.primaryResourceKey.length > 0 &&
+    resourceKeys.includes(input.primaryResourceKey)
       ? input.primaryResourceKey
       : (resourceKeys[0] ?? null)
 

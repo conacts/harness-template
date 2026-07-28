@@ -24,11 +24,16 @@ export function createServerApiRequestHeaders(
     secret: options.secret,
   })
 
-  if (options.includeCookie !== false && cookie && cookie.length <= 16 * 1024) {
+  if (
+    options.includeCookie !== false &&
+    cookie !== null &&
+    cookie.length > 0 &&
+    cookie.length <= 16 * 1024
+  ) {
     headers.set("cookie", cookie)
   }
 
-  if (options.includeUserAgent && userAgent) {
+  if (options.includeUserAgent === true && userAgent !== undefined && userAgent.length > 0) {
     headers.set("user-agent", userAgent)
   }
 

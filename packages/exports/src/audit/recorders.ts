@@ -19,7 +19,7 @@ function resolveExportAuditActor(
     return input.actor
   }
 
-  if (input.createdByUserId) {
+  if (typeof input.createdByUserId === "string" && input.createdByUserId.length > 0) {
     return {
       id: input.createdByUserId,
       type: "user",
@@ -98,12 +98,14 @@ export function recordExportCompletedAuditEffect(
         id: input.exportArtifact.id,
         type: "export_artifact",
       },
-      target: input.exportArtifact.storageObjectId
-        ? {
-            id: input.exportArtifact.storageObjectId,
-            type: "storage_object",
-          }
-        : undefined,
+      target:
+        input.exportArtifact.storageObjectId !== null &&
+        input.exportArtifact.storageObjectId.length > 0
+          ? {
+              id: input.exportArtifact.storageObjectId,
+              type: "storage_object",
+            }
+          : undefined,
     })
     .pipe(Effect.mapError((cause) => new ExportAuditRecordError({ cause })))
 }

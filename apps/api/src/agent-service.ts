@@ -45,7 +45,7 @@ async function createApiToolsService(
   const [{ createToolsService }, exportTools, harnessDevTools] = await Promise.all([
     import("@repo/tools"),
     createExportTools(),
-    options.includeHarnessDevTools ? createHarnessDevTools() : Promise.resolve([]),
+    options.includeHarnessDevTools === true ? createHarnessDevTools() : Promise.resolve([]),
   ])
 
   return createToolsService({

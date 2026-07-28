@@ -98,7 +98,7 @@ export const normalizeCreateDocumentVersionInputEffect = Effect.fn(
 
   if (
     isStorageBackedDocumentVersionSourceType(args.input.sourceType) &&
-    !args.allowStorageBackedSourceTypes?.includes(args.input.sourceType)
+    !(args.allowStorageBackedSourceTypes?.includes(args.input.sourceType) ?? false)
   ) {
     return yield* Effect.fail(
       new DocumentsInputError({
@@ -153,7 +153,10 @@ export const normalizeListDocumentChunksInputEffect = Effect.fn(
     value: input.limit,
   })
 
-  if (!documentVersionId && !parseRunId) {
+  if (
+    (typeof documentVersionId !== "string" || documentVersionId.length === 0) &&
+    (typeof parseRunId !== "string" || parseRunId.length === 0)
+  ) {
     return yield* Effect.fail(
       new DocumentsInputError({
         field: "documentVersionId",

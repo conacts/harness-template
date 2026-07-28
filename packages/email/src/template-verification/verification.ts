@@ -199,7 +199,7 @@ function verifyRenderedFormatEffect(
 
   const missingValue = requiredValues.find((value) => !containsRequiredValue(output, value, format))
 
-  if (missingValue) {
+  if (missingValue !== undefined && missingValue.length > 0) {
     return Effect.fail(
       new EmailTemplateVerificationError({
         exportName: definition.exportName,

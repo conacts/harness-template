@@ -74,7 +74,7 @@ export function ApiKeySettings({
   async function submitCreate(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
 
-    if (oneTimeSecret) {
+    if (oneTimeSecret !== null && oneTimeSecret.length > 0) {
       setNotice({
         message: "Acknowledge and dismiss the current secret before creating another key.",
         success: false,
@@ -110,7 +110,7 @@ export function ApiKeySettings({
   }
 
   async function copySecret() {
-    if (!oneTimeSecret) {
+    if (oneTimeSecret === null || oneTimeSecret.length === 0) {
       return
     }
 
@@ -269,7 +269,7 @@ export function ApiKeySettings({
           </form>
         ) : null}
 
-        {oneTimeSecret ? (
+        {oneTimeSecret !== null && oneTimeSecret.length > 0 ? (
           <Alert>
             <KeyRound aria-hidden="true" />
             <AlertTitle>Copy this secret now</AlertTitle>
@@ -475,11 +475,13 @@ function KeyStatus({ apiKey }: { readonly apiKey: OrganizationApiKey }) {
 }
 
 function isExpired(apiKey: OrganizationApiKey) {
-  return apiKey.expiresAt ? Date.parse(apiKey.expiresAt) <= Date.now() : false
+  return apiKey.expiresAt !== null && apiKey.expiresAt.length > 0
+    ? Date.parse(apiKey.expiresAt) <= Date.now()
+    : false
 }
 
 function formatDate(value: string | null) {
-  if (!value) {
+  if (value === null || value.length === 0) {
     return "Never"
   }
   return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeZone: "UTC" }).format(

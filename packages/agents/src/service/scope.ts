@@ -70,7 +70,14 @@ export const assertNonEmptyStringEffect = Effect.fn("agents.service.assertNonEmp
 export const assertWorkspaceInputMatchesContextEffect = Effect.fn(
   "agents.service.assertWorkspaceInput"
 )(function* (context: AgentOrganizationContext, workspaceId: string | null) {
-  if (workspaceId && context.workspaceId && workspaceId !== context.workspaceId) {
+  if (
+    workspaceId !== null &&
+    workspaceId.length > 0 &&
+    context.workspaceId !== null &&
+    context.workspaceId !== undefined &&
+    context.workspaceId.length > 0 &&
+    workspaceId !== context.workspaceId
+  ) {
     return yield* Effect.fail(
       new AgentsScopeMismatchError({
         actualOrganizationId: context.organizationId,
@@ -118,7 +125,14 @@ export const assertRecordWorkspaceScopeEffect = Effect.fn("agents.service.assert
       readonly workspaceId: string | null
     }
   ) {
-    if (context.workspaceId && record.workspaceId && context.workspaceId !== record.workspaceId) {
+    if (
+      context.workspaceId !== null &&
+      context.workspaceId !== undefined &&
+      context.workspaceId.length > 0 &&
+      record.workspaceId !== null &&
+      record.workspaceId.length > 0 &&
+      context.workspaceId !== record.workspaceId
+    ) {
       return yield* Effect.fail(
         new AgentsScopeMismatchError({
           actualOrganizationId: context.organizationId,

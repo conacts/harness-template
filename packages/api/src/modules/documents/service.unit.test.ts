@@ -609,7 +609,7 @@ function createIdSequence(values: readonly string[]): () => string {
   return () => {
     const value = remaining.shift()
 
-    if (!value) {
+    if (value === undefined || value.length === 0) {
       throw new Error("No ids remain in test id sequence.")
     }
 

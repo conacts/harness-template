@@ -89,9 +89,12 @@ export function normalizeStorageObjectOwner(
 export function createStorageObjectKey(input: CreateStorageObjectKeyInput): string {
   const ownerPrefix = createStorageOwnerKeyPrefix(input.owner)
   const purpose = purposePathSegments[input.purpose]
-  const filename = input.originalFilename ? sanitizeStorageFilename(input.originalFilename) : null
+  const filename =
+    typeof input.originalFilename === "string" && input.originalFilename.length > 0
+      ? sanitizeStorageFilename(input.originalFilename)
+      : null
 
-  if (!filename) {
+  if (filename === null || filename.length === 0) {
     return `${ownerPrefix}/${purpose}/${input.id}`
   }
 

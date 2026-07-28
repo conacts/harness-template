@@ -24,7 +24,7 @@ export function createTrustedIngressHeaders(input: {
   const clientIp = normalizeTrustedClientIp(input.clientIp)
   const issuedAt = input.now ?? Date.now()
 
-  if (!clientIp || !Number.isSafeInteger(issuedAt)) {
+  if (clientIp === undefined || clientIp.length === 0 || !Number.isSafeInteger(issuedAt)) {
     return headers
   }
 
@@ -53,7 +53,17 @@ export function getVerifiedTrustedIngressClientIp(
   const issuedAtValue = headers.get(trustedIngressIssuedAtHeader)?.trim()
   const signature = headers.get(trustedIngressSignatureHeader)?.trim()
 
-  if (!clientIpValue || !clientIp || !issuedAtValue || !/^\d+$/.test(issuedAtValue) || !signature) {
+  if (
+    clientIpValue === undefined ||
+    clientIpValue.length === 0 ||
+    clientIp === undefined ||
+    clientIp.length === 0 ||
+    issuedAtValue === undefined ||
+    issuedAtValue.length === 0 ||
+    !/^\d+$/.test(issuedAtValue) ||
+    signature === undefined ||
+    signature.length === 0
+  ) {
     return undefined
   }
 
@@ -89,9 +99,9 @@ export function normalizeTrustedClientIp(value: string | null | undefined): stri
   const candidate = value?.trim()
   const zoneSeparator = candidate?.indexOf("%") ?? -1
   const address = zoneSeparator > 0 ? candidate?.slice(0, zoneSeparator) : candidate
-  const ipVersion = address ? isIP(address) : 0
+  const ipVersion = address !== undefined && address.length > 0 ? isIP(address) : 0
 
-  if (!address || ipVersion === 0) {
+  if (address === undefined || address.length === 0 || ipVersion === 0) {
     return undefined
   }
 

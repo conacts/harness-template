@@ -351,7 +351,7 @@ function createIdSequence(ids: string[]): () => string {
   return () => {
     const id = ids[index]
 
-    if (!id) {
+    if (id === undefined || id.length === 0) {
       throw new Error("Test id sequence exhausted.")
     }
 

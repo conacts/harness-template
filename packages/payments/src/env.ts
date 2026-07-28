@@ -81,7 +81,7 @@ export const env = createPaymentsEnv()
 export function getStripePublishableKey(paymentsEnv: PaymentsEnv = env): StripePublishableKey {
   const key = paymentsEnv.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? paymentsEnv.STRIPE_PUBLISHABLE_KEY
 
-  if (!key) {
+  if (key === undefined || key.length === 0) {
     throw new Error(
       [
         "A Stripe publishable key is required.",
@@ -94,7 +94,7 @@ export function getStripePublishableKey(paymentsEnv: PaymentsEnv = env): StripeP
 }
 
 export function getStripeSecretKey(paymentsEnv: PaymentsEnv = env): StripeSecretKey {
-  if (!paymentsEnv.STRIPE_SECRET_KEY) {
+  if (paymentsEnv.STRIPE_SECRET_KEY === undefined || paymentsEnv.STRIPE_SECRET_KEY.length === 0) {
     throw new Error("STRIPE_SECRET_KEY is required for server-side Stripe API calls.")
   }
 
@@ -102,7 +102,10 @@ export function getStripeSecretKey(paymentsEnv: PaymentsEnv = env): StripeSecret
 }
 
 export function getStripeFixedMonthlyPriceId(paymentsEnv: PaymentsEnv = env): StripePriceId {
-  if (!paymentsEnv.STRIPE_FIXED_MONTHLY_PRICE_ID) {
+  if (
+    paymentsEnv.STRIPE_FIXED_MONTHLY_PRICE_ID === undefined ||
+    paymentsEnv.STRIPE_FIXED_MONTHLY_PRICE_ID.length === 0
+  ) {
     throw new Error(
       [
         "STRIPE_FIXED_MONTHLY_PRICE_ID is required for Stripe-hosted subscription checkout.",
@@ -115,7 +118,10 @@ export function getStripeFixedMonthlyPriceId(paymentsEnv: PaymentsEnv = env): St
 }
 
 export function getStripeWebhookSecret(paymentsEnv: PaymentsEnv = env): StripeWebhookSecret {
-  if (!paymentsEnv.STRIPE_WEBHOOK_SECRET) {
+  if (
+    paymentsEnv.STRIPE_WEBHOOK_SECRET === undefined ||
+    paymentsEnv.STRIPE_WEBHOOK_SECRET.length === 0
+  ) {
     throw new Error("STRIPE_WEBHOOK_SECRET is required for Stripe webhook verification.")
   }
 
@@ -123,7 +129,7 @@ export function getStripeWebhookSecret(paymentsEnv: PaymentsEnv = env): StripeWe
 }
 
 export function getStripeMcpKey(paymentsEnv: PaymentsEnv = env): StripeMcpKey {
-  if (!paymentsEnv.STRIPE_MCP_KEY) {
+  if (paymentsEnv.STRIPE_MCP_KEY === undefined || paymentsEnv.STRIPE_MCP_KEY.length === 0) {
     throw new Error("STRIPE_MCP_KEY is required for Stripe MCP workflows.")
   }
 

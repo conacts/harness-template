@@ -77,8 +77,10 @@ function assertMemberValue(
 ): asserts value is Pick<MemberInsert, "organizationId" | "userId"> &
   Partial<Omit<MemberInsert, "organizationId" | "userId">> {
   const missing = [
-    value.organizationId ? undefined : "organizationId",
-    value.userId ? undefined : "userId",
+    value.organizationId !== undefined && value.organizationId.length > 0
+      ? undefined
+      : "organizationId",
+    value.userId !== undefined && value.userId.length > 0 ? undefined : "userId",
   ].filter((key): key is string => Boolean(key))
 
   if (missing.length > 0) {

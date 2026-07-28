@@ -62,7 +62,8 @@ export function createMetadata({
     title: parsedTitle,
     description,
     applicationName: site.applicationName,
-    metadataBase: site.siteUrl ? toUrl(site.siteUrl) : undefined,
+    metadataBase:
+      typeof site.siteUrl === "string" && site.siteUrl.length > 0 ? toUrl(site.siteUrl) : undefined,
     authors: site.author ? [site.author] : undefined,
     creator: site.author?.name,
     formatDetection: {
@@ -89,7 +90,7 @@ export function createMetadata({
 
   const metadata = merge({}, defaultMetadata, properties)
 
-  if (image) {
+  if (image !== undefined) {
     metadata.openGraph = merge({}, metadata.openGraph, {
       images: [normalizeImage(title, image)],
     })

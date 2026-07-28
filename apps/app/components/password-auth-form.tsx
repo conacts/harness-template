@@ -35,9 +35,10 @@ export function PasswordAuthForm({
 }): React.JSX.Element {
   const content = authContent[mode]
   const isSignUp = mode === "sign-up"
-  const alternateHref = returnTo
-    ? `${content.alternateHref}?${new URLSearchParams({ returnTo }).toString()}`
-    : content.alternateHref
+  const alternateHref =
+    returnTo !== undefined && returnTo.length > 0
+      ? `${content.alternateHref}?${new URLSearchParams({ returnTo }).toString()}`
+      : content.alternateHref
 
   return (
     <main className="grid min-h-screen place-items-center bg-muted/30 p-6">
@@ -52,7 +53,9 @@ export function PasswordAuthForm({
         <CardContent>
           <form action="/auth/password" method="post" className="grid gap-4">
             <input type="hidden" name="mode" value={mode} />
-            {returnTo ? <input type="hidden" name="returnTo" value={returnTo} /> : null}
+            {returnTo !== undefined && returnTo.length > 0 ? (
+              <input type="hidden" name="returnTo" value={returnTo} />
+            ) : null}
             {isSignUp ? (
               <div className="grid gap-2">
                 <Label htmlFor="name">Name</Label>
@@ -75,7 +78,7 @@ export function PasswordAuthForm({
                 required
               />
             </div>
-            {errorMessage ? (
+            {errorMessage !== undefined && errorMessage.length > 0 ? (
               <Alert variant="destructive">
                 <AlertDescription>{errorMessage}</AlertDescription>
               </Alert>

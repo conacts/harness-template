@@ -335,7 +335,10 @@ function createEvidenceClaimBundle(
     citations,
     claim,
     sourceResource:
-      claim.sourceResourceId && claim.sourceResourceType
+      claim.sourceResourceId !== null &&
+      claim.sourceResourceId.length > 0 &&
+      claim.sourceResourceType !== null &&
+      claim.sourceResourceType.length > 0
         ? {
             id: claim.sourceResourceId,
             type: claim.sourceResourceType,

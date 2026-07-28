@@ -78,7 +78,10 @@ export const createLoggerEnv = (runtimeEnv: LoggerRuntimeEnv = process.env) => {
     },
   })
 
-  if (parsed.LOGGER_DRAIN === "posthog" && !parsed.POSTHOG_LOGS_API_KEY) {
+  if (
+    parsed.LOGGER_DRAIN === "posthog" &&
+    (parsed.POSTHOG_LOGS_API_KEY === undefined || parsed.POSTHOG_LOGS_API_KEY.length === 0)
+  ) {
     throw new Error(
       [
         "Invalid logger environment.",

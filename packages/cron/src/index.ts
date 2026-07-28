@@ -172,7 +172,7 @@ function assertCronField(
   for (const segment of segments) {
     const [base, step, extra] = segment.split("/")
 
-    if (!base || extra !== undefined) {
+    if (base === undefined || base.length === 0 || extra !== undefined) {
       throwInvalidCronField(schedule, definition)
     }
 

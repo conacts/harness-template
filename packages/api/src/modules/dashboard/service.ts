@@ -49,7 +49,7 @@ const getDashboardEffect = Effect.fn("api.dashboard.service.get")(function* (
   actor: ProductActorContext,
   dependencies: { readonly audit: AuditService; readonly workspaces: WorkspacesService }
 ) {
-  if (!actor.organizationId) {
+  if (actor.organizationId === null || actor.organizationId.length === 0) {
     return yield* Effect.fail(new DashboardOrganizationRequiredError())
   }
 

@@ -61,7 +61,7 @@ function readWorkspacePackageJson(workspaceName: string): PackageJson {
 function getRequiredDependencyVersion(packageJson: PackageJson, dependencyName: string): string {
   const version = getDependencyVersion(packageJson, dependencyName)
 
-  if (!version) {
+  if (version === undefined || version.length === 0) {
     throw new Error(`Missing dependency ${dependencyName}.`)
   }
 

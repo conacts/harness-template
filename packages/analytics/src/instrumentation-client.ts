@@ -3,7 +3,10 @@ import { posthog } from "posthog-js"
 import { env } from "@repo/analytics/env"
 
 export function initializeAnalytics() {
-  if (!env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN) {
+  if (
+    env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN === undefined ||
+    env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN.length === 0
+  ) {
     return
   }
 

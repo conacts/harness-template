@@ -169,7 +169,7 @@ async function cleanupApiE2eScenario(
   ids: ScenarioResourceIds
 ): Promise<void> {
   await cleanupTestDatabaseResources(pool, {
-    apiKeyIds: ids.apiKeyId ? [ids.apiKeyId] : undefined,
+    apiKeyIds: ids.apiKeyId !== undefined && ids.apiKeyId.length > 0 ? [ids.apiKeyId] : undefined,
     organizationIds: ids.organizationIds,
     userIds: [ids.userId],
   })

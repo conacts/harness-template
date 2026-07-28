@@ -12,7 +12,7 @@ export type InvitationAcceptanceErrorCode = keyof typeof invitationAcceptanceErr
 export function getInvitationAcceptanceErrorMessage(value: unknown): string | undefined {
   const code = firstQueryValue(value)
 
-  if (!code || !isInvitationAcceptanceErrorCode(code)) {
+  if (code === undefined || code.length === 0 || !isInvitationAcceptanceErrorCode(code)) {
     return undefined
   }
 
@@ -22,7 +22,9 @@ export function getInvitationAcceptanceErrorMessage(value: unknown): string | un
 export function getInvitationId(value: unknown): string | undefined {
   const invitationId = firstQueryValue(value)?.trim()
 
-  return invitationId && invitationId.length <= 512 ? invitationId : undefined
+  return invitationId !== undefined && invitationId.length > 0 && invitationId.length <= 512
+    ? invitationId
+    : undefined
 }
 
 export function getInvitationReturnTo(invitationId: string): string {

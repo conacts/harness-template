@@ -5,7 +5,10 @@ import { createNextConfig } from "@repo/next-config"
 
 import { env } from "./env"
 
-const allowedDevOrigins = env.HARNESS_APP_HOST ? [env.HARNESS_APP_HOST] : undefined
+const allowedDevOrigins =
+  env.HARNESS_APP_HOST !== undefined && env.HARNESS_APP_HOST.length > 0
+    ? [env.HARNESS_APP_HOST]
+    : undefined
 const enableLocalTestProxy = env.NODE_ENV === "development" || Boolean(env.HARNESS_WORKSPACE)
 const sharedConfig = createNextConfig({
   rewrites: async () => [

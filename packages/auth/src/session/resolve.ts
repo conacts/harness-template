@@ -75,11 +75,15 @@ export const resolveSessionActorEffect = Effect.fn("auth.session.resolveActor")(
 
   const organizationId = normalizeOptionalId(result.session.activeOrganizationId)
 
-  if (!organizationId) {
+  if (organizationId === null || organizationId.length === 0) {
     return yield* Effect.fail(new SessionOrganizationRequiredError())
   }
 
-  if (input.organizationId && input.organizationId !== organizationId) {
+  if (
+    input.organizationId !== undefined &&
+    input.organizationId.length > 0 &&
+    input.organizationId !== organizationId
+  ) {
     return yield* Effect.fail(
       new SessionOrganizationMismatchError({
         activeOrganizationId: organizationId,
@@ -133,7 +137,7 @@ const maximumBrowserSessionCookieLength = 16_384
 export function createSessionHeaders(
   cookie: string | null
 ): Effect.Effect<Headers, SessionUnauthenticatedError> {
-  if (!cookie) {
+  if (cookie === null || cookie.length === 0) {
     return Effect.succeed(new Headers())
   }
 

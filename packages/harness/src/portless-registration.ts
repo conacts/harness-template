@@ -228,7 +228,7 @@ async function waitForPortlessRoute(options: {
   const deadline = Date.now() + options.timeoutMs
 
   while (Date.now() < deadline) {
-    if (!options.child.pid) {
+    if (options.child.pid === undefined || options.child.pid === 0) {
       throw new HarnessPortlessRegistrationError({
         cause: new Error("Portless child process has no PID."),
         operation: `Registering Portless route ${options.hostname}`,

@@ -118,7 +118,10 @@ async function requestJson<T>(
       apiKey: clientOptions.apiKey,
       baseUrl: clientOptions.baseUrl,
       body: requestOptions.body,
-      fetch: clientOptions.cookie ? createCookieFetch(clientOptions.cookie) : undefined,
+      fetch:
+        clientOptions.cookie !== undefined && clientOptions.cookie.length > 0
+          ? createCookieFetch(clientOptions.cookie)
+          : undefined,
       method: requestOptions.method,
       path: requestOptions.path,
       query: requestOptions.query,

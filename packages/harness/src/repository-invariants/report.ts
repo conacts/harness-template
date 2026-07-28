@@ -335,7 +335,11 @@ function checkRegistryClassification(
     return
   }
 
-  if (classification.registry.eligible && !classification.registry.itemName) {
+  if (
+    classification.registry.eligible &&
+    (classification.registry.itemName === undefined ||
+      classification.registry.itemName.length === 0)
+  ) {
     findings.push(
       finding(
         classification.workspace,
@@ -345,7 +349,11 @@ function checkRegistryClassification(
     )
   }
 
-  if (!classification.registry.eligible && classification.registry.itemName) {
+  if (
+    !classification.registry.eligible &&
+    classification.registry.itemName !== undefined &&
+    classification.registry.itemName.length > 0
+  ) {
     findings.push(
       finding(
         classification.workspace,

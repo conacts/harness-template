@@ -22,7 +22,7 @@ function readCurrentShapeSection() {
   const readme = readFileSync(readmePath, "utf8")
   const match = /^## Current Shape\n(?<section>[\s\S]*?)^## Commands$/m.exec(readme)
 
-  if (!match?.groups?.section) {
+  if (match?.groups?.section === undefined || match.groups.section.length === 0) {
     throw new Error("README.md is missing a `## Current Shape` section before `## Commands`.")
   }
 
@@ -71,7 +71,7 @@ const asyncInventory = /^## Async Side-Effect Inventory\n(?<section>[\s\S]*?)^##
   queuesDoc
 )?.groups?.section
 
-if (!asyncInventory) {
+if (asyncInventory === undefined || asyncInventory.length === 0) {
   failures.push("docs/harness/queues.md is missing the Async Side-Effect Inventory.")
 } else {
   const aiRow = /^\| AI \(`packages\/ai`\) \|.*$/m.exec(asyncInventory)?.[0]
@@ -80,7 +80,7 @@ if (!asyncInventory) {
   const paymentsRow = /^\| Payments \(`packages\/payments`\) \|.*$/m.exec(asyncInventory)?.[0]
 
   if (
-    !aiRow?.includes("maxRetries") ||
+    aiRow?.includes("maxRetries") !== true ||
     !aiRow.includes("SDK-internal retries") ||
     !aiRow.includes("does not automatically replay or create another generation")
   ) {
@@ -91,7 +91,7 @@ if (!asyncInventory) {
 
   if (
     !asyncInventory.includes("`required non-atomic audit`") ||
-    !authRow?.includes("organization.profile.updated") ||
+    authRow?.includes("organization.profile.updated") !== true ||
     !authRow.includes("@repo/email") ||
     !authRow.includes("`required non-atomic audit`") ||
     !authRow.includes("`recomputable/direct`")
@@ -101,12 +101,12 @@ if (!asyncInventory) {
     )
   }
 
-  if (!emailRow?.includes("`packages/auth` owns")) {
+  if (emailRow?.includes("`packages/auth` owns") !== true) {
     failures.push("Async Side-Effect Inventory must name Auth as the email recovery owner.")
   }
 
   if (
-    !paymentsRow?.includes("providerless checkout intent") ||
+    paymentsRow?.includes("providerless checkout intent") !== true ||
     !paymentsRow.includes("Customer provisioning calls Stripe before the local customer") ||
     !paymentsRow.includes("provider-before-record") ||
     !paymentsRow.includes("organization-scoped Stripe customer idempotency key") ||

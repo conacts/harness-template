@@ -31,7 +31,7 @@ async function main(): Promise<void> {
     }
 
     for (const [index, service] of services.entries()) {
-      if (readyState[index]) {
+      if (readyState[index] === true) {
         process.stdout.write(`${service.name} e2e target is ready: ${service.url}\n`)
         continue
       }
@@ -65,7 +65,7 @@ async function main(): Promise<void> {
 function readRequiredEnv(key: string): string {
   const value = process.env[key]
 
-  if (!value) {
+  if (value === undefined || value.length === 0) {
     throw new Error(`Missing ${key}. Run pnpm runtime:setup before pnpm test:e2e.`)
   }
 

@@ -114,11 +114,15 @@ function collectResolvableLinks(input: AgentArtifactLinkValidationInput): readon
     add(input.resourceType, input.resourceId)
   }
 
-  if (input.documentId) {
+  if (input.documentId !== null && input.documentId !== undefined && input.documentId.length > 0) {
     add("document", input.documentId)
   }
 
-  if (input.storageObjectId) {
+  if (
+    input.storageObjectId !== null &&
+    input.storageObjectId !== undefined &&
+    input.storageObjectId.length > 0
+  ) {
     add("storage_object", input.storageObjectId)
   }
 

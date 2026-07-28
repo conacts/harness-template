@@ -4,5 +4,6 @@ import type { NextConfig } from "next"
 import { keys } from "@repo/feature-flags/keys"
 
 export function withToolbar(config: NextConfig): NextConfig {
-  return keys().FLAGS_SECRET ? withVercelToolbar()(config) : config
+  const secret = keys().FLAGS_SECRET
+  return secret !== undefined && secret.length > 0 ? withVercelToolbar()(config) : config
 }

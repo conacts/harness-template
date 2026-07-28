@@ -36,7 +36,7 @@ export function createDefaultGoogleDriveCredentialResolver(): GoogleDriveCredent
         }
 
         const credentialOwnerUserId = connection.createdByUserId
-        if (!credentialOwnerUserId) {
+        if (credentialOwnerUserId === null || credentialOwnerUserId.length === 0) {
           return yield* Effect.fail(
             createGoogleDriveProviderError({
               code: "GOOGLE_DRIVE_CREDENTIAL_OWNER_REQUIRED",
@@ -94,7 +94,7 @@ export function createDefaultGoogleDriveCredentialResolver(): GoogleDriveCredent
           )
         }
 
-        if (!account.accessToken) {
+        if (account.accessToken === null || account.accessToken.length === 0) {
           return yield* Effect.fail(
             createGoogleDriveProviderError({
               code: "GOOGLE_DRIVE_ACCESS_TOKEN_MISSING",

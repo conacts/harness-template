@@ -433,7 +433,7 @@ function optionalResourcePart(
   label: string,
   cleanupOrder: number
 ): readonly ArtifactWorkflowResourcePart[] {
-  return resourceId
+  return resourceId !== null && resourceId.length > 0
     ? [resourcePart(ownerPackage, resourceType, resourceId, label, { cleanupOrder })]
     : []
 }

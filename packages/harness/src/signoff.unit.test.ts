@@ -217,7 +217,7 @@ function createFakeRunner(options: FakeRunnerOptions = {}) {
         }
 
         if (matches(spec, "git", ["status", "--porcelain"])) {
-          return outcome(options.dirty ? " M package.json\n" : "")
+          return outcome(options.dirty === true ? " M package.json\n" : "")
         }
 
         if (matches(spec, "git", ["rev-parse", "HEAD"])) {

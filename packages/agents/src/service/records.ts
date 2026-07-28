@@ -25,7 +25,7 @@ export const getOptionalProfileEffect = Effect.fn("agents.service.getOptionalPro
   context: AgentOrganizationContext,
   agentProfileId: string | null
 ) {
-  if (!agentProfileId) {
+  if (agentProfileId === null || agentProfileId.length === 0) {
     return null
   }
 
@@ -107,7 +107,7 @@ export const getOptionalToolInvocationEffect = Effect.fn(
   context: AgentOrganizationContext,
   toolInvocationId: string | null
 ) {
-  if (!toolInvocationId) {
+  if (toolInvocationId === null || toolInvocationId.length === 0) {
     return null
   }
 
@@ -216,7 +216,7 @@ export const assertApprovalBelongsToRunEffect = Effect.fn(
   approvalRequestId: string | null,
   agentRunId: string
 ) {
-  if (!approvalRequestId) {
+  if (approvalRequestId === null || approvalRequestId.length === 0) {
     return
   }
 

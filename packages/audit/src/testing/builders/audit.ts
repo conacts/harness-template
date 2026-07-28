@@ -66,12 +66,14 @@ function assertAuditEventInput(
   value: Partial<RecordAuditEventInput>
 ): asserts value is RecordAuditEventInput {
   const missing = [
-    value.action ? undefined : "action",
+    value.action !== undefined && value.action.length > 0 ? undefined : "action",
     value.actor ? undefined : "actor",
-    value.organizationId ? undefined : "organizationId",
+    value.organizationId !== undefined && value.organizationId.length > 0
+      ? undefined
+      : "organizationId",
     value.outcome ? undefined : "outcome",
     value.resource ? undefined : "resource",
-  ].filter((key): key is string => Boolean(key))
+  ].filter((key): key is string => key !== undefined)
 
   if (missing.length > 0) {
     throw new Error(`auditEventInputBuilder requires ${missing.join(", ")} before build().`)

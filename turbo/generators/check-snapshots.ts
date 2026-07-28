@@ -618,13 +618,17 @@ function renderGeneratorOutput(
 
     const skip = action.skip
 
-    if (typeof skip === "function" && skip(answers)) {
-      continue
+    if (typeof skip === "function") {
+      const skipResult: unknown = skip(answers)
+
+      if (skipResult === true || (typeof skipResult === "string" && skipResult.length > 0)) {
+        continue
+      }
     }
 
     const rawPath = readStringProperty(action, "path")
 
-    if (!rawPath) {
+    if (rawPath === undefined || rawPath.length === 0) {
       throw new Error(`Generator ${generatorName} has an add action without a path.`)
     }
 
@@ -718,7 +722,7 @@ function readTemplate(action: unknown): string {
 
   const templateFile = readStringProperty(action, "templateFile")
 
-  if (!templateFile) {
+  if (templateFile === undefined || templateFile.length === 0) {
     return ""
   }
 
@@ -733,8 +737,13 @@ function renderTemplateString(template: string, answers: Record<string, string |
     previousOutput = output
     output = output.replace(
       /{{#if\s+([A-Za-z0-9_]+)}}([\s\S]*?)(?:{{else}}([\s\S]*?))?{{\/if}}/g,
-      (_match: string, key: string, truthyContent: string, falsyContent?: string) =>
-        answers[key] ? truthyContent : (falsyContent ?? "")
+      (_match: string, key: string, truthyContent: string, falsyContent?: string) => {
+        const value = answers[key]
+
+        return value === true || (typeof value === "string" && value.length > 0)
+          ? truthyContent
+          : (falsyContent ?? "")
+      }
     )
   }
 

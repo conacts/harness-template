@@ -95,10 +95,10 @@ function assertStorageObjectValue(
 ): asserts value is Pick<StorageObjectInsert, "contentType" | "ownerId" | "ownerType" | "purpose"> &
   Partial<Omit<StorageObjectInsert, "contentType" | "ownerId" | "ownerType" | "purpose">> {
   const missing = [
-    value.contentType ? undefined : "contentType",
-    value.ownerId ? undefined : "ownerId",
-    value.ownerType ? undefined : "ownerType",
-    value.purpose ? undefined : "purpose",
+    value.contentType !== undefined && value.contentType.length > 0 ? undefined : "contentType",
+    value.ownerId !== undefined && value.ownerId.length > 0 ? undefined : "ownerId",
+    value.ownerType !== undefined && value.ownerType.length > 0 ? undefined : "ownerType",
+    value.purpose !== undefined && value.purpose.length > 0 ? undefined : "purpose",
   ].filter((key): key is string => Boolean(key))
 
   if (missing.length > 0) {

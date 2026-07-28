@@ -127,13 +127,14 @@ export function createConnectorProviderWorkflowOperations(
       mode,
       organizationId: connection.organizationId,
     } satisfies StartConnectorSyncJobInput)
-    const cursor = cursorKey
-      ? yield* readConnectorSyncCursorEffect(dependencies, {
-          connectionId: connection.id,
-          cursorKey,
-          organizationId: connection.organizationId,
-        })
-      : null
+    const cursor =
+      cursorKey !== null && cursorKey.length > 0
+        ? yield* readConnectorSyncCursorEffect(dependencies, {
+            connectionId: connection.id,
+            cursorKey,
+            organizationId: connection.organizationId,
+          })
+        : null
     const syncResult = yield* provider
       .syncEffect({
         connection,

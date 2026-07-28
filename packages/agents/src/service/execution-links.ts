@@ -31,7 +31,7 @@ export function createAgentExecutionLinkValidator(
       readonly organizationId: string
       readonly workspaceId: string | null
     }) {
-      if (!input.aiGenerationId) {
+      if (input.aiGenerationId === null || input.aiGenerationId.length === 0) {
         return
       }
 

@@ -281,7 +281,7 @@ function requireFirstJourneyRecordEffect<T>(
 ): Effect.Effect<T, JourneyAssertionError> {
   const record = records[0]
 
-  if (!record) {
+  if (record === undefined) {
     return Effect.fail(
       new JourneyAssertionError({
         actual: records,

@@ -257,7 +257,10 @@ function createScenarioCleanup(
 
     try {
       await cleanupTestDatabaseResources(pool, {
-        apiKeyIds: resourceIds.apiKeyId ? [resourceIds.apiKeyId] : undefined,
+        apiKeyIds:
+          resourceIds.apiKeyId !== undefined && resourceIds.apiKeyId.length > 0
+            ? [resourceIds.apiKeyId]
+            : undefined,
         organizationIds: resourceIds.organizationIds,
         storageObjectIds: resourceIds.storageObjects.map((resource) => resource.storageObjectId),
         userIds: [resourceIds.userId],
@@ -296,7 +299,10 @@ async function cleanupStorageObjects(
     BLOB_READ_WRITE_TOKEN: env.BLOB_READ_WRITE_TOKEN,
   })
 
-  if (!storageEnv.BLOB_READ_WRITE_TOKEN) {
+  if (
+    storageEnv.BLOB_READ_WRITE_TOKEN === undefined ||
+    storageEnv.BLOB_READ_WRITE_TOKEN.length === 0
+  ) {
     return
   }
 

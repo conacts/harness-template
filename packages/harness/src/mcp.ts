@@ -31,7 +31,7 @@ export const buildPostgresMcpCommandEffect = Effect.fn("harness.mcp.buildPostgre
   function* (runtimeEnv: { readonly DATABASE_URL?: string }) {
     const databaseUrl = runtimeEnv.DATABASE_URL
 
-    if (!databaseUrl) {
+    if (databaseUrl === undefined || databaseUrl.length === 0) {
       return yield* Effect.fail(new PostgresMcpDatabaseUrlMissingError())
     }
 

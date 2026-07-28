@@ -816,7 +816,7 @@ function collectLifecycleHostContractViolations(rootDirectory: string): string[]
   const hostViolations = lifecycleHostContracts.flatMap((contract) => {
     const source = sourceByRelativePath.get(contract.relativePath)
 
-    return source
+    return source !== undefined && source.length > 0
       ? inspectLifecycleHostSource(source, contract)
       : [`${contract.relativePath}: missing lifecycle host source`]
   })
@@ -871,7 +871,7 @@ function collectSemanticNamedOccurrences(
         : node.expression
       const name = evaluateStaticString(expression)
 
-      if (name && names.has(name)) {
+      if (name !== undefined && name.length > 0 && names.has(name)) {
         occurrences.add(expression)
       }
     }
@@ -973,7 +973,7 @@ function inspectLifecycleHostSource(source: string, contract: LifecycleHostContr
     )
   }
 
-  if (contract.citationOperationName) {
+  if (contract.citationOperationName !== undefined && contract.citationOperationName.length > 0) {
     inspectCitationSequence(
       returnedOperations,
       contract.citationOperationName,
@@ -1357,7 +1357,7 @@ function getExactLifecycleCallbackShape(
   if (
     !callback ||
     !ts.isArrowFunction(callback) ||
-    callback.modifiers?.length ||
+    (callback.modifiers?.length ?? 0) > 0 ||
     callback.typeParameters ||
     callback.type ||
     callback.parameters.length !== 1
@@ -1398,7 +1398,7 @@ function getExactLifecycleCallbackShape(
     ts.isFunctionExpression(generator) &&
     Boolean(generator.asteriskToken) &&
     !generator.name &&
-    !generator.modifiers?.length &&
+    (generator.modifiers?.length ?? 0) === 0 &&
     !generator.typeParameters &&
     !generator.type &&
     generator.parameters.length === 0
@@ -1489,7 +1489,11 @@ function isApprovedCallbackConstructor(
 
   const owner = callbackConstructorOwners.get(expression.expression.text)
 
-  return Boolean(owner && hasExactNamedImport(sourceFile, expression.expression.text, owner))
+  return (
+    owner !== undefined &&
+    owner.length > 0 &&
+    hasExactNamedImport(sourceFile, expression.expression.text, owner)
+  )
 }
 
 function isValueIdentifierReference(node: ts.Identifier): boolean {

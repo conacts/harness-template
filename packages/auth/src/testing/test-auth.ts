@@ -23,7 +23,7 @@ export async function createBrowserSessionCookieForTesting(input: {
 
   const cookie = login.headers.get("cookie")
 
-  if (!cookie) {
+  if (cookie === null || cookie.length === 0) {
     throw new Error("Better Auth test login did not return a browser session cookie.")
   }
 

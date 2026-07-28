@@ -119,11 +119,11 @@ export function resolveApiBaseUrl(options: {
   direct?: boolean
   env: CliEnv
 }): string {
-  if (options.apiUrl) {
+  if (options.apiUrl !== undefined && options.apiUrl.length > 0) {
     return validateUrl(options.apiUrl)
   }
 
-  return options.direct ? options.env.HARNESS_API_DIRECT_URL : options.env.HARNESS_API_URL
+  return options.direct === true ? options.env.HARNESS_API_DIRECT_URL : options.env.HARNESS_API_URL
 }
 
 function validateUrl(value: string): string {

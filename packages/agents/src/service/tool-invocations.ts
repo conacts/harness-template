@@ -135,7 +135,11 @@ export function createAgentToolInvocationOperations(
         input: preparedIdentity,
         repository: rootRepository,
       })
-      if (preparedIdentity.aiGenerationId) {
+      if (
+        preparedIdentity.aiGenerationId !== null &&
+        preparedIdentity.aiGenerationId !== undefined &&
+        preparedIdentity.aiGenerationId.length > 0
+      ) {
         yield* dependencies.executionLinks.validateAiGenerationEffect({
           aiGenerationId: preparedIdentity.aiGenerationId,
           organizationId: rootPolicy.run.organizationId,
@@ -191,7 +195,11 @@ export const validateToolInvocationExecutionLinkEffect = Effect.fn(
     readonly input: AgentToolInvocationPolicyInput
   }
 ) {
-  if (!input.input.aiGenerationId) {
+  if (
+    input.input.aiGenerationId === null ||
+    input.input.aiGenerationId === undefined ||
+    input.input.aiGenerationId.length === 0
+  ) {
     return
   }
 

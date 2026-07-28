@@ -84,11 +84,16 @@ function matchesAuditEventListInput(
     return false
   }
 
-  if (input.action && record.action !== input.action) {
+  if (input.action !== undefined && input.action.length > 0 && record.action !== input.action) {
     return false
   }
 
-  if (input.idempotencyKey && record.idempotencyKey !== input.idempotencyKey) {
+  if (
+    input.idempotencyKey !== null &&
+    input.idempotencyKey !== undefined &&
+    input.idempotencyKey.length > 0 &&
+    record.idempotencyKey !== input.idempotencyKey
+  ) {
     return false
   }
 

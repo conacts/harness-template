@@ -29,7 +29,10 @@ describe("chat service lifecycle package tests", () => {
         validateEffect: (input) =>
           Effect.fail(
             new ChatInputError({
-              field: input.aiGenerationId ? "aiGenerationId" : "agentRunId",
+              field:
+                input.aiGenerationId !== null && input.aiGenerationId.length > 0
+                  ? "aiGenerationId"
+                  : "agentRunId",
               message: "Execution link is outside the chat scope.",
             })
           ),

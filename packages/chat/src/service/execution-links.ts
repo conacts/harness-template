@@ -46,7 +46,7 @@ export function createChatExecutionLinkValidator(
   const validateEffect = Effect.fn("chat.executionLinks.validate")(function* (
     input: ChatExecutionLinkValidationInput
   ) {
-    if (input.aiGenerationId) {
+    if (input.aiGenerationId !== null && input.aiGenerationId.length > 0) {
       if (!options.aiGenerations) {
         return yield* missingReaderEffect("aiGenerationId")
       }
@@ -66,7 +66,7 @@ export function createChatExecutionLinkValidator(
         )
     }
 
-    if (input.agentRunId) {
+    if (input.agentRunId !== null && input.agentRunId.length > 0) {
       if (!options.agentRuns) {
         return yield* missingReaderEffect("agentRunId")
       }

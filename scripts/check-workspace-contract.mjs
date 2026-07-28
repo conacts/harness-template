@@ -144,7 +144,7 @@ function hasAnyFile(relativeDirectory, predicate) {
  */
 function requireScripts({ failures, pkg, relativeDir, scripts, reason, requiredScripts }) {
   for (const script of requiredScripts) {
-    if (!scripts[script]) {
+    if (scripts[script] === undefined || scripts[script].length === 0) {
       failures.push(
         `${pkg.name} (${relativeDir}) is missing script "${script}" required by ${reason}.`
       )
@@ -241,7 +241,7 @@ function checkWorkspacePackage(relativePackagePath) {
 
   const deployableAppName = deployableAppBuilds.get(relativeDir)
   const portlessServiceName = portlessServiceScripts.get(relativeDir)
-  if (deployableAppName) {
+  if (deployableAppName !== undefined && deployableAppName.length > 0) {
     const dependencies = Object.keys({
       ...pkg.dependencies,
       ...pkg.devDependencies,
@@ -253,7 +253,7 @@ function checkWorkspacePackage(relativePackagePath) {
 
     if (
       hasWorkspaceDependencies &&
-      !scripts.build?.trimStart().startsWith(expectedDependencyBuild)
+      scripts.build?.trimStart().startsWith(expectedDependencyBuild) !== true
     ) {
       failures.push(
         `${pkg.name} (${relativeDir}) build script must start with "${expectedDependencyBuild}" before its app-local build.`
@@ -262,7 +262,7 @@ function checkWorkspacePackage(relativePackagePath) {
 
     if (
       ["app", "web"].includes(deployableAppName) &&
-      !scripts["dev:next"]?.includes("NEXT_TELEMETRY_DISABLED=1")
+      scripts["dev:next"]?.includes("NEXT_TELEMETRY_DISABLED=1") !== true
     ) {
       failures.push(
         `${pkg.name} (${relativeDir}) dev:next must disable Next.js telemetry so interrupted dev sessions cannot leave detached telemetry flush processes behind.`
@@ -271,7 +271,7 @@ function checkWorkspacePackage(relativePackagePath) {
 
     if (
       ["app", "web"].includes(deployableAppName) &&
-      !scripts["dev:next"]?.includes("next dev --turbopack")
+      scripts["dev:next"]?.includes("next dev --turbopack") !== true
     ) {
       failures.push(
         `${pkg.name} (${relativeDir}) dev:next must explicitly use Turbopack so local development matches the supported Next.js default.`
@@ -283,7 +283,7 @@ function checkWorkspacePackage(relativePackagePath) {
       const expectedPortFallback = `PORT="\${PORT:-\${${harnessPortVariable}:-3000}}"`
 
       for (const scriptName of ["dev", "start"]) {
-        if (!scripts[scriptName]?.includes(expectedPortFallback)) {
+        if (scripts[scriptName]?.includes(expectedPortFallback) !== true) {
           failures.push(
             `${pkg.name} (${relativeDir}) ${scriptName} must preserve an operator-supplied PORT and use ${harnessPortVariable} only as its local fallback.`
           )
@@ -292,10 +292,10 @@ function checkWorkspacePackage(relativePackagePath) {
     }
   }
 
-  if (portlessServiceName) {
+  if (portlessServiceName !== undefined && portlessServiceName.length > 0) {
     const expectedPrefix = `pnpm --dir ../.. harness portless service ${portlessServiceName} -- `
 
-    if (!scripts["dev:services"]?.startsWith(expectedPrefix)) {
+    if (scripts["dev:services"]?.startsWith(expectedPrefix) !== true) {
       failures.push(
         `${pkg.name} (${relativeDir}) dev:services must start with "${expectedPrefix}" so concurrent Portless registration is serialized.`
       )
@@ -316,7 +316,7 @@ function checkTurboTasks(workspaces) {
   )
 
   const failures = [...workspaceScripts]
-    .filter((script) => !turboTasks[script])
+    .filter((script) => turboTasks[script] === undefined)
     .map((script) => `turbo.json is missing task "${script}" used by one or more workspaces.`)
 
   for (const variable of requiredTurboGlobalEnv) {

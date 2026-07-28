@@ -106,7 +106,7 @@ export function appendGoogleDriveExportExtension(
   filename: string,
   extension: string | null
 ): string {
-  if (!extension || filename.toLowerCase().endsWith(extension)) {
+  if (extension === null || extension.length === 0 || filename.toLowerCase().endsWith(extension)) {
     return filename
   }
 

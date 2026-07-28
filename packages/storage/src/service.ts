@@ -836,7 +836,7 @@ const assertStorageObjectStatusUpdateEffect = Effect.fn("storage.service.assertS
       )
     }
 
-    if (input.allowAlreadyDeleted && current.status === "deleted") {
+    if ((input.allowAlreadyDeleted ?? false) && current.status === "deleted") {
       return current
     }
 
@@ -930,7 +930,8 @@ const verifyUploadBodyMatchesMetadataEffect = Effect.fn("storage.service.verifyU
       normalizedExpectedChecksumSha256.length > 0 ? normalizedExpectedChecksumSha256 : null
 
     if (
-      expectedChecksumSha256 &&
+      expectedChecksumSha256 !== null &&
+      expectedChecksumSha256.length > 0 &&
       expectedChecksumSha256.toLowerCase() !== input.actual.checksumSha256
     ) {
       return yield* Effect.fail(

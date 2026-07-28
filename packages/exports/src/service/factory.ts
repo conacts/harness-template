@@ -393,7 +393,11 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
       organizationId,
     })
 
-    if (actorWorkspaceId && exportArtifact.workspaceId !== actorWorkspaceId) {
+    if (
+      actorWorkspaceId !== null &&
+      actorWorkspaceId.length > 0 &&
+      exportArtifact.workspaceId !== actorWorkspaceId
+    ) {
       return yield* Effect.fail(new ExportNotFoundError({ exportArtifactId }))
     }
 
@@ -427,7 +431,9 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
     )
     const accessWorkspaceId = workspaceId === undefined ? actorWorkspaceId : workspaceId
     const repositoryWorkspaceId =
-      workspaceId === undefined && actorWorkspaceId ? actorWorkspaceId : workspaceId
+      workspaceId === undefined && actorWorkspaceId !== null && actorWorkspaceId.length > 0
+        ? actorWorkspaceId
+        : workspaceId
 
     yield* requireListExportsAccessEffect({
       authorization: input.authorization,
@@ -721,7 +727,7 @@ const requireWorkspaceOwnedByOrganizationEffect = Effect.fn(
     readonly workspaceId: string | null
   }
 ) {
-  if (!input.workspaceId) {
+  if (input.workspaceId === null || input.workspaceId.length === 0) {
     return
   }
 

@@ -109,7 +109,10 @@ function createAuditContext(input: GenerateAiTextRequest): AuditContext | undefi
     requestId: input.requestId ?? undefined,
   } satisfies AuditContext
 
-  return context.correlationId || context.requestId ? context : undefined
+  return (context.correlationId !== undefined && context.correlationId.length > 0) ||
+    (context.requestId !== undefined && context.requestId.length > 0)
+    ? context
+    : undefined
 }
 
 function serializeGenerateTextResult(result: GenerateTextResult): GenerateAiTextResponse {

@@ -52,7 +52,10 @@ export type StorageEnv = ReturnType<typeof createStorageEnv>
 export const env = createStorageEnv()
 
 export function getBlobReadWriteToken(storageEnv: StorageEnv = env): BlobReadWriteToken {
-  if (!storageEnv.BLOB_READ_WRITE_TOKEN) {
+  if (
+    storageEnv.BLOB_READ_WRITE_TOKEN === undefined ||
+    storageEnv.BLOB_READ_WRITE_TOKEN.length === 0
+  ) {
     throw new Error("BLOB_READ_WRITE_TOKEN is required for storage writes.")
   }
 

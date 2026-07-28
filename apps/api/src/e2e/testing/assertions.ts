@@ -21,7 +21,7 @@ export async function expectE2eApiError(
     error = caught
   }
 
-  if (!error) {
+  if (error === undefined) {
     throw new Error(`Expected API request to fail with ${expected.status}, but it resolved.`)
   }
 

@@ -21,7 +21,7 @@ export function createFakeExportStorageService(
 
   return {
     deleteStorageObjectEffect: (input) =>
-      options.failDelete
+      (options.failDelete ?? false)
         ? Effect.fail(
             new StorageObjectInputError({
               field: "storageObjectId",
@@ -108,7 +108,7 @@ export function createFakeExportStorageService(
         return record
       }),
     uploadReservedStorageObjectEffect: (input) =>
-      options.failUpload
+      (options.failUpload ?? false)
         ? Effect.fail(
             new StorageObjectInputError({
               field: "body",

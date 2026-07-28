@@ -34,7 +34,8 @@ for (const [manifestPath, dependencyGroup, dependencyName] of packageExpectation
   const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8"))
   const dependencyRecord = readRecordProperty(manifest, dependencyGroup)
 
-  if (!dependencyRecord[dependencyName]) {
+  const dependencySpecifier = dependencyRecord[dependencyName]
+  if (typeof dependencySpecifier !== "string" || dependencySpecifier.length === 0) {
     throw new Error(`${manifestPath} lost ${dependencyGroup}.${dependencyName}.`)
   }
 }
@@ -44,6 +45,7 @@ process.stdout.write("Registry fixture architecture check passed.\n")
 /**
  * @param {unknown} value
  * @param {string} property
+ * @returns {Record<string, unknown>}
  */
 function readRecordProperty(value, property) {
   if (typeof value !== "object" || value === null || !(property in value)) {

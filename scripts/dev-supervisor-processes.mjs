@@ -16,7 +16,12 @@ export function summarizeProcessTree(output, rootPid) {
   const processes = []
   for (const line of output.split("\n")) {
     const match = line.match(/^\s*(\d+)\s+(\d+)\s+(\d+)\s+(.*)$/)
-    if (match?.[1] && match[2] && match[3] && match[4]) {
+    if (
+      match?.[1] !== undefined &&
+      match[2] !== undefined &&
+      match[3] !== undefined &&
+      match[4] !== undefined
+    ) {
       processes.push({
         command: match[4],
         parentPid: Number(match[2]),

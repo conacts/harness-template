@@ -65,12 +65,13 @@ export function createChatOperations(
 
     const chat = yield* dependencies.runLifecycleTransactionEffect(({ auditService, repository }) =>
       Effect.gen(function* () {
-        const forkedFromChat = forkedFromChatId
-          ? yield* getChatRecordEffect(repository, {
-              chatId: forkedFromChatId,
-              organizationId: normalizedContext.organizationId,
-            })
-          : undefined
+        const forkedFromChat =
+          forkedFromChatId !== null && forkedFromChatId.length > 0
+            ? yield* getChatRecordEffect(repository, {
+                chatId: forkedFromChatId,
+                organizationId: normalizedContext.organizationId,
+              })
+            : undefined
 
         if (forkedFromChat) {
           yield* ensureChatInContextEffect(normalizedContext, forkedFromChat)

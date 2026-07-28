@@ -162,7 +162,7 @@ function readGeneratorArgSegments(): string[] {
     if (arg === "--args") {
       const value = process.argv[index + 1]
 
-      if (value) {
+      if (value !== undefined && value.length > 0) {
         segments.push(...splitNamedArgumentList(value))
       }
 
@@ -200,7 +200,7 @@ export function hasNamedGeneratorArguments(): boolean {
 export function writeGeneratorSuccessStatus(generator: string): string {
   const statusFile = readGeneratorStatusFile()
 
-  if (statusFile) {
+  if (statusFile !== undefined && statusFile.length > 0) {
     writeFileSync(
       statusFile,
       `${JSON.stringify({
@@ -233,7 +233,7 @@ export function readStringAnswer(
 ): string | undefined {
   const cliValue = readGeneratorArg(name)
 
-  if (cliValue) {
+  if (cliValue !== undefined && cliValue.length > 0) {
     return cliValue
   }
 
@@ -250,7 +250,7 @@ export function readStringAnswer(
 
     const namedValue = readNamedArgSegment(value, name)
 
-    if (namedValue) {
+    if (namedValue !== undefined && namedValue.length > 0) {
       return namedValue
     }
   }

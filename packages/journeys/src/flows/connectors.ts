@@ -229,7 +229,7 @@ function assertFetchedArtifactContainsQuoteEffect(
     readonly quoteText: string
   }
 ): Effect.Effect<void, JourneyAssertionError> {
-  if (fetched.status === "available" && fetched.contentText?.includes(input.quoteText)) {
+  if (fetched.status === "available" && (fetched.contentText?.includes(input.quoteText) ?? false)) {
     return Effect.void
   }
 

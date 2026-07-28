@@ -1464,10 +1464,18 @@ function inspectBoundaryBody(body: ts.ConciseBody, context: BoundaryInspectionCo
     } else if (ts.isCallExpression(node)) {
       const calledName = getStaticMemberName(node.expression)
 
-      if (calledName && forbiddenRuntimeLoaderNames.has(calledName)) {
+      if (
+        calledName !== undefined &&
+        calledName.length > 0 &&
+        forbiddenRuntimeLoaderNames.has(calledName)
+      ) {
         context.addViolation(`lifecycle boundary must not invoke ${calledName}`)
       }
-      if (calledName && forbiddenExternalHelperNames.has(calledName)) {
+      if (
+        calledName !== undefined &&
+        calledName.length > 0 &&
+        forbiddenExternalHelperNames.has(calledName)
+      ) {
         context.addViolation(`lifecycle boundary must not invoke external helper "${calledName}"`)
       }
 
@@ -1504,7 +1512,7 @@ function resolveLocalMethodSymbol(
 
   const memberName = getStaticMemberName(expression)
 
-  if (!memberName) {
+  if (memberName === undefined || memberName.length === 0) {
     return undefined
   }
 
@@ -1635,7 +1643,9 @@ function inspectLocalHelper(helperSymbol: ts.Symbol, context: BoundaryInspection
   const helperName = helperSymbol.getName()
 
   for (const parameter of helper.parameters) {
-    if (parameter.type?.getText(context.sourceFile).includes("AgentsServiceDependencies")) {
+    if (
+      parameter.type?.getText(context.sourceFile).includes("AgentsServiceDependencies") === true
+    ) {
       context.addViolation(
         `local lifecycle helper "${helperName}" must not accept AgentsServiceDependencies`
       )
@@ -2040,7 +2050,7 @@ function expressionCarriesBinding(
       if (
         node.arguments?.some((argument) =>
           expressionCarriesBinding(argument, bindings, checker, localHelpers, visitedHelpers)
-        )
+        ) === true
       ) {
         carriesBinding = true
       }
@@ -2269,7 +2279,7 @@ function collectRawOperationAliasBindings(
       const rawBinding = getDirectRawBinding(node.initializer, bindings, checker, localHelpers)
       const symbol = checker.getSymbolAtLocation(node.name)
 
-      if (rawBinding && symbol && !bindings.has(symbol)) {
+      if (rawBinding !== undefined && rawBinding.length > 0 && symbol && !bindings.has(symbol)) {
         bindings.set(symbol, rawBinding)
       }
     } else if (
@@ -2280,7 +2290,7 @@ function collectRawOperationAliasBindings(
       const rawBinding = getDirectRawBinding(node.right, bindings, checker, localHelpers)
       const symbol = checker.getSymbolAtLocation(node.left)
 
-      if (rawBinding && symbol && !bindings.has(symbol)) {
+      if (rawBinding !== undefined && rawBinding.length > 0 && symbol && !bindings.has(symbol)) {
         bindings.set(symbol, rawBinding)
       }
     }
@@ -2356,7 +2366,7 @@ function getDirectRawBinding(
         visitedHelpers
       )
 
-      if (!argumentBinding) {
+      if (argumentBinding === undefined || argumentBinding.length === 0) {
         continue
       }
 
@@ -2381,7 +2391,7 @@ function getDirectRawBinding(
         nextVisited
       )
 
-      if (returnBinding) {
+      if (returnBinding !== undefined && returnBinding.length > 0) {
         return returnBinding
       }
     }

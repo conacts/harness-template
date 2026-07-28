@@ -165,8 +165,10 @@ function assertChatValue(
 ): asserts value is Pick<ChatInsert, "organizationId" | "ownerUserId"> &
   Partial<Omit<ChatInsert, "organizationId" | "ownerUserId">> {
   const missing = [
-    value.organizationId ? undefined : "organizationId",
-    value.ownerUserId ? undefined : "ownerUserId",
+    value.organizationId !== undefined && value.organizationId.length > 0
+      ? undefined
+      : "organizationId",
+    value.ownerUserId !== undefined && value.ownerUserId.length > 0 ? undefined : "ownerUserId",
   ].filter((key): key is string => Boolean(key))
 
   if (missing.length > 0) {
@@ -179,8 +181,10 @@ function assertChatMessageValue(
 ): asserts value is Pick<ChatMessageInsert, "chatId" | "organizationId"> &
   Partial<Omit<ChatMessageInsert, "chatId" | "organizationId">> {
   const missing = [
-    value.chatId ? undefined : "chatId",
-    value.organizationId ? undefined : "organizationId",
+    value.chatId !== undefined && value.chatId.length > 0 ? undefined : "chatId",
+    value.organizationId !== undefined && value.organizationId.length > 0
+      ? undefined
+      : "organizationId",
   ].filter((key): key is string => Boolean(key))
 
   if (missing.length > 0) {

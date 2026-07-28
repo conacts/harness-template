@@ -510,7 +510,7 @@ const inspectSignoffExtensionEffect = Effect.fn("harness.signoff.extension.inspe
     .map((line) => line.trim())
     .find((line) => line.startsWith("gh signoff"))
 
-  if (!extensionLine) {
+  if (extensionLine === undefined || extensionLine.length === 0) {
     return emptyExtensionReport
   }
 

@@ -101,10 +101,12 @@ export const resolveApplicationSessionContextEffect = Effect.fn(
   })
   const applicationOrganizations = organizations.map(toApplicationOrganization)
   const activeOrganizationId = normalizeOptionalId(session.session.activeOrganizationId)
-  const activeOrganization = activeOrganizationId
-    ? (applicationOrganizations.find((organization) => organization.id === activeOrganizationId) ??
-      null)
-    : null
+  const activeOrganization =
+    activeOrganizationId !== null && activeOrganizationId.length > 0
+      ? (applicationOrganizations.find(
+          (organization) => organization.id === activeOrganizationId
+        ) ?? null)
+      : null
 
   const actor = activeOrganization
     ? yield* resolveSessionActorEffect(

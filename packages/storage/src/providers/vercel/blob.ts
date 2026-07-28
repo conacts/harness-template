@@ -179,7 +179,7 @@ export function createVercelBlobProvider(
       readonly operation: StorageBlobOperation
       readonly token?: BlobReadWriteToken
     }) {
-      if (input.token) {
+      if (input.token !== undefined && input.token.length > 0) {
         return input.token
       }
 
@@ -547,9 +547,11 @@ async function uploadVercelBlobWithMultipartOption(input: {
       allowOverwrite: input.allowOverwrite,
       multipart: getVercelBlobMultipartOption(input.options.multipart),
       token: input.token,
-      ...(input.options.signal ? { abortSignal: input.options.signal } : {}),
-      ...(input.options.contentType ? { contentType: input.options.contentType } : {}),
-      ...(input.options.cacheControl
+      ...(input.options.signal !== undefined ? { abortSignal: input.options.signal } : {}),
+      ...(input.options.contentType !== undefined && input.options.contentType.length > 0
+        ? { contentType: input.options.contentType }
+        : {}),
+      ...(input.options.cacheControl !== undefined && input.options.cacheControl.length > 0
         ? { cacheControlMaxAge: getVercelBlobCacheControlMaxAge(input.options.cacheControl) }
         : {}),
       ...(input.options.maximumSizeInBytes !== undefined
@@ -602,7 +604,7 @@ async function uploadVercelBlobWithMultipartOption(input: {
 function getVercelBlobCacheControlMaxAge(cacheControl: string): number {
   const match = /(?:^|[;,\s])max-age=(\d+)(?:$|[;,\s])/u.exec(cacheControl)
 
-  if (!match?.[1]) {
+  if (match?.[1] === undefined || match[1].length === 0) {
     throw new FilesError(
       "Provider",
       "vercel-blob: cacheControl must include an integer max-age value."

@@ -73,7 +73,8 @@ export const createSupportedEvidenceClaimScenarioEffect = Effect.fn(
     options.repository ??
     createMemoryEvidenceRepository({
       sources: [source],
-      workspaceLinks: workspaceId ? [{ id: workspaceId, organizationId }] : [],
+      workspaceLinks:
+        workspaceId !== null && workspaceId.length > 0 ? [{ id: workspaceId, organizationId }] : [],
     })
 
   const claim = yield* repository.createEvidenceClaimEffect(

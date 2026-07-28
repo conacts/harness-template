@@ -540,7 +540,7 @@ function insertSingleEffect<TInput, TRecord>(
     const rows = yield* queryEffect(operation, () => run(input))
     const row = rows[0]
 
-    if (!row) {
+    if (row === undefined) {
       return yield* Effect.fail(
         new AgentsRepositoryError({
           cause: new Error(`${operation} did not return a row.`),

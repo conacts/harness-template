@@ -197,7 +197,7 @@ describe("CLI integration smoke tests", () => {
       })
       workspaceId = undefined
     } finally {
-      if (workspaceId) {
+      if (workspaceId !== undefined && workspaceId.length > 0) {
         await runCliCommand(
           ["workspaces", "delete", "--api-key", scenario.apiKey, "--workspace-id", workspaceId],
           z.unknown()
@@ -274,7 +274,7 @@ async function runCliCommand<T>(args: string[], dataSchema: z.ZodType<T>): Promi
     const result = parseCliResult(output, dataSchema)
     const exitCode = readProcessExitCode()
 
-    if (errorOutput || exitCode || !result.ok) {
+    if (errorOutput.length > 0 || (exitCode !== undefined && exitCode !== 0) || !result.ok) {
       throw new Error(
         [
           `CLI command failed: harness-cli --direct ${args.join(" ")}`,

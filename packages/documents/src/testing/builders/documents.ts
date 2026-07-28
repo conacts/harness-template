@@ -49,10 +49,12 @@ function assertDocumentRecordInput(
   value: Partial<CreateDocumentRecordInput>
 ): asserts value is CreateDocumentRecordInput {
   const missing = [
-    value.id ? undefined : "id",
-    value.organizationId ? undefined : "organizationId",
+    value.id !== undefined && value.id.length > 0 ? undefined : "id",
+    value.organizationId !== undefined && value.organizationId.length > 0
+      ? undefined
+      : "organizationId",
     value.sourceType ? undefined : "sourceType",
-    value.title ? undefined : "title",
+    value.title !== undefined && value.title.length > 0 ? undefined : "title",
   ].filter((key): key is string => Boolean(key))
 
   if (missing.length > 0) {

@@ -38,7 +38,7 @@ const runtimeEnvironment = {
 
 try {
   for (const name of ["BETTER_AUTH_SECRET", "DATABASE_URL", "INGRESS_RATE_LIMIT_IDENTITY_SECRET"]) {
-    if (!runtimeEnvironment[name]) {
+    if (runtimeEnvironment[name] === undefined || runtimeEnvironment[name].length === 0) {
       throw new Error(
         `Missing ${name}. Run \`pnpm db:setup\`, then rerun this command through its root package script.`
       )
@@ -66,7 +66,7 @@ try {
 
   const networkHost = getNonLoopbackIpv4()
 
-  if (!networkHost) {
+  if (networkHost === undefined || networkHost.length === 0) {
     throw new Error(
       "No non-loopback IPv4 interface is available to verify API container ingress binding."
     )
@@ -283,7 +283,7 @@ function redact(value) {
   for (const name of ["BETTER_AUTH_SECRET", "DATABASE_URL", "INGRESS_RATE_LIMIT_IDENTITY_SECRET"]) {
     const secret = runtimeEnvironment[name]
 
-    if (secret) {
+    if (secret !== undefined && secret.length > 0) {
       redacted = redacted.replaceAll(secret, `[redacted:${name}]`)
     }
   }

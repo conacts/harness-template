@@ -427,7 +427,7 @@ const getStorageBackedTextStorageObjectIdWithOptionsEffect = Effect.fn(
     )
   }
 
-  if (!version.storageObjectId) {
+  if (version.storageObjectId === null || version.storageObjectId.length === 0) {
     return yield* Effect.fail(
       new DocumentsInputError({
         field: "storageObjectId",

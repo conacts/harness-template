@@ -496,7 +496,12 @@ function matchesChatListInput(record: ChatRecord, input: ListChatRecordsInput): 
     return false
   }
 
-  if (input.ownerUserId && record.ownerUserId !== input.ownerUserId) {
+  if (
+    input.ownerUserId !== null &&
+    input.ownerUserId !== undefined &&
+    input.ownerUserId.length > 0 &&
+    record.ownerUserId !== input.ownerUserId
+  ) {
     return false
   }
 

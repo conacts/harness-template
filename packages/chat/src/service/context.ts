@@ -163,7 +163,7 @@ export const ensureChatInContextEffect = Effect.fn("chat.service.ensureChatInCon
   context: NormalizedChatContext,
   chat: ChatRecord
 ) {
-  if (context.workspaceId && chat.workspaceId !== context.workspaceId) {
+  if (hasText(context.workspaceId) && chat.workspaceId !== context.workspaceId) {
     return yield* Effect.fail(
       new ChatNotFoundError({
         resourceId: chat.id,
@@ -229,7 +229,7 @@ export const validateMessageExecutionReferencesEffect = Effect.fn(
   readonly aiGenerationId: string | null
   readonly source: ChatMessageSource
 }) {
-  if (input.source === "ai" && !input.aiGenerationId) {
+  if (input.source === "ai" && !hasText(input.aiGenerationId)) {
     return yield* Effect.fail(
       new ChatInputError({
         field: "aiGenerationId",
@@ -238,7 +238,7 @@ export const validateMessageExecutionReferencesEffect = Effect.fn(
     )
   }
 
-  if ((input.source === "agent" || input.source === "tool") && !input.agentRunId) {
+  if ((input.source === "agent" || input.source === "tool") && !hasText(input.agentRunId)) {
     return yield* Effect.fail(
       new ChatInputError({
         field: "agentRunId",
@@ -256,7 +256,7 @@ export const validateParticipantIdentityEffect = Effect.fn(
   readonly userId: string | null
 }) {
   if (input.participantType === "user") {
-    if (input.userId && !input.agentProfileId) {
+    if (hasText(input.userId) && !hasText(input.agentProfileId)) {
       return
     }
 
@@ -269,7 +269,7 @@ export const validateParticipantIdentityEffect = Effect.fn(
   }
 
   if (input.participantType === "agent") {
-    if (input.agentProfileId && !input.userId) {
+    if (hasText(input.agentProfileId) && !hasText(input.userId)) {
       return
     }
 
@@ -281,7 +281,7 @@ export const validateParticipantIdentityEffect = Effect.fn(
     )
   }
 
-  if (!input.userId && !input.agentProfileId) {
+  if (!hasText(input.userId) && !hasText(input.agentProfileId)) {
     return
   }
 
@@ -299,7 +299,7 @@ export const validateStreamResponseMessageEffect = Effect.fn(
   const { message, stream } = input
 
   if (message.role === "assistant" && (message.source === "ai" || message.source === "agent")) {
-    if (stream.aiGenerationId && message.aiGenerationId !== stream.aiGenerationId) {
+    if (hasText(stream.aiGenerationId) && message.aiGenerationId !== stream.aiGenerationId) {
       return yield* Effect.fail(
         new ChatInputError({
           field: "responseMessageId",
@@ -308,7 +308,7 @@ export const validateStreamResponseMessageEffect = Effect.fn(
       )
     }
 
-    if (stream.agentRunId && message.agentRunId !== stream.agentRunId) {
+    if (hasText(stream.agentRunId) && message.agentRunId !== stream.agentRunId) {
       return yield* Effect.fail(
         new ChatInputError({
           field: "responseMessageId",
@@ -433,7 +433,7 @@ export const resolveWorkspaceIdEffect = Effect.fn("chat.service.resolveWorkspace
   parent?: Pick<ChatMessageRecord | ChatRecord, "workspaceId">
 ) {
   if (parent) {
-    if (context.workspaceId && parent.workspaceId !== context.workspaceId) {
+    if (hasText(context.workspaceId) && parent.workspaceId !== context.workspaceId) {
       return yield* Effect.fail(
         new ChatInputError({
           field: "workspaceId",
@@ -459,7 +459,7 @@ export const resolveWorkspaceIdEffect = Effect.fn("chat.service.resolveWorkspace
     return parent.workspaceId
   }
 
-  if (context.workspaceId) {
+  if (hasText(context.workspaceId)) {
     const workspaceId =
       value === undefined
         ? context.workspaceId
@@ -580,4 +580,8 @@ function isValidMessageRoleSource(input: {
 
 function isOwnerUserActor(context: NormalizedChatContext, ownerUserId: string): boolean {
   return context.actor.type === "user" && context.actor.id === ownerUserId
+}
+
+function hasText(value: string | null | undefined): value is string {
+  return value !== null && value !== undefined && value.length > 0
 }

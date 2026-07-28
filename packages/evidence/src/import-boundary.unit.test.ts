@@ -144,7 +144,7 @@ function collectImportSpecifiers(source: string): string[] {
   while (match) {
     const specifier = match[1] ?? match[2]
 
-    if (specifier) {
+    if (specifier !== undefined && specifier.length > 0) {
       specifiers.push(specifier)
     }
 

@@ -167,7 +167,8 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
                 eq(evidenceCitation.evidenceClaimId, input.evidenceClaimId),
                 eq(evidenceCitation.organizationId, input.organizationId),
                 eq(evidenceCitation.documentChunkId, input.documentChunkId),
-                input.documentSourceSpanId
+                typeof input.documentSourceSpanId === "string" &&
+                  input.documentSourceSpanId.length > 0
                   ? eq(evidenceCitation.documentSourceSpanId, input.documentSourceSpanId)
                   : isNull(evidenceCitation.documentSourceSpanId),
                 eq(evidenceCitation.relation, input.relation)
@@ -310,11 +311,11 @@ function createEvidenceClaimConditions(input: ListEvidenceClaimRecordsInput) {
 
   conditions.push(...createOptionalEvidenceClaimWorkspaceCondition(input))
 
-  if (input.sourceResourceType) {
+  if (input.sourceResourceType !== undefined && input.sourceResourceType.length > 0) {
     conditions.push(eq(evidenceClaim.sourceResourceType, input.sourceResourceType))
   }
 
-  if (input.sourceResourceId) {
+  if (input.sourceResourceId !== undefined && input.sourceResourceId.length > 0) {
     conditions.push(eq(evidenceClaim.sourceResourceId, input.sourceResourceId))
   }
 
@@ -326,7 +327,7 @@ function createEvidenceClaimConditions(input: ListEvidenceClaimRecordsInput) {
 }
 
 function createOptionalEvidenceClaimWorkspaceCondition(input: { readonly workspaceId?: string }) {
-  if (!input.workspaceId) {
+  if (input.workspaceId === undefined || input.workspaceId.length === 0) {
     return []
   }
 
@@ -336,7 +337,7 @@ function createOptionalEvidenceClaimWorkspaceCondition(input: { readonly workspa
 function createOptionalEvidenceCitationWorkspaceCondition(input: {
   readonly workspaceId?: string
 }) {
-  if (!input.workspaceId) {
+  if (input.workspaceId === undefined || input.workspaceId.length === 0) {
     return []
   }
 
@@ -352,7 +353,7 @@ function requireSingleRecord<T>(
 ): Effect.Effect<T, EvidenceRepositoryError> {
   const row = rows[0]
 
-  if (!row) {
+  if (row === undefined) {
     return Effect.fail(
       new EvidenceRepositoryError({
         cause: new Error(args.message),

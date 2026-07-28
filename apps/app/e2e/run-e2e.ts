@@ -37,14 +37,14 @@ async function main(): Promise<void> {
       { index: 1, name: "app" },
       { index: 2, name: "web" },
     ]) {
-      if (!readyState[workspace.index]) {
+      if (readyState[workspace.index] !== true) {
         process.stdout.write(`Building ${workspace.name} for production-mode app e2e.\n`)
         await runRequiredCommand("pnpm", ["--filter", workspace.name, "build"])
       }
     }
 
     for (const [index, service] of services.entries()) {
-      if (readyState[index]) {
+      if (readyState[index] === true) {
         process.stdout.write(`${service.name} app e2e target is ready: ${service.url}\n`)
         continue
       }
@@ -110,7 +110,7 @@ function createManagedServices(): ManagedService[] {
 }
 
 function readRequiredEnv(value: string | undefined, key: string): string {
-  if (!value) {
+  if (value === undefined || value.length === 0) {
     throw new Error(`Missing ${key}. Run pnpm runtime:setup before pnpm test:e2e.`)
   }
 

@@ -52,7 +52,9 @@ export const inspectRuntimeEnvEffect = Effect.fn("harness.doctor.inspectRuntimeE
       operation: "Reading harness doctor runtime env",
     })
   )
-  const missingKeys = REQUIRED_RUNTIME_ENV_KEYS.filter((key) => !env[key])
+  const missingKeys = REQUIRED_RUNTIME_ENV_KEYS.filter(
+    (key) => env[key] === undefined || env[key].length === 0
+  )
   const mismatchedKeys = REQUIRED_RUNTIME_ENV_KEYS.filter(
     (key) => env[key] !== context.env.resolved[key]
   )

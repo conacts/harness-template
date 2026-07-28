@@ -38,11 +38,11 @@ export function createResendEmailTransport(options: {
     sendEffect: (email) => {
       const { apiKey, from } = options
       const missingKeys = [
-        ...(apiKey ? [] : (["RESEND_API_KEY"] as const)),
-        ...(from ? [] : (["RESEND_FROM"] as const)),
+        ...(apiKey !== undefined && apiKey.length > 0 ? [] : (["RESEND_API_KEY"] as const)),
+        ...(from !== undefined && from.length > 0 ? [] : (["RESEND_FROM"] as const)),
       ]
 
-      if (!apiKey || !from) {
+      if (apiKey === undefined || apiKey.length === 0 || from === undefined || from.length === 0) {
         return Effect.fail(new EmailConfigurationError({ missingKeys }))
       }
 
@@ -69,7 +69,7 @@ export function createResendEmailTransport(options: {
             )
           }
 
-          if (!response.data?.id) {
+          if (response.data?.id === undefined || response.data.id.length === 0) {
             return Effect.fail(
               new EmailProviderError({
                 providerCode: "missing_delivery_id",

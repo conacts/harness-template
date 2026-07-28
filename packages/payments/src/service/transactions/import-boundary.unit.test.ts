@@ -697,7 +697,7 @@ function inspectDatabaseRunnerContract(source: string, fileName: string): string
     factory.modifiers?.length !== 1 ||
     factory.modifiers[0]?.kind !== ts.SyntaxKind.ExportKeyword ||
     factory.asteriskToken ||
-    factory.typeParameters?.length ||
+    (factory.typeParameters?.length ?? 0) > 0 ||
     !factory.type ||
     !ts.isTypeReferenceNode(factory.type) ||
     !ts.isIdentifier(factory.type.typeName) ||
@@ -717,7 +717,7 @@ function inspectDatabaseRunnerContract(source: string, fileName: string): string
     returnStatements.length !== 1 ||
     !runner ||
     !ts.isArrowFunction(runner) ||
-    runner.modifiers?.length ||
+    (runner.modifiers?.length ?? 0) > 0 ||
     runner.typeParameters ||
     runner.type
   ) {
@@ -754,7 +754,7 @@ function inspectDatabaseRunnerContract(source: string, fileName: string): string
     databaseCall.arguments.length !== 1 ||
     !databaseCall.arguments[0] ||
     !ts.isArrowFunction(databaseCall.arguments[0]) ||
-    databaseCall.arguments[0].modifiers?.length ||
+    (databaseCall.arguments[0].modifiers?.length ?? 0) > 0 ||
     databaseCall.arguments[0].typeParameters ||
     databaseCall.arguments[0].type
   ) {
@@ -891,7 +891,7 @@ function inspectDatabaseRunnerPipe(
   if (
     !mapper ||
     !ts.isArrowFunction(mapper) ||
-    mapper.modifiers?.length ||
+    (mapper.modifiers?.length ?? 0) > 0 ||
     mapper.typeParameters ||
     mapper.type ||
     mapper.parameters.length !== 1 ||
@@ -925,7 +925,7 @@ function inspectDatabaseRunnerPipe(
     !ts.isNewExpression(whenTrue) ||
     !ts.isIdentifier(whenTrue.expression) ||
     whenTrue.expression.text !== "PaymentsRepositoryError" ||
-    whenTrue.typeArguments?.length ||
+    (whenTrue.typeArguments?.length ?? 0) > 0 ||
     whenTrue.arguments?.length !== 1 ||
     !whenTrue.arguments[0] ||
     !ts.isObjectLiteralExpression(whenTrue.arguments[0]) ||
@@ -1002,7 +1002,7 @@ function inspectDatabaseAuditConstruction(
   if (
     !repositoryResolver ||
     !ts.isArrowFunction(repositoryResolver) ||
-    repositoryResolver.modifiers?.length ||
+    (repositoryResolver.modifiers?.length ?? 0) > 0 ||
     repositoryResolver.typeParameters ||
     repositoryResolver.type ||
     repositoryResolver.parameters.length !== 0
@@ -1290,7 +1290,7 @@ function getExactLifecycleCallbackShape(
   if (
     !callback ||
     !ts.isArrowFunction(callback) ||
-    callback.modifiers?.length ||
+    (callback.modifiers?.length ?? 0) > 0 ||
     callback.typeParameters ||
     callback.type ||
     callback.parameters.length !== 1
@@ -1331,7 +1331,7 @@ function getExactLifecycleCallbackShape(
     ts.isFunctionExpression(generator) &&
     Boolean(generator.asteriskToken) &&
     !generator.name &&
-    !generator.modifiers?.length &&
+    (generator.modifiers?.length ?? 0) === 0 &&
     !generator.typeParameters &&
     !generator.type &&
     generator.parameters.length === 0
@@ -1404,7 +1404,7 @@ function isApprovedCallbackConstructor(
 
   const owner = callbackConstructorOwners.get(expression.expression.text)
 
-  return Boolean(owner && hasExactNamedImport(sourceFile, expression.expression.text, owner))
+  return owner !== undefined && hasExactNamedImport(sourceFile, expression.expression.text, owner)
 }
 
 function isApprovedCallbackServiceReference(

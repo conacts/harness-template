@@ -73,7 +73,7 @@ describe("browser security policy", () => {
 function readDirective(policy: string, name: string): string {
   const directive = policy.split("; ").find((candidate) => candidate.startsWith(`${name} `))
 
-  if (!directive) {
+  if (directive === undefined || directive.length === 0) {
     throw new Error(`Missing ${name} directive in CSP.`)
   }
 

@@ -163,7 +163,7 @@ export function createDrizzleConnectorExternalResourceRepository(
 function createExternalResourceConditions(input: ListConnectorExternalResourceRecordsInput) {
   const conditions = [eq(connectorExternalResource.organizationId, input.organizationId)]
 
-  if (input.connectionId) {
+  if (input.connectionId !== undefined && input.connectionId.length > 0) {
     conditions.push(eq(connectorExternalResource.connectionId, input.connectionId))
   }
 

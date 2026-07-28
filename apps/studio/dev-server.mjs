@@ -76,7 +76,7 @@ bridge.once("exit", (code, signal) => {
 
   shuttingDown = true
   server.close(() => {
-    if (signal) {
+    if (typeof signal === "string" && signal.length > 0) {
       console.error(`Drizzle Studio exited with signal ${signal}`)
       process.exit(1)
     }

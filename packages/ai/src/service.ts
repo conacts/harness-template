@@ -546,7 +546,7 @@ const snapshotAiInputMetadataEffect = Effect.fn("ai.service.snapshotInputMetadat
 const requireWorkspaceOwnedByOrganizationEffect = Effect.fn(
   "ai.service.requireWorkspaceOwnedByOrganization"
 )(function* (repository: AiGenerationRepository, input: NormalizedGenerationInput) {
-  if (!input.workspaceId) {
+  if (input.workspaceId === null || input.workspaceId.length === 0) {
     return
   }
 

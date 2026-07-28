@@ -241,19 +241,19 @@ function readErrorBody(error: unknown): unknown {
 function readErrorMessage(error: unknown, body: unknown): string {
   const bodyMessage = readStringProperty(body, "message")
 
-  if (bodyMessage) {
+  if (bodyMessage !== undefined && bodyMessage.length > 0) {
     return bodyMessage
   }
 
   const bodyError = readStringProperty(body, "error")
 
-  if (bodyError) {
+  if (bodyError !== undefined && bodyError.length > 0) {
     return bodyError
   }
 
   const errorMessage = readStringProperty(error, "message")
 
-  if (errorMessage) {
+  if (errorMessage !== undefined && errorMessage.length > 0) {
     return errorMessage
   }
 

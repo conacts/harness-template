@@ -169,7 +169,7 @@ export const requireWorkspaceOwnedByOrganizationEffect = Effect.fn(
     readonly workspaceId: string | null
   }
 ) {
-  if (!input.workspaceId) {
+  if (input.workspaceId === null || input.workspaceId.length === 0) {
     return
   }
 
@@ -224,7 +224,7 @@ export const requireAiGenerationOwnedByScopeEffect = Effect.fn(
     readonly workspaceId: string | null
   }
 ) {
-  if (!input.aiGenerationId) {
+  if (input.aiGenerationId === null || input.aiGenerationId.length === 0) {
     return
   }
 

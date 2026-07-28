@@ -81,7 +81,8 @@ function hasRuntimeAiSdkImport(source: string): boolean {
     const importStatement = declaration[0]
 
     if (
-      importedModule &&
+      importedModule !== undefined &&
+      importedModule.length > 0 &&
       (importedModule === "ai" || importedModule.startsWith("@ai-sdk/")) &&
       !/^import\s+type\b/.test(importStatement)
     ) {

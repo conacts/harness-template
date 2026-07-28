@@ -253,7 +253,9 @@ const readHarnessRuntimeEnvProgram = Effect.fn("harness.runtimeEnv.read.program"
       operation: `Reading harness runtime env ${filePath}`,
     })
     const env = parseEnvFile(contents)
-    const missingKeys = REQUIRED_RUNTIME_ENV_KEYS.filter((key) => !env[key])
+    const missingKeys = REQUIRED_RUNTIME_ENV_KEYS.filter(
+      (key) => env[key] === undefined || env[key].length === 0
+    )
 
     if (missingKeys.length > 0) {
       return yield* Effect.fail(new HarnessRuntimeEnvIncompleteError({ filePath, missingKeys }))

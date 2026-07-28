@@ -21,7 +21,7 @@ export default async function AcceptInvitationPage({
   const { error, id } = await searchParams
   const invitationId = getInvitationId(id)
 
-  if (!invitationId) {
+  if (invitationId === undefined || invitationId.length === 0) {
     return (
       <InvitationAcceptanceCard status="error" errorMessage="This invitation link is invalid." />
     )
@@ -54,7 +54,7 @@ export default async function AcceptInvitationPage({
 
   const errorMessage = getInvitationAcceptanceErrorMessage(error)
 
-  if (errorMessage) {
+  if (errorMessage !== undefined && errorMessage.length > 0) {
     return (
       <InvitationAcceptanceCard
         status="error"

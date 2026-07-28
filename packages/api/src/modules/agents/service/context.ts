@@ -12,7 +12,7 @@ import { AgentsOrganizationRequiredError } from "../errors.js"
 
 export const createAgentContextEffect = Effect.fn("api.agents.service.createAgentContext")(
   function* (actor: ApiActorContext) {
-    if (!actor.organizationId) {
+    if (actor.organizationId === null || actor.organizationId.length === 0) {
       return yield* Effect.fail(new AgentsOrganizationRequiredError())
     }
 
@@ -25,7 +25,7 @@ export const createAgentContextEffect = Effect.fn("api.agents.service.createAgen
 )
 
 export function parseOptionalDate(value: string | null | undefined): Date | null {
-  return value ? new Date(value) : null
+  return value !== null && value !== undefined && value.length > 0 ? new Date(value) : null
 }
 
 export function normalizeOptionalAgentJsonObject(

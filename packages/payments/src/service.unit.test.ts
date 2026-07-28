@@ -1923,7 +1923,8 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
           checkoutSession.id === input.checkoutSessionId &&
           checkoutSession.organizationId === input.organizationId &&
           checkoutSession.status === "pending" &&
-          !checkoutSession.providerCheckoutSessionId &&
+          (checkoutSession.providerCheckoutSessionId === null ||
+            checkoutSession.providerCheckoutSessionId.length === 0) &&
           (!checkoutSession.providerAttemptStartedAt ||
             checkoutSession.providerAttemptStartedAt < input.retryBefore)
       )
@@ -2054,7 +2055,8 @@ function createMemoryPaymentsRepository(): PaymentsRepository {
           checkoutSession.organizationId === input.organizationId &&
           checkoutSession.status === "pending" &&
           checkoutSession.providerAttemptStartedAt?.getTime() === input.attemptedAt.getTime() &&
-          !checkoutSession.providerCheckoutSessionId
+          (checkoutSession.providerCheckoutSessionId === null ||
+            checkoutSession.providerCheckoutSessionId.length === 0)
       )
       const existing = checkoutSessions[index]
 
@@ -2195,11 +2197,16 @@ function matchesAuditEventListInput(
     return false
   }
 
-  if (input.action && record.action !== input.action) {
+  if (input.action !== undefined && record.action !== input.action) {
     return false
   }
 
-  if (input.idempotencyKey && record.idempotencyKey !== input.idempotencyKey) {
+  if (
+    input.idempotencyKey !== undefined &&
+    input.idempotencyKey !== null &&
+    input.idempotencyKey.length > 0 &&
+    record.idempotencyKey !== input.idempotencyKey
+  ) {
     return false
   }
 

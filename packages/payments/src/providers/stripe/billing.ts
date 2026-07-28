@@ -254,7 +254,7 @@ export function createStripeBillingProvider(
         }),
     })
 
-    if (!session.url) {
+    if (session.url === null || session.url.length === 0) {
       return yield* Effect.fail(
         createStripeProviderError({
           cause: new Error("Stripe hosted Checkout Session did not include a URL."),
@@ -320,12 +320,12 @@ function createStripeBillingMetadata(input: {
   readonly organizationId: string
 }): Record<string, string> {
   return {
-    ...(input.billingCheckoutSessionId
+    ...(input.billingCheckoutSessionId !== undefined && input.billingCheckoutSessionId.length > 0
       ? {
           [stripeBillingMetadataKeys.billingCheckoutSessionId]: input.billingCheckoutSessionId,
         }
       : {}),
-    ...(input.billingCustomerId
+    ...(input.billingCustomerId !== undefined && input.billingCustomerId.length > 0
       ? {
           [stripeBillingMetadataKeys.billingCustomerId]: input.billingCustomerId,
         }

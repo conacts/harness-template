@@ -24,15 +24,18 @@ export function resolveWorkspaceSlug(options: {
   override?: string
   projectName?: string
 }): string {
-  if (options.override) {
+  if (options.override !== undefined && options.override.length > 0) {
     return slugify(options.override)
   }
 
   const basenameSlug = slugify(options.cwdBasename)
   const parentSlug = slugify(options.cwdParentBasename)
-  const projectSlug = options.projectName ? slugify(options.projectName) : undefined
+  const projectSlug =
+    options.projectName !== undefined && options.projectName.length > 0
+      ? slugify(options.projectName)
+      : undefined
 
-  if (!projectSlug || basenameSlug !== projectSlug) {
+  if (projectSlug === undefined || projectSlug.length === 0 || basenameSlug !== projectSlug) {
     return basenameSlug
   }
 

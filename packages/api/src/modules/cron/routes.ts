@@ -64,7 +64,7 @@ function assertCronAuthorizedEffect(options: {
   readonly authorization: string | undefined
   readonly cronSecret?: string
 }) {
-  if (!options.cronSecret) {
+  if (options.cronSecret === undefined || options.cronSecret.length === 0) {
     return Effect.fail(new CronSecretMissingError())
   }
 

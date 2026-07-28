@@ -80,8 +80,16 @@ export function InvitationAcceptanceCard(props: InvitationAcceptanceCardProps): 
 
           {props.status === "error" ? (
             <Button asChild variant="outline" className="w-fit">
-              <Link href={props.invitationId ? getInvitationReturnTo(props.invitationId) : "/"}>
-                {props.invitationId ? "Try again" : "Return home"}
+              <Link
+                href={
+                  props.invitationId !== undefined && props.invitationId.length > 0
+                    ? getInvitationReturnTo(props.invitationId)
+                    : "/"
+                }
+              >
+                {props.invitationId !== undefined && props.invitationId.length > 0
+                  ? "Try again"
+                  : "Return home"}
               </Link>
             </Button>
           ) : null}

@@ -140,7 +140,7 @@ export function createAgentRunOperations(
           workspaceId: linkScope.workspaceId,
         })
 
-        if (!modelProfile) {
+        if (modelProfile === null || modelProfile.length === 0) {
           return yield* Effect.fail(
             new AgentsInputError({
               field: "modelProfile",

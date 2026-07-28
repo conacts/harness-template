@@ -56,7 +56,10 @@ function printFindings(title: string, findings: readonly RepositoryInvariantFind
   process.stderr.write(`${title}:\n`)
 
   for (const finding of findings) {
-    const related = finding.relatedWorkspace ? ` -> ${finding.relatedWorkspace}` : ""
+    const related =
+      typeof finding.relatedWorkspace === "string" && finding.relatedWorkspace.length > 0
+        ? ` -> ${finding.relatedWorkspace}`
+        : ""
     process.stderr.write(`- [${finding.code}] ${finding.workspace}${related}: ${finding.message}\n`)
   }
 }

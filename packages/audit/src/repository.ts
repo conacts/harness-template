@@ -114,11 +114,15 @@ function createAuditEventConditions(input: ListAuditEventRecordsInput) {
     conditions.push(eq(auditEvent.resourceId, input.resource.id))
   }
 
-  if (input.action) {
+  if (input.action !== undefined && input.action.length > 0) {
     conditions.push(eq(auditEvent.action, input.action))
   }
 
-  if (input.idempotencyKey) {
+  if (
+    input.idempotencyKey !== null &&
+    input.idempotencyKey !== undefined &&
+    input.idempotencyKey.length > 0
+  ) {
     conditions.push(eq(auditEvent.idempotencyKey, input.idempotencyKey))
   }
 

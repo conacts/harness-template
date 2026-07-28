@@ -9,7 +9,12 @@ export function composeApiKeyPermissionSet(selected: ReadonlySet<string>): ApiPe
 
   for (const value of selected) {
     const [resource, action] = value.split(":")
-    if (!resource || !action) {
+    if (
+      resource === undefined ||
+      resource.length === 0 ||
+      action === undefined ||
+      action.length === 0
+    ) {
       continue
     }
 
@@ -29,7 +34,7 @@ export function readApiKeyPermissionSelection(
   const selected = new Set<string>()
 
   for (const grant of organizationApiKeySelectableGrants) {
-    if (permissions?.[grant.resource]?.includes(grant.action)) {
+    if (permissions?.[grant.resource]?.includes(grant.action) === true) {
       selected.add(`${grant.resource}:${grant.action}`)
     }
   }

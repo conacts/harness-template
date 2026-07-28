@@ -40,7 +40,9 @@ export function BillingSettings({
           <Icon aria-hidden="true" />
           <AlertDescription>{content.description}</AlertDescription>
         </Alert>
-        {state.status === "active" && state.currentPeriodEnd ? (
+        {state.status === "active" &&
+        state.currentPeriodEnd !== null &&
+        state.currentPeriodEnd.length > 0 ? (
           <p className="text-sm text-muted-foreground">
             Current period ends{" "}
             {new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(

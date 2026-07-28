@@ -66,7 +66,7 @@ export const assertChatMessageLinkEffect = Effect.fn("agents.service.assertMessa
   chatMessageId: string | null,
   expectedChatId: string | null
 ) {
-  if (!chatMessageId) {
+  if (!hasText(chatMessageId)) {
     return
   }
 
@@ -76,7 +76,7 @@ export const assertChatMessageLinkEffect = Effect.fn("agents.service.assertMessa
     return
   }
 
-  if (expectedChatId && message.chatId !== expectedChatId) {
+  if (hasText(expectedChatId) && message.chatId !== expectedChatId) {
     return yield* Effect.fail(
       new AgentsLinkMismatchError({
         leftResourceId: message.id,
@@ -93,7 +93,7 @@ const getOptionalChatLinkEffect = Effect.fn("agents.service.getChatLink")(functi
   context: AgentOrganizationContext,
   chatId: string | null
 ) {
-  if (!chatId) {
+  if (!hasText(chatId)) {
     return null
   }
 
@@ -123,7 +123,7 @@ const getOptionalChatMessageLinkEffect = Effect.fn("agents.service.getMessageLin
   context: AgentOrganizationContext,
   chatMessageId: string | null
 ) {
-  if (!chatMessageId) {
+  if (!hasText(chatMessageId)) {
     return null
   }
 
@@ -153,7 +153,7 @@ const getOptionalChatStreamLinkEffect = Effect.fn("agents.service.getStreamLink"
   context: AgentOrganizationContext,
   chatStreamId: string | null
 ) {
-  if (!chatStreamId) {
+  if (!hasText(chatStreamId)) {
     return null
   }
 
@@ -185,7 +185,7 @@ const resolveChatIdEffect = Effect.fn("agents.service.resolveChatId")(function* 
 }) {
   const chatId = input.chatLink?.id ?? input.messageLink?.chatId ?? input.streamLink?.chatId ?? null
 
-  if (chatId && input.messageLink && input.messageLink.chatId !== chatId) {
+  if (hasText(chatId) && input.messageLink && input.messageLink.chatId !== chatId) {
     return yield* Effect.fail(
       new AgentsLinkMismatchError({
         leftResourceId: input.messageLink.id,
@@ -196,7 +196,7 @@ const resolveChatIdEffect = Effect.fn("agents.service.resolveChatId")(function* 
     )
   }
 
-  if (chatId && input.streamLink && input.streamLink.chatId !== chatId) {
+  if (hasText(chatId) && input.streamLink && input.streamLink.chatId !== chatId) {
     return yield* Effect.fail(
       new AgentsLinkMismatchError({
         leftResourceId: input.streamLink.id,
@@ -225,7 +225,7 @@ const resolveWorkspaceIdEffect = Effect.fn("agents.service.resolveWorkspaceId")(
   yield* assertWorkspaceInputMatchesContextEffect(context, workspaceId)
 
   for (const link of links) {
-    if (link?.workspaceId && workspaceId && link.workspaceId !== workspaceId) {
+    if (hasText(link?.workspaceId) && hasText(workspaceId) && link.workspaceId !== workspaceId) {
       return yield* Effect.fail(
         new AgentsScopeMismatchError({
           actualOrganizationId: link.organizationId,
@@ -238,10 +238,14 @@ const resolveWorkspaceIdEffect = Effect.fn("agents.service.resolveWorkspaceId")(
       )
     }
 
-    if (link?.workspaceId && !workspaceId) {
+    if (hasText(link?.workspaceId) && !hasText(workspaceId)) {
       workspaceId = link.workspaceId
     }
   }
 
   return workspaceId
 })
+
+function hasText(value: string | null | undefined): value is string {
+  return value !== null && value !== undefined && value.length > 0
+}
