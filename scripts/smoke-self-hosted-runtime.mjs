@@ -1,6 +1,8 @@
 import { spawn } from "node:child_process"
 import { networkInterfaces } from "node:os"
 
+import { stageStandaloneStaticAssets } from "./self-hosted-static-assets.mjs"
+
 /**
  * @typedef {{
  *   readonly child: import("node:child_process").ChildProcessByStdio<null, import("node:stream").Readable, import("node:stream").Readable>,
@@ -56,6 +58,11 @@ try {
     HOST: "0.0.0.0",
   })
 
+  const [appStaticAsset, webStaticAsset] = await Promise.all([
+    stageStandaloneStaticAssets("apps/app"),
+    stageStandaloneStaticAssets("apps/web"),
+  ])
+
   startService("api", ["--filter", "api", "start"], {
     ...runtimeEnvironment,
     HOST: "0.0.0.0",
@@ -90,7 +97,7 @@ try {
     )
   }
 
-  const results = await Promise.all([
+  const serviceResults = await Promise.all([
     waitForHttp("api", `http://${networkHost}:${ports.api}/health`, (response) => response.ok),
     waitForHttp(
       "app",
@@ -103,6 +110,18 @@ try {
       (response) => response.status >= 200 && response.status < 400
     ),
   ])
+  const staticAssetResults = await Promise.all([
+    waitForHttp(
+      "app",
+      `http://${networkHost}:${ports.app}${appStaticAsset}`,
+      (response) => response.ok
+    ),
+    waitForHttp(
+      "web",
+      `http://${networkHost}:${ports.web}${webStaticAsset}`,
+      (response) => response.ok
+    ),
+  ])
 
   console.log(
     JSON.stringify({
@@ -111,7 +130,8 @@ try {
       harnessEnvironmentPresent: Object.keys(runtimeEnvironment).some((name) =>
         name.startsWith("HARNESS_")
       ),
-      services: results,
+      services: serviceResults,
+      staticAssets: staticAssetResults,
     })
   )
 } catch (error) {
