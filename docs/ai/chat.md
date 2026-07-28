@@ -195,6 +195,20 @@ through their owning packages before persisting transcript links:
 Chat stores the transcript link after those owner checks succeed. It should not
 clone document, storage, or evidence ownership policy locally.
 
+The root `@repo/chat` and `@repo/chat/testing` imports do not eagerly compose or
+evaluate those owner packages. Application and server hosts that need the
+repository defaults import
+`createOwnerPackageChatLinkedResourceValidator` from the explicit
+`@repo/chat/owner-validation` subpath. The provider-neutral default rejects
+supported owner-backed resource types until that adapter or equivalent narrow
+readers are supplied; unknown application resource types retain their existing
+extension behavior.
+
+Agent-run execution links use the structural Chat port. Compose it with
+`createAgentRunTargetReader(createAgentsService(...))` from `@repo/agents`
+instead of repeating resource-id and resource-type field translation in each
+consumer.
+
 Citation recording follows a fixed two-phase order:
 
 1. authorize the caller;

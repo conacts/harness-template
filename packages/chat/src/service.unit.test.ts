@@ -17,6 +17,7 @@ import {
   buildEvidenceClaimRecord,
   createMemoryEvidenceRepository,
 } from "@repo/evidence/testing"
+import { createOwnerPackageChatLinkedResourceValidator } from "@repo/chat/owner-validation"
 
 import { chatAuditActions } from "./audit/index.js"
 import {
@@ -29,7 +30,6 @@ import type { ChatAccessAuthorizationInput } from "./access.js"
 import type { ChatActor } from "./chat.js"
 import {
   createChatService,
-  createOwnerPackageChatLinkedResourceValidator,
   type ChatLinkedResourceValidator,
   type ChatOrganizationContext,
 } from "./service/index.js"

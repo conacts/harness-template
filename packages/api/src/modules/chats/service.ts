@@ -1,6 +1,7 @@
-import { createAgentsService } from "@repo/agents"
+import { createAgentRunTargetReader, createAgentsService } from "@repo/agents"
 import { createAiGenerationReader } from "@repo/ai"
 import { createChatExecutionLinkValidator, createChatService } from "@repo/chat"
+import { createOwnerPackageChatLinkedResourceValidator } from "@repo/chat/owner-validation"
 
 import {
   addParticipantEffect,
@@ -31,16 +32,10 @@ export function createChatsApiService(options: CreateChatsApiServiceOptions = {}
     options.chat ??
     createChatService({
       executionLinks: createChatExecutionLinkValidator({
-        agentRuns: {
-          getAgentRunTargetEffect: (input) =>
-            agentRuns.getAgentResourceLinkTargetEffect({
-              organizationId: input.organizationId,
-              resourceId: input.agentRunId,
-              resourceType: "agent_run",
-            }),
-        },
+        agentRuns: createAgentRunTargetReader(agentRuns),
         aiGenerations: createAiGenerationReader(),
       }),
+      linkedResources: createOwnerPackageChatLinkedResourceValidator(),
     })
 
   return {

@@ -8,11 +8,13 @@ export type {
   ChatExecutionLinkValidator,
   CreateChatExecutionLinkValidatorOptions,
 } from "./execution-links.js"
-export { createOwnerPackageChatLinkedResourceValidator } from "./resource-validation.js"
+export {
+  createChatLinkedResourceValidator,
+  ownerValidatedChatResourceTypes,
+} from "./resource-validation.js"
 export type {
   ChatLinkedResourceValidationInput,
   ChatLinkedResourceValidator,
-  CreateOwnerPackageChatLinkedResourceValidatorOptions,
 } from "./resource-validation.js"
 export type {
   AddChatParticipantInput,

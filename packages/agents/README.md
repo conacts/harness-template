@@ -44,6 +44,7 @@ Current service methods:
 - `createAgentProfileEffect`
 - `startAgentRunEffect`
 - `getAgentRunEffect`
+- `getAgentResourceLinkTargetEffect`
 - `listAgentRunsEffect`
 - `recordAgentStepEffect`
 - `recordAgentToolInvocationEffect`
@@ -74,6 +75,10 @@ approval/tool transitions are recorded as durable state changes.
 - `src/service/resource-links.ts` exposes the narrow organization/workspace
   target reader used by export composition for Agent runs and artifacts; it
   does not expose run or artifact payload data.
+- `src/service/run-target-reader.ts` exports `createAgentRunTargetReader`, which
+  translates the Agents resource-link method to the smaller Agent-run target
+  port used by Chat and other consumers without creating a reverse package
+  dependency.
 - `src/service/tool-policy.ts` owns registered tool descriptor enforcement,
   permissions, approval policy, hashing, and error sanitization.
 - `src/service/status.ts` owns status transitions, timestamp normalization, and
