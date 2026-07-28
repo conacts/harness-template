@@ -50,7 +50,9 @@ describe("Drizzle documents repository", () => {
     const parentId = `doc_order_${runId}_parent`
     const versionIds = ["b", "c", "a"].map((suffix) => `docver_order_${runId}_${suffix}`)
     const chunkIds = ["b", "c", "a"].map((suffix) => `docchunk_order_${runId}_${suffix}`)
+    const parseRunIds = ["b", "c", "a"].map((suffix) => `docparse_order_${runId}_${suffix}`)
     const spanIds = ["b", "c", "a"].map((suffix) => `docspan_order_${runId}_${suffix}`)
+    const versionNumbers = [2, 1, 3]
 
     createdOrganizationIds.push(testOrganization.id)
     createdDocumentIds.push(
@@ -91,29 +93,49 @@ describe("Drizzle documents repository", () => {
             documentId: parentId,
             id,
             organizationId: testOrganization.id,
-            versionNumber: index + 1,
+            versionNumber: versionNumbers[index],
           })
         )
       )
     }
-    const parseRun = await Effect.runPromise(
-      repository.createDocumentParseRunEffect(
-        buildCreateDocumentParseRunRecordInput({
-          documentId: parentId,
-          documentVersionId: versionIds[2],
-          id: `docparse_order_${runId}`,
-          organizationId: testOrganization.id,
-        })
+
+    await expect(
+      Effect.runPromise(
+        repository.createDocumentVersionEffect(
+          buildCreateDocumentVersionRecordInput({
+            createdAt: timestamp,
+            documentId: parentId,
+            id: `docver_order_${runId}_duplicate`,
+            organizationId: testOrganization.id,
+            versionNumber: versionNumbers[1],
+          })
+        )
       )
-    )
+    ).rejects.toMatchObject({
+      _tag: "DocumentsRepositoryError",
+      operation: "createDocumentVersion",
+    })
+
+    for (const id of parseRunIds) {
+      await Effect.runPromise(
+        repository.createDocumentParseRunEffect(
+          buildCreateDocumentParseRunRecordInput({
+            documentId: parentId,
+            documentVersionId: versionIds[2],
+            id,
+            organizationId: testOrganization.id,
+          })
+        )
+      )
+    }
     for (const [index, id] of chunkIds.entries()) {
       await Effect.runPromise(
         repository.createDocumentChunkEffect(
           buildCreateDocumentChunkRecordInput({
-            chunkIndex: index,
+            chunkIndex: 0,
             createdAt: timestamp,
             documentId: parentId,
-            documentParseRunId: parseRun.id,
+            documentParseRunId: parseRunIds[index],
             documentVersionId: versionIds[2],
             id,
             organizationId: testOrganization.id,
@@ -164,10 +186,10 @@ describe("Drizzle documents repository", () => {
       ["c", "b", "a"].map((suffix) => `doc_order_${runId}_${suffix}`)
     )
     expect(versions.map((record) => record.id)).toEqual(
-      ["b", "c", "a"].map((suffix) => `docver_order_${runId}_${suffix}`)
+      ["c", "b", "a"].map((suffix) => `docver_order_${runId}_${suffix}`)
     )
     expect(chunks.map((record) => record.id)).toEqual(
-      ["b", "c", "a"].map((suffix) => `docchunk_order_${runId}_${suffix}`)
+      ["a", "b", "c"].map((suffix) => `docchunk_order_${runId}_${suffix}`)
     )
     expect(spans.map((record) => record.id)).toEqual(
       ["a", "b", "c"].map((suffix) => `docspan_order_${runId}_${suffix}`)
