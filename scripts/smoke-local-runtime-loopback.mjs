@@ -12,24 +12,35 @@ import {
 const execFileAsync = promisify(execFile)
 const logLimit = 65_536
 const tcpListenerCommand = getTcpListenerCommand()
-const services = [
-  {
-    canonicalUrl: requireUrl("HARNESS_APP_URL"),
-    directUrl: requireUrl("HARNESS_APP_DIRECT_URL"),
-    name: "app",
-  },
-  {
-    canonicalUrl: requireUrl("HARNESS_WEB_URL"),
-    directUrl: requireUrl("HARNESS_WEB_DIRECT_URL"),
-    name: "web",
-  },
-]
+const services = loadServices()
 const nonLoopbackHost = findNonLoopbackIpv4()
 
-if (nonLoopbackHost === undefined) {
+if (services === undefined) {
+  // loadServices already reported the setup failure.
+} else if (nonLoopbackHost === undefined) {
   fail("No non-loopback IPv4 interface is available for the reachability assertion.")
 } else {
   void run(nonLoopbackHost)
+}
+
+function loadServices() {
+  try {
+    return [
+      {
+        canonicalUrl: requireUrl("HARNESS_APP_URL"),
+        directUrl: requireUrl("HARNESS_APP_DIRECT_URL"),
+        name: "app",
+      },
+      {
+        canonicalUrl: requireUrl("HARNESS_WEB_URL"),
+        directUrl: requireUrl("HARNESS_WEB_DIRECT_URL"),
+        name: "web",
+      },
+    ]
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error))
+    return undefined
+  }
 }
 
 /** @param {string} networkHost */

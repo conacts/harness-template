@@ -1,5 +1,8 @@
 import assert from "node:assert/strict"
+import { execFile } from "node:child_process"
+import { fileURLToPath } from "node:url"
 import test from "node:test"
+import { promisify } from "node:util"
 
 import {
   findNonLoopbackIpv4,
@@ -8,6 +11,53 @@ import {
   parseListenerHosts,
   toNetworkUrl,
 } from "./runtime-loopback.mjs"
+
+const execFileAsync = promisify(execFile)
+
+void test("runtime smoke reports missing generated URLs as redacted JSON", async () => {
+  const env = { ...process.env }
+  for (const name of [
+    "HARNESS_APP_URL",
+    "HARNESS_APP_DIRECT_URL",
+    "HARNESS_WEB_URL",
+    "HARNESS_WEB_DIRECT_URL",
+  ]) {
+    delete env[name]
+  }
+  env.BETTER_AUTH_SECRET = "must-not-appear"
+
+  await assert.rejects(
+    execFileAsync(
+      process.execPath,
+      [fileURLToPath(new URL("./smoke-local-runtime-loopback.mjs", import.meta.url))],
+      { env }
+    ),
+    (error) => {
+      assert.ok(isExecFileError(error))
+      assert.equal(error.code, 1)
+      assert.equal(error.stdout, "")
+      assert.deepEqual(JSON.parse(error.stderr), {
+        error: "Missing HARNESS_APP_URL. Run pnpm runtime:setup before this smoke.",
+        ok: false,
+      })
+      assert.doesNotMatch(error.stderr, /must-not-appear|at requireUrl|file:\/\//)
+      return true
+    }
+  )
+})
+
+/** @returns {error is Error & { code: number, stderr: string, stdout: string }} */
+function isExecFileError(error) {
+  return (
+    error instanceof Error &&
+    "code" in error &&
+    typeof error.code === "number" &&
+    "stderr" in error &&
+    typeof error.stderr === "string" &&
+    "stdout" in error &&
+    typeof error.stdout === "string"
+  )
+}
 
 void test("findNonLoopbackIpv4 ignores internal addresses", () => {
   assert.equal(
