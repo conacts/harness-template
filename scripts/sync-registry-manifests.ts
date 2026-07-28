@@ -117,17 +117,11 @@ const discoverAtomicOwners = Effect.fn("registry.manifests.discoverOwners")(func
     })
   }
 
-  const rootManifest = rootManifests[0]
-
-  if (rootManifest === undefined) {
-    return yield* failSync({
-      filePath: inputs.rootManifestPath,
-      message: "The registry source loader did not return the root registry manifest.",
-      operation: "Discovering registry manifests",
-    })
-  }
-
-  const includedManifestPaths = new Set(rootManifest.includePaths)
+  const includedManifestPaths = new Set(
+    inputs.manifests
+      .map((manifest) => manifest.manifestPath)
+      .filter((manifestPath) => manifestPath !== inputs.rootManifestPath)
+  )
   const workspaceByPath = new Map(
     inputs.workspaces.map((workspace) => [workspace.workspacePath, workspace])
   )

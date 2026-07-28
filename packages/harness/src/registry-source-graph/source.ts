@@ -3,6 +3,7 @@ import { isBuiltin } from "node:module"
 import path from "node:path"
 
 import { Effect, Schema } from "effect"
+import ts from "typescript"
 
 import { createRepositoryInvariantReportEffect } from "../repository-invariants/report.js"
 import {
@@ -181,12 +182,12 @@ export const loadRegistrySourceInputsEffect = Effect.fn("harness.registrySourceG
     )
     const invariantReport = yield* createRepositoryInvariantReportEffect({ root }).pipe(
       Effect.mapError(
-        (cause) =>
+        () =>
           new RegistrySourceGraphError({
-            cause,
+            cause: new Error("Repository surface evidence derivation failed."),
             code: "REGISTRY_SOURCE_SCHEMA_DECODE_FAILED",
             filePath: "repository.classification.json",
-            message: `Could not derive canonical repository surface evidence: ${cause.message}`,
+            message: "Could not derive canonical repository surface evidence.",
           })
       )
     )
@@ -559,10 +560,10 @@ function readJsonDocumentEffect<S extends Schema.Top>(
       cause instanceof RegistrySourceGraphError
         ? cause
         : new RegistrySourceGraphError({
-            cause,
+            cause: new Error("Registry source schema validation failed."),
             code: "REGISTRY_SOURCE_SCHEMA_DECODE_FAILED",
             filePath: relativePath,
-            message: `Registry source document is invalid: ${relativePath}: ${cause.message}`,
+            message: `Registry source document is invalid: ${relativePath}.`,
           })
     )
   )
@@ -717,32 +718,57 @@ function normalizeEvidencePath(workspacePath: string, evidencePath: string): str
 
 export function extractPackageImports(source: string): readonly string[] {
   const matches = new Set<string>()
-  const patterns = [
-    /\b(?:import|export)\s+(?:type\s+)?(?:[^"'()]*?\s+from\s+)?["']([^"']+)["']/g,
-    /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
-    /\brequire\s*\(\s*["']([^"']+)["']\s*\)/g,
-  ]
+  const sourceFile = ts.createSourceFile(
+    "registry-source.tsx",
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX
+  )
 
-  for (const pattern of patterns) {
-    for (const match of source.matchAll(pattern)) {
-      const specifier = match[1]
-
-      if (specifier !== undefined && isForbiddenRegistryImportSpecifier(specifier)) {
-        matches.add(specifier)
-        continue
-      }
-
-      if (
-        specifier !== undefined &&
-        !specifier.startsWith(".") &&
-        !specifier.startsWith("#") &&
-        !specifier.startsWith("bun:") &&
-        !isBuiltin(specifier)
-      ) {
-        matches.add(toImportedPackageName(specifier))
-      }
+  const recordSpecifier = (specifier: string): void => {
+    if (isForbiddenRegistryImportSpecifier(specifier)) {
+      matches.add(specifier)
+    } else if (
+      !specifier.startsWith(".") &&
+      !specifier.startsWith("#") &&
+      !specifier.startsWith("bun:") &&
+      !isBuiltin(specifier)
+    ) {
+      matches.add(toImportedPackageName(specifier))
     }
   }
+
+  const visit = (node: ts.Node): void => {
+    if (
+      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
+      node.moduleSpecifier !== undefined &&
+      ts.isStringLiteralLike(node.moduleSpecifier)
+    ) {
+      recordSpecifier(node.moduleSpecifier.text)
+    } else if (ts.isCallExpression(node)) {
+      const argument = node.arguments[0]
+      const isImportCall = node.expression.kind === ts.SyntaxKind.ImportKeyword
+      const isRequireCall = ts.isIdentifier(node.expression) && node.expression.text === "require"
+      const isRequireResolveCall =
+        ts.isPropertyAccessExpression(node.expression) &&
+        ts.isIdentifier(node.expression.expression) &&
+        node.expression.expression.text === "require" &&
+        node.expression.name.text === "resolve"
+
+      if (
+        argument !== undefined &&
+        ts.isStringLiteralLike(argument) &&
+        (isImportCall || isRequireCall || isRequireResolveCall)
+      ) {
+        recordSpecifier(argument.text)
+      }
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(sourceFile)
 
   return [...matches].sort(compareCodeUnits)
 }

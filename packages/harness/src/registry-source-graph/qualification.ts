@@ -49,11 +49,7 @@ export function buildPackClosureDraft(
       continue
     }
     for (const edge of edges) {
-      if (
-        edge.kind !== "workspace-dependency" ||
-        edge.scope !== "development-prerequisite" ||
-        edge.from !== from
-      ) {
+      if (edge.kind !== "workspace-dependency" || edge.from !== from) {
         continue
       }
       const target = workspaceById.get(edge.to)
@@ -232,13 +228,17 @@ export function deriveConsumerPrerequisites(
     if (!("qualification" in pack) || pack.qualification !== "qualified") {
       continue
     }
+    const closureWorkspaceIds = new Set([
+      ...pack.workspaceIds,
+      ...pack.consumerPrerequisiteWorkspaceIds,
+    ])
     for (const prerequisiteId of pack.consumerPrerequisiteWorkspaceIds) {
       const owners = edges
         .filter(
           (edge): edge is RegistryWorkspaceDependencyEdge =>
             edge.kind === "workspace-dependency" &&
             edge.to === prerequisiteId &&
-            pack.workspaceIds.includes(edge.from)
+            closureWorkspaceIds.has(edge.from)
         )
         .map((edge) => edge.from)
       const current = requiredBy.get(prerequisiteId) ?? new Set<RegistryWorkspaceId>()

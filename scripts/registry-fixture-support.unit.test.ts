@@ -165,6 +165,20 @@ void describe("registry fixture safety support", () => {
     assert.ok(expectations.forbiddenContentMarkers.includes(pathToFileURL(worktreesRoot).href))
   })
 
+  void it("does not reject a generic parent directory as fixture content", () => {
+    const repoRoot = "/workspace/harness-template"
+    const expectations = createFixtureExpectations({
+      installedTargets: [],
+      packages: [],
+      repoRoot,
+    })
+
+    assert.ok(expectations.forbiddenContentMarkers.includes(repoRoot))
+    assert.ok(expectations.forbiddenContentMarkers.includes(pathToFileURL(repoRoot).href))
+    assert.ok(!expectations.forbiddenContentMarkers.includes("/workspace"))
+    assert.ok(!expectations.forbiddenContentMarkers.includes("file:///workspace"))
+  })
+
   void it("rejects Windows aliases in disposable consumer expectations", () => {
     for (const unsafeTarget of [".npmrc.", "packages/existing.ts:payload"]) {
       const fixtureRoot = makeTemporaryDirectory("registry-support-portable-target-")

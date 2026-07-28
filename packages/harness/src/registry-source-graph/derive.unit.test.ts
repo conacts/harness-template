@@ -339,14 +339,47 @@ describe("registry source graph", () => {
     assert.strictEqual(candidate?.support, "reference-only")
     assert.strictEqual(candidate?.qualification, "deferred")
     assert.deepEqual(candidate?.candidateDisposition, {
-      issue: "HAR-test",
+      issue: "[REDACTED]",
       qualification: "deferred",
-      reason: "Intentionally deferred.",
+      reason: "[REDACTED]",
     })
+    assert.notInclude(stringifyRegistrySourceGraph(report), "HAR-test")
+    assert.notInclude(stringifyRegistrySourceGraph(report), "Intentionally deferred.")
     assert.notInclude(
       report.findings.map((finding) => finding.code),
       "CANDIDATE_DISPOSITION_INVALID"
     )
+  })
+
+  it("redacts free-form candidate disposition values from every report node", () => {
+    const input = fixture({ deferredCandidate: true })
+    const secret = "https://candidate-user:do-not-print-this-candidate-token@example.test/HAR-1"
+    const report = deriveRegistrySourceGraph({
+      ...input,
+      candidates: {
+        ...input.candidates,
+        candidates: input.candidates.candidates.map((candidate) => ({
+          ...candidate,
+          issue: secret,
+          reason: secret,
+        })),
+      },
+    })
+    const serialized = stringifyRegistrySourceGraph(report)
+    const dispositions = [
+      ...report.nodes.items.map((item) => item.candidateDisposition),
+      ...report.nodes.workspaces.map((workspace) => workspace.candidateDisposition),
+    ].filter((candidate) => candidate !== null)
+
+    assert.isAbove(dispositions.length, 0)
+    assert.isTrue(
+      dispositions.every(
+        (candidate) => candidate.issue === "[REDACTED]" && candidate.reason === "[REDACTED]"
+      )
+    )
+    assert.notInclude(serialized, secret)
+    assert.notInclude(serialized, "candidate-user")
+    assert.notInclude(serialized, "do-not-print-this-candidate-token")
   })
 
   it("lets explicit deferral veto an otherwise qualified published pack member", () => {
@@ -413,6 +446,26 @@ describe("registry source graph", () => {
     )
   })
 
+  it("does not assign ineligible workspaces as registry item owners", () => {
+    const input = fixture()
+    const report = deriveRegistrySourceGraph({
+      ...input,
+      classifications: input.classifications.map((entry) =>
+        entry.registryItemName === "capability-a" ? { ...entry, registryEligible: false } : entry
+      ),
+    })
+    const item = report.nodes.items.find((candidate) => candidate.name === "capability-a")
+
+    assert.strictEqual(item?.sourceOwnerId, null)
+    assert.include(
+      report.findings.map((finding) => finding.code),
+      "ITEM_SOURCE_OWNER_MISSING"
+    )
+    assert.isFalse(
+      report.edges.some((edge) => edge.kind === "source-owner" && edge.from === "item:capability-a")
+    )
+  })
+
   it("redacts forbidden item metadata and rejects non-file or secret-path claims", () => {
     const input = fixture()
     const withMetadata = replaceItem(input, "capability-a", (item) => ({
@@ -471,13 +524,37 @@ describe("registry source graph", () => {
     assert.deepEqual(extracted, ["sqlite", "test"])
   })
 
+  it("ignores import examples in comments and literals and recognizes require.resolve", () => {
+    const extracted = extractPackageImports(
+      [
+        '// import "comment-only"',
+        '/* export { example } from "block-comment-only" */',
+        "const example = 'require(\"string-literal-only\")'",
+        'const template = `import("template-literal-only")`',
+        'import "runtime-package/subpath"',
+        'export type { RuntimeType } from "@scope/exported/types"',
+        'const resolved = require.resolve("@scope/resolved/runtime")',
+        'const dynamic = import("dynamic-package")',
+      ].join("\n")
+    )
+
+    assert.deepEqual(extracted, [
+      "@scope/exported",
+      "@scope/resolved",
+      "dynamic-package",
+      "runtime-package",
+    ])
+  })
+
   it("does not disclose unsafe dependency specifiers, registry addresses, or metadata", () => {
     const input = fixture()
     const credentialBearingSpecifier =
       "https://registry-user:do-not-print-this-token@example.test/package.tgz"
     const credentialBearingRepository =
-      "https://registry-user:do-not-print-this-token@github.com/owner/repo"
+      "https://registry-user:do-not-print-this-token@github.com/owner/repo?access_token=do-not-print-this-query#token=do-not-print-this-fragment"
     const malformedCredentialBearingRepository = "https://registry-user:do-not-print-this-token@"
+    const credentialBearingDependencyName =
+      "https://dependency-user:do-not-print-this-name-token@example.test/package"
     const report = deriveRegistrySourceGraph({
       ...input,
       distribution: {
@@ -499,6 +576,14 @@ describe("registry source graph", () => {
                 devDependencies: [...(item.devDependencies ?? []), credentialBearingSpecifier],
                 docs: credentialBearingSpecifier,
                 extends: credentialBearingSpecifier,
+                files: [
+                  ...item.files,
+                  {
+                    path: credentialBearingSpecifier,
+                    target: `~/${credentialBearingSpecifier}`,
+                    type: "registry:file",
+                  },
+                ],
                 meta: { endpoint: credentialBearingSpecifier },
                 registryDependencies: [...item.registryDependencies, credentialBearingSpecifier],
                 title: credentialBearingSpecifier,
@@ -516,6 +601,23 @@ describe("registry source graph", () => {
                   name: "private-package",
                   scope: "runtime",
                   specifier: credentialBearingSpecifier,
+                },
+                {
+                  name: "uppercase-https-package",
+                  scope: "runtime",
+                  specifier:
+                    "HTTPS://registry-user:do-not-print-this-uppercase-token@example.test/package.tgz",
+                },
+                {
+                  name: "uppercase-git-package",
+                  scope: "runtime",
+                  specifier:
+                    "Git+HTTPS://registry-user:do-not-print-this-git-token@example.test/repo.git",
+                },
+                {
+                  name: credentialBearingDependencyName,
+                  scope: "runtime",
+                  specifier: "1.0.0",
                 },
               ],
             }
@@ -556,6 +658,14 @@ describe("registry source graph", () => {
       report.findings.map((candidate) => candidate.code),
       "ITEM_NPM_DEPENDENCY_UNDECLARED"
     )
+    assert.include(
+      report.findings.map((candidate) => candidate.code),
+      "WORKSPACE_DEPENDENCY_NAME_INVALID"
+    )
+    assert.include(
+      report.findings.map((candidate) => candidate.code),
+      "SOURCE_PATH_TRAVERSAL"
+    )
     assert.strictEqual(report.catalog.repository, "https://github.com/owner/repo")
     assert.deepInclude(reportedDefinition ?? {}, {
       author: "[REDACTED]",
@@ -569,8 +679,28 @@ describe("registry source graph", () => {
     assert.notInclude(serializedCheckOutput, "do-not-print-this-token")
     assert.notInclude(serializedGraph, credentialBearingSpecifier)
     assert.notInclude(serializedGraph, credentialBearingRepository)
+    assert.notInclude(serializedGraph, credentialBearingDependencyName)
     assert.notInclude(serializedGraph, "registry-user")
     assert.notInclude(serializedGraph, "do-not-print-this-token")
+    assert.notInclude(serializedGraph, "do-not-print-this-query")
+    assert.notInclude(serializedGraph, "do-not-print-this-fragment")
+    assert.notInclude(serializedGraph, "do-not-print-this-uppercase-token")
+    assert.notInclude(serializedGraph, "do-not-print-this-git-token")
+    assert.notInclude(serializedGraph, "do-not-print-this-name-token")
+    assert.isFalse(
+      report.nodes.npmPackages.some(
+        (dependency) => dependency.packageName === credentialBearingDependencyName
+      )
+    )
+    assert.deepEqual(
+      report.edges.flatMap((edge) =>
+        edge.kind === "npm-dependency" &&
+        ["npm:uppercase-git-package", "npm:uppercase-https-package"].includes(edge.to)
+          ? [edge.specifier]
+          : []
+      ),
+      ["[REDACTED]", "[REDACTED]"]
+    )
     assert.include(serializedGraph, "[REDACTED]")
     assert.notInclude(malformedRepositoryGraph, malformedCredentialBearingRepository)
     assert.notInclude(malformedRepositoryGraph, "registry-user")
@@ -669,6 +799,9 @@ describe("registry source graph", () => {
   it("closes compatible-consumer configuration prerequisites transitively", () => {
     const report = deriveRegistrySourceGraph(fixtureWithTransitivePrerequisites())
     const pack = report.packs.find((candidate) => candidate.itemName === "pack-test")
+    const prerequisiteById = new Map(
+      report.consumerPrerequisites.map((prerequisite) => [prerequisite.workspaceId, prerequisite])
+    )
 
     assert.deepEqual(pack?.consumerPrerequisiteWorkspaceIds, [
       "workspace:@repo/typescript-config",
@@ -677,6 +810,14 @@ describe("registry source graph", () => {
     assert.deepEqual(
       report.consumerPrerequisites.map((prerequisite) => prerequisite.workspaceId),
       ["workspace:@repo/typescript-config", "workspace:@repo/vitest-config"]
+    )
+    assert.deepEqual(
+      prerequisiteById.get("workspace:@repo/typescript-config")?.requiredByWorkspaceIds,
+      ["workspace:@repo/vitest-config"]
+    )
+    assert.deepEqual(
+      prerequisiteById.get("workspace:@repo/vitest-config")?.requiredByWorkspaceIds,
+      ["workspace:@repo/a"]
     )
   })
 
@@ -768,6 +909,37 @@ describe("registry source graph", () => {
         Effect.sync(() => {
           fs.rmSync(root, { force: true, recursive: true })
           fs.rmSync(outside, { force: true, recursive: true })
+        })
+    )
+  )
+
+  it.effect("bounds schema decode errors without retaining rejected values", () =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), "registry-graph-schema-"))
+        const secret = "do-not-print-this-schema-token"
+        fs.writeFileSync(
+          path.join(root, "registry.json"),
+          JSON.stringify({
+            include: [{ credential: secret }],
+          })
+        )
+        return { root, secret }
+      }),
+      ({ root, secret }) =>
+        Effect.gen(function* () {
+          const error = yield* Effect.flip(loadRegistrySourceInputsEffect({ root }))
+          const serialized = JSON.stringify(error)
+
+          assert.strictEqual(error._tag, "RegistrySourceGraphError")
+          assert.strictEqual(error.code, "REGISTRY_SOURCE_SCHEMA_DECODE_FAILED")
+          assert.strictEqual(error.message, "Registry source document is invalid: registry.json.")
+          assert.notInclude(serialized, secret)
+          assert.notInclude(String(error.cause), secret)
+        }),
+      ({ root }) =>
+        Effect.sync(() => {
+          fs.rmSync(root, { force: true, recursive: true })
         })
     )
   )
@@ -1101,7 +1273,7 @@ function fixtureWithTransitivePrerequisites(): RegistrySourceInputs {
     dependencies: [
       {
         name: "@repo/typescript-config",
-        scope: "development-prerequisite",
+        scope: "runtime",
         specifier: "workspace:*",
       },
     ],

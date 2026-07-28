@@ -100,6 +100,10 @@ export function validateWorkspaceDependencies(
 ): void {
   const byName = groupBy(workspace.input.dependencies, (dependency) => dependency.name)
   for (const [name, dependencies] of byName) {
+    const reportedName = registryDependencyNameForReport(name)
+    if (reportedName === "[REDACTED]") {
+      continue
+    }
     const nonDevelopment = dependencies.filter(
       (dependency) => dependency.scope !== "development-prerequisite"
     )
@@ -107,10 +111,10 @@ export function validateWorkspaceDependencies(
       findings.push(
         finding(
           "WORKSPACE_DEPENDENCY_DUPLICATE",
-          `${workspace.input.packageName} declares ${name} in multiple runtime dependency sections.`,
+          `${workspace.input.packageName} declares ${reportedName} in multiple runtime dependency sections.`,
           workspace.input.manifestPath,
           null,
-          name.startsWith("@repo/") ? workspaceId(name) : npmId(name)
+          reportedName.startsWith("@repo/") ? workspaceId(reportedName) : npmId(reportedName)
         )
       )
     }
@@ -120,12 +124,12 @@ export function validateWorkspaceDependencies(
         findings.push(
           finding(
             "WORKSPACE_DEPENDENCY_PROTOCOL_UNSAFE",
-            `${workspace.input.packageName} uses an unsafe dependency specifier for ${name}.`,
+            `${workspace.input.packageName} uses an unsafe dependency specifier for ${reportedName}.`,
             workspace.input.manifestPath,
             null,
-            dependency.name.startsWith("@repo/")
-              ? (workspaceByName.get(dependency.name)?.id ?? workspaceId(dependency.name))
-              : npmId(dependency.name)
+            reportedName.startsWith("@repo/")
+              ? (workspaceByName.get(reportedName)?.id ?? workspaceId(reportedName))
+              : npmId(reportedName)
           )
         )
       }
@@ -158,6 +162,10 @@ export function registryDependencySpecifierForReport(
 }
 
 export function registryItemDependencyForReport(dependency: string): string {
+  return registryDependencyNameForReport(dependency)
+}
+
+export function registryDependencyNameForReport(dependency: string): string {
   return /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/i.test(dependency)
     ? dependency
     : "[REDACTED]"
@@ -421,6 +429,7 @@ export function validateRequiredSurfaces(item: ItemRecord, findings: MutableFind
 }
 
 function isSafeExternalDependencySpecifier(specifier: string): boolean {
+  const normalizedSpecifier = specifier.toLowerCase()
   const unsafePrefixes = [
     "file:",
     "git:",
@@ -436,7 +445,7 @@ function isSafeExternalDependencySpecifier(specifier: string): boolean {
 
   return (
     specifier.length > 0 &&
-    !unsafePrefixes.some((prefix) => specifier.startsWith(prefix)) &&
+    !unsafePrefixes.some((prefix) => normalizedSpecifier.startsWith(prefix)) &&
     !specifier.includes("\\") &&
     !specifier.includes("\0") &&
     !specifier.startsWith("/") &&

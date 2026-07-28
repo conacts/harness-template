@@ -19,6 +19,12 @@ import {
   qualificationForItem,
   workspaceEvidence,
 } from "./qualification.js"
+import {
+  candidateDispositionForReport,
+  registryDependencyAddressForReport,
+  registryItemDefinitionForReport,
+  registryRepositoryForReport,
+} from "./report-sanitization.js"
 import { isSafeRegistryRelativePath } from "./safety.js"
 import {
   REGISTRY_SOURCE_GRAPH_SCHEMA_VERSION,
@@ -46,7 +52,7 @@ import {
   validateCandidateDispositions,
   validateIncludes,
   validateInstallMetadata,
-  registryItemDependencyForReport,
+  registryDependencyNameForReport,
   validateRegistryCycles,
   validateRequiredSurfaces,
   registryDependencySpecifierForReport,
@@ -164,38 +170,8 @@ export function deriveRegistrySourceGraph(inputs: RegistrySourceInputs): Registr
       qualification === "qualified" ? "supported" : "reference-only"
     const common = {
       candidateDisposition:
-        candidate === undefined
-          ? null
-          : {
-              issue: candidate.issue ?? null,
-              qualification: candidate.qualification,
-              reason: candidate.reason,
-            },
-      definition: {
-        ...item.definition,
-        ...(item.definition.author === undefined ? {} : { author: "[REDACTED]" }),
-        ...(item.definition.categories === undefined ? {} : { categories: ["[REDACTED]"] }),
-        ...(item.definition.css === undefined ? {} : { css: "[REDACTED]" }),
-        ...(item.definition.cssVars === undefined ? {} : { cssVars: "[REDACTED]" }),
-        ...(item.definition.dependencies === undefined
-          ? {}
-          : {
-              dependencies: item.definition.dependencies.map(registryItemDependencyForReport),
-            }),
-        ...(item.definition.description === undefined ? {} : { description: "[REDACTED]" }),
-        ...(item.definition.devDependencies === undefined
-          ? {}
-          : {
-              devDependencies: item.definition.devDependencies.map(registryItemDependencyForReport),
-            }),
-        ...(item.definition.docs === undefined ? {} : { docs: "[REDACTED]" }),
-        ...(item.definition.extends === undefined ? {} : { extends: "[REDACTED]" }),
-        ...(item.definition.meta === undefined ? {} : { meta: "[REDACTED]" }),
-        registryDependencies: item.definition.registryDependencies.map((address) =>
-          registryDependencyAddressForReport(address, repositoryAddress)
-        ),
-        ...(item.definition.title === undefined ? {} : { title: "[REDACTED]" }),
-      },
+        candidate === undefined ? null : candidateDispositionForReport(candidate),
+      definition: registryItemDefinitionForReport(item.definition, repositoryAddress),
       evidence:
         item.itemKind === "atomic"
           ? atomicEvidence(item)
@@ -237,13 +213,7 @@ export function deriveRegistrySourceGraph(inputs: RegistrySourceInputs): Registr
 
     return {
       candidateDisposition:
-        candidate === undefined
-          ? null
-          : {
-              issue: candidate.issue ?? null,
-              qualification: candidate.qualification,
-              reason: candidate.reason,
-            },
+        candidate === undefined ? null : candidateDispositionForReport(candidate),
       classificationStatus: workspace.classification?.classificationStatus ?? "missing",
       consumerPrerequisite: isConsumerPrerequisite(workspace),
       distributionRole: workspace.classification?.distributionRole ?? null,
@@ -465,7 +435,11 @@ function deriveItemRecords(
       const itemKind = nameSaysPack || pathSaysPack ? "pack" : "atomic"
       const ownerCandidates =
         itemKind === "atomic"
-          ? workspaces.filter((workspace) => workspace.classification?.registryItemName === name)
+          ? workspaces.filter(
+              (workspace) =>
+                workspace.classification?.registryEligible === true &&
+                workspace.classification.registryItemName === name
+            )
           : []
       const record: ItemRecord = {
         definition: entry.definition,
@@ -528,27 +502,6 @@ function validateItemOwner(item: ItemRecord, findings: MutableFinding[]): void {
         item.owner.id
       )
     )
-  }
-}
-
-function registryDependencyAddressForReport(address: string, repositoryAddress: string): string {
-  return parseRegistryDependencyAddress(address, repositoryAddress) === null
-    ? "[REDACTED]"
-    : address
-}
-
-function registryRepositoryForReport(repository: string): string {
-  try {
-    const parsed = new URL(repository)
-    if (parsed.username === "" && parsed.password === "") {
-      return repository
-    }
-
-    parsed.username = ""
-    parsed.password = ""
-    return parsed.toString().replace(/\/$/, "")
-  } catch {
-    return "[REDACTED]"
   }
 }
 
@@ -645,6 +598,17 @@ function deriveGraphEdges(
       validateSourceImports(workspace, findings)
     }
     for (const dependency of workspace.input.dependencies) {
+      const reportedDependencyName = registryDependencyNameForReport(dependency.name)
+      if (reportedDependencyName === "[REDACTED]") {
+        findings.push(
+          finding(
+            "WORKSPACE_DEPENDENCY_NAME_INVALID",
+            `${workspace.input.packageName} declares an invalid dependency name.`,
+            workspace.input.manifestPath
+          )
+        )
+        continue
+      }
       const targetWorkspace = workspaceByName.get(dependency.name)
       if (dependency.name.startsWith("@repo/")) {
         if (targetWorkspace === undefined) {

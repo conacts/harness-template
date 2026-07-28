@@ -31,7 +31,7 @@ export function deriveFileClaims(
         findings.push(
           finding(
             "REGISTRY_FILE_TYPE_INVALID",
-            `${item.name} file ${file.path} must use registry:file.`,
+            `${item.name} declares a file claim with an invalid type.`,
             item.manifestPath,
             item.id
           )
@@ -42,7 +42,7 @@ export function deriveFileClaims(
         findings.push(
           finding(
             "SOURCE_PATH_TRAVERSAL",
-            `${item.name} declares unsafe source path ${file.path}.`,
+            `${item.name} declares an unsafe source path.`,
             item.manifestPath,
             item.id
           )
@@ -59,7 +59,7 @@ export function deriveFileClaims(
         findings.push(
           finding(
             "TARGET_PATH_TRAVERSAL",
-            `${item.name} file ${file.path} must declare a ~/ repository-root target.`,
+            `${item.name} declares a file without a valid repository-root target.`,
             item.manifestPath,
             item.id
           )
@@ -71,7 +71,7 @@ export function deriveFileClaims(
         findings.push(
           finding(
             "TARGET_PATH_TRAVERSAL",
-            `${item.name} declares unsafe target ${rawTarget}.`,
+            `${item.name} declares an unsafe target path.`,
             item.manifestPath,
             item.id
           )

@@ -86,6 +86,9 @@ const fixtureChecks = [
   "typecheck",
   "build",
   "unit",
+  "post-task-workspace",
+  "post-task-architecture",
+  "post-task-source-integrity",
   "provenance",
 ] as const
 
@@ -208,6 +211,17 @@ const checkQualifiedPack = Effect.fn("registry.fixture.checkPack")(function* (op
       yield* runCommand(`Typechecking ${options.pack.itemName}`, ["typecheck"], fixtureRoot)
       yield* runCommand(`Building ${options.pack.itemName}`, ["build"], fixtureRoot)
       yield* runCommand(`Testing ${options.pack.itemName}`, ["test:unit"], fixtureRoot)
+      yield* runCommand(
+        `Rechecking ${options.pack.itemName} fixture workspaces`,
+        ["workspace:check"],
+        fixtureRoot
+      )
+      yield* runCommand(
+        `Rechecking ${options.pack.itemName} fixture architecture`,
+        ["architecture:check"],
+        fixtureRoot
+      )
+      yield* assertInstalledSourcesMatchClaims(fixtureRoot, context)
       yield* assertInstalledProvenance(fixtureRoot, options.distributionPolicy, context)
 
       return {

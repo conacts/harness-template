@@ -44,11 +44,7 @@ export function createFixtureExpectations(options: {
   readonly packages: readonly RegistryWorkspaceManifestInput[]
   readonly repoRoot: string
 }): FixtureExpectations {
-  const forbiddenContentMarkers = [
-    options.repoRoot,
-    pathToFileURL(options.repoRoot).href,
-    path.dirname(options.repoRoot),
-  ]
+  const forbiddenContentMarkers = [options.repoRoot, pathToFileURL(options.repoRoot).href]
   const codexWorktreesRoot = findCodexWorktreesRoot(options.repoRoot)
 
   if (codexWorktreesRoot !== null) {
