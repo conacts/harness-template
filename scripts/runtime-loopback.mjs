@@ -1,6 +1,10 @@
 import { networkInterfaces } from "node:os"
 
 const loopbackHosts = new Set(["127.0.0.1", "::1"])
+export const tcpListenerCommand = Object.freeze({
+  args: Object.freeze(["-nP", "-a", "-iTCP", "-sTCP:LISTEN", "-Fn"]),
+  file: "lsof",
+})
 
 /**
  * @param {ReturnType<typeof networkInterfaces>} [interfaces]
@@ -38,13 +42,11 @@ export function parseListenerHosts(output, ports) {
   const hostsByPort = new Map(ports.map((port) => [port, []]))
 
   for (const line of output.split(/\r?\n/u)) {
-    const fields = line.trim().split(/\s+/u)
-    const localAddress = fields[3]
-    if (localAddress === undefined) {
+    if (!line.startsWith("n")) {
       continue
     }
 
-    const endpoint = parseEndpoint(localAddress)
+    const endpoint = parseEndpoint(line.slice(1))
     if (endpoint === undefined || !requestedPorts.has(endpoint.port)) {
       continue
     }

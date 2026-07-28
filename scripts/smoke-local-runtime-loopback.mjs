@@ -5,6 +5,7 @@ import {
   findNonLoopbackIpv4,
   isLoopbackHost,
   parseListenerHosts,
+  tcpListenerCommand,
   toNetworkUrl,
 } from "./runtime-loopback.mjs"
 
@@ -186,8 +187,7 @@ async function waitForHttp(target, state, timeoutMs) {
 
 async function assertLoopbackListeners() {
   const ports = services.map(({ directUrl }) => Number(new URL(directUrl).port))
-  const { stdout } = await execFileAsync("ss", ["-H", "-ltn"])
-  const listeners = parseListenerHosts(stdout, ports)
+  const listeners = await readListenerHosts(ports)
 
   for (const { directUrl, name } of services) {
     const port = Number(new URL(directUrl).port)
@@ -270,8 +270,7 @@ async function assertPortsReleased() {
   const ports = services.map(({ directUrl }) => Number(new URL(directUrl).port))
 
   while (Date.now() < deadline) {
-    const { stdout } = await execFileAsync("ss", ["-H", "-ltn"])
-    const listeners = parseListenerHosts(stdout, ports)
+    const listeners = await readListenerHosts(ports)
     if ([...listeners.values()].every((hosts) => hosts.length === 0)) {
       return
     }
@@ -279,6 +278,19 @@ async function assertPortsReleased() {
   }
 
   throw new Error("Root command cleanup did not release the app and web direct ports.")
+}
+
+/** @param {readonly number[]} ports */
+async function readListenerHosts(ports) {
+  try {
+    const { stdout } = await execFileAsync(tcpListenerCommand.file, tcpListenerCommand.args)
+    return parseListenerHosts(stdout, ports)
+  } catch (error) {
+    if (isErrorWithCode(error, 1)) {
+      return new Map(ports.map((port) => [port, []]))
+    }
+    throw error
+  }
 }
 
 /** @param {number} durationMs */
@@ -322,7 +334,7 @@ function fail(message) {
   process.exitCode = 1
 }
 
-/** @param {unknown} error @param {string} code */
+/** @param {unknown} error @param {string | number} code */
 function isErrorWithCode(error, code) {
   return error !== null && typeof error === "object" && "code" in error && error.code === code
 }
