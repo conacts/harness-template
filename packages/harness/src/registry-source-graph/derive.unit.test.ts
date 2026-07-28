@@ -114,6 +114,35 @@ describe("registry source graph", () => {
     )
   })
 
+  it("redacts unsafe registry include paths from findings", () => {
+    const input = fixture()
+    const credentialBearingInclude =
+      "https://registry-user:do-not-print-this-token@example.test/registry.json"
+    const report = deriveRegistrySourceGraph({
+      ...input,
+      manifests: input.manifests.map((registryManifest) =>
+        registryManifest.manifestPath === input.rootManifestPath
+          ? {
+              ...registryManifest,
+              includePaths: [...registryManifest.includePaths, credentialBearingInclude],
+            }
+          : registryManifest
+      ),
+    })
+    const serialized = stringifyRegistrySourceGraph(report)
+
+    assert.deepInclude(report.findings, {
+      code: "INCLUDE_PATH_INVALID",
+      itemId: null,
+      message: "Registry manifest contains an unsafe include path.",
+      path: "registry.json",
+      relatedId: null,
+    })
+    assert.notInclude(serialized, credentialBearingInclude)
+    assert.notInclude(serialized, "registry-user")
+    assert.notInclude(serialized, "do-not-print-this-token")
+  })
+
   it("rejects untested dependency lifecycle scripts before pack qualification", () => {
     const input = fixture()
     const report = deriveRegistrySourceGraph({

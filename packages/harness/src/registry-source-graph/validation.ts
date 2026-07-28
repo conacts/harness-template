@@ -34,7 +34,7 @@ export function validateIncludes(
         findings.push(
           finding(
             "INCLUDE_PATH_INVALID",
-            `Registry include path is unsafe: ${includePath}.`,
+            "Registry manifest contains an unsafe include path.",
             manifest.manifestPath
           )
         )
