@@ -12,7 +12,7 @@
     "test": "vitest run --passWithNoTests",
     "test:imports": "node scripts/check-import-boundary.mjs",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
-    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests && pnpm test:imports",
     "test:watch": "vitest --watch --passWithNoTests",
     "typecheck": "tsc --noEmit"
   },
