@@ -356,6 +356,7 @@ const allocatePortsEffect = Effect.fn("harness.resources.allocatePorts")(functio
     api: readAllocatedPort(allocated, "api"),
     app: readAllocatedPort(allocated, "app"),
     email: readAllocatedPort(allocated, "email"),
+    portlessProxy: readAllocatedPort(allocated, "portlessProxy"),
     studio: readAllocatedPort(allocated, "studio"),
     studioBridge: readAllocatedPort(allocated, "studioBridge"),
     web: readAllocatedPort(allocated, "web"),
@@ -400,7 +401,7 @@ function portRangeContains(range: HarnessResourcePortRange, port: number): boole
 }
 
 function leasedPortValues(ports: HarnessResourcePorts): number[] {
-  return HARNESS_LEASED_PORT_KEYS.map((key) => ports[key])
+  return HARNESS_LEASED_PORT_KEYS.map((key) => ports[key]).filter((port) => port > 0)
 }
 
 function mapHasValue<Key, Value>(map: ReadonlyMap<Key, Value>, expected: Value): boolean {

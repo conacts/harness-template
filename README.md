@@ -254,15 +254,16 @@ The target local lifecycle is:
    apply migrations.
 4. `pnpm dev`: start one lifecycle supervisor that launches the API, product
    app, and marketing web app behind
-   harness-named portless URLs such as `https://app.<workspace>.localhost:1355`
-   and `https://web.<workspace>.localhost:1355`. Package service scripts own these
+   harness-named portless URLs such as
+   `https://app.<workspace>.localhost:<portless-proxy-port>` and
+   `https://web.<workspace>.localhost:<portless-proxy-port>`. The proxy port
+   and route state are leased per worktree. Package service scripts own these
    portless registrations so project-level aliases such as
-   `https://harness-template-<hash>.localhost:1355` do not appear in the route list.
+   `https://harness-template-<hash>.localhost:<portless-proxy-port>` do not appear in the route list.
    The supervisor isolates the service process group, forwards Ctrl-C, enforces
    bounded memory and PostCSS worker limits, and always runs current-worktree
    cleanup before exiting.
-   Open `https://localhost:1355/` manually when you want portless' built-in picker
-   for all active local apps, including apps from other running worktrees.
+   Use `pnpm portless:list` to inspect the current worktree's isolated routes.
 5. `pnpm dev:all`: opt into the full stack, adding React Email preview and
    Drizzle Studio when work specifically needs those tools.
 6. `pnpm dev:services`: start the lightweight portless service set without the

@@ -183,11 +183,15 @@ leased direct loopback URLs:
 - `HARNESS_APP_SERVICE_NAME`, `HARNESS_API_SERVICE_NAME`, `HARNESS_WEB_SERVICE_NAME`,
   `HARNESS_EMAIL_SERVICE_NAME`, and `HARNESS_STUDIO_SERVICE_NAME` are the
   portless route names without the `.localhost` suffix.
-- `HARNESS_PORTLESS_PROXY_PORT` is the shared HTTPS proxy port included in every
-  canonical service URL. It is generated from `portless.proxyPort` in
-  `harness.config.ts`; do not hand-author it.
+- `HARNESS_PORTLESS_PROXY_PORT` is the worktree-specific, atomically leased
+  HTTPS proxy port included in every canonical service URL. It is selected from
+  the `portless.proxyPort`/`portless.portRange` range in `harness.config.ts`;
+  do not hand-author it.
+- `PORTLESS_STATE_DIR` is the private, worktree-scoped Portless route, lock,
+  certificate, and proxy-state directory. It is generated alongside the proxy
+  port and must be supplied to every Portless command.
 
-Direct service and Studio bridge ports are selected from the ranges in
+Direct service, Studio bridge, and Portless proxy ports are selected from the ranges in
 `harness.config.ts`, then persisted in the private worktree resource lease.
 They are not environment overrides. Change a configured range only as a
 deliberate migration; an existing lease outside the new range fails loudly.

@@ -1,9 +1,15 @@
 import crypto from "node:crypto"
+import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import path from "node:path"
 
 const PRIVATE_DIRECTORY_MODE = 0o700
 const PRIVATE_FILE_MODE = 0o600
+
+export type PrivatePathPermissionOptions = {
+  readonly applyWindowsAcl?: (filePath: string) => void
+  readonly platform?: NodeJS.Platform
+}
 
 export function makePrivateDirectorySync(dirPath: string, secureRootDirectory?: string): void {
   assertSecureDirectoryPathSync(dirPath, secureRootDirectory)
@@ -20,7 +26,7 @@ export function makePrivateDirectorySync(dirPath: string, secureRootDirectory?: 
     throw new Error(`Private harness path is not a directory: ${dirPath}`)
   }
 
-  fs.chmodSync(dirPath, PRIVATE_DIRECTORY_MODE)
+  securePrivatePathPermissionsSync(dirPath, PRIVATE_DIRECTORY_MODE)
 }
 
 export function preparePrivateParentDirectorySync(
@@ -98,14 +104,17 @@ export function removePrivateFileSync(filePath: string, secureRootDirectory?: st
   fs.unlinkSync(filePath)
 }
 
-export function repairPrivateFileSync(filePath: string): void {
+export function repairPrivateFileSync(
+  filePath: string,
+  options: PrivatePathPermissionOptions = {}
+): void {
   const stats = fs.lstatSync(filePath)
 
   if (!stats.isFile() || stats.isSymbolicLink()) {
     throw new Error(`Private harness path is not a regular file: ${filePath}`)
   }
 
-  fs.chmodSync(filePath, PRIVATE_FILE_MODE)
+  securePrivatePathPermissionsSync(filePath, PRIVATE_FILE_MODE, options)
 }
 
 export function writePrivateFileAtomicSync(
@@ -121,6 +130,7 @@ export function writePrivateFileAtomicSync(
   try {
     writePrivateTemporaryFileSync(temporaryPath, contents)
     fs.renameSync(temporaryPath, filePath)
+    repairPrivateFileSync(filePath)
   } finally {
     removePrivateTemporaryFileSync(temporaryPath)
   }
@@ -186,13 +196,69 @@ function createPrivateTemporaryPath(filePath: string): string {
   )
 }
 
+function securePrivatePathPermissionsSync(
+  filePath: string,
+  mode: number,
+  options: PrivatePathPermissionOptions = {}
+): void {
+  if ((options.platform ?? process.platform) === "win32") {
+    ;(options.applyWindowsAcl ?? applyWindowsPrivatePathAclSync)(filePath)
+    return
+  }
+
+  fs.chmodSync(filePath, mode)
+}
+
+function applyWindowsPrivatePathAclSync(filePath: string): void {
+  try {
+    execFileSync(
+      "powershell.exe",
+      [
+        "-NoLogo",
+        "-NoProfile",
+        "-NonInteractive",
+        "-ExecutionPolicy",
+        "Bypass",
+        "-Command",
+        WINDOWS_PRIVATE_PATH_ACL_SCRIPT,
+        filePath,
+      ],
+      {
+        stdio: "ignore",
+        windowsHide: true,
+      }
+    )
+  } catch {
+    throw new Error(`Unable to secure private harness path with a Windows ACL: ${filePath}`)
+  }
+}
+
+const WINDOWS_PRIVATE_PATH_ACL_SCRIPT = [
+  "$ErrorActionPreference = 'Stop'",
+  "$targetPath = $args[0]",
+  "if ([string]::IsNullOrWhiteSpace($targetPath)) { throw 'Missing private path target.' }",
+  "$identity = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name",
+  "$acl = Get-Acl -LiteralPath $targetPath",
+  "$acl.SetAccessRuleProtection($true, $false)",
+  "foreach ($rule in @($acl.Access)) { [void]$acl.RemoveAccessRuleAll($rule) }",
+  "$rights = [System.Security.AccessControl.FileSystemRights]::FullControl",
+  "$allow = [System.Security.AccessControl.AccessControlType]::Allow",
+  "$rule = New-Object System.Security.AccessControl.FileSystemAccessRule($identity, $rights, $allow)",
+  "[void]$acl.AddAccessRule($rule)",
+  "Set-Acl -LiteralPath $targetPath -AclObject $acl",
+  "$verified = Get-Acl -LiteralPath $targetPath",
+  "$rules = @($verified.Access)",
+  "if ($rules.Count -ne 1 -or $rules[0].IdentityReference.Value -ne $identity -or $rules[0].AccessControlType -ne $allow -or (($rules[0].FileSystemRights -band $rights) -ne $rights)) { throw 'Private path ACL verification failed.' }",
+].join("; ")
+
 function writePrivateTemporaryFileSync(filePath: string, contents: string | Buffer): void {
   let fileDescriptor: number | undefined
 
   try {
     fileDescriptor = fs.openSync(filePath, "wx", PRIVATE_FILE_MODE)
+    securePrivatePathPermissionsSync(filePath, PRIVATE_FILE_MODE)
     fs.writeFileSync(fileDescriptor, contents)
-    fs.chmodSync(filePath, PRIVATE_FILE_MODE)
+    securePrivatePathPermissionsSync(filePath, PRIVATE_FILE_MODE)
     fs.fsyncSync(fileDescriptor)
   } finally {
     if (fileDescriptor !== undefined) {

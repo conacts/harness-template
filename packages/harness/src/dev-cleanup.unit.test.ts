@@ -8,7 +8,7 @@ import {
 } from "./dev-cleanup.js"
 
 describe("getHarnessDevCleanupPorts", () => {
-  it("includes the Studio bridge port with the canonical service ports", () => {
+  it("includes the isolated Portless proxy and Studio bridge ports", () => {
     const ports = getHarnessDevCleanupPorts({
       resources: {
         services: {
@@ -18,11 +18,12 @@ describe("getHarnessDevCleanupPorts", () => {
           email: { port: 6070 },
           studio: { port: 5494 },
         },
+        portlessProxyPort: 1864,
         studioBridgePort: 55284,
       },
     })
 
-    expect(ports).toEqual([4231, 3733, 7271, 6070, 5494, 55284])
+    expect(ports).toEqual([4231, 3733, 7271, 6070, 5494, 1864, 55284])
   })
 
   it("does not scan the same port twice when ports collide", () => {
@@ -35,6 +36,7 @@ describe("getHarnessDevCleanupPorts", () => {
           email: { port: 6070 },
           studio: { port: 55284 },
         },
+        portlessProxyPort: 55284,
         studioBridgePort: 55284,
       },
     })

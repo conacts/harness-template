@@ -1,4 +1,3 @@
-import os from "node:os"
 import path from "node:path"
 
 import { Effect, Ref } from "effect"
@@ -93,6 +92,8 @@ export function mergeHarnessExecEnv(options: {
   return {
     ...options.runtimeEnv,
     ...options.shellEnv,
+    PORTLESS_STATE_DIR: options.runtimeEnv.PORTLESS_STATE_DIR,
+    HARNESS_PORTLESS_PROXY_PORT: options.runtimeEnv.HARNESS_PORTLESS_PROXY_PORT,
     ...(options.nodeExtraCaCerts !== undefined && options.nodeExtraCaCerts.length > 0
       ? { NODE_EXTRA_CA_CERTS: options.nodeExtraCaCerts }
       : {}),
@@ -643,7 +644,10 @@ const runExecCommandEffect = Effect.fn("harness.cli.exec")(function* (
     const runtimeEnv = yield* readRuntimeEnvEffect({
       context,
     })
-    const nodeExtraCaCerts = yield* resolveNodeExtraCaCertsEffect(options.env)
+    const nodeExtraCaCerts = yield* resolveNodeExtraCaCertsEffect({
+      portlessStateDir: runtimeEnv.PORTLESS_STATE_DIR,
+      shellEnv: options.env,
+    })
 
     childEnv = mergeHarnessExecEnv({
       nodeExtraCaCerts,
@@ -701,7 +705,10 @@ const runPortlessServiceCommandEffect = Effect.fn("harness.cli.portless.service"
 
   const context = yield* resolveContextEffect({ options })
   const runtimeEnv = yield* readRuntimeEnvEffect({ context })
-  const nodeExtraCaCerts = yield* resolveNodeExtraCaCertsEffect(options.env)
+  const nodeExtraCaCerts = yield* resolveNodeExtraCaCertsEffect({
+    portlessStateDir: runtimeEnv.PORTLESS_STATE_DIR,
+    shellEnv: options.env,
+  })
   const childEnv = mergeHarnessExecEnv({
     nodeExtraCaCerts,
     runtimeEnv,
@@ -749,16 +756,26 @@ const readRuntimeEnvEffect = Effect.fn("harness.cli.readRuntimeEnv")(function* (
   return yield* readHarnessRuntimeEnvEffect(context)
 })
 
-function resolveNodeExtraCaCertsEffect(env: NodeJS.ProcessEnv): Effect.Effect<string | undefined> {
+function resolveNodeExtraCaCertsEffect(options: {
+  readonly portlessStateDir: string | undefined
+  readonly shellEnv: NodeJS.ProcessEnv
+}): Effect.Effect<string | undefined> {
   return provideHarnessPlatform(
     Effect.gen(function* () {
       const fs = yield* HarnessFileSystem
 
-      if (env.NODE_EXTRA_CA_CERTS !== undefined && env.NODE_EXTRA_CA_CERTS.length > 0) {
-        return env.NODE_EXTRA_CA_CERTS
+      if (
+        options.shellEnv.NODE_EXTRA_CA_CERTS !== undefined &&
+        options.shellEnv.NODE_EXTRA_CA_CERTS.length > 0
+      ) {
+        return options.shellEnv.NODE_EXTRA_CA_CERTS
       }
 
-      const portlessCaPath = path.join(os.homedir(), ".portless", "ca.pem")
+      if (options.portlessStateDir === undefined || options.portlessStateDir.length === 0) {
+        return undefined
+      }
+
+      const portlessCaPath = path.join(options.portlessStateDir, "ca.pem")
       const portlessCaExists = yield* fs.exists(portlessCaPath)
 
       return portlessCaExists ? portlessCaPath : undefined

@@ -6,7 +6,39 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
 import { HarnessFileSystemError } from "./errors.js"
+import { repairPrivateFileSync } from "./platform-private-files.js"
 import { HarnessFileSystem, provideHarnessPlatform } from "./platform.js"
+
+describe("private path permissions", () => {
+  it("uses a verified Windows ACL instead of relying on POSIX chmod", () => {
+    const fixture = createPrivateFileFixture()
+    const appliedPaths: string[] = []
+
+    repairPrivateFileSync(fixture.filePath, {
+      applyWindowsAcl: (filePath) => {
+        appliedPaths.push(filePath)
+      },
+      platform: "win32",
+    })
+
+    assert.deepStrictEqual(appliedPaths, [fixture.filePath])
+  })
+
+  it("fails closed when Windows ACL enforcement fails", () => {
+    const fixture = createPrivateFileFixture()
+
+    assert.throws(
+      () =>
+        repairPrivateFileSync(fixture.filePath, {
+          applyWindowsAcl: () => {
+            throw new Error("ACL command failed")
+          },
+          platform: "win32",
+        }),
+      /ACL command failed/
+    )
+  })
+})
 
 describe("HarnessFileSystem.removePrivateFile", () => {
   it.effect("removes a private regular file and is idempotent when it is absent", () =>

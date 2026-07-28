@@ -1,7 +1,6 @@
 import { spawn, type ChildProcess } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import fs from "node:fs/promises"
-import os from "node:os"
 import path from "node:path"
 
 import { Effect } from "effect"
@@ -141,7 +140,7 @@ async function acquirePortlessRegistrationLock(
   const timeoutMs = options.timeoutMs ?? DEFAULT_LOCK_TIMEOUT_MS
   const deadline = Date.now() + timeoutMs
 
-  await fs.mkdir(options.stateDir, { mode: 0o755, recursive: true })
+  await fs.mkdir(options.stateDir, { mode: 0o700, recursive: true })
 
   while (Date.now() < deadline) {
     try {
@@ -336,7 +335,13 @@ async function isOlderThan(filePath: string, milliseconds: number): Promise<bool
 }
 
 function resolvePortlessStateDir(env: NodeJS.ProcessEnv): string {
-  return env.PORTLESS_STATE_DIR ?? path.join(os.homedir(), ".portless")
+  const stateDir = env.PORTLESS_STATE_DIR
+
+  if (stateDir === undefined || stateDir.length === 0) {
+    throw new Error("PORTLESS_STATE_DIR is required for isolated Portless registration.")
+  }
+
+  return stateDir
 }
 
 function processExists(pid: number): boolean {

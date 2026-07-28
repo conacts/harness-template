@@ -10,6 +10,7 @@ export const HARNESS_LEASED_PORT_KEYS = [
   "app",
   "web",
   "email",
+  "portlessProxy",
   "studio",
   "studioBridge",
 ] as const
@@ -20,6 +21,10 @@ const tcpPortSchema = Schema.Number.check(
   Schema.isInt(),
   Schema.isBetween({ minimum: 1, maximum: 65_535 })
 )
+const legacyPortlessProxySchema = Schema.Number.check(
+  Schema.isInt(),
+  Schema.isBetween({ minimum: 0, maximum: 65_535 })
+)
 
 export class HarnessResourcePortsDocument extends Schema.Class<HarnessResourcePortsDocument>(
   "HarnessResourcePortsDocument"
@@ -27,6 +32,11 @@ export class HarnessResourcePortsDocument extends Schema.Class<HarnessResourcePo
   api: tcpPortSchema,
   app: tcpPortSchema,
   email: tcpPortSchema,
+  // A zero is an in-memory sentinel for leases written before proxy ports were leased.
+  // Normal acquisition rejects it as outside the configured range and migration replaces it.
+  portlessProxy: legacyPortlessProxySchema.pipe(
+    Schema.withDecodingDefaultTypeKey(Effect.succeed(0))
+  ),
   studio: tcpPortSchema,
   studioBridge: tcpPortSchema,
   web: tcpPortSchema,

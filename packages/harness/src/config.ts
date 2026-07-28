@@ -6,6 +6,7 @@ import { Effect } from "effect"
 
 import { HarnessConfigLoadError, type HarnessConfigError } from "./errors.js"
 import {
+  DEFAULT_PORTLESS_PROXY_PORT_RANGE,
   HARNESS_SERVICE_KEYS,
   type HarnessServiceConfig,
   type HarnessServiceKey,
@@ -16,6 +17,7 @@ export type HarnessConfig = {
   projectName?: string
   portless?: {
     proxyPort?: number
+    portRange?: number
   }
   app?: {
     basePort?: number
@@ -70,6 +72,7 @@ export type ResolvedHarnessConfig = {
   projectName: string
   portless: {
     proxyPort: number
+    portRange: number
   }
   app: {
     basePort: number
@@ -126,6 +129,7 @@ export const DEFAULT_HARNESS_CONFIG: ResolvedHarnessConfig = {
   projectName: "harness",
   portless: {
     proxyPort: 1355,
+    portRange: DEFAULT_PORTLESS_PROXY_PORT_RANGE,
   },
   app: {
     basePort: 3000,
@@ -338,6 +342,11 @@ function validateResolvedHarnessConfig(config: ResolvedHarnessConfig): void {
   validatePostgresUrl("postgres.defaultBaseUrl", config.postgres.defaultBaseUrl, issues)
   validateStateDirectory(config.paths.stateDir, issues)
   validateTcpPort("portless.proxyPort", config.portless.proxyPort, issues)
+  if (!Number.isInteger(config.portless.portRange) || config.portless.portRange < 1) {
+    issues.push("portless.portRange must be a positive integer.")
+  } else if (config.portless.proxyPort + config.portless.portRange - 1 > 65_535) {
+    issues.push("portless proxy port range must not exceed TCP port 65535")
+  }
 
   for (const serviceKey of HARNESS_SERVICE_KEYS) {
     validateServiceConfig(serviceKey, config[serviceKey], issues)
@@ -424,15 +433,22 @@ function validateUniqueServiceNames(config: ResolvedHarnessConfig, issues: strin
 }
 
 function validateDisjointPortRanges(config: ResolvedHarnessConfig, issues: string[]): void {
-  const ranges = HARNESS_SERVICE_KEYS.map((serviceKey) => {
-    const service = config[serviceKey]
+  const ranges = [
+    {
+      end: config.portless.proxyPort + config.portless.portRange - 1,
+      key: "portless.proxy",
+      start: config.portless.proxyPort,
+    },
+    ...HARNESS_SERVICE_KEYS.map((serviceKey) => {
+      const service = config[serviceKey]
 
-    return {
-      end: service.basePort + service.portRange - 1,
-      key: serviceKey,
-      start: service.basePort,
-    }
-  })
+      return {
+        end: service.basePort + service.portRange - 1,
+        key: serviceKey,
+        start: service.basePort,
+      }
+    }),
+  ]
 
   for (const [index, current] of ranges.entries()) {
     for (const candidate of ranges.slice(index + 1)) {

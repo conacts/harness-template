@@ -12,6 +12,7 @@ const LEASED_PORTS = {
   api: 4_001,
   app: 3_001,
   email: 6_001,
+  portlessProxy: 1_355,
   studio: 5_001,
   studioBridge: 55_001,
   web: 7_001,
@@ -80,6 +81,7 @@ describe("buildHarnessResourcePortSeeds", () => {
       api: "backend-api.agent-one",
       app: "product-app.agent-one",
       email: "email-preview.agent-one",
+      portlessProxy: "portless-proxy.agent-one",
       studio: "db-studio.agent-one",
       studioBridge: "db-studio.agent-one:drizzle-bridge",
       web: "marketing-web.agent-one",
@@ -128,7 +130,6 @@ describe("buildHarnessResources", () => {
       baseDatabaseUrl: "postgres://postgres:secret@localhost:5432/postgres",
       databasePrefix: "harness",
       leasedPorts: LEASED_PORTS,
-      portlessProxyPort: 1355,
       privateSeed: PRIVATE_SEED,
       stateDir: "/repo/.harness",
       workspaceSlug: "codex-harness",
@@ -169,7 +170,8 @@ describe("buildHarnessResources", () => {
     expect(resources.studioBridgePort).toBe(LEASED_PORTS.studioBridge)
     expect(resources.betterAuthSecret).toMatch(/^[a-f0-9]{64}$/)
     expect(resources.betterAuthUrl).toBe(resources.apiUrl)
-    expect(resources.portlessProxyPort).toBe(1355)
+    expect(resources.portlessProxyPort).toBe(LEASED_PORTS.portlessProxy)
+    expect(resources.portlessStateDir).toBe("/repo/.harness/portless")
     expect(resources.browserProfilePath).toBe("/repo/.harness/browser/codex-harness")
     expect(resources.services.api).toMatchObject({
       directUrl: resources.apiDirectUrl,
@@ -221,7 +223,6 @@ describe("buildHarnessResources", () => {
       baseDatabaseUrl: "postgres://postgres:secret@localhost:5432/postgres",
       databasePrefix: "harness",
       leasedPorts: LEASED_PORTS,
-      portlessProxyPort: 1355,
       privateSeed: PRIVATE_SEED,
       stateDir: "/repo/.harness",
       workspaceSlug: "agent-" + "a".repeat(100),
@@ -273,7 +274,6 @@ describe("buildHarnessResources", () => {
       baseDatabaseUrl: "postgres://postgres:secret@localhost:5432/postgres",
       databasePrefix: "harness",
       leasedPorts: LEASED_PORTS,
-      portlessProxyPort: 1355,
       stateDir: "/repo/.harness",
       workspaceSlug: "codex-harness",
     }

@@ -135,6 +135,8 @@ describe("resolveHarnessContextEffect", () => {
       assert.notStrictEqual(alice.resources.apiServiceName, bob.resources.apiServiceName)
       assert.notStrictEqual(alice.resources.databaseName, bob.resources.databaseName)
       assert.notStrictEqual(alice.resources.apiPort, bob.resources.apiPort)
+      assert.notStrictEqual(alice.resources.portlessProxyPort, bob.resources.portlessProxyPort)
+      assert.notStrictEqual(alice.resources.portlessStateDir, bob.resources.portlessStateDir)
     })
   )
 
@@ -171,6 +173,8 @@ describe("resolveHarnessContextEffect", () => {
       assert.notStrictEqual(first.workspace.slug, second.workspace.slug)
       assert.notStrictEqual(first.resourceLease.id, second.resourceLease.id)
       assert.notStrictEqual(first.resources.apiPort, second.resources.apiPort)
+      assert.notStrictEqual(first.resources.portlessProxyPort, second.resources.portlessProxyPort)
+      assert.notStrictEqual(first.resources.portlessStateDir, second.resources.portlessStateDir)
       assert.notStrictEqual(first.resources.studioBridgePort, second.resources.studioBridgePort)
     })
   )

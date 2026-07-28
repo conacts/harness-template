@@ -32,11 +32,13 @@ describe("writeHarnessRuntimeFiles", () => {
       assert.isTrue(fs.existsSync(result.paths.browserProfile))
       assert.isTrue(fs.existsSync(result.paths.resourceLease))
       assert.isTrue(fs.existsSync(result.paths.resourceRegistry))
+      assert.isTrue(fs.existsSync(context.resources.portlessStateDir))
       assert.strictEqual(fileMode(context.paths.stateDir), 0o700)
       assert.strictEqual(fileMode(context.paths.privateDir), 0o700)
       assert.strictEqual(fileMode(context.paths.privateSeed), 0o600)
       assert.strictEqual(fileMode(context.paths.resourceLease), 0o600)
       assert.strictEqual(fileMode(context.paths.resourceRegistry), 0o600)
+      assert.strictEqual(fileMode(context.resources.portlessStateDir), 0o700)
       assert.strictEqual(fileMode(path.dirname(result.paths.resolvedEnv)), 0o700)
       assert.strictEqual(fileMode(result.paths.resolvedEnv), 0o600)
       assert.strictEqual(fileMode(result.paths.workspaceEnv), 0o600)
@@ -45,7 +47,7 @@ describe("writeHarnessRuntimeFiles", () => {
       assert.strictEqual(fileMode(result.paths.browserProfile), 0o700)
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "BETTER_AUTH_URL=https://api.agent-one.localhost:1355"
+        `BETTER_AUTH_URL=${context.resources.apiUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
@@ -57,35 +59,39 @@ describe("writeHarnessRuntimeFiles", () => {
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "HARNESS_APP_URL=https://app.agent-one.localhost:1355"
+        `HARNESS_APP_URL=${context.resources.appUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "NEXT_PUBLIC_API_URL=https://api.agent-one.localhost:1355"
+        `NEXT_PUBLIC_API_URL=${context.resources.apiUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "NEXT_PUBLIC_APP_URL=https://app.agent-one.localhost:1355"
+        `NEXT_PUBLIC_APP_URL=${context.resources.appUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "NEXT_PUBLIC_WEB_URL=https://web.agent-one.localhost:1355"
+        `NEXT_PUBLIC_WEB_URL=${context.resources.webUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "HARNESS_WEB_URL=https://web.agent-one.localhost:1355"
+        `HARNESS_WEB_URL=${context.resources.webUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "HARNESS_EMAIL_URL=https://email.agent-one.localhost:1355"
+        `HARNESS_EMAIL_URL=${context.resources.emailUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "HARNESS_STUDIO_URL=https://studio.agent-one.localhost:1355"
+        `HARNESS_STUDIO_URL=${context.resources.studioUrl}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
-        "HARNESS_PORTLESS_PROXY_PORT=1355"
+        `HARNESS_PORTLESS_PROXY_PORT=${context.resources.portlessProxyPort}`
+      )
+      assert.include(
+        fs.readFileSync(result.paths.resolvedEnv, "utf8"),
+        `PORTLESS_STATE_DIR=${context.resources.portlessStateDir}`
       )
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
@@ -222,8 +228,8 @@ describe("writeHarnessRuntimeFiles", () => {
         resolvedEnv,
         "DATABASE_URL=postgres://postgres:postgres@localhost:5433/example_agent_one"
       )
-      assert.include(resolvedEnv, "NEXT_PUBLIC_API_URL=https://api.agent-one.localhost:1355")
-      assert.include(resolvedEnv, "NEXT_PUBLIC_APP_URL=https://app.agent-one.localhost:1355")
+      assert.include(resolvedEnv, `NEXT_PUBLIC_API_URL=${context.resources.apiUrl}`)
+      assert.include(resolvedEnv, `NEXT_PUBLIC_APP_URL=${context.resources.appUrl}`)
       assert.notInclude(resolvedEnv, "RESEND_API_KEY")
       assert.include(fs.readFileSync(result.paths.workspaceJson, "utf8"), '"ignoredLocalKeys": [')
     })

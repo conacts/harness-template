@@ -303,23 +303,29 @@ describe("runHarnessCli", () => {
 })
 
 describe("mergeHarnessExecEnv", () => {
-  it("lets explicit shell values override generated runtime values", () => {
+  it("lets explicit shell values override generated runtime values except private Portless routing", () => {
     const env = mergeHarnessExecEnv({
       nodeExtraCaCerts: "/certs/portless-ca.pem",
       runtimeEnv: {
         DATABASE_URL: "postgres://generated/runtime",
+        HARNESS_PORTLESS_PROXY_PORT: "1355",
         HARNESS_WORKSPACE: "generated",
         NEXT_PUBLIC_API_URL: "https://generated.localhost",
+        PORTLESS_STATE_DIR: "/generated/portless",
       },
       shellEnv: {
         DATABASE_URL: "postgres://shell/override",
+        HARNESS_PORTLESS_PROXY_PORT: "2355",
         HARNESS_WORKSPACE: "shell",
+        PORTLESS_STATE_DIR: "/shell/portless",
       },
     })
 
     assert.strictEqual(env.DATABASE_URL, "postgres://shell/override")
     assert.strictEqual(env.HARNESS_WORKSPACE, "shell")
     assert.strictEqual(env.NEXT_PUBLIC_API_URL, "https://generated.localhost")
+    assert.strictEqual(env.HARNESS_PORTLESS_PROXY_PORT, "1355")
+    assert.strictEqual(env.PORTLESS_STATE_DIR, "/generated/portless")
     assert.strictEqual(env.NODE_EXTRA_CA_CERTS, "/certs/portless-ca.pem")
   })
 })

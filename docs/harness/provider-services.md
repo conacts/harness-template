@@ -43,7 +43,7 @@ Current examples:
 Each provider service should have one canonical portless URL:
 
 ```txt
-https://<service>.<workspace>.localhost:1355
+https://<service>.<workspace>.localhost:<portless-proxy-port>
 ```
 
 If a provider exposes secondary ports, model those explicitly. Do not hide them

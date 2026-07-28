@@ -10,14 +10,28 @@ import { loadHarnessConfigEffect, resolveHarnessConfig } from "./config.js"
 import { HarnessConfigLoadError } from "./errors.js"
 
 describe("resolveHarnessConfig", () => {
-  it("defaults portless to the unprivileged HTTPS proxy port", () => {
-    expect(resolveHarnessConfig().portless.proxyPort).toBe(1355)
+  it("defaults Portless to an unprivileged per-worktree proxy range", () => {
+    expect(resolveHarnessConfig().portless).toEqual({
+      portRange: 1000,
+      proxyPort: 1355,
+    })
   })
 
   it("fails loudly when the portless proxy port is invalid", () => {
     expect(() => resolveHarnessConfig({ portless: { proxyPort: 70_000 } })).toThrow(
       /portless\.proxyPort must be a TCP port between 1 and 65535/
     )
+  })
+
+  it("fails loudly when the Portless proxy range overlaps a direct service range", () => {
+    expect(() =>
+      resolveHarnessConfig({
+        app: {
+          basePort: 1355,
+          portRange: 10,
+        },
+      })
+    ).toThrow(/portless\.proxy port range 1355-2354 overlaps app port range 1355-1364/)
   })
 
   it("fails loudly when service names collide after normalization", () => {

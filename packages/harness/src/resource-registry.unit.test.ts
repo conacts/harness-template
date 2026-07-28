@@ -25,6 +25,7 @@ const TEST_PORT_RANGES: HarnessResourcePortRanges = {
   app: { basePort: 42_000, portRange: 8 },
   web: { basePort: 43_000, portRange: 8 },
   email: { basePort: 44_000, portRange: 8 },
+  portlessProxy: { basePort: 47_000, portRange: 8 },
   studio: { basePort: 45_000, portRange: 8 },
   studioBridge: { basePort: 46_000, portRange: 8 },
 }
@@ -33,6 +34,7 @@ const TEST_PORT_SEEDS: HarnessResourcePortSeeds = {
   api: "api.test",
   app: "app.test",
   email: "email.test",
+  portlessProxy: "portless-proxy.test",
   studio: "studio.test",
   studioBridge: "studio.test:drizzle-bridge",
   web: "web.test",
@@ -572,6 +574,7 @@ describe("acquireHarnessResourceLeaseEffect", () => {
         api: { basePort: 51_000, portRange: 4 },
         app: { basePort: 52_000, portRange: 4 },
         email: { basePort: 53_000, portRange: 4 },
+        portlessProxy: { basePort: 57_000, portRange: 4 },
         studio: { basePort: 54_000, portRange: 4 },
         studioBridge: { basePort: 55_000, portRange: 4 },
         web: { basePort: 56_000, portRange: 4 },
@@ -595,6 +598,41 @@ describe("acquireHarnessResourceLeaseEffect", () => {
           nextRanges[key].basePort + nextRanges[key].portRange
         )
       }
+    })
+  )
+
+  it.effect("migrates a pre-proxy lease instead of sharing a global Portless proxy", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeResourceRegistryFixture
+      const repoRoot = createWorktree(fixture, "portless-proxy-migration/project")
+      const options = makeAcquireOptions(fixture, repoRoot, "portless-proxy-migration")
+
+      yield* acquireHarnessResourceLeaseEffect(options)
+      yield* Effect.sync(() => {
+        const registry = JSON.parse(fs.readFileSync(fixture.registryPath, "utf8")) as {
+          leases: Array<{ ports: Record<string, unknown> }>
+        }
+        const localLease = JSON.parse(fs.readFileSync(options.localLeasePath, "utf8")) as {
+          lease: { ports: Record<string, unknown> }
+        }
+
+        delete registry.leases[0]?.ports.portlessProxy
+        delete localLease.lease.ports.portlessProxy
+        fs.writeFileSync(fixture.registryPath, `${JSON.stringify(registry)}\n`, { mode: 0o600 })
+        fs.writeFileSync(options.localLeasePath, `${JSON.stringify(localLease)}\n`, { mode: 0o600 })
+      })
+
+      const normalError = yield* Effect.flip(acquireHarnessResourceLeaseEffect(options))
+      const migration = yield* migrateHarnessResourceLeaseEffect(options)
+
+      assert.instanceOf(normalError, HarnessResourceLeaseError)
+      assert.strictEqual(normalError.code, "lease-port-range-changed")
+      assert.isTrue(migration.changed)
+      assert.isAtLeast(migration.lease.ports.portlessProxy, TEST_PORT_RANGES.portlessProxy.basePort)
+      assert.isBelow(
+        migration.lease.ports.portlessProxy,
+        TEST_PORT_RANGES.portlessProxy.basePort + TEST_PORT_RANGES.portlessProxy.portRange
+      )
     })
   )
 
@@ -808,6 +846,7 @@ describe("acquireHarnessResourceLeaseEffect", () => {
         api: { ...TEST_PORT_RANGES.api, portRange: 1 },
         app: { ...TEST_PORT_RANGES.app, portRange: 1 },
         email: { ...TEST_PORT_RANGES.email, portRange: 1 },
+        portlessProxy: { ...TEST_PORT_RANGES.portlessProxy, portRange: 1 },
         studio: { ...TEST_PORT_RANGES.studio, portRange: 1 },
         studioBridge: { ...TEST_PORT_RANGES.studioBridge, portRange: 1 },
         web: { ...TEST_PORT_RANGES.web, portRange: 1 },

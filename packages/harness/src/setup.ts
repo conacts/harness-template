@@ -30,6 +30,7 @@ export type HarnessSetupResult = {
     emailDirectUrl: string
     emailUrl: string
     portlessProxyPort: number
+    portlessStateDir: string
     resourceLeaseId: string
     slug: string
     source: "explicit" | "implicit"
@@ -64,6 +65,10 @@ const writeHarnessRuntimeFilesProgram = Effect.fn("harness.setup.writeRuntimeFil
     })
     yield* fs.makePrivateDirectory(context.paths.privateDir, {
       operation: "Creating private harness state directory",
+      secureRootDirectory: context.repoRoot,
+    })
+    yield* fs.makePrivateDirectory(context.resources.portlessStateDir, {
+      operation: "Creating isolated Portless state directory",
       secureRootDirectory: context.repoRoot,
     })
     yield* fs.repairPrivateFile(context.paths.privateSeed, {
@@ -161,6 +166,7 @@ function stringifyWorkspaceManifest(context: HarnessContext): string {
         emailUrl: context.resources.emailUrl,
         ingressRateLimitIdentitySecret: "redacted",
         portlessProxyPort: context.resources.portlessProxyPort,
+        portlessStateDir: context.resources.portlessStateDir,
         studioBridgeDirectUrl: context.resources.studioBridgeDirectUrl,
         studioBridgePort: context.resources.studioBridgePort,
         studioDrizzleUrl: context.resources.studioDrizzleUrl,
@@ -207,6 +213,7 @@ function createHarnessSetupResult(context: HarnessContext): HarnessSetupResult {
       emailDirectUrl: context.resources.emailDirectUrl,
       emailUrl: context.resources.emailUrl,
       portlessProxyPort: context.resources.portlessProxyPort,
+      portlessStateDir: context.resources.portlessStateDir,
       resourceLeaseId: context.resourceLease.id,
       slug: context.workspace.slug,
       source: context.workspace.source,

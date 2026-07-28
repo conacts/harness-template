@@ -14,6 +14,8 @@ export const HARNESS_STUDIO_BRIDGE_PORT_RANGE = {
   portRange: 1_000,
 } as const
 
+export const DEFAULT_PORTLESS_PROXY_PORT_RANGE = 1_000
+
 export type HarnessServiceKey = (typeof HARNESS_SERVICE_KEYS)[number]
 
 export type HarnessServiceConfig = {
@@ -58,6 +60,7 @@ export type HarnessResources = {
   emailUrl: string
   ingressRateLimitIdentitySecret: string
   portlessProxyPort: number
+  portlessStateDir: string
   studioBridgeDirectUrl: string
   studioBridgePort: number
   studioDrizzleUrl: string
@@ -131,7 +134,6 @@ export function buildHarnessResources(options: {
   baseDatabaseUrl: string
   databasePrefix: string
   leasedPorts: HarnessResourcePorts
-  portlessProxyPort: number
   privateSeed: string
   stateDir: string
   workspaceSlug: string
@@ -142,31 +144,31 @@ export function buildHarnessResources(options: {
     api: buildHarnessServiceResources({
       config: options.api,
       port: options.leasedPorts.api,
-      proxyPort: options.portlessProxyPort,
+      proxyPort: options.leasedPorts.portlessProxy,
       workspaceSlug: options.workspaceSlug,
     }),
     app: buildHarnessServiceResources({
       config: options.app,
       port: options.leasedPorts.app,
-      proxyPort: options.portlessProxyPort,
+      proxyPort: options.leasedPorts.portlessProxy,
       workspaceSlug: options.workspaceSlug,
     }),
     web: buildHarnessServiceResources({
       config: options.web,
       port: options.leasedPorts.web,
-      proxyPort: options.portlessProxyPort,
+      proxyPort: options.leasedPorts.portlessProxy,
       workspaceSlug: options.workspaceSlug,
     }),
     email: buildHarnessServiceResources({
       config: options.email,
       port: options.leasedPorts.email,
-      proxyPort: options.portlessProxyPort,
+      proxyPort: options.leasedPorts.portlessProxy,
       workspaceSlug: options.workspaceSlug,
     }),
     studio: buildHarnessServiceResources({
       config: options.studio,
       port: options.leasedPorts.studio,
-      proxyPort: options.portlessProxyPort,
+      proxyPort: options.leasedPorts.portlessProxy,
       workspaceSlug: options.workspaceSlug,
     }),
   }
@@ -227,7 +229,8 @@ export function buildHarnessResources(options: {
       privateSeed: options.privateSeed,
       purpose: "ingress-rate-limit-identity",
     }),
-    portlessProxyPort: options.portlessProxyPort,
+    portlessProxyPort: options.leasedPorts.portlessProxy,
+    portlessStateDir: path.join(options.stateDir, "portless"),
     studioBridgeDirectUrl: buildDirectUrl(studioBridgePort),
     studioBridgePort,
     studioDrizzleUrl: buildDrizzleStudioUrl(studioBridgePort),
@@ -346,11 +349,19 @@ export function buildHarnessResourcePortRanges(options: {
   email: HarnessServiceConfig
   studio: HarnessServiceConfig
   web: HarnessServiceConfig
+  portless: {
+    proxyPort: number
+    portRange: number
+  }
 }): HarnessResourcePortRanges {
   return {
     api: pickPortRange(options.api),
     app: pickPortRange(options.app),
     email: pickPortRange(options.email),
+    portlessProxy: {
+      basePort: options.portless.proxyPort,
+      portRange: options.portless.portRange,
+    },
     studio: pickPortRange(options.studio),
     studioBridge: HARNESS_STUDIO_BRIDGE_PORT_RANGE,
     web: pickPortRange(options.web),
@@ -375,6 +386,7 @@ export function buildHarnessResourcePortSeeds(options: {
     api,
     app,
     email,
+    portlessProxy: `portless-proxy.${options.workspaceSlug}`,
     studio,
     studioBridge: `${studio}:drizzle-bridge`,
     web,
@@ -387,6 +399,10 @@ export function buildPreferredHarnessResourcePorts(options: {
   email: HarnessServiceConfig
   studio: HarnessServiceConfig
   web: HarnessServiceConfig
+  portless: {
+    proxyPort: number
+    portRange: number
+  }
   workspaceSlug: string
 }): HarnessResourcePorts {
   const ranges = buildHarnessResourcePortRanges(options)
@@ -396,6 +412,7 @@ export function buildPreferredHarnessResourcePorts(options: {
     api: buildPreferredPort(ranges.api, seeds.api),
     app: buildPreferredPort(ranges.app, seeds.app),
     email: buildPreferredPort(ranges.email, seeds.email),
+    portlessProxy: buildPreferredPort(ranges.portlessProxy, seeds.portlessProxy),
     studio: buildPreferredPort(ranges.studio, seeds.studio),
     studioBridge: buildPreferredPort(ranges.studioBridge, seeds.studioBridge),
     web: buildPreferredPort(ranges.web, seeds.web),

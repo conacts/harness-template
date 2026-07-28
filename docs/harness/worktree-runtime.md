@@ -67,8 +67,8 @@ identity. When that namespace would exceed one DNS-label limit, it preserves a
 hash of the full workspace identity before appending the account hash, so
 same-user long checkouts remain distinct.
 
-API, app, web, email, Studio, and Studio bridge direct ports are leased in one
-machine-local transaction. Allocation starts from each workspace's stable
+API, app, web, email, Studio, Studio bridge, and Portless proxy ports are
+leased in one machine-local transaction. Allocation starts from each workspace's stable
 preferred port and probes the configured range in deterministic order while
 skipping ports claimed by live worktrees or occupied by another local process.
 A cross-process filesystem lock in the host-shared registry makes concurrent
@@ -259,9 +259,10 @@ watcher surface. Use `pnpm dev:all` for the supervised full stack or
 `pnpm dev:services:all` without the lifecycle wrapper. The package service
 scripts own all portless registrations. The root supervisor runs worktree
 cleanup before launch and again when the service process tree exits.
-Open `https://localhost:1355/` manually when you want portless' built-in app picker.
-The picker is global to the local portless proxy, so it can show active apps
-from sibling worktrees as well as the current one.
+Use `pnpm portless:list` to inspect the current worktree's Portless routes.
+The picker, route registry, registration lock, certificate, and proxy state all
+live under `.harness/portless` for the current worktree and are never shared
+with sibling worktrees or another OS account.
 Local dev commands enable the evlog filesystem drain and write structured
 events to the repository root `.evlog/logs` directory for agent analysis.
 `pnpm dev:direct` starts the same lightweight services on stable leased direct
@@ -343,10 +344,12 @@ The canonical service names are service-first subdomains:
 - `email.<workspace>.localhost`
 - `studio.<workspace>.localhost`
 
-The canonical URLs are portless URLs on the shared HTTPS proxy port `1355`; they
-do not expose each application's direct port. For example, `HARNESS_APP_URL`
-resolves to `https://app.<workspace>.localhost:1355`, while `HARNESS_WEB_URL`
-resolves to `https://web.<workspace>.localhost:1355`. Direct URLs such as
+The canonical URLs are Portless URLs on a worktree-specific leased HTTPS proxy
+port; they do not expose each application's direct port. For example,
+`HARNESS_APP_URL` resolves to
+`https://app.<workspace>.localhost:<portless-proxy-port>`, while
+`HARNESS_WEB_URL` resolves to
+`https://web.<workspace>.localhost:<portless-proxy-port>`. Direct URLs such as
 `HARNESS_APP_DIRECT_URL=http://127.0.0.1:<port>` are stable leased fallback
 targets for direct runs, smoke tests, and diagnostics. Browser, auth, cookie,
 and agent workflows should prefer the canonical portless URLs.
@@ -362,20 +365,21 @@ Provider-backed local services should follow
 package boundaries, generated env, and portless routes stay consistent as new
 services are added.
 
-The root `pnpm dev` path starts the portless proxy with HTTPS on unprivileged
-port `1355`. `portless.proxyPort` in `harness.config.ts` is the source of truth
-for both generated canonical URLs and proxy startup through
-`HARNESS_PORTLESS_PROXY_PORT`; changing one without the other should fail the
-workspace contract. Port `1355` avoids elevating portless through `sudo` while
-retaining local TLS and named routes. Certificate trust may still require an
-explicit first-time operator approval.
+The root `pnpm dev` path starts the Portless proxy with HTTPS on an unprivileged
+worktree-specific port. `portless.proxyPort` and `portless.portRange` in
+`harness.config.ts` define the leased proxy range, and
+`HARNESS_PORTLESS_PROXY_PORT` carries the durable selected port into every
+Portless command. `PORTLESS_STATE_DIR` points Portless at that worktree's
+private `.harness/portless` state. The default range begins at port `1355`,
+avoiding `sudo` while retaining local TLS and named routes. Certificate trust
+may still require an explicit first-time operator approval.
 
 Each package `dev:services` command launches through
 `pnpm harness portless service`. The harness serializes the short registration
 phase across concurrent Turbo tasks, waits until the route registry names the
 new Portless owner, and then releases the registration lock while the service
 continues to run. This prevents sibling route writes from overwriting one
-another without making the harness own or restart the shared Portless proxy.
+another without making the harness restart its per-worktree Portless proxy.
 The underlying registration retains `portless --force`, so a second `pnpm dev`
 in the same worktree reclaims the same API, app, web, email, and Studio routes
 instead of failing on stale route ownership. Sibling worktrees still get
@@ -398,8 +402,8 @@ startup preflight before launching the service command.
 
 If a dev session exits poorly, verify that no repo-owned `next`, `tsx`,
 `drizzle-kit`, or `turbo dev` processes remain before starting the next session.
-Run `pnpm dev:cleanup` to stop the current worktree's portless service
-processes without stopping the shared portless proxy.
+Run `pnpm dev:cleanup` to stop the current worktree's Portless service
+processes. Its isolated proxy state remains available for the next local run.
 
 Future resource classes should use the same pattern:
 

@@ -175,10 +175,10 @@ needs raw JSON without pnpm script headers.
 The canonical local service URLs are portless HTTPS URLs:
 
 ```txt
-https://web.<workspace>.localhost:1355
-https://api.<workspace>.localhost:1355
-https://email.<workspace>.localhost:1355
-https://studio.<workspace>.localhost:1355
+https://web.<workspace>.localhost:<portless-proxy-port>
+https://api.<workspace>.localhost:<portless-proxy-port>
+https://email.<workspace>.localhost:<portless-proxy-port>
+https://studio.<workspace>.localhost:<portless-proxy-port>
 ```
 
 Drizzle Studio is split between a hosted UI and a local bridge. The
@@ -187,10 +187,12 @@ hosted `https://local.drizzle.studio?port=<bridge-port>` UI. The direct bridge
 URL is available in `HARNESS_STUDIO_BRIDGE_DIRECT_URL` for diagnostics, but its
 root route returning `404 Not Found` is expected.
 
-The portless HTTPS proxy uses unprivileged port `1355`, so starting it does not
-require `sudo`. If its local certificate authority has not been trusted yet,
-run the proxy start command from an interactive terminal so the machine can
-prompt for certificate approval:
+The Portless HTTPS proxy leases an unprivileged port per worktree from the
+range beginning at `1355`, so starting it does not require `sudo`. Its route,
+lock, certificate, and proxy state are isolated under `.harness/portless` for
+that worktree. If its local certificate authority has not been trusted yet, run
+the proxy start command from an interactive terminal so the machine can prompt
+for certificate approval:
 
 ```bash
 pnpm portless:proxy:start
@@ -271,8 +273,7 @@ the route list should contain canonical service hosts such as
 `app.<workspace>.localhost`, `web.<workspace>.localhost`,
 and `api.<workspace>.localhost`. Full-stack sessions also register
 `email.<workspace>.localhost` and `studio.<workspace>.localhost`. Open
-`https://localhost:1355/` manually when you want portless' built-in active-app
-picker; that picker may include apps from other running worktrees.
+`pnpm portless:list` to inspect the current worktree's isolated Portless routes.
 
 Useful follow-up commands:
 
@@ -506,8 +507,9 @@ Only pull Production env when intentionally debugging a Production-only issue.
   check whether Postgres is listening on another local port, and confirm root
   `.env.local` has the correct `HARNESS_POSTGRES_URL`.
 - Portless certificate or port error: run `pnpm portless:proxy:start` from an
-  interactive terminal. The proxy uses HTTPS port `1355` and should not request
-  `sudo`; a first-time certificate trust prompt may still require approval.
+  interactive terminal. The proxy uses a worktree-specific unprivileged HTTPS
+  port and should not request `sudo`; a first-time certificate trust prompt may
+  still require approval.
 - Stale local service registrations: run `pnpm dev:cleanup`.
 - CLI JSON mixed with pnpm lifecycle banners: use `pnpm --silent cli ...`.
 - Generated OpenAPI drift: run `pnpm openapi:generate`, then

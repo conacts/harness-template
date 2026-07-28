@@ -122,7 +122,7 @@ Successful commands use:
 {
   "ok": true,
   "command": "health",
-  "target": "https://api.example.localhost:1355/health",
+  "target": "https://api.example.localhost:<portless-proxy-port>/health",
   "status": 200,
   "data": {
     "ok": true
@@ -136,7 +136,7 @@ Failed commands preserve the API response body when one exists:
 {
   "ok": false,
   "command": "ready",
-  "target": "https://api.example.localhost:1355/ready",
+  "target": "https://api.example.localhost:<portless-proxy-port>/ready",
   "status": 503,
   "error": {
     "message": "Request failed.",

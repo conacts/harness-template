@@ -275,8 +275,6 @@ describe("createDoctorReport", () => {
 
   it("reports portless proxy and stale current-worktree routes", async () => {
     const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-doctor-"))
-    const portlessStateDir = fs.mkdtempSync(path.join(os.tmpdir(), "harness-portless-"))
-    const previousPortlessStateDir = process.env.PORTLESS_STATE_DIR
 
     fs.writeFileSync(
       path.join(repoRoot, "harness.config.ts"),
@@ -291,11 +289,15 @@ describe("createDoctorReport", () => {
     })
 
     writeHarnessRuntimeFilesOrThrow(context)
-    fs.writeFileSync(path.join(portlessStateDir, "proxy.pid"), `${process.pid}`)
-    fs.writeFileSync(path.join(portlessStateDir, "proxy.port"), "1355")
-    fs.writeFileSync(path.join(portlessStateDir, "proxy.tls"), "1")
+    fs.mkdirSync(context.resources.portlessStateDir, { recursive: true })
+    fs.writeFileSync(path.join(context.resources.portlessStateDir, "proxy.pid"), `${process.pid}`)
     fs.writeFileSync(
-      path.join(portlessStateDir, "routes.json"),
+      path.join(context.resources.portlessStateDir, "proxy.port"),
+      String(context.resources.portlessProxyPort)
+    )
+    fs.writeFileSync(path.join(context.resources.portlessStateDir, "proxy.tls"), "1")
+    fs.writeFileSync(
+      path.join(context.resources.portlessStateDir, "routes.json"),
       `${JSON.stringify(
         [
           {
@@ -309,46 +311,38 @@ describe("createDoctorReport", () => {
       )}\n`
     )
 
-    try {
-      process.env.PORTLESS_STATE_DIR = portlessStateDir
-      const report = await createDoctorReport(context, {
-        checkTcpPort: async ({ port }) => (port === 1355 ? listeningPort : closedPort),
-        checkPostgres: async () => connectedPostgres,
-        checkMigrations: async () => currentMigrations,
-        checkTool,
-      })
+    const report = await createDoctorReport(context, {
+      checkTcpPort: async ({ port }) =>
+        port === context.resources.portlessProxyPort ? listeningPort : closedPort,
+      checkPostgres: async () => connectedPostgres,
+      checkMigrations: async () => currentMigrations,
+      checkTool,
+    })
 
-      expect(report.ok).toBe(true)
-      expect(report.portless.proxy).toMatchObject({
-        expectedPort: 1355,
-        port: 1355,
-        portMatches: true,
-        running: true,
-        status: "running",
-        tls: true,
-      })
-      expect(report.portless.routes.api).toMatchObject({
-        hostname: context.resources.apiHost,
-        port: 4444,
-        registered: true,
-        stale: true,
-        status: "stale",
-      })
-      expect(report.portless.routes.app).toMatchObject({
-        registered: false,
-        status: "not-registered",
-      })
-      expect(report.portless.serviceUrls.api).toMatchObject({
-        reachable: false,
-        status: "stale-route",
-      })
-    } finally {
-      if (previousPortlessStateDir === undefined) {
-        delete process.env.PORTLESS_STATE_DIR
-      } else {
-        process.env.PORTLESS_STATE_DIR = previousPortlessStateDir
-      }
-    }
+    expect(report.ok).toBe(true)
+    expect(report.portless.proxy).toMatchObject({
+      expectedPort: context.resources.portlessProxyPort,
+      port: context.resources.portlessProxyPort,
+      portMatches: true,
+      running: true,
+      status: "running",
+      tls: true,
+    })
+    expect(report.portless.routes.api).toMatchObject({
+      hostname: context.resources.apiHost,
+      port: 4444,
+      registered: true,
+      stale: true,
+      status: "stale",
+    })
+    expect(report.portless.routes.app).toMatchObject({
+      registered: false,
+      status: "not-registered",
+    })
+    expect(report.portless.serviceUrls.api).toMatchObject({
+      reachable: false,
+      status: "stale-route",
+    })
   })
 })
 

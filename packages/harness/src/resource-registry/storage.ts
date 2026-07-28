@@ -508,6 +508,11 @@ const inspectLeasePortsEffect = Effect.fn("harness.resources.inspectLeasePorts")
 
   for (const key of HARNESS_LEASED_PORT_KEYS) {
     const port = lease.ports[key]
+
+    if (port < 1) {
+      continue
+    }
+
     const status = yield* tcpPort.check({
       host: "127.0.0.1",
       port,

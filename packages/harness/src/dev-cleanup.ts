@@ -1,4 +1,3 @@
-import os from "node:os"
 import path from "node:path"
 
 import { Effect } from "effect"
@@ -54,7 +53,11 @@ const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesse
       yield* processService.kill(processMatch.pid)
     }
 
-    yield* prunePortlessStateEffect(processService, context.repoRoot)
+    yield* prunePortlessStateEffect(
+      processService,
+      context.repoRoot,
+      context.resources.portlessStateDir
+    )
     yield* removeStaleProjectPortlessAliasesEffect(context).pipe(
       Effect.matchEffect({
         onFailure: () => Effect.void,
@@ -70,6 +73,7 @@ const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesse
 
 export function getHarnessDevCleanupPorts(context: {
   resources: {
+    portlessProxyPort: number
     services: Record<(typeof HARNESS_SERVICE_KEYS)[number], { port: number }>
     studioBridgePort: number
   }
@@ -77,6 +81,7 @@ export function getHarnessDevCleanupPorts(context: {
   return [
     ...new Set([
       ...HARNESS_SERVICE_KEYS.map((serviceKey) => context.resources.services[serviceKey].port),
+      context.resources.portlessProxyPort,
       context.resources.studioBridgePort,
     ]),
   ]
@@ -270,14 +275,19 @@ function uniqueProcessMatches(processes: DevProcessMatch[]): DevProcessMatch[] {
 }
 
 function prunePortlessStateEffect(
-  process: HarnessProcessService,
-  repoRoot: string
+  processService: HarnessProcessService,
+  repoRoot: string,
+  stateDir: string
 ): Effect.Effect<void> {
-  return process
+  return processService
     .execFileText({
       args: ["exec", "portless", "prune"],
       command: "pnpm",
       cwd: repoRoot,
+      env: {
+        ...process.env,
+        PORTLESS_STATE_DIR: stateDir,
+      },
       stdio: ["ignore", "ignore", "ignore"],
     })
     .pipe(
@@ -294,7 +304,7 @@ const removeStaleProjectPortlessAliasesEffect = Effect.fn(
 )(function* (context: HarnessContext) {
   const fs = yield* HarnessFileSystem
   const processService = yield* HarnessProcess
-  const stateDir = process.env.PORTLESS_STATE_DIR ?? path.join(os.homedir(), ".portless")
+  const stateDir = context.resources.portlessStateDir
   const routesPath = path.join(stateDir, "routes.json")
   const exists = yield* fs.exists(routesPath)
 
@@ -327,6 +337,10 @@ const removeStaleProjectPortlessAliasesEffect = Effect.fn(
         args: ["exec", "portless", "alias", "--remove", alias],
         command: "pnpm",
         cwd: context.repoRoot,
+        env: {
+          ...process.env,
+          PORTLESS_STATE_DIR: stateDir,
+        },
         stdio: ["ignore", "ignore", "ignore"],
       })
       .pipe(
