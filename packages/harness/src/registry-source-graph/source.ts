@@ -12,7 +12,7 @@ import {
   isSafeRegistryRelativePath,
   normalizeRegistryRelativePath,
 } from "./safety.js"
-import { compareCodeUnits } from "./utils.js"
+import { compareCodeUnits, REGISTRY_ITEM_NAME_PATTERN } from "./utils.js"
 import {
   type JsonValue,
   type RegistryCandidatePolicyInput,
@@ -29,6 +29,7 @@ import {
 } from "./schema.js"
 
 const nonEmptyString = Schema.String.check(Schema.isNonEmpty())
+const registryItemNameString = Schema.String.check(Schema.isPattern(REGISTRY_ITEM_NAME_PATTERN))
 const workspacePathString = nonEmptyString.check(Schema.isPattern(/^(apps|packages)\/[a-z0-9-]+$/))
 const stringRecord = Schema.Record(Schema.String, Schema.String)
 const jsonPrimitiveSchema = Schema.Union([
@@ -65,7 +66,7 @@ const RegistryItemDocument = Schema.Struct({
   extends: Schema.optionalKey(nonEmptyString),
   files: Schema.optionalKey(Schema.Array(RegistryFileDocument)),
   meta: Schema.optionalKey(jsonValueSchema),
-  name: nonEmptyString,
+  name: registryItemNameString,
   registryDependencies: Schema.optionalKey(Schema.Array(nonEmptyString)),
   tailwind: Schema.optionalKey(jsonValueSchema),
   title: Schema.optionalKey(nonEmptyString),

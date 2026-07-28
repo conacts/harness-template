@@ -943,6 +943,49 @@ describe("registry source graph", () => {
         })
     )
   )
+
+  it.effect("rejects noncanonical item names before graph or check output", () =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), "registry-graph-item-name-"))
+        const credentialBearingName =
+          "https://registry-user:do-not-print-this-item-name-token@example.test/package"
+        fs.writeFileSync(
+          path.join(root, "registry.json"),
+          JSON.stringify({
+            items: [
+              {
+                name: credentialBearingName,
+                type: "registry:item",
+              },
+            ],
+          })
+        )
+        return { credentialBearingName, root }
+      }),
+      ({ credentialBearingName, root }) =>
+        Effect.gen(function* () {
+          const error = yield* Effect.flip(loadRegistrySourceInputsEffect({ root }))
+          const graphCommandOutput = JSON.stringify(error)
+          const checkCommandOutput = error.message
+
+          assert.strictEqual(error._tag, "RegistrySourceGraphError")
+          assert.strictEqual(error.code, "REGISTRY_SOURCE_SCHEMA_DECODE_FAILED")
+          assert.strictEqual(error.filePath, "registry.json")
+          assert.strictEqual(error.message, "Registry source document is invalid: registry.json.")
+          assert.notInclude(graphCommandOutput, credentialBearingName)
+          assert.notInclude(graphCommandOutput, "registry-user")
+          assert.notInclude(graphCommandOutput, "do-not-print-this-item-name-token")
+          assert.notInclude(checkCommandOutput, credentialBearingName)
+          assert.notInclude(checkCommandOutput, "registry-user")
+          assert.notInclude(checkCommandOutput, "do-not-print-this-item-name-token")
+        }),
+      ({ root }) =>
+        Effect.sync(() => {
+          fs.rmSync(root, { force: true, recursive: true })
+        })
+    )
+  )
 })
 
 type FixtureOptions = {

@@ -11,6 +11,8 @@ import type {
   RegistryWorkspaceId,
 } from "./schema.js"
 
+export const REGISTRY_ITEM_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
+
 export function compareCodeUnits(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0
 }
@@ -33,7 +35,7 @@ export function parseRegistryDependencyAddress(
   }
   const itemName = address.slice(prefix.length)
 
-  return /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(itemName) ? itemName : null
+  return REGISTRY_ITEM_NAME_PATTERN.test(itemName) ? itemName : null
 }
 
 export function canonicalizeDefinition(definition: RegistryItemDefinition): RegistryItemDefinition {
