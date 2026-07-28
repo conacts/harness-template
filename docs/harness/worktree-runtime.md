@@ -44,9 +44,13 @@ rerun and replaces generated files through a same-directory temporary file plus
 atomic rename, so readers never observe a partially written env bundle. The
 private seed uses an atomic no-clobber create so concurrent context resolution
 converges on one complete value. The resource lease is also written atomically
-and must agree with the machine-local registry at
-`~/.harness/resource-leases-v1.json`. Do not copy or commit either private
-file; a different checkout must own different seed and lease material.
+and must agree with the host-shared machine registry at
+`/var/tmp/harness/resource-leases-v1.json` on Unix-like hosts (or the Windows
+public runtime directory). This registry contains only worktree paths, resource
+slugs, and direct-port claims; it is mode `0666` inside a mode `0777` directory
+so all local OS accounts coordinate one lease transaction. Do not copy or
+commit either private file; a different checkout must own different seed and
+lease material.
 
 Implicit workspace identities combine the checkout directory basename with an
 eight-character hash of the canonical filesystem realpath. Project renames do
@@ -66,10 +70,11 @@ API, app, web, email, Studio, and Studio bridge direct ports are leased in one
 machine-local transaction. Allocation starts from each workspace's stable
 preferred port and probes the configured range in deterministic order while
 skipping ports claimed by live worktrees or occupied by another local process.
-A cross-process filesystem lock makes concurrent setup atomic. Repeated setup
-returns the worktree's exact persisted lease. Registry entries whose canonical
-checkout path no longer exists are reclaimed only after all recorded ports stop
-listening; entries for live checkouts are never silently stolen.
+A cross-process filesystem lock in the host-shared registry makes concurrent
+setup atomic across OS accounts. Repeated setup returns the worktree's exact
+persisted lease. Registry entries whose canonical checkout path no longer
+exists are reclaimed only after all recorded ports stop listening; entries for
+live checkouts are never silently stolen.
 Malformed registries, foreign local lease records, identity changes, and port
 range changes that exclude a persisted port fail before generated runtime state
 is used.
@@ -84,10 +89,11 @@ Older checkouts created before collision-safe identity and port leasing receive
 a new implicit workspace slug and resource lease on first context resolution
 after upgrade. This can change the local database name, service routes, browser
 profile path, and direct ports; existing data is not copied automatically.
-The OS-account resource namespace is also part of the lease identity, so
-existing checkouts require the same deliberate migration after this upgrade.
-`HARNESS_WORKSPACE` remains unchanged for explicit values. Preserve or migrate
-old local data deliberately before removing the former resources.
+The OS-account resource namespace and host-shared registry are also part of the
+lease identity, so existing checkouts require the same deliberate migration
+after this upgrade. `HARNESS_WORKSPACE` remains unchanged for explicit values.
+Preserve or migrate old local data deliberately before removing the former
+resources.
 
 Normal context resolution remains fail-closed when an existing lease disagrees
 with a requested explicit identity or excludes a leased port. Stop the current

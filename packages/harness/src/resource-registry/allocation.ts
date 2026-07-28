@@ -162,6 +162,7 @@ export const validateLocalLeaseOwnershipEffect = Effect.fn(
   localLease: HarnessWorktreeLeaseDocument | null,
   options: AcquireHarnessResourceLeaseOptions,
   validationOptions: {
+    readonly allowRegistryMigration?: boolean
     readonly allowRelocatedWorktree?: boolean
   } = {}
 ) {
@@ -169,7 +170,10 @@ export const validateLocalLeaseOwnershipEffect = Effect.fn(
     return
   }
 
-  if (path.resolve(localLease.registryPath) !== options.registryPath) {
+  if (
+    path.resolve(localLease.registryPath) !== options.registryPath &&
+    validationOptions.allowRegistryMigration !== true
+  ) {
     return yield* leaseFailure({
       code: "local-lease-foreign-registry",
       filePath: options.localLeasePath,

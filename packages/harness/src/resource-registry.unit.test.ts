@@ -12,6 +12,7 @@ import {
   HARNESS_LEASED_PORT_KEYS,
   HarnessResourceLeaseError,
   migrateHarnessResourceLeaseEffect,
+  resolveDefaultHarnessResourceRegistryPath,
   type AcquireHarnessResourceLeaseOptions,
   type HarnessResourcePortRanges,
   type HarnessResourcePortSeeds,
@@ -58,6 +59,15 @@ describe("buildDeterministicPortCandidates", () => {
     assert.lengthOf(candidates, range.portRange)
     assert.strictEqual(new Set(candidates).size, range.portRange)
     assert.deepStrictEqual(candidates, buildDeterministicPortCandidates(range, seed))
+  })
+})
+
+describe("resolveDefaultHarnessResourceRegistryPath", () => {
+  it("uses a host-shared runtime location instead of an OS-user home directory", () => {
+    const registryPath = resolveDefaultHarnessResourceRegistryPath()
+
+    assert.notStrictEqual(path.dirname(registryPath), path.join(os.homedir(), ".harness"))
+    assert.include(registryPath, "harness")
   })
 })
 
@@ -286,6 +296,63 @@ describe("acquireHarnessResourceLeaseEffect", () => {
       assert.isTrue(fs.existsSync(localLeasePath(secondRoot)))
       assert.strictEqual(fs.statSync(fixture.registryPath).mode & 0o777, 0o600)
       assert.strictEqual(fs.statSync(localLeasePath(firstRoot)).mode & 0o777, 0o600)
+    })
+  )
+
+  it.effect("uses a host-shared registry transaction for ports across OS accounts", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeResourceRegistryFixture
+      const firstRoot = createWorktree(fixture, "accounts/alice/project")
+      const secondRoot = createWorktree(fixture, "accounts/bob/project")
+      const [first, second] = yield* Effect.all(
+        [
+          acquireHarnessResourceLeaseEffect(
+            makeAcquireOptions(fixture, firstRoot, "shared-agent-alice", {
+              registryScope: "host-shared",
+            })
+          ),
+          acquireHarnessResourceLeaseEffect(
+            makeAcquireOptions(fixture, secondRoot, "shared-agent-bob", {
+              registryScope: "host-shared",
+            })
+          ),
+        ],
+        { concurrency: "unbounded" }
+      )
+
+      for (const key of HARNESS_LEASED_PORT_KEYS) {
+        assert.notStrictEqual(first.ports[key], second.ports[key])
+      }
+      assert.strictEqual(fs.statSync(fixture.registryPath).mode & 0o777, 0o666)
+      assert.strictEqual(fs.statSync(path.dirname(fixture.registryPath)).mode & 0o777, 0o777)
+    })
+  )
+
+  it.effect("migrates a private registry lease into the host-shared registry", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeResourceRegistryFixture
+      const repoRoot = createWorktree(fixture, "migration/host-shared-project")
+      const privateOptions = makeAcquireOptions(fixture, repoRoot, "host-shared-project")
+      const privateLease = yield* acquireHarnessResourceLeaseEffect(privateOptions)
+      const hostRegistryPath = path.join(fixture.root, "host", "resource-leases.json")
+      const hostOptions = {
+        ...privateOptions,
+        registryPath: hostRegistryPath,
+        registryScope: "host-shared" as const,
+      }
+
+      const normalError = yield* Effect.flip(acquireHarnessResourceLeaseEffect(hostOptions))
+      const migration = yield* migrateHarnessResourceLeaseEffect(hostOptions)
+      const localLeaseSource = fs.readFileSync(localLeasePath(repoRoot), "utf8")
+
+      assert.instanceOf(normalError, HarnessResourceLeaseError)
+      assert.strictEqual(normalError.code, "local-lease-foreign-registry")
+      assert.isFalse(migration.changed)
+      assert.deepStrictEqual(migration.lease, privateLease)
+      assert.strictEqual(readRegistryLeases(hostRegistryPath)[0]?.leaseId, privateLease.leaseId)
+      assert.strictEqual(fs.statSync(hostRegistryPath).mode & 0o777, 0o666)
+      assert.include(localLeaseSource, `"registryPath": "${hostRegistryPath}"`)
+      assert.include(localLeaseSource, `"leaseId": "${privateLease.leaseId}"`)
     })
   )
 
@@ -856,6 +923,7 @@ function makeAcquireOptions(
   overrides: {
     readonly portRanges?: HarnessResourcePortRanges
     readonly portSeeds?: HarnessResourcePortSeeds
+    readonly registryScope?: "host-shared" | "private"
     readonly workspaceSource?: "explicit" | "implicit"
   } = {}
 ): AcquireHarnessResourceLeaseOptions {
@@ -864,6 +932,7 @@ function makeAcquireOptions(
     portRanges: overrides.portRanges ?? TEST_PORT_RANGES,
     portSeeds: overrides.portSeeds ?? TEST_PORT_SEEDS,
     registryPath: fixture.registryPath,
+    registryScope: overrides.registryScope ?? "private",
     repoRoot,
     workspaceSlug,
     workspaceSource: overrides.workspaceSource ?? "implicit",

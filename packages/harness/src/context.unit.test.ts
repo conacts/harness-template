@@ -8,6 +8,7 @@ import { Effect } from "effect"
 
 import { resolveHarnessContextEffect, resolveHarnessResourceLeaseRequestEffect } from "./context.js"
 import { HarnessContextResolveError } from "./errors.js"
+import { resolveDefaultHarnessResourceRegistryPath } from "./resource-registry/index.js"
 import { resolveResourceWorkspaceSlug } from "./workspace.js"
 
 describe("resolveHarnessContextEffect", () => {
@@ -81,6 +82,20 @@ describe("resolveHarnessContextEffect", () => {
         request.portSeeds.studioBridge,
         `studio.${resourceWorkspaceSlug}:drizzle-bridge`
       )
+    })
+  )
+
+  it.effect("uses the host-shared registry for normal resource lease requests", () =>
+    Effect.gen(function* () {
+      const repoRoot = yield* Effect.sync(() => createTempHarnessRepo())
+      const request = yield* resolveHarnessResourceLeaseRequestEffect({
+        cwd: repoRoot,
+        env: { HARNESS_WORKSPACE: "agent-one" },
+        resourceUserName: "test-user",
+      })
+
+      assert.strictEqual(request.registryScope, "host-shared")
+      assert.strictEqual(request.registryPath, resolveDefaultHarnessResourceRegistryPath())
     })
   )
 

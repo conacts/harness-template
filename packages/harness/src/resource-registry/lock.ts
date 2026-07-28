@@ -46,6 +46,8 @@ type AcquireRegistryLockOptions = {
    */
   readonly beforeOwnerlessRemoval?: () => Promise<void> | void
   readonly lockPath: string
+  /** Host-shared lock owners must be readable by every local OS account. */
+  readonly shared?: boolean
   readonly timeoutMs: number
 }
 
@@ -104,8 +106,11 @@ async function acquireRegistryLock(options: AcquireRegistryLockOptions): Promise
 
   while (Date.now() < deadline) {
     try {
-      await fs.mkdir(options.lockPath, { mode: 0o700 })
-      await publishRegistryLockOwner(options.lockPath, ownerPath, owner)
+      await fs.mkdir(options.lockPath, { mode: options.shared === true ? 0o777 : 0o700 })
+      if (options.shared === true) {
+        await fs.chmod(options.lockPath, 0o777)
+      }
+      await publishRegistryLockOwner(options.lockPath, ownerPath, owner, options.shared === true)
 
       return {
         lockPath: options.lockPath,
@@ -125,13 +130,27 @@ async function acquireRegistryLock(options: AcquireRegistryLockOptions): Promise
       try {
         await assertLockPathIsSafe(options.lockPath)
       } catch (lockCause) {
-        if (readErrorCode(lockCause) === "ENOENT") {
+        const lockCode = readErrorCode(lockCause)
+
+        if (lockCode === "ENOENT" || (options.shared === true && lockCode === "EACCES")) {
+          await delay(LOCK_RETRY_MS)
           continue
         }
 
         throw lockCause
       }
-      const ownerState = await findRegistryLockOwner(options.lockPath)
+      let ownerState: RegistryLockOwnerState
+
+      try {
+        ownerState = await findRegistryLockOwner(options.lockPath)
+      } catch (ownerCause) {
+        if (options.shared === true && readErrorCode(ownerCause) === "EACCES") {
+          await delay(LOCK_RETRY_MS)
+          continue
+        }
+
+        throw ownerCause
+      }
 
       if (ownerState.status === "present" && !(await processInstanceExists(ownerState.owner))) {
         await removeAbandonedRegistryLock(
@@ -263,14 +282,15 @@ async function removeMalformedRegistryLock(lockPath: string, ownerPath: string):
 async function publishRegistryLockOwner(
   lockPath: string,
   ownerPath: string,
-  owner: RegistryLockOwner
+  owner: RegistryLockOwner,
+  shared: boolean
 ): Promise<void> {
   const temporaryPath = `${lockPath}.${owner.token}.owner.tmp`
 
   try {
     await fs.writeFile(temporaryPath, `${JSON.stringify(owner)}\n`, {
       flag: "wx",
-      mode: 0o600,
+      mode: shared ? 0o644 : 0o600,
     })
     await fs.link(temporaryPath, ownerPath)
   } finally {

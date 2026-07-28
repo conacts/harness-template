@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto"
 import fs from "node:fs/promises"
 
 import { Effect, Schema } from "effect"
@@ -103,6 +104,7 @@ const readResourceLeaseStateEffect = Effect.fn("harness.resources.readLeaseState
       filePath: options.registryPath,
       label: "machine-local harness resource registry",
       schema: HarnessResourceRegistryDocument,
+      shared: options.registryScope === "host-shared",
     })) ??
     new HarnessResourceRegistryDocument({
       leases: [],
@@ -116,6 +118,7 @@ const readResourceLeaseStateEffect = Effect.fn("harness.resources.readLeaseState
     secureRootDirectory: options.repoRoot,
   })
   yield* validateLocalLeaseOwnershipEffect(localLease, options, {
+    allowRegistryMigration: mode === "migrate" && options.registryScope === "host-shared",
     allowRelocatedWorktree: mode === "migrate",
   })
 
@@ -241,24 +244,27 @@ const writeResourceRegistryEffect = Effect.fn("harness.resources.writeLeaseRegis
   liveLeases: readonly HarnessResourceLease[],
   resolvedLease: HarnessResourceLease
 ) {
-  const fileSystem = yield* HarnessFileSystem
   const nextLeases = [
     ...liveLeases.filter((lease) => lease.repoRoot !== options.repoRoot),
     resolvedLease,
   ].sort((left, right) => left.repoRoot.localeCompare(right.repoRoot))
 
-  yield* fileSystem.writePrivateTextAtomic(
-    options.registryPath,
-    stringifyLeaseDocument(
-      new HarnessResourceRegistryDocument({
-        leases: nextLeases,
-        schemaVersion: RESOURCE_LEASE_SCHEMA_VERSION,
-      })
-    ),
-    {
-      operation: "Writing machine-local harness resource registry",
-    }
+  const contents = stringifyLeaseDocument(
+    new HarnessResourceRegistryDocument({
+      leases: nextLeases,
+      schemaVersion: RESOURCE_LEASE_SCHEMA_VERSION,
+    })
   )
+
+  if (options.registryScope === "host-shared") {
+    yield* writeHostSharedRegistryEffect(options.registryPath, contents)
+    return
+  }
+
+  const fileSystem = yield* HarnessFileSystem
+  yield* fileSystem.writePrivateTextAtomic(options.registryPath, contents, {
+    operation: "Writing machine-local harness resource registry",
+  })
 })
 
 const writeLocalLeaseEffect = Effect.fn("harness.resources.writeLocalLease")(function* (
@@ -289,21 +295,17 @@ function readOptionalDocumentEffect<S extends Schema.Top>(options: {
   readonly label: string
   readonly schema: S
   readonly secureRootDirectory?: string
+  readonly shared?: boolean
 }) {
   return Effect.gen(function* () {
-    const fileSystem = yield* HarnessFileSystem
+    const source =
+      options.shared === true
+        ? yield* readHostSharedRegistryEffect(options.filePath, options.label)
+        : yield* readPrivateDocumentEffect(options)
 
-    if (!(yield* fileSystem.exists(options.filePath))) {
+    if (source === null) {
       return null
     }
-
-    yield* fileSystem.repairPrivateFile(options.filePath, {
-      operation: `Validating ${options.label} permissions`,
-      secureRootDirectory: options.secureRootDirectory,
-    })
-    const source = yield* fileSystem.readText(options.filePath, {
-      operation: `Reading ${options.label}`,
-    })
     const input = yield* Effect.try({
       try: (): unknown => JSON.parse(source),
       catch: (cause) =>
@@ -328,6 +330,95 @@ function readOptionalDocumentEffect<S extends Schema.Top>(options: {
     )
   })
 }
+
+const readPrivateDocumentEffect = Effect.fn("harness.resources.readPrivateLeaseDocument")(
+  function* (options: {
+    readonly filePath: string
+    readonly label: string
+    readonly secureRootDirectory?: string
+  }) {
+    const fileSystem = yield* HarnessFileSystem
+
+    if (!(yield* fileSystem.exists(options.filePath))) {
+      return null
+    }
+
+    yield* fileSystem.repairPrivateFile(options.filePath, {
+      operation: `Validating ${options.label} permissions`,
+      secureRootDirectory: options.secureRootDirectory,
+    })
+    return yield* fileSystem.readText(options.filePath, {
+      operation: `Reading ${options.label}`,
+    })
+  }
+)
+
+const readHostSharedRegistryEffect = Effect.fn("harness.resources.readHostSharedRegistry")(
+  function* (filePath: string, label: string) {
+    return yield* Effect.tryPromise({
+      try: async () => {
+        let stats: Awaited<ReturnType<typeof fs.lstat>>
+
+        try {
+          stats = await fs.lstat(filePath)
+        } catch (cause) {
+          if (readErrorCode(cause) === "ENOENT") {
+            return null
+          }
+
+          throw cause
+        }
+
+        if (!stats.isFile() || stats.isSymbolicLink() || (stats.mode & 0o006) !== 0o006) {
+          throw new Error(
+            `Host-shared harness registry is not a writable regular file: ${filePath}`
+          )
+        }
+
+        return await fs.readFile(filePath, "utf8")
+      },
+      catch: (cause) =>
+        new HarnessResourceLeaseError({
+          cause,
+          code: "registry-invalid",
+          filePath,
+          message: `Could not read ${label}: ${filePath}`,
+        }),
+    })
+  }
+)
+
+const writeHostSharedRegistryEffect = Effect.fn("harness.resources.writeHostSharedRegistry")(
+  function* (filePath: string, contents: string) {
+    return yield* Effect.tryPromise({
+      try: async () => {
+        const temporaryPath = `${filePath}.${randomUUID()}.tmp`
+
+        try {
+          await fs.writeFile(temporaryPath, contents, {
+            flag: "wx",
+            mode: 0o666,
+          })
+          await fs.chmod(temporaryPath, 0o666)
+          await fs.rename(temporaryPath, filePath)
+          await fs.chmod(filePath, 0o666)
+        } catch (cause) {
+          await removeHostSharedTemporaryFile(temporaryPath)
+          throw cause
+        }
+
+        await removeHostSharedTemporaryFile(temporaryPath)
+      },
+      catch: (cause) =>
+        new HarnessResourceLeaseError({
+          cause,
+          code: "registry-write-failed",
+          filePath,
+          message: `Could not write host-shared harness resource registry: ${filePath}`,
+        }),
+    })
+  }
+)
 
 const pruneStaleLeasesEffect = Effect.fn("harness.resources.pruneStaleLeases")(function* (
   leases: readonly HarnessResourceLease[]
@@ -445,6 +536,16 @@ function readErrorCode(error: unknown): unknown {
   }
 
   return error.code
+}
+
+async function removeHostSharedTemporaryFile(filePath: string): Promise<void> {
+  try {
+    await fs.unlink(filePath)
+  } catch (cause) {
+    if (readErrorCode(cause) !== "ENOENT") {
+      throw cause
+    }
+  }
 }
 
 function leasesEqual(left: HarnessResourceLease, right: HarnessResourceLease): boolean {

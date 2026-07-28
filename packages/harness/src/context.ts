@@ -154,6 +154,8 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
   const resourceRegistryPath = path.resolve(
     options.resourceRegistryPath ?? resolveDefaultHarnessResourceRegistryPath()
   )
+  const resourceRegistryScope =
+    options.resourceRegistryPath === undefined ? ("host-shared" as const) : ("private" as const)
   const privateSeed = yield* mapContextError(
     readOrCreatePrivateSeedEffect(privateSeedPath, repoRoot)
   )
@@ -176,6 +178,7 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
         workspaceSlug: resourceWorkspaceSlug,
       }),
       registryPath: resourceRegistryPath,
+      registryScope: resourceRegistryScope,
       repoRoot,
       workspaceSlug: resourceWorkspaceSlug,
       workspaceSource: workspaceIdentity.source,
@@ -308,6 +311,8 @@ const resolveHarnessResourceLeaseRequestProgram = Effect.fn(
     registryPath: path.resolve(
       options.resourceRegistryPath ?? resolveDefaultHarnessResourceRegistryPath()
     ),
+    registryScope:
+      options.resourceRegistryPath === undefined ? ("host-shared" as const) : ("private" as const),
     repoRoot,
     workspaceSlug: resourceWorkspaceSlug,
     workspaceSource: workspaceIdentity.source,
