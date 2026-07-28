@@ -179,9 +179,10 @@ created by installation. Source imports cannot use absolute or local-file
 specifiers, and source/target paths must remain portable across POSIX and
 Windows names, including case, reserved device names, trailing dot/space
 aliases, and alternate data stream syntax. The fixture compares the pre/post
-install tree with the graph's exact file claims and verifies every installed
-package dependency map. The clean-install proof never passes shadcn's overwrite
-flag.
+install tree with the graph's exact file claims, verifies every installed file
+byte-for-byte against its canonical repository source, and verifies every
+installed package dependency map. The clean-install proof never passes shadcn's
+overwrite flag.
 
 ## Installed Provenance
 

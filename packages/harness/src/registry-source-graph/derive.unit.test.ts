@@ -200,7 +200,8 @@ describe("registry source graph", () => {
     const input = fixture()
     const withMetadata = replaceItem(input, "capability-a", (item) => ({
       ...item,
-      css: { body: { color: "red" } },
+      css: { body: { color: "do-not-print-this-css-secret" } },
+      cssVars: { light: { token: "do-not-print-this-css-vars-secret" } },
       envVars: { API_TOKEN: "do-not-print-this-secret" },
       extends: "other/item",
       files: item.files.map((file, index) =>
@@ -229,10 +230,28 @@ describe("registry source graph", () => {
     assert.include(codes, "REGISTRY_FILE_TYPE_INVALID")
     assert.include(codes, "REGISTRY_DEPENDENCY_DUPLICATE")
     assert.include(codes, "SOURCE_PATH_FORBIDDEN")
+    assert.notInclude(serialized, "do-not-print-this-css-secret")
+    assert.notInclude(serialized, "do-not-print-this-css-vars-secret")
     assert.notInclude(serialized, "do-not-print-this-secret")
     assert.notInclude(serialized, "do-not-print-this-inline-secret")
     assert.notInclude(serialized, "do-not-print-this-tailwind-secret")
     assert.include(serialized, "[REDACTED]")
+  })
+
+  it("distinguishes prefix-only Node built-ins from bare npm package names", () => {
+    const extracted = extractPackageImports(
+      [
+        'import "fs"',
+        'import "fs/promises"',
+        'import "node:fs"',
+        'import "node:sqlite"',
+        'import "node:test/reporters"',
+        'import "sqlite"',
+        'import "test"',
+      ].join("\n")
+    )
+
+    assert.deepEqual(extracted, ["sqlite", "test"])
   })
 
   it("does not disclose unsafe dependency specifiers or registry addresses", () => {

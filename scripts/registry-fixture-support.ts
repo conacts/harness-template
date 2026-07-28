@@ -33,6 +33,12 @@ export type SnapshotEntry = {
   readonly kind: "directory" | "file"
 }
 
+export type RegistryInstallClaim = {
+  readonly itemName: string
+  readonly sourcePath: string
+  readonly targetPath: string
+}
+
 export function createFixtureExpectations(options: {
   readonly installedTargets: readonly string[]
   readonly packages: readonly RegistryWorkspaceManifestInput[]
@@ -187,6 +193,27 @@ export function assertExactInstallDiff(
         expected: expectedDirectories,
       })}.`
     )
+  }
+}
+
+export function assertInstalledSourcesMatchClaims(options: {
+  readonly claims: readonly RegistryInstallClaim[]
+  readonly fixtureRoot: string
+  readonly repoRoot: string
+}): void {
+  for (const claim of options.claims) {
+    const sourcePath = normalizeRepositoryPath(claim.sourcePath)
+    const targetPath = normalizeInstallTarget(claim.targetPath)
+
+    assertSourceFileHasNoSymlink(options.repoRoot, sourcePath)
+    const source = fs.readFileSync(path.join(options.repoRoot, sourcePath))
+    const installed = fs.readFileSync(path.join(options.fixtureRoot, targetPath))
+
+    if (!source.equals(installed)) {
+      throw new Error(
+        `${claim.itemName} installed target ${targetPath} does not match canonical source ${sourcePath}.`
+      )
+    }
   }
 }
 

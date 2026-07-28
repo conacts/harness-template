@@ -9,6 +9,7 @@ import { pathToFileURL } from "node:url"
 import {
   assertCleanInstallTargets,
   assertExactInstallDiff,
+  assertInstalledSourcesMatchClaims,
   copyWorkspaceSource,
   createFixtureExpectations,
   normalizeInstallTarget,
@@ -72,6 +73,33 @@ void describe("registry fixture safety support", () => {
         []
       )
     }, /added unexpected files/)
+  })
+
+  void it("rejects installed files that differ from their canonical graph sources", () => {
+    const repoRoot = makeTemporaryDirectory("registry-support-source-root-")
+    const fixtureRoot = makeTemporaryDirectory("registry-support-install-root-")
+    const sourcePath = "packages/example/src/index.ts"
+    const targetPath = "packages/example/src/index.ts"
+    const claim = {
+      itemName: "capability-example",
+      sourcePath,
+      targetPath,
+    }
+
+    fs.mkdirSync(path.join(repoRoot, path.dirname(sourcePath)), { recursive: true })
+    fs.mkdirSync(path.join(fixtureRoot, path.dirname(targetPath)), { recursive: true })
+    fs.writeFileSync(path.join(repoRoot, sourcePath), "export const value = 1\n")
+    fs.writeFileSync(path.join(fixtureRoot, targetPath), "export const value = 1\n")
+
+    assert.doesNotThrow(() => {
+      assertInstalledSourcesMatchClaims({ claims: [claim], fixtureRoot, repoRoot })
+    })
+
+    fs.writeFileSync(path.join(fixtureRoot, targetPath), "export const value = 2\n")
+
+    assert.throws(() => {
+      assertInstalledSourcesMatchClaims({ claims: [claim], fixtureRoot, repoRoot })
+    }, /does not match canonical source/)
   })
 
   void it("rejects credential paths and symlinks in consumer prerequisites", () => {

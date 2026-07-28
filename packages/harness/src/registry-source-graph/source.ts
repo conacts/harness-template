@@ -1,5 +1,5 @@
 import { lstat, readdir, readFile } from "node:fs/promises"
-import { builtinModules } from "node:module"
+import { isBuiltin } from "node:module"
 import path from "node:path"
 
 import { Effect, Schema } from "effect"
@@ -158,9 +158,6 @@ export interface LoadRegistrySourceInputsOptions {
 }
 
 const ignoredWorkspaceEntryNames = new Set(["registry.json"])
-const nodeBuiltinPackageNames = new Set(
-  builtinModules.map((name) => name.replace(/^node:/, "").split("/")[0] ?? name)
-)
 
 export const loadRegistrySourceInputsEffect = Effect.fn("harness.registrySourceGraph.loadInputs")(
   function* (options: LoadRegistrySourceInputsOptions) {
@@ -729,9 +726,8 @@ export function extractPackageImports(source: string): readonly string[] {
         specifier !== undefined &&
         !specifier.startsWith(".") &&
         !specifier.startsWith("#") &&
-        !specifier.startsWith("node:") &&
         !specifier.startsWith("bun:") &&
-        !nodeBuiltinPackageNames.has(toImportedPackageName(specifier))
+        !isBuiltin(specifier)
       ) {
         matches.add(toImportedPackageName(specifier))
       }

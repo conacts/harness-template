@@ -24,6 +24,7 @@ import {
 import {
   assertCleanInstallTargets as assertCleanInstallTargetsSync,
   assertExactInstallDiff as assertExactInstallDiffSync,
+  assertInstalledSourcesMatchClaims as assertInstalledSourcesMatchClaimsSync,
   copyWorkspaceSource,
   createFixtureExpectations,
   normalizeInstallTarget,
@@ -39,6 +40,7 @@ type PackFixtureContext = {
   readonly claims: readonly {
     readonly itemId: RegistryItemId
     readonly itemName: string
+    readonly sourcePath: string
     readonly targetPath: string
   }[]
   readonly closureItemIds: ReadonlySet<RegistryItemId>
@@ -77,6 +79,7 @@ const fixtureChecks = [
   "pack-dependencies",
   "collision-preflight",
   "install-isolation",
+  "source-integrity",
   "install",
   "workspace",
   "architecture",
@@ -186,6 +189,7 @@ const checkQualifiedPack = Effect.fn("registry.fixture.checkPack")(function* (op
 
       const afterInstall = yield* snapshotFixture(fixtureRoot)
       yield* assertExactInstallDiff(beforeInstall, afterInstall, expectations.installedTargets)
+      yield* assertInstalledSourcesMatchClaims(fixtureRoot, context)
       yield* runCommand(
         `Installing ${options.pack.itemName} fixture dependencies`,
         ["install", "--ignore-scripts", "--no-frozen-lockfile"],
@@ -274,6 +278,7 @@ const derivePackFixtureContext = Effect.fn("registry.fixture.derivePackContext")
     .map((claim) => ({
       itemId: claim.itemId,
       itemName: claim.itemName,
+      sourcePath: claim.sourcePath,
       targetPath: normalizeInstallTarget(claim.targetPath),
     }))
     .sort((left, right) =>
@@ -442,6 +447,18 @@ const assertExactInstallDiff = Effect.fn("registry.fixture.assertExactInstallDif
 ) {
   yield* runOperation("Validating exact registry install additions", () => {
     assertExactInstallDiffSync(before, after, targets)
+  })
+})
+
+const assertInstalledSourcesMatchClaims = Effect.fn(
+  "registry.fixture.assertInstalledSourcesMatchClaims"
+)(function* (fixtureRoot: string, context: PackFixtureContext) {
+  yield* runOperation("Validating installed registry source integrity", () => {
+    assertInstalledSourcesMatchClaimsSync({
+      claims: context.claims,
+      fixtureRoot,
+      repoRoot,
+    })
   })
 })
 
