@@ -1,3 +1,5 @@
+import { RequestCookies } from "@edge-runtime/cookies"
+import { HeadersAdapter, RequestCookiesAdapter } from "flags"
 import { describe, expect, it, vi } from "vitest"
 
 vi.mock("server-only", () => ({}))
@@ -11,9 +13,9 @@ import {
 } from "./posthog.js"
 
 const decisionContext = {
-  cookies: {} as never,
+  cookies: RequestCookiesAdapter.seal(new RequestCookies(new Headers())),
   defaultValue: false,
-  headers: {} as never,
+  headers: HeadersAdapter.seal(new Headers()),
   key: "show-beta-feature",
 }
 

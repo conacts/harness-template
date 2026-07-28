@@ -1,6 +1,10 @@
 import { execFileSync, spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 
+/**
+ * @typedef {import("node:child_process").SpawnSyncReturns<string>} ProbeResult
+ */
+
 const packageDirectory = fileURLToPath(new URL("..", import.meta.url))
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url))
 
@@ -116,6 +120,11 @@ process.stdout.write(
   })}\n`
 )
 
+/**
+ * @param {string} source
+ * @param {Record<string, string>} envOverrides
+ * @returns {Record<string, unknown>}
+ */
 function runSuccessfulProbe(source, envOverrides) {
   const probe = runProbe(source, envOverrides)
 
@@ -123,6 +132,7 @@ function runSuccessfulProbe(source, envOverrides) {
     throw new Error(probe.stderr)
   }
 
+  /** @type {unknown} */
   const parsed = JSON.parse(probe.stdout)
 
   if (!isUnknownRecord(parsed)) {
@@ -132,6 +142,11 @@ function runSuccessfulProbe(source, envOverrides) {
   return parsed
 }
 
+/**
+ * @param {string} source
+ * @param {Record<string, string>} envOverrides
+ * @returns {ProbeResult}
+ */
 function runProbe(source, envOverrides) {
   return spawnSync(
     process.execPath,
@@ -157,6 +172,10 @@ function runProbe(source, envOverrides) {
   )
 }
 
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
 function isUnknownRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }

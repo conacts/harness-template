@@ -83,6 +83,7 @@
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@edge-runtime/cookies": "^5.0.2",
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^24.13.3",

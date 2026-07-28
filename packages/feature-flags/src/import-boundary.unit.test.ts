@@ -1,3 +1,5 @@
+import { RequestCookies } from "@edge-runtime/cookies"
+import { HeadersAdapter, RequestCookiesAdapter } from "flags"
 import { describe, expect, it, vi } from "vitest"
 
 describe("feature flag source import boundaries", () => {
@@ -19,11 +21,14 @@ describe("feature flag source import boundaries", () => {
       throw new Error("Expected the providerless flag to expose its decision function.")
     }
 
+    const headers = HeadersAdapter.seal(new Headers())
+    const cookies = RequestCookiesAdapter.seal(new RequestCookies(new Headers()))
+
     expect(
       await Promise.resolve(
         providerlessFlag.decide({
-          cookies: {} as never,
-          headers: {} as never,
+          cookies,
+          headers,
         })
       )
     ).toBe(true)

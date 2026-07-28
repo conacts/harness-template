@@ -1,4 +1,6 @@
+import { RequestCookies } from "@edge-runtime/cookies"
 import type { Adapter } from "flags"
+import { HeadersAdapter, RequestCookiesAdapter } from "flags"
 import { describe, expect, it, vi } from "vitest"
 
 vi.mock("server-only", () => ({}))
@@ -6,8 +8,8 @@ vi.mock("server-only", () => ({}))
 import { createFlag, type FeatureFlagActor } from "./create-flag.js"
 
 const decisionContext = {
-  cookies: {} as never,
-  headers: {} as never,
+  cookies: RequestCookiesAdapter.seal(new RequestCookies(new Headers())),
+  headers: HeadersAdapter.seal(new Headers()),
 }
 
 describe("createFlag", () => {
@@ -37,11 +39,15 @@ describe("createFlag", () => {
         entities,
       })
     ).toBe(true)
-    expect(decide).toHaveBeenCalledWith({
-      ...decisionContext,
-      entities,
-      key: "configured",
-    })
+    expect(decide).toHaveBeenCalledOnce()
+
+    const [receivedContext] = decide.mock.calls[0] ?? []
+    expect(receivedContext).toBeDefined()
+    expect(receivedContext?.cookies).toBe(decisionContext.cookies)
+    expect(receivedContext?.defaultValue).toBeUndefined()
+    expect(receivedContext?.entities).toEqual(entities)
+    expect(receivedContext?.headers).toBe(decisionContext.headers)
+    expect(receivedContext?.key).toBe("configured")
   })
 })
 
