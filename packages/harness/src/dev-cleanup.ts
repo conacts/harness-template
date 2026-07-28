@@ -99,7 +99,11 @@ export function findHarnessPortListenerProcesses(options: {
 
       const command = commandsByPid.get(pid)
 
-      if (!command || !isRepoOwnedHarnessServiceCommand(command, options.repoRoot)) {
+      if (
+        command === undefined ||
+        command.length === 0 ||
+        !isRepoOwnedHarnessServiceCommand(command, options.repoRoot)
+      ) {
         continue
       }
 
@@ -140,7 +144,12 @@ export function findPortlessDevProcesses(options: {
   return options.psOutput.split("\n").flatMap((line) => {
     const match = line.trim().match(/^(\d+)\s+(.+)$/)
 
-    if (!match?.[1] || !match[2]) {
+    if (
+      match?.[1] === undefined ||
+      match[1].length === 0 ||
+      match[2] === undefined ||
+      match[2].length === 0
+    ) {
       return []
     }
 
@@ -188,7 +197,11 @@ export function findStaleProjectPortlessAliases(options: {
 
     const aliasName = stripHostnameSuffix(route.hostname, options.hostnameSuffixes)
 
-    if (aliasName && isLegacyProjectAlias(aliasName, projectLabel)) {
+    if (
+      aliasName !== undefined &&
+      aliasName.length > 0 &&
+      isLegacyProjectAlias(aliasName, projectLabel)
+    ) {
       aliases.add(aliasName)
     }
   }
@@ -213,7 +226,12 @@ function parseProcessCommands(psOutput: string): Map<number, string> {
   for (const line of psOutput.split("\n")) {
     const match = line.trim().match(/^(\d+)\s+(.+)$/)
 
-    if (!match?.[1] || !match[2]) {
+    if (
+      match?.[1] === undefined ||
+      match[1].length === 0 ||
+      match[2] === undefined ||
+      match[2].length === 0
+    ) {
       continue
     }
 

@@ -24,7 +24,12 @@ export const normalizeStepTimestampsEffect = Effect.fn("agents.service.normalize
     >,
     now: () => Date
   ) {
-    if (input.status === "failed" && !input.errorMessage) {
+    if (
+      input.status === "failed" &&
+      (input.errorMessage === null ||
+        input.errorMessage === undefined ||
+        input.errorMessage.length === 0)
+    ) {
       return yield* Effect.fail(
         new AgentsInputError({
           field: "errorMessage",
@@ -77,7 +82,10 @@ export const normalizeToolInvocationTimestampsEffect = Effect.fn(
   },
   now: () => Date
 ) {
-  if (input.status === "failed" && !input.errorMessage) {
+  if (
+    input.status === "failed" &&
+    (input.errorMessage === null || input.errorMessage.length === 0)
+  ) {
     return yield* Effect.fail(
       new AgentsInputError({
         field: "errorMessage",
@@ -222,11 +230,7 @@ export function normalizeLimit(
   defaultLimit: number,
   maxLimit: number
 ): number {
-  if (!value) {
-    return defaultLimit
-  }
-
-  if (value < 1) {
+  if (value === undefined || !Number.isFinite(value) || value < 1) {
     return defaultLimit
   }
 

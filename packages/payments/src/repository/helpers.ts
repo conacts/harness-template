@@ -139,7 +139,7 @@ export function requireSingleRecord<T>(
 ): Effect.Effect<T, PaymentsRepositoryError> {
   const row = rows[0]
 
-  if (!row) {
+  if (row === undefined) {
     return Effect.fail(
       new PaymentsRepositoryError({
         cause: new Error(args.message),

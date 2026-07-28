@@ -75,7 +75,7 @@ function requireGoogleDriveFileFieldEffect(
 ): Effect.Effect<string, ConnectorsProviderError> {
   const value = file[field]?.trim()
 
-  if (value) {
+  if (value !== undefined && value.length > 0) {
     return Effect.succeed(value)
   }
 
@@ -90,7 +90,7 @@ function requireGoogleDriveFileFieldEffect(
 }
 
 function parseGoogleDriveDate(value: string | null | undefined): Date | null {
-  if (!value) {
+  if (value === null || value === undefined || value.length === 0) {
     return null
   }
 
@@ -100,7 +100,7 @@ function parseGoogleDriveDate(value: string | null | undefined): Date | null {
 }
 
 function parseGoogleDriveByteSize(value: string | null | undefined): number | null {
-  if (!value) {
+  if (value === null || value === undefined || value.length === 0) {
     return null
   }
 

@@ -89,7 +89,9 @@ export function mergeHarnessExecEnv(options: {
   return {
     ...options.runtimeEnv,
     ...options.shellEnv,
-    ...(options.nodeExtraCaCerts ? { NODE_EXTRA_CA_CERTS: options.nodeExtraCaCerts } : {}),
+    ...(options.nodeExtraCaCerts !== undefined && options.nodeExtraCaCerts.length > 0
+      ? { NODE_EXTRA_CA_CERTS: options.nodeExtraCaCerts }
+      : {}),
   }
 }
 
@@ -588,7 +590,7 @@ const runExecCommandEffect = Effect.fn("harness.cli.exec")(function* (
   options: HarnessCliOptions,
   commandArgs: readonly string[]
 ) {
-  if (commandArgs.length === 0 || !commandArgs[0]) {
+  if (commandArgs.length === 0 || commandArgs[0] === undefined || commandArgs[0].length === 0) {
     return yield* usageError("Usage: pnpm harness exec [--] <command>\n")
   }
 
@@ -653,7 +655,7 @@ const runPortlessServiceCommandEffect = Effect.fn("harness.cli.portless.service"
 ) {
   const binary = config.commandArgs[0]
 
-  if (!binary) {
+  if (binary === undefined || binary.length === 0) {
     return yield* usageError(
       `Usage: pnpm harness portless service ${config.serviceKey} -- <command>\n`
     )
@@ -713,7 +715,7 @@ function resolveNodeExtraCaCertsEffect(env: NodeJS.ProcessEnv): Effect.Effect<st
     Effect.gen(function* () {
       const fs = yield* HarnessFileSystem
 
-      if (env.NODE_EXTRA_CA_CERTS) {
+      if (env.NODE_EXTRA_CA_CERTS !== undefined && env.NODE_EXTRA_CA_CERTS.length > 0) {
         return env.NODE_EXTRA_CA_CERTS
       }
 

@@ -42,9 +42,12 @@ export function createGoogleDriveProviderDefinition(
         const user = yield* client.getCurrentUserEffect(credential)
 
         return {
-          healthMessage: user.emailAddress
-            ? `Google Drive account ${user.emailAddress} is reachable.`
-            : "Google Drive account is reachable.",
+          healthMessage:
+            user.emailAddress !== null &&
+            user.emailAddress !== undefined &&
+            user.emailAddress.length > 0
+              ? `Google Drive account ${user.emailAddress} is reachable.`
+              : "Google Drive account is reachable.",
           healthStatus: "healthy" as const,
         }
       }).pipe(

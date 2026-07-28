@@ -27,7 +27,7 @@ export function createDrizzleExportsRepository(database: ExportsDatabase): Expor
   const createExportArtifactEffect = Effect.fn("exports.repository.createArtifact")(function* (
     input: CreateExportArtifactRecordInput
   ) {
-    if (input.workspaceId) {
+    if (typeof input.workspaceId === "string" && input.workspaceId.length > 0) {
       const workspaceBelongsToOrganization = yield* exportWorkspaceBelongsToOrganizationEffect({
         organizationId: input.organizationId,
         workspaceId: input.workspaceId,
@@ -383,7 +383,7 @@ function requireSingleRecord<T>(
 ): Effect.Effect<T, ExportRepositoryError> {
   const record = rows[0]
 
-  if (record) {
+  if (record !== undefined) {
     return Effect.succeed(record)
   }
 

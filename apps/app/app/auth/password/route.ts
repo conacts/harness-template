@@ -31,7 +31,7 @@ const passwordAuthInputSchema = z.discriminatedUnion("mode", [
 export async function POST(request: Request): Promise<Response> {
   const requestOrigin = getTrustedRequestOrigin(request)
 
-  if (!requestOrigin) {
+  if (requestOrigin === undefined || requestOrigin.length === 0) {
     return new Response(null, { status: 403 })
   }
 
@@ -154,7 +154,7 @@ function redirectWithError(
   const location = new URL(mode === "sign-up" ? "/sign-up" : "/sign-in", requestOrigin)
   location.searchParams.set("error", code)
 
-  if (returnTo) {
+  if (returnTo !== undefined && returnTo.length > 0) {
     location.searchParams.set("returnTo", returnTo)
   }
 

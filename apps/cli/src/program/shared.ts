@@ -75,7 +75,13 @@ export function parsePermissions(values: string[]): ApiKeyCreateOptions["permiss
   for (const value of values) {
     const [resource, action, extra] = value.split(":")
 
-    if (!resource || !action || extra) {
+    if (
+      resource === undefined ||
+      resource.length === 0 ||
+      action === undefined ||
+      action.length === 0 ||
+      (extra !== undefined && extra.length > 0)
+    ) {
       throw new InvalidArgumentError("Expected permissions in resource:action format.")
     }
 

@@ -337,7 +337,10 @@ function formatSetupSummary(record) {
   const phases = phaseEntries
     .map(([name, milliseconds]) => `${name} ${formatDuration(milliseconds)}`)
     .join(" · ")
-  const age = record.recordedAt ? `, ${formatRecordAge(record.recordedAt)}` : ""
+  const age =
+    typeof record.recordedAt === "string" && record.recordedAt.length > 0
+      ? `, ${formatRecordAge(record.recordedAt)}`
+      : ""
 
   return `Worktree setup: ${formatDuration(record.totalMs)}${status}${age}${phases ? ` · ${phases}` : ""}`
 }

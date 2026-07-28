@@ -160,7 +160,7 @@ export function requireSingleRecord<T>(
 ): Effect.Effect<T, ChatRepositoryError> {
   const row = rows[0]
 
-  if (!row) {
+  if (row === undefined) {
     return Effect.fail(
       new ChatRepositoryError({
         cause: new Error(args.message),

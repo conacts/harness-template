@@ -6,7 +6,10 @@ import { createNextConfig } from "@repo/next-config"
 
 import { env } from "./env"
 
-const allowedDevOrigins = env.HARNESS_WEB_HOST ? [env.HARNESS_WEB_HOST] : undefined
+const allowedDevOrigins =
+  env.HARNESS_WEB_HOST !== undefined && env.HARNESS_WEB_HOST.length > 0
+    ? [env.HARNESS_WEB_HOST]
+    : undefined
 
 const nextConfig = {
   ...createNextConfig({

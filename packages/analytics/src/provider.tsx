@@ -13,7 +13,8 @@ export function AnalyticsProvider({ children }: AnalyticsProviderProps) {
     <>
       {children}
       <VercelAnalytics />
-      {env.NEXT_PUBLIC_GA_MEASUREMENT_ID ? (
+      {env.NEXT_PUBLIC_GA_MEASUREMENT_ID !== undefined &&
+      env.NEXT_PUBLIC_GA_MEASUREMENT_ID.length > 0 ? (
         <GoogleAnalytics gaId={env.NEXT_PUBLIC_GA_MEASUREMENT_ID} />
       ) : null}
     </>

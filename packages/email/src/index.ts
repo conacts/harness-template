@@ -26,7 +26,7 @@ export { OrganizationInvitationEmail, WelcomeEmail } from "./templates/index.js"
 let resendClient: Resend | undefined
 
 export function getResendClient(): Resend {
-  if (!env.RESEND_API_KEY) {
+  if (env.RESEND_API_KEY === undefined || env.RESEND_API_KEY.length === 0) {
     throw new Error(
       [
         "RESEND_API_KEY is required to send email.",
@@ -41,7 +41,7 @@ export function getResendClient(): Resend {
 }
 
 export function getDefaultEmailFromAddress(): string {
-  if (!env.RESEND_FROM) {
+  if (env.RESEND_FROM === undefined || env.RESEND_FROM.length === 0) {
     throw new Error(
       [
         "RESEND_FROM is required to send email.",

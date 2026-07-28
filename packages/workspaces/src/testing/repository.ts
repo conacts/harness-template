@@ -126,7 +126,8 @@ export function createInMemoryWorkspaceRepository(records: WorkspaceRecord[] = [
         }
 
         if (
-          input.values.slug &&
+          input.values.slug !== undefined &&
+          input.values.slug.length > 0 &&
           workspaces.some(
             (workspace) =>
               workspace.id !== input.workspaceId &&

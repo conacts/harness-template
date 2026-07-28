@@ -33,7 +33,7 @@ export const aiGatewayModelProfilesSchema = z
   .string()
   .optional()
   .transform((value, context) => {
-    if (!value) {
+    if (value === undefined || value.length === 0) {
       return {}
     }
 

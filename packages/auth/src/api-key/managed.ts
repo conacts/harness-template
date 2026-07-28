@@ -238,7 +238,7 @@ export const listManagedApiKeysEffect = Effect.fn("auth.managedApiKeys.list")(fu
 
   yield* assertListOwnerFiltersEffect(input, configId)
 
-  if (headers && !input.userId) {
+  if (headers !== undefined && !hasText(input.userId)) {
     const authApi = yield* resolveManagedApiKeyAuthApiEffect(options.authApi)
     const listed = yield* Effect.tryPromise({
       try: () =>
@@ -464,7 +464,7 @@ const resolveManagedApiKeyDatabaseEffect = Effect.fn("auth.managedApiKeys.resolv
 
 const parseRequiredApiKeyConfigIdEffect = Effect.fn("auth.managedApiKeys.parseRequiredConfigId")(
   function* (configId: string | undefined) {
-    if (configId && isApiKeyConfigId(configId)) {
+    if (hasText(configId) && isApiKeyConfigId(configId)) {
       return configId
     }
 
@@ -474,7 +474,7 @@ const parseRequiredApiKeyConfigIdEffect = Effect.fn("auth.managedApiKeys.parseRe
 
 const parseOptionalApiKeyConfigIdEffect = Effect.fn("auth.managedApiKeys.parseOptionalConfigId")(
   function* (configId: string | undefined) {
-    if (!configId) {
+    if (!hasText(configId)) {
       return undefined
     }
 
@@ -487,7 +487,7 @@ const readApiKeyReferenceTypeEffect = Effect.fn("auth.managedApiKeys.readReferen
 ) {
   const referenceType = resolveApiKeyReferenceType(configId)
 
-  if (!referenceType) {
+  if (referenceType === null || referenceType.length === 0) {
     return yield* Effect.fail(createUnknownApiKeyConfigError(configId))
   }
 
@@ -500,11 +500,11 @@ const assertApiKeyOwnerEffect = Effect.fn("auth.managedApiKeys.assertOwner")(fun
 ) {
   const referenceType = yield* readApiKeyReferenceTypeEffect(configId)
 
-  if (referenceType === "organization" && !input.organizationId) {
+  if (referenceType === "organization" && !hasText(input.organizationId)) {
     return yield* Effect.fail(createApiKeyOwnerRequiredError(configId))
   }
 
-  if (referenceType === "user" && input.organizationId) {
+  if (referenceType === "user" && hasText(input.organizationId)) {
     return yield* Effect.fail(createApiKeyOwnerConflictError(configId))
   }
 })
@@ -514,24 +514,24 @@ const createApiKeyFiltersEffect = Effect.fn("auth.managedApiKeys.createFilters")
 ) {
   const filters: SQL[] = []
 
-  if (input.configId) {
+  if (hasText(input.configId)) {
     filters.push(eq(schema.apikey.configId, input.configId))
   }
 
-  if (input.organizationId && input.userId) {
+  if (hasText(input.organizationId) && hasText(input.userId)) {
     return yield* Effect.fail(createApiKeyOwnerFilterConflictError())
   }
 
-  if (input.organizationId) {
+  if (hasText(input.organizationId)) {
     filters.push(eq(schema.apikey.referenceId, input.organizationId))
-    if (!input.configId) {
+    if (!hasText(input.configId)) {
       filters.push(inArray(schema.apikey.configId, organizationManagedApiKeyConfigIds))
     }
   }
 
-  if (input.userId) {
+  if (hasText(input.userId)) {
     filters.push(eq(schema.apikey.referenceId, input.userId))
-    if (!input.configId) {
+    if (!hasText(input.configId)) {
       filters.push(inArray(schema.apikey.configId, userManagedApiKeyConfigIds))
     }
   }
@@ -541,23 +541,23 @@ const createApiKeyFiltersEffect = Effect.fn("auth.managedApiKeys.createFilters")
 
 const assertListOwnerFiltersEffect = Effect.fn("auth.managedApiKeys.assertListOwnerFilters")(
   function* (input: ListManagedApiKeysInput, configId: ApiKeyConfigId | undefined) {
-    if (input.organizationId && input.userId) {
+    if (hasText(input.organizationId) && hasText(input.userId)) {
       return yield* Effect.fail(createApiKeyOwnerFilterConflictError())
     }
 
-    if (!configId) {
+    if (configId === undefined) {
       return
     }
 
     const referenceType = yield* readApiKeyReferenceTypeEffect(configId)
 
-    if (input.organizationId && referenceType !== "organization") {
+    if (hasText(input.organizationId) && referenceType !== "organization") {
       return yield* Effect.fail(
         createApiKeyOwnerTypeMismatchError(configId, referenceType, "organization")
       )
     }
 
-    if (input.userId && referenceType !== "user") {
+    if (hasText(input.userId) && referenceType !== "user") {
       return yield* Effect.fail(createApiKeyOwnerTypeMismatchError(configId, referenceType, "user"))
     }
   }
@@ -569,7 +569,7 @@ const assertListedApiKeysMatchFiltersEffect = Effect.fn("auth.managedApiKeys.ass
     input: ListManagedApiKeysInput & { readonly configId?: ApiKeyConfigId }
   ) {
     for (const apiKey of apiKeys) {
-      if (input.configId && apiKey.configId !== input.configId) {
+      if (hasText(input.configId) && apiKey.configId !== input.configId) {
         return yield* failProviderInvariantEffect(
           "listApiKeys",
           "Better Auth returned an API key from a different configuration."
@@ -577,7 +577,7 @@ const assertListedApiKeysMatchFiltersEffect = Effect.fn("auth.managedApiKeys.ass
       }
 
       if (
-        input.organizationId &&
+        hasText(input.organizationId) &&
         (apiKey.referenceType !== "organization" || apiKey.referenceId !== input.organizationId)
       ) {
         return yield* failProviderInvariantEffect(
@@ -587,7 +587,7 @@ const assertListedApiKeysMatchFiltersEffect = Effect.fn("auth.managedApiKeys.ass
       }
 
       if (
-        input.userId &&
+        hasText(input.userId) &&
         (apiKey.referenceType !== "user" || apiKey.referenceId !== input.userId)
       ) {
         return yield* failProviderInvariantEffect(
@@ -634,7 +634,7 @@ const serializeCreatedApiKeyEffect = Effect.fn("auth.managedApiKeys.serializeCre
 ) {
   const serialized = yield* serializeManagedApiKeyEffect(apiKey)
 
-  if (!apiKey.key) {
+  if (!hasText(apiKey.key)) {
     return yield* Effect.fail(createApiKeyRawKeyMissingError())
   }
 
@@ -717,7 +717,13 @@ function serializeDate(value: Date | string): string {
 }
 
 function serializeNullableDate(value: Date | string | null): string | null {
-  return value ? serializeDate(value) : null
+  return value === null || (typeof value === "string" && value.length === 0)
+    ? null
+    : serializeDate(value)
+}
+
+function hasText<T extends string>(value: T | null | undefined): value is T {
+  return value !== null && value !== undefined && value.length > 0
 }
 
 function normalizeJson(value: unknown): unknown {

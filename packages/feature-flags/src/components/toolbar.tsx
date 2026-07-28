@@ -7,5 +7,6 @@ export type ToolbarProps = {
 }
 
 export function Toolbar({ nonce }: ToolbarProps): React.JSX.Element | null {
-  return keys().FLAGS_SECRET ? <VercelToolbar nonce={nonce} /> : null
+  const secret = keys().FLAGS_SECRET
+  return secret !== undefined && secret.length > 0 ? <VercelToolbar nonce={nonce} /> : null
 }

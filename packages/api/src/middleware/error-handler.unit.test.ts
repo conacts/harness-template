@@ -107,13 +107,16 @@ describe("errorHandler", () => {
 function createErrorTestApp(options: { logger?: RequestLogger; requestId?: string } = {}) {
   const app = new Hono<{ Variables: Partial<ApiLoggerVariables> & Partial<RequestIdVariables> }>()
 
-  if (options.logger || options.requestId) {
+  if (
+    options.logger !== undefined ||
+    (options.requestId !== undefined && options.requestId.length > 0)
+  ) {
     app.use("*", async (c, next) => {
       if (options.logger) {
         c.set("log", options.logger)
       }
 
-      if (options.requestId) {
+      if (options.requestId !== undefined && options.requestId.length > 0) {
         c.set("requestId", options.requestId)
       }
 

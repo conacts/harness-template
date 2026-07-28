@@ -12,7 +12,7 @@ export function requireFirstEffect<T>(records: readonly T[], message: string): E
   return Effect.sync(() => {
     const record = records[0]
 
-    if (!record) {
+    if (record === undefined) {
       throw new Error(message)
     }
 
@@ -25,7 +25,7 @@ export function requireTextEffect(
   message: string
 ): Effect.Effect<string> {
   return Effect.sync(() => {
-    if (!value) {
+    if (typeof value !== "string" || value.length === 0) {
       throw new Error(message)
     }
 

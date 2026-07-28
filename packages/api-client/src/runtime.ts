@@ -235,7 +235,7 @@ function findOpenApiPathTemplate(path: string): string {
     matchesOpenApiPath(candidate, path)
   )
 
-  if (!pathTemplate) {
+  if (pathTemplate === undefined || pathTemplate.length === 0) {
     throw new Error(`No generated OpenAPI path matches ${path}.`)
   }
 
@@ -409,7 +409,7 @@ function fetchResponseEffect(
   }
   const fetchImpl = request.fetch ?? fetch
 
-  if (request.apiKey) {
+  if (request.apiKey !== undefined && request.apiKey.length > 0) {
     headers.set("x-api-key", request.apiKey)
   }
 

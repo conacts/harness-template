@@ -240,7 +240,7 @@ export function createSanitizedToolErrorSummary(
 ): string | null {
   const summary = errorMessage ?? summarizeUnknownError(error)
 
-  if (!summary) {
+  if (summary === null || summary.length === 0) {
     return null
   }
 

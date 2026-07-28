@@ -133,7 +133,10 @@ const listClaimsEffect = Effect.fn("api.evidence.service.listClaims")(function* 
     limit: query.limit,
     organizationId: query.organizationId,
     sourceResource:
-      query.sourceResourceId && query.sourceResourceType
+      query.sourceResourceId !== undefined &&
+      query.sourceResourceId.length > 0 &&
+      query.sourceResourceType !== undefined &&
+      query.sourceResourceType.length > 0
         ? {
             id: query.sourceResourceId,
             type: query.sourceResourceType,
@@ -315,7 +318,10 @@ function serializeEvidenceClaim(claim: EvidenceClaimRecord): EvidenceClaimRespon
     id: claim.id,
     organizationId: claim.organizationId,
     sourceResource:
-      claim.sourceResourceId && claim.sourceResourceType
+      claim.sourceResourceId !== null &&
+      claim.sourceResourceId.length > 0 &&
+      claim.sourceResourceType !== null &&
+      claim.sourceResourceType.length > 0
         ? {
             id: claim.sourceResourceId,
             type: claim.sourceResourceType,

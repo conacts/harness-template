@@ -8,7 +8,7 @@ import { env } from "../env"
 export function getTrustedRequestOrigin(request: Request): string | undefined {
   const origin = request.headers.get("origin")
 
-  if (!origin) {
+  if (origin === null || origin.length === 0) {
     return undefined
   }
 
@@ -20,5 +20,9 @@ export function getTrustedRequestOrigin(request: Request): string | undefined {
 
   const canonicalAppOrigin = new URL(env.NEXT_PUBLIC_APP_URL).origin
 
-  return env.HARNESS_APP_URL && origin === canonicalAppOrigin ? origin : undefined
+  return env.HARNESS_APP_URL !== undefined &&
+    env.HARNESS_APP_URL.length > 0 &&
+    origin === canonicalAppOrigin
+    ? origin
+    : undefined
 }

@@ -24,7 +24,7 @@ export function loadResolvedHarnessEnv(options: LoadResolvedHarnessEnvOptions = 
   const env = options.env ?? process.env
   const envPath = findResolvedHarnessEnvPath(options.cwd ?? process.cwd())
 
-  if (!envPath) {
+  if (envPath === null || envPath.length === 0) {
     return null
   }
 
@@ -40,7 +40,7 @@ export function assertCurrentWorktreeTestDatabaseTarget(
 ): void {
   const resolvedEnvPath = findResolvedHarnessEnvPath(options.cwd ?? process.cwd())
 
-  if (!resolvedEnvPath) {
+  if (resolvedEnvPath === null || resolvedEnvPath.length === 0) {
     throwCurrentWorktreeTestDatabaseTargetMismatch()
   }
 
@@ -53,7 +53,12 @@ export function assertCurrentWorktreeTestDatabaseTarget(
     const resolvedDatabaseUrl = resolvedEnv.DATABASE_URL
     resolvedHarnessDatabaseName = resolvedEnv.HARNESS_DATABASE_NAME
 
-    if (!resolvedDatabaseUrl || !resolvedHarnessDatabaseName) {
+    if (
+      resolvedDatabaseUrl === undefined ||
+      resolvedDatabaseUrl.length === 0 ||
+      resolvedHarnessDatabaseName === undefined ||
+      resolvedHarnessDatabaseName.length === 0
+    ) {
       throw new Error("Current worktree database target is unavailable.")
     }
 

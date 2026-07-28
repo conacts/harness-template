@@ -48,7 +48,7 @@ export const organizationApiKeySelectableGrants = [
 export type OrganizationApiKeySelectableGrant = (typeof organizationApiKeySelectableGrants)[number]
 
 export function isApiPermissionSet(value: unknown): value is ApiPermissionSet {
-  if (!value || typeof value !== "object" || Array.isArray(value)) {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
     return false
   }
 

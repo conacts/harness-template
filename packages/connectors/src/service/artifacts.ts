@@ -174,7 +174,7 @@ function recordFetchedArtifactWithAccessPolicyEffect(
     const errorMessage = yield* normalizeOptionalTextEffect("errorMessage", input.errorMessage)
     const errorCode = yield* normalizeOptionalTextEffect("errorCode", input.errorCode)
 
-    if (status === "failed" && !errorMessage) {
+    if (status === "failed" && (errorMessage === null || errorMessage.length === 0)) {
       return yield* Effect.fail(
         new ConnectorsInputError({
           field: "errorMessage",
@@ -216,7 +216,7 @@ function recordFetchedArtifactWithAccessPolicyEffect(
           organizationId,
         })
 
-        if (syncJobId) {
+        if (syncJobId !== null && syncJobId.length > 0) {
           yield* assertSyncJobCanRecordArtifactEffect(repository, {
             resource,
             organizationId,

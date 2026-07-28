@@ -37,7 +37,7 @@ async function main(): Promise<void> {
     }
 
     for (const [index, service] of services.entries()) {
-      if (readyState[index]) {
+      if (readyState[index] ?? false) {
         process.stdout.write(`${service.name} journey target is ready: ${service.url}\n`)
         continue
       }

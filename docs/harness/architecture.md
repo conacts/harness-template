@@ -361,7 +361,9 @@ across production and test code. Unsafe member access, assignment, calls,
 arguments, returns, and narrowing assertions are also global errors. This
 applies to root operator scripts as well as applications, packages, generators,
 and tests; `packages/ui` remains the generated-source exception described
-below. Control-flow statements require braces, and
+below. Conditions must state whether they test presence, non-empty text or
+collections, numeric range, or an actual boolean; broad truthiness is not a
+substitute for boundary decoding. Control-flow statements require braces, and
 TypeScript suppression comments require a meaningful description while
 `@ts-ignore` and `@ts-nocheck` remain forbidden. The type-aware pass also
 rejects awaiting non-thenables, array deletion and `for-in` iteration, unsafe
@@ -379,18 +381,19 @@ class members that are never reassigned must be readonly, and generic
 parameters must relate multiple positions in a signature. The generated OpenAPI
 JSON runtime validates successful response bodies against the checked-in
 OpenAPI document before returning operation-specific types. Redundant
-constructors and verbose null guards are rejected, while returned promises follow the
-configured `return-await` policy. `typescript/prefer-nullish-coalescing`
-applies only to missing-value fallback; behavior that deliberately treats blank
-strings, zero, or independent boolean predicates as absent must express that
-policy explicitly. `typescript/no-confusing-void-expression` requires
-void-returning callbacks to use block bodies so they cannot look like
-value-returning expressions. `typescript/no-unnecessary-condition` rejects
-dead conditions, but it must not erase runtime validation: external data,
-dynamically imported configuration, provider responses, JavaScript callers,
-and state that can change across an `await` stay `unknown` or use an honestly
-widened boundary type until decoding or narrowing proves the condition. The
-current baseline needs no exception for these three rules.
+constructors and verbose null guards are rejected, while returned promises
+follow the configured `return-await` policy.
+`typescript/prefer-nullish-coalescing` applies only to missing-value fallback;
+behavior that deliberately treats blank strings, zero, or independent boolean
+predicates as absent must express that policy explicitly.
+`typescript/no-confusing-void-expression` requires void-returning callbacks to
+use block bodies so they cannot look like value-returning expressions.
+`typescript/no-unnecessary-condition` rejects dead conditions, but it must not
+erase runtime validation: external data, dynamically imported configuration,
+provider responses, JavaScript callers, and state that can change across an
+`await` stay `unknown` or use an honestly widened boundary type until decoding
+or narrowing proves the condition. The current baseline needs no exception for
+these three rules.
 
 Treat values from JSON, environment/process state, dynamically imported
 modules, provider SDKs, HTTP responses, filesystem state, and JavaScript callers

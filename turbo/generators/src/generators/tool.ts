@@ -99,11 +99,11 @@ export function registerToolGenerator(plop: GeneratorRegistry): void {
         const rawPackageName = readStringAnswer(answers, "packageName")
         const rawToolId = readStringAnswer(answers, "toolId")
 
-        if (!rawPackageName) {
+        if (rawPackageName === undefined || rawPackageName.length === 0) {
           throw new Error("Package name is required.")
         }
 
-        if (!rawToolId) {
+        if (rawToolId === undefined || rawToolId.length === 0) {
           throw new Error("Tool id is required.")
         }
 

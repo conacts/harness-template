@@ -284,7 +284,7 @@ const listWorkspacesEffect = Effect.fn("workspaces.service.list")(function* (
     workspaceId: scopedWorkspaceId,
   })
 
-  if (scopedWorkspaceId) {
+  if (scopedWorkspaceId !== null && scopedWorkspaceId.length > 0) {
     const workspace = yield* repository.findWorkspaceByIdEffect({
       organizationId,
       workspaceId: scopedWorkspaceId,
@@ -326,7 +326,7 @@ const getWorkspaceSummaryEffect = Effect.fn("workspaces.service.getSummary")(fun
     workspaceId: scopedWorkspaceId,
   })
 
-  if (scopedWorkspaceId) {
+  if (scopedWorkspaceId !== null && scopedWorkspaceId.length > 0) {
     const workspace = yield* repository.findWorkspaceByIdEffect({
       organizationId,
       workspaceId: scopedWorkspaceId,
@@ -443,7 +443,7 @@ const assertOrganizationAccessEffect = Effect.fn("workspaces.service.assertOrgan
 
 const requireOrganizationActorEffect = Effect.fn("workspaces.service.requireOrganizationActor")(
   function* (actor: WorkspaceActorContext) {
-    if (!actor.organizationId) {
+    if (actor.organizationId === null || actor.organizationId.length === 0) {
       return yield* Effect.fail(new WorkspaceOrganizationRequiredError())
     }
 

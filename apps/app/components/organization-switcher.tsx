@@ -79,7 +79,7 @@ export function OrganizationSwitcher({
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-        {error ? (
+        {error !== null && error.length > 0 ? (
           <p className="px-2 py-1.5 text-xs text-destructive" role="alert">
             {error}
           </p>

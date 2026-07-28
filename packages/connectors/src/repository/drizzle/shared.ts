@@ -11,7 +11,7 @@ export function requireSingleRecord<T>(
 ): Effect.Effect<T, ConnectorsRepositoryError> {
   const row = rows[0]
 
-  if (!row) {
+  if (row === undefined) {
     return Effect.fail(
       new ConnectorsRepositoryError({
         cause: new Error(args.message),

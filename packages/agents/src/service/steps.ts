@@ -89,7 +89,7 @@ export function createAgentStepOperations(
     }
     const stepId = dependencies.createStepId()
 
-    if (preparedInput.aiGenerationId) {
+    if (preparedInput.aiGenerationId !== null && preparedInput.aiGenerationId.length > 0) {
       const repository = yield* dependencies.resolveRepositoryEffect()
       const run = yield* getNonTerminalRunRecordEffect(
         repository,

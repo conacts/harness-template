@@ -174,7 +174,7 @@ export function createDocumentOperations(
     let chunk: DocumentChunkRecord | null = null
     let sourceSpan: DocumentSourceSpanRecord | null = null
 
-    if (documentChunkId) {
+    if (documentChunkId !== null && documentChunkId.length > 0) {
       chunk = yield* repository.getDocumentChunkEffect({
         documentChunkId,
         organizationId: document.organizationId,
@@ -188,7 +188,7 @@ export function createDocumentOperations(
           })
         )
       }
-    } else if (documentSourceSpanId) {
+    } else if (documentSourceSpanId !== null && documentSourceSpanId.length > 0) {
       return yield* Effect.fail(
         new DocumentsInputError({
           field: "documentChunkId",
@@ -197,7 +197,7 @@ export function createDocumentOperations(
       )
     }
 
-    if (documentSourceSpanId) {
+    if (documentSourceSpanId !== null && documentSourceSpanId.length > 0) {
       sourceSpan = yield* repository.getDocumentSourceSpanEffect({
         documentSourceSpanId,
         organizationId: document.organizationId,

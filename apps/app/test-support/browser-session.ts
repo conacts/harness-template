@@ -225,7 +225,7 @@ function readCookie(cookieHeader: string) {
   const pair = cookieHeader.split(";", 1)[0]
   const separator = pair?.indexOf("=") ?? -1
 
-  if (!pair || separator <= 0) {
+  if (pair === undefined || pair.length === 0 || separator <= 0) {
     throw new Error("Browser test login returned an invalid cookie header.")
   }
 

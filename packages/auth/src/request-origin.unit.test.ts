@@ -6,7 +6,7 @@ const trustedOrigins = ["https://app.example.test/", "https://alternate.example.
 
 function requestWithOrigin(origin?: string) {
   return new Request("https://api.example.test/api/api-keys", {
-    headers: origin ? { origin } : undefined,
+    headers: origin !== undefined && origin.length > 0 ? { origin } : undefined,
   })
 }
 

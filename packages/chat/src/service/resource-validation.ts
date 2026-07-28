@@ -58,7 +58,12 @@ export function createOwnerPackageChatLinkedResourceValidator(
   ) {
     yield* validatePrimaryLinkedResourceEffect({ documents, evidence, input, storage })
 
-    if (input.storageObjectId && input.resourceType !== "storage_object") {
+    if (
+      input.storageObjectId !== null &&
+      input.storageObjectId !== undefined &&
+      input.storageObjectId.length > 0 &&
+      input.resourceType !== "storage_object"
+    ) {
       yield* validateStorageObjectEffect(storage, {
         organizationId: input.organizationId,
         resourceId: input.storageObjectId,
@@ -75,7 +80,15 @@ export function createOwnerPackageChatLinkedResourceValidator(
     const documentId =
       input.documentId ?? (input.resourceType === "document" ? input.resourceId : null)
 
-    if (!documentId && (input.documentChunkId || input.documentSourceSpanId)) {
+    if (
+      (documentId === null || documentId.length === 0) &&
+      ((input.documentChunkId !== null &&
+        input.documentChunkId !== undefined &&
+        input.documentChunkId.length > 0) ||
+        (input.documentSourceSpanId !== null &&
+          input.documentSourceSpanId !== undefined &&
+          input.documentSourceSpanId.length > 0))
+    ) {
       return yield* Effect.fail(
         new ChatInputError({
           field: "documentId",
@@ -85,7 +98,7 @@ export function createOwnerPackageChatLinkedResourceValidator(
       )
     }
 
-    if (documentId) {
+    if (documentId !== null && documentId.length > 0) {
       if (input.resourceType === "document" && input.resourceId !== documentId) {
         return yield* Effect.fail(
           new ChatInputError({

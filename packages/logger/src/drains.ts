@@ -66,7 +66,7 @@ export function createPostHogLogsDrain(
 ): FlushableLoggerDrain {
   const loggerEnv = options.env ?? defaultEnv
 
-  if (!loggerEnv.POSTHOG_LOGS_API_KEY) {
+  if (loggerEnv.POSTHOG_LOGS_API_KEY === undefined || loggerEnv.POSTHOG_LOGS_API_KEY.length === 0) {
     throw new Error(
       [
         "Invalid logger environment.",

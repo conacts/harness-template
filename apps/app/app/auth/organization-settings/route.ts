@@ -46,7 +46,7 @@ export async function POST(request: Request): Promise<Response> {
       ? browserOrigin
       : null
 
-  if (!requestOrigin) {
+  if (requestOrigin === null || requestOrigin.length === 0) {
     return errorResponse("ORGANIZATION_SETTINGS_FORBIDDEN", 403)
   }
 
@@ -157,7 +157,7 @@ async function resolveMutationTarget(
         { apiUrl: env.NEXT_PUBLIC_API_URL, trustedHeaders }
       )
 
-      return invitationId
+      return invitationId !== null && invitationId.length > 0
         ? {
             body: { invitationId },
             pathname: "/api/auth/organization/cancel-invitation",

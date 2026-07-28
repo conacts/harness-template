@@ -8,7 +8,7 @@ import { ChatOrganizationRequiredError } from "../errors.js"
 export const createChatContextEffect = Effect.fn("api.chats.service.createChatContext")(function* (
   actor: ApiActorContext
 ) {
-  if (!actor.organizationId) {
+  if (actor.organizationId === null || actor.organizationId.length === 0) {
     return yield* Effect.fail(new ChatOrganizationRequiredError())
   }
 

@@ -485,7 +485,7 @@ function validateCoreIdentityTargets(
   return expectations.flatMap((expectation) => {
     const contents = filesByPath.get(expectation.path)
 
-    if (contents?.includes(expectation.token)) {
+    if (contents?.includes(expectation.token) === true) {
       return []
     }
 

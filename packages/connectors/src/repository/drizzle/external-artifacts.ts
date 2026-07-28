@@ -96,15 +96,15 @@ export function createDrizzleConnectorExternalArtifactRepository(
 function createExternalArtifactConditions(input: ListConnectorExternalArtifactRecordsInput) {
   const conditions = [eq(connectorExternalArtifact.organizationId, input.organizationId)]
 
-  if (input.connectionId) {
+  if (input.connectionId !== undefined && input.connectionId.length > 0) {
     conditions.push(eq(connectorExternalArtifact.connectionId, input.connectionId))
   }
 
-  if (input.externalResourceId) {
+  if (input.externalResourceId !== undefined && input.externalResourceId.length > 0) {
     conditions.push(eq(connectorExternalArtifact.externalResourceId, input.externalResourceId))
   }
 
-  if (input.syncJobId) {
+  if (input.syncJobId !== undefined && input.syncJobId.length > 0) {
     conditions.push(eq(connectorExternalArtifact.syncJobId, input.syncJobId))
   }
 

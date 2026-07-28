@@ -51,9 +51,10 @@ export async function runEmailTemplateVerificationCommand(
       return 1
     }
 
-    const artifacts = input.outputDirectory
-      ? await writeRenderedArtifacts(exit.value, input.outputDirectory)
-      : new Map<string, { readonly html: string; readonly text: string }>()
+    const artifacts =
+      input.outputDirectory !== null && input.outputDirectory.length > 0
+        ? await writeRenderedArtifacts(exit.value, input.outputDirectory)
+        : new Map<string, { readonly html: string; readonly text: string }>()
 
     writeStdout(
       `${JSON.stringify(
@@ -95,13 +96,23 @@ function parseCommandInput(args: readonly string[], cwd = process.cwd()) {
   })
   const rawOutputDirectory = values["output-dir"]?.trim()
 
-  if (values["output-dir"] !== undefined && !rawOutputDirectory) {
+  if (
+    values["output-dir"] !== undefined &&
+    (rawOutputDirectory === undefined || rawOutputDirectory.length === 0)
+  ) {
     throw new Error("--output-dir must not be empty.")
   }
 
-  const outputDirectory = rawOutputDirectory ? resolve(cwd, rawOutputDirectory) : null
+  const outputDirectory =
+    rawOutputDirectory !== undefined && rawOutputDirectory.length > 0
+      ? resolve(cwd, rawOutputDirectory)
+      : null
 
-  if (outputDirectory && outputDirectory === parse(outputDirectory).root) {
+  if (
+    outputDirectory !== null &&
+    outputDirectory.length > 0 &&
+    outputDirectory === parse(outputDirectory).root
+  ) {
     throw new Error("--output-dir must not be a filesystem root.")
   }
 

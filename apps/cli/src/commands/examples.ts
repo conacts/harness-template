@@ -253,7 +253,7 @@ const cleanupArtifactWorkflowEffect = Effect.fn(
 
 const resolveCleanupReceiptEffect = Effect.fn("cli.commands.examples.decodeCleanupReceipt")(
   function* (receiptJson: string | undefined) {
-    if (!receiptJson) {
+    if (receiptJson === undefined || receiptJson.length === 0) {
       return yield* Effect.fail(
         new ExamplesMaterializerCommandError({
           code: "EXAMPLES_CLEANUP_RECEIPT_REQUIRED",

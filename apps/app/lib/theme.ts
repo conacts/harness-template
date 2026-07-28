@@ -19,7 +19,7 @@ export function getAppThemePreferenceFromCookie(cookie: string) {
     .find((part) => part.startsWith(`${appThemeCookieName}=`))
     ?.split("=")[1]
 
-  if (!preference) {
+  if (preference === undefined || preference.length === 0) {
     return null
   }
 

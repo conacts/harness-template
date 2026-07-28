@@ -400,7 +400,11 @@ const parseTextVersionEffect = Effect.fn("api.documents.service.parseTextVersion
   })
   const checksumSha256 = createTextChecksum(input.values.contentText)
 
-  if (version.checksumSha256 && version.checksumSha256 !== checksumSha256) {
+  if (
+    version.checksumSha256 !== null &&
+    version.checksumSha256.length > 0 &&
+    version.checksumSha256 !== checksumSha256
+  ) {
     return yield* Effect.fail(
       new DocumentVersionContentMismatchError({
         documentVersionId: version.id,
@@ -632,7 +636,12 @@ function createStorageOperationError(input: {
   readonly operation: string
   readonly storageObjectId?: string | null
 }): DocumentStorageObjectNotFoundError | DocumentStorageOperationError {
-  if (input.error instanceof StorageObjectNotFoundError && input.storageObjectId) {
+  if (
+    input.error instanceof StorageObjectNotFoundError &&
+    input.storageObjectId !== null &&
+    input.storageObjectId !== undefined &&
+    input.storageObjectId.length > 0
+  ) {
     return new DocumentStorageObjectNotFoundError({
       storageObjectId: input.storageObjectId,
     })

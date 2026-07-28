@@ -122,7 +122,7 @@ async function findPriceByLookupKey(stripe, value) {
  * @returns {Promise<StripeProduct>}
  */
 async function findOrCreateProduct(stripe, config) {
-  if (config.productId) {
+  if (typeof config.productId === "string" && config.productId.length > 0) {
     return stripe.products.retrieve(config.productId)
   }
 
@@ -151,7 +151,7 @@ async function findOrCreateProduct(stripe, config) {
 function readRequiredStripeSecretKey(runtimeEnv) {
   const value = runtimeEnv.STRIPE_SECRET_KEY
 
-  if (!value) {
+  if (typeof value !== "string" || value.length === 0) {
     throw new Error(
       [
         "STRIPE_SECRET_KEY is required.",
@@ -176,7 +176,7 @@ function readRequiredStripeSecretKey(runtimeEnv) {
 function readPositiveIntegerEnv(runtimeEnv, name, defaultValue) {
   const rawValue = runtimeEnv[name]
 
-  if (!rawValue) {
+  if (typeof rawValue !== "string" || rawValue.length === 0) {
     return defaultValue
   }
 

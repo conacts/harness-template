@@ -263,7 +263,7 @@ function buildPortlessUrl(options: {
 function assertUniqueServiceValues(label: string, values: string[]): void {
   const duplicate = values.find((value, index) => values.indexOf(value) !== index)
 
-  if (duplicate) {
+  if (duplicate !== undefined && duplicate.length > 0) {
     throw new Error(`Harness service ${label} must be unique: ${duplicate}.`)
   }
 }

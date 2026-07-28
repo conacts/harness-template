@@ -110,7 +110,7 @@ const runApiKeyContextEffect = Effect.fn("cli.commands.apiKeys.context")(functio
 ) {
   const apiKey = options.key ?? options.apiKey
 
-  if (!apiKey) {
+  if (apiKey === undefined || apiKey.length === 0) {
     return failure<ApiKeyContextResponse>({
       command: "api-keys context",
       error: {

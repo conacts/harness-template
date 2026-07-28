@@ -49,7 +49,7 @@ describe("organization API key routes", () => {
         headers: {
           "content-type": "application/json",
           cookie: "better-auth.session_token=test",
-          ...(origin ? { origin } : {}),
+          ...(origin !== undefined && origin.length > 0 ? { origin } : {}),
         },
         method: "POST",
       })
@@ -309,7 +309,10 @@ function createManager() {
     })),
     update: vi.fn<OrganizationApiKeyManager["update"]>(async (_actor, input) => ({
       ...apiKey,
-      expiresAt: input.expiresIn ? "2026-07-23T00:00:00.000Z" : apiKey.expiresAt,
+      expiresAt:
+        input.expiresIn !== undefined && input.expiresIn !== 0
+          ? "2026-07-23T00:00:00.000Z"
+          : apiKey.expiresAt,
       name: input.name ?? apiKey.name,
       permissions: input.permissions ?? apiKey.permissions,
     })),

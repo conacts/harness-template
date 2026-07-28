@@ -51,7 +51,7 @@ afterAll(async () => {
   await dbClient.pool.query(scenarioRateLimitCleanupQuery, [scenarioRateLimitKeyPattern])
   await cleanupTestDatabaseResources(dbClient.pool, {
     organizationIds: [organizationId],
-    userIds: userId ? [userId] : [],
+    userIds: userId !== undefined && userId.length > 0 ? [userId] : [],
   })
 })
 
@@ -190,7 +190,7 @@ function requestAuth(
     [trustedClientIpHeader]: scenarioClientIp,
   })
 
-  if (options.cookie) {
+  if (options.cookie !== undefined && options.cookie.length > 0) {
     headers.set("cookie", options.cookie)
   }
 
@@ -221,9 +221,9 @@ function getSessionCookie(response: Response): string {
   const cookie = response.headers
     .getSetCookie()
     .map((value) => value.split(";", 1)[0])
-    .find((value) => value?.includes("better-auth.session_token="))
+    .find((value) => value?.includes("better-auth.session_token=") === true)
 
-  if (!cookie) {
+  if (cookie === undefined || cookie.length === 0) {
     throw new Error("Expected a Better Auth session cookie.")
   }
 

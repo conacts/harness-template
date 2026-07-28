@@ -537,7 +537,7 @@ function createRecordMap<T extends { readonly id: string }>(records: readonly T[
 }
 
 function cloneNullable<T>(record: T | null): T | null {
-  if (!record) {
+  if (record === null) {
     return null
   }
 

@@ -109,7 +109,10 @@ export const completeExportEffect = Effect.fn("api.exports.service.completeExpor
     authorization: createAccessAuthorization(actor),
     byteSize: input.values.byteSize,
     checksumSha256: input.values.checksumSha256,
-    completedAt: input.values.completedAt ? new Date(input.values.completedAt) : undefined,
+    completedAt:
+      input.values.completedAt !== undefined && input.values.completedAt.length > 0
+        ? new Date(input.values.completedAt)
+        : undefined,
     exportArtifactId: input.exportArtifactId,
     organizationId: input.values.organizationId,
     storageObjectId: input.values.storageObjectId,
@@ -131,7 +134,10 @@ export const failExportEffect = Effect.fn("api.exports.service.failExport")(func
     errorCode: input.values.errorCode,
     errorMessage: input.values.errorMessage,
     exportArtifactId: input.exportArtifactId,
-    failedAt: input.values.failedAt ? new Date(input.values.failedAt) : undefined,
+    failedAt:
+      input.values.failedAt !== undefined && input.values.failedAt.length > 0
+        ? new Date(input.values.failedAt)
+        : undefined,
     organizationId: input.values.organizationId,
   })
 

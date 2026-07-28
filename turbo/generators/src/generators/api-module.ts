@@ -33,7 +33,7 @@ export function registerApiModuleGenerator(plop: GeneratorRegistry): void {
       (answers) => {
         const rawName = readStringAnswer(answers, "name")
 
-        if (!rawName) {
+        if (rawName === undefined || rawName.length === 0) {
           throw new Error("API module name is required.")
         }
 

@@ -628,11 +628,11 @@ async function createNextDocumentVersionRowsWithExecutor(
 function createDocumentChunkConditions(input: ListDocumentChunkRecordsInput) {
   const conditions = [eq(documentChunk.organizationId, input.organizationId)]
 
-  if (input.documentVersionId) {
+  if (input.documentVersionId !== undefined && input.documentVersionId.length > 0) {
     conditions.push(eq(documentChunk.documentVersionId, input.documentVersionId))
   }
 
-  if (input.parseRunId) {
+  if (input.parseRunId !== undefined && input.parseRunId.length > 0) {
     conditions.push(eq(documentChunk.documentParseRunId, input.parseRunId))
   }
 
@@ -642,11 +642,11 @@ function createDocumentChunkConditions(input: ListDocumentChunkRecordsInput) {
 function createDocumentSourceSpanConditions(input: ListDocumentSourceSpanRecordsInput) {
   const conditions = [eq(documentSourceSpan.organizationId, input.organizationId)]
 
-  if (input.documentVersionId) {
+  if (input.documentVersionId !== undefined && input.documentVersionId.length > 0) {
     conditions.push(eq(documentSourceSpan.documentVersionId, input.documentVersionId))
   }
 
-  if (input.chunkId) {
+  if (input.chunkId !== undefined && input.chunkId.length > 0) {
     conditions.push(eq(documentSourceSpan.documentChunkId, input.chunkId))
   }
 
@@ -675,7 +675,7 @@ function requireSingleRecord<T>(
 ): Effect.Effect<T, DocumentsRepositoryError> {
   const row = rows[0]
 
-  if (!row) {
+  if (row === undefined) {
     return Effect.fail(
       new DocumentsRepositoryError({
         cause: new Error(args.message),

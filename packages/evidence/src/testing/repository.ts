@@ -92,7 +92,11 @@ export function createMemoryEvidenceRepository(
           return null
         }
 
-        if (input.workspaceId && record.workspaceId !== input.workspaceId) {
+        if (
+          input.workspaceId !== undefined &&
+          input.workspaceId.length > 0 &&
+          record.workspaceId !== input.workspaceId
+        ) {
           return null
         }
 
@@ -143,7 +147,9 @@ function findCitationById(
       (record) =>
         record.id === input.evidenceCitationId &&
         record.organizationId === input.organizationId &&
-        (!input.workspaceId || record.workspaceId === input.workspaceId)
+        (input.workspaceId === undefined ||
+          input.workspaceId.length === 0 ||
+          record.workspaceId === input.workspaceId)
     ) ?? null
   )
 }
@@ -241,15 +247,27 @@ function matchesClaimInput(
     return false
   }
 
-  if (input.workspaceId && record.workspaceId !== input.workspaceId) {
+  if (
+    input.workspaceId !== undefined &&
+    input.workspaceId.length > 0 &&
+    record.workspaceId !== input.workspaceId
+  ) {
     return false
   }
 
-  if (input.sourceResourceType && record.sourceResourceType !== input.sourceResourceType) {
+  if (
+    input.sourceResourceType !== undefined &&
+    input.sourceResourceType.length > 0 &&
+    record.sourceResourceType !== input.sourceResourceType
+  ) {
     return false
   }
 
-  if (input.sourceResourceId && record.sourceResourceId !== input.sourceResourceId) {
+  if (
+    input.sourceResourceId !== undefined &&
+    input.sourceResourceId.length > 0 &&
+    record.sourceResourceId !== input.sourceResourceId
+  ) {
     return false
   }
 

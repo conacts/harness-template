@@ -118,8 +118,10 @@ const createMarkdownExportToolOutputEffect = Effect.fn("exports.tools.createMark
       record.status !== "completed" ||
       record.format !== "markdown" ||
       record.mimeType !== "text/markdown" ||
-      !record.storageObjectId ||
-      !record.checksumSha256 ||
+      record.storageObjectId === null ||
+      record.storageObjectId.length === 0 ||
+      record.checksumSha256 === null ||
+      record.checksumSha256.length === 0 ||
       record.byteSize === null
     ) {
       return yield* Effect.fail(

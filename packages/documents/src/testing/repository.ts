@@ -341,11 +341,19 @@ function matchesChunkInput(
     return false
   }
 
-  if (input.documentVersionId && record.documentVersionId !== input.documentVersionId) {
+  if (
+    input.documentVersionId !== undefined &&
+    input.documentVersionId.length > 0 &&
+    record.documentVersionId !== input.documentVersionId
+  ) {
     return false
   }
 
-  if (input.parseRunId && record.documentParseRunId !== input.parseRunId) {
+  if (
+    input.parseRunId !== undefined &&
+    input.parseRunId.length > 0 &&
+    record.documentParseRunId !== input.parseRunId
+  ) {
     return false
   }
 
@@ -360,11 +368,19 @@ function matchesSourceSpanInput(
     return false
   }
 
-  if (input.documentVersionId && record.documentVersionId !== input.documentVersionId) {
+  if (
+    input.documentVersionId !== undefined &&
+    input.documentVersionId.length > 0 &&
+    record.documentVersionId !== input.documentVersionId
+  ) {
     return false
   }
 
-  if (input.chunkId && record.documentChunkId !== input.chunkId) {
+  if (
+    input.chunkId !== undefined &&
+    input.chunkId.length > 0 &&
+    record.documentChunkId !== input.chunkId
+  ) {
     return false
   }
 

@@ -43,7 +43,7 @@ export function AppCommandMenu(): React.JSX.Element {
   const runCommand = (command: AppCommand) => {
     setOpen(false)
 
-    if (command.href) {
+    if (command.href !== undefined && command.href.length > 0) {
       router.push(command.href)
     }
   }
@@ -81,7 +81,7 @@ export function AppCommandMenu(): React.JSX.Element {
                     >
                       <span>{command.label}</span>
                       <span className="truncate text-muted-foreground">{command.description}</span>
-                      {command.shortcut ? (
+                      {command.shortcut !== undefined && command.shortcut.length > 0 ? (
                         <CommandShortcut>{command.shortcut}</CommandShortcut>
                       ) : null}
                     </CommandItem>

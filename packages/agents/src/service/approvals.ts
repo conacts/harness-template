@@ -260,7 +260,7 @@ export function createAgentApprovalOperations(
           )
         }
 
-        if (approval.toolInvocationId) {
+        if (approval.toolInvocationId !== null && approval.toolInvocationId.length > 0) {
           const updatedToolInvocation = yield* repository.updateAgentToolInvocationStatusEffect({
             organizationId: preparedContext.organizationId,
             toolInvocationId: approval.toolInvocationId,

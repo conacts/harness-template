@@ -15,7 +15,7 @@ export function createGeneratorChildEnvironment(
 export function readGeneratorNamedArguments(): readonly string[] {
   const value = process.env[generatorNamedArgumentsEnvironmentVariable]
 
-  if (!value) {
+  if (value === undefined || value.length === 0) {
     return []
   }
 
@@ -31,5 +31,5 @@ export function readGeneratorNamedArguments(): readonly string[] {
 export function readGeneratorStatusFile(): string | undefined {
   const value = process.env[generatorStatusFileEnvironmentVariable]
 
-  return value && value.length > 0 ? value : undefined
+  return value !== undefined && value.length > 0 ? value : undefined
 }

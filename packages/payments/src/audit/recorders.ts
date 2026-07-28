@@ -155,12 +155,14 @@ export function recordBillingSubscriptionUpdatedAuditEffect(
           id: input.subscription.id,
           type: "billing_subscription",
         },
-        target: input.subscription.billingCustomerId
-          ? {
-              id: input.subscription.billingCustomerId,
-              type: "billing_customer",
-            }
-          : undefined,
+        target:
+          input.subscription.billingCustomerId !== null &&
+          input.subscription.billingCustomerId.length > 0
+            ? {
+                id: input.subscription.billingCustomerId,
+                type: "billing_customer",
+              }
+            : undefined,
       })
       .pipe(Effect.mapError((cause) => new PaymentsAuditRecordError({ cause })))
   })

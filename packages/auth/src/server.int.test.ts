@@ -1114,9 +1114,9 @@ async function createPasswordAccountSession(email: string, name: string) {
   const sessionCookie = response.headers
     .getSetCookie()
     .map((value) => value.split(";", 1)[0])
-    .find((value) => value?.includes("better-auth.session_token="))
+    .find((value) => value?.includes("better-auth.session_token=") === true)
 
-  if (!sessionCookie) {
+  if (sessionCookie === undefined || sessionCookie.length === 0) {
     throw new Error("Expected test account creation to return a Better Auth session cookie.")
   }
 
@@ -1258,7 +1258,7 @@ function requestOrganizationMutation(
 function readRequiredHarnessEnv(key: "BETTER_AUTH_URL" | "NEXT_PUBLIC_APP_URL"): string {
   const value = process.env[key]
 
-  if (!value) {
+  if (value === undefined || value.length === 0) {
     throw new Error(`Auth integration tests require ${key}. Run pnpm runtime:setup before testing.`)
   }
 
@@ -1271,7 +1271,10 @@ function assertHarnessEnv(): void {
     "BETTER_AUTH_URL",
     "DATABASE_URL",
     "NEXT_PUBLIC_APP_URL",
-  ].filter((key) => !process.env[key])
+  ].filter((key) => {
+    const value = process.env[key]
+    return value === undefined || value.length === 0
+  })
 
   if (missing.length > 0) {
     throw new Error(

@@ -259,7 +259,8 @@ function createWorkspaceWriteError(
   }
 ): WorkspaceWriteError {
   if (
-    args.slug &&
+    args.slug !== undefined &&
+    args.slug.length > 0 &&
     isPostgresError(
       cause,
       POSTGRES_SQLSTATE.uniqueViolation,

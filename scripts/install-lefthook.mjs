@@ -1,6 +1,9 @@
 import { spawnSync } from "node:child_process"
 
-if (process.env.CI || process.env.VERCEL) {
+if (
+  (process.env.CI !== undefined && process.env.CI.length > 0) ||
+  (process.env.VERCEL !== undefined && process.env.VERCEL.length > 0)
+) {
   process.stdout.write("Skipping lefthook install outside local development.\n")
   process.exit(0)
 }

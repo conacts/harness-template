@@ -14,14 +14,17 @@ export const resolveAiGatewayModelEffect = Effect.fn("ai.modelPolicy.resolveGate
   function* (args: { readonly aiEnv: AiEnv; readonly modelProfile: string }) {
     const profileModel = args.aiEnv.AI_GATEWAY_MODEL_PROFILES[args.modelProfile]
 
-    if (profileModel) {
+    if (profileModel !== undefined && profileModel.length > 0) {
       return {
         model: profileModel,
         source: "profile",
       } satisfies AiGatewayModelSelection
     }
 
-    if (args.aiEnv.AI_GATEWAY_DEFAULT_MODEL) {
+    if (
+      args.aiEnv.AI_GATEWAY_DEFAULT_MODEL !== undefined &&
+      args.aiEnv.AI_GATEWAY_DEFAULT_MODEL.length > 0
+    ) {
       return {
         model: args.aiEnv.AI_GATEWAY_DEFAULT_MODEL,
         source: "default",
@@ -39,11 +42,11 @@ export const resolveAiGatewayModelEffect = Effect.fn("ai.modelPolicy.resolveGate
 export const requireAiGatewayAuthenticationEffect = Effect.fn(
   "ai.modelPolicy.requireGatewayAuthentication"
 )(function* (aiEnv: AiEnv) {
-  if (aiEnv.AI_GATEWAY_API_KEY) {
+  if (aiEnv.AI_GATEWAY_API_KEY !== undefined && aiEnv.AI_GATEWAY_API_KEY.length > 0) {
     return "api_key" satisfies AiGatewayAuthenticationMode
   }
 
-  if (aiEnv.VERCEL_OIDC_TOKEN) {
+  if (aiEnv.VERCEL_OIDC_TOKEN !== undefined && aiEnv.VERCEL_OIDC_TOKEN.length > 0) {
     return "oidc" satisfies AiGatewayAuthenticationMode
   }
 

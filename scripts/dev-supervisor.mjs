@@ -95,7 +95,14 @@ async function run(selectedMode) {
   })
 
   async function monitorProcessTree() {
-    if (!child.pid || monitorRunning || finalizing || forwardedSignal || guardExitCode) {
+    if (
+      child.pid === undefined ||
+      child.pid === 0 ||
+      monitorRunning ||
+      finalizing ||
+      forwardedSignal !== undefined ||
+      (guardExitCode !== undefined && guardExitCode !== 0)
+    ) {
       return
     }
 
@@ -150,11 +157,12 @@ async function run(selectedMode) {
     )
 
     const cleanupExitCode = await runCleanup()
-    process.exitCode = forwardedSignal
-      ? signalExitCodes[forwardedSignal]
-      : childExitCode === 0
-        ? cleanupExitCode
-        : childExitCode
+    process.exitCode =
+      forwardedSignal !== undefined
+        ? signalExitCodes[forwardedSignal]
+        : childExitCode === 0
+          ? cleanupExitCode
+          : childExitCode
   }
 }
 
@@ -191,7 +199,7 @@ function inspectProcessTree(rootPid) {
  * @param {NodeJS.Signals} signal
  */
 function terminateChild(child, signal) {
-  if (!child.pid) {
+  if (child.pid === undefined || child.pid === 0) {
     return
   }
 

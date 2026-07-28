@@ -27,7 +27,7 @@ export function createFlag(key: string, options: CreateFeatureFlagOptions = {}) 
     async decide() {
       const actor = await options.identify?.()
 
-      if (!actor?.key || !analytics) {
+      if (actor?.key === undefined || actor.key.length === 0 || analytics === undefined) {
         return defaultValue
       }
 

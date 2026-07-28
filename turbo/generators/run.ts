@@ -131,7 +131,12 @@ function runGenerator(): void {
     const status = readGeneratorStatus(statusFile)
     const requestedGenerator = readRequestedGenerator(args)
 
-    if (!status?.ok || (requestedGenerator && status.generator !== requestedGenerator)) {
+    if (
+      status?.ok !== true ||
+      (requestedGenerator !== undefined &&
+        requestedGenerator.length > 0 &&
+        status.generator !== requestedGenerator)
+    ) {
       process.stderr.write(
         "Generator did not complete every action. No success status was recorded.\n"
       )
@@ -242,7 +247,7 @@ function validateNamedArguments(
 
   const requestedGenerator = readRequestedGenerator(commandArgs)
 
-  if (!requestedGenerator) {
+  if (requestedGenerator === undefined || requestedGenerator.length === 0) {
     process.stderr.write(
       "Named arguments require one of the documented harness generators. Run pnpm gen --help.\n"
     )
@@ -261,7 +266,7 @@ function validateNamedArguments(
     const [key, ...valueParts] = segment.split("=")
     const value = valueParts.join("=")
 
-    if (!key || valueParts.length === 0 || !value) {
+    if (key === undefined || key.length === 0 || valueParts.length === 0 || value.length === 0) {
       process.stderr.write(`Named generator argument must use key=value: ${segment}\n`)
       return false
     }
@@ -296,9 +301,10 @@ function validateNamedArguments(
 }
 
 function renderHelp(generatorName?: string): string {
-  const contracts = generatorName
-    ? generatorCommandContracts.filter(({ command }) => command.startsWith(`${generatorName} `))
-    : generatorCommandContracts
+  const contracts =
+    generatorName !== undefined && generatorName.length > 0
+      ? generatorCommandContracts.filter(({ command }) => command.startsWith(`${generatorName} `))
+      : generatorCommandContracts
   const lines = [
     "Harness generators",
     "",

@@ -48,7 +48,9 @@ export class AiGenerationBuilder {
   }): AiGenerationBuilder {
     return this.with({
       model: input.model,
-      ...(input.profile ? { modelProfile: input.profile } : {}),
+      ...(input.profile !== undefined && input.profile.length > 0
+        ? { modelProfile: input.profile }
+        : {}),
       provider: input.provider,
     })
   }
@@ -71,7 +73,9 @@ export class AiGenerationBuilder {
     return this.with({
       completedAt,
       ...(input.inputTokens === undefined ? {} : { inputTokens: input.inputTokens }),
-      ...(input.outputHash ? { outputHash: input.outputHash } : {}),
+      ...(input.outputHash !== undefined && input.outputHash.length > 0
+        ? { outputHash: input.outputHash }
+        : {}),
       ...(input.outputTokens === undefined ? {} : { outputTokens: input.outputTokens }),
       status: "completed",
       ...(input.inputTokens === undefined && input.outputTokens === undefined
@@ -117,7 +121,7 @@ function assertAiGenerationValue(
   value: Partial<AiGenerationInsert>
 ): asserts value is Pick<AiGenerationInsert, "organizationId"> &
   Partial<Omit<AiGenerationInsert, "organizationId">> {
-  if (!value.organizationId) {
+  if (value.organizationId === undefined || value.organizationId.length === 0) {
     throw new Error("aiGenerationBuilder requires organizationId before build().")
   }
 }

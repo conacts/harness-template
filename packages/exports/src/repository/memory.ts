@@ -36,7 +36,8 @@ export function createMemoryExportsRepository(
       Effect.try({
         try: () => {
           if (
-            input.workspaceId &&
+            typeof input.workspaceId === "string" &&
+            input.workspaceId.length > 0 &&
             workspaceOrganizationIds &&
             workspaceOrganizationIds.get(input.workspaceId) !== input.organizationId
           ) {

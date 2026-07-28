@@ -23,7 +23,11 @@ export function resolveConnectorAuditActor(input: ResolveConnectorAuditActorInpu
     return input.actor
   }
 
-  if (input.createdByUserId) {
+  if (
+    input.createdByUserId !== null &&
+    input.createdByUserId !== undefined &&
+    input.createdByUserId.length > 0
+  ) {
     return {
       id: input.createdByUserId,
       type: "user",

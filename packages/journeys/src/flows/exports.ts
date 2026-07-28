@@ -171,7 +171,10 @@ export const expectMarkdownExportAccessDeniedFlow: ExpectMarkdownExportAccessDen
         }),
       {
         onUnexpectedSuccess: (exportArtifact) => {
-          if (exportArtifact.storageObjectId) {
+          if (
+            exportArtifact.storageObjectId !== null &&
+            exportArtifact.storageObjectId.length > 0
+          ) {
             scenario.trackStorageObjectId(exportArtifact.storageObjectId)
           }
         },
@@ -199,7 +202,7 @@ export const expectMarkdownExportAccessDeniedFlow: ExpectMarkdownExportAccessDen
 function requireStorageObjectIdEffect(
   exportArtifact: ExportArtifactJourneyStep
 ): Effect.Effect<string, JourneyAssertionError> {
-  if (exportArtifact.storageObjectId) {
+  if (exportArtifact.storageObjectId !== null && exportArtifact.storageObjectId.length > 0) {
     return Effect.succeed(exportArtifact.storageObjectId)
   }
 

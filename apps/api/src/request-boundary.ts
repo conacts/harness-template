@@ -65,7 +65,7 @@ function resolveTrustedClientIp(input: {
     secret: input.identitySecret,
   })
 
-  if (signedClientIp) {
+  if (signedClientIp !== undefined && signedClientIp.length > 0) {
     return signedClientIp
   }
 
@@ -82,14 +82,15 @@ function getTransportPeer(request: Request): string | undefined {
     return request.ip
   }
 
+  const context: unknown = "context" in request ? request.context : undefined
+
   if (
-    "context" in request &&
-    request.context &&
-    typeof request.context === "object" &&
-    "clientAddress" in request.context &&
-    typeof request.context.clientAddress === "string"
+    context !== null &&
+    typeof context === "object" &&
+    "clientAddress" in context &&
+    typeof context.clientAddress === "string"
   ) {
-    return request.context.clientAddress
+    return context.clientAddress
   }
 
   return undefined

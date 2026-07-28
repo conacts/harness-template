@@ -48,11 +48,15 @@ export function parseStorageRepairCommandInput(args: readonly string[]): Storage
     case "organization": {
       const resolvedOwnerId = ownerId ?? organizationId
 
-      if (!resolvedOwnerId) {
+      if (resolvedOwnerId === undefined || resolvedOwnerId.length === 0) {
         throw new Error("Organization repair requires --owner-id or --organization-id.")
       }
 
-      if (organizationId && organizationId !== resolvedOwnerId) {
+      if (
+        organizationId !== undefined &&
+        organizationId.length > 0 &&
+        organizationId !== resolvedOwnerId
+      ) {
         throw new Error("Organization owner and organization ids must match.")
       }
 
@@ -65,7 +69,7 @@ export function parseStorageRepairCommandInput(args: readonly string[]): Storage
       }
     }
     case "user": {
-      if (!ownerId) {
+      if (ownerId === undefined || ownerId.length === 0) {
         throw new Error("User repair requires --owner-id.")
       }
 
@@ -79,7 +83,7 @@ export function parseStorageRepairCommandInput(args: readonly string[]): Storage
       }
     }
     case "system":
-      if (ownerId && ownerId !== "system") {
+      if (ownerId !== undefined && ownerId.length > 0 && ownerId !== "system") {
         throw new Error("System repair accepts only --owner-id system.")
       }
 
@@ -118,7 +122,7 @@ export function runStorageRepairCommandEffect(
 function requireNonEmptyOption(value: string | undefined, name: string): string {
   const normalized = optionalNonEmptyOption(value, name)
 
-  if (!normalized) {
+  if (normalized === undefined || normalized.length === 0) {
     throw new Error(`Missing required --${name}.`)
   }
 

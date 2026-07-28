@@ -630,7 +630,11 @@ const listAllChatMessagesEffect = Effect.fn("chat.repository.listAllChatMessages
 function createChatListConditions(input: ListChatRecordsInput): SQL[] {
   const conditions: SQL[] = [eq(chat.organizationId, input.organizationId)]
 
-  if (input.ownerUserId) {
+  if (
+    input.ownerUserId !== null &&
+    input.ownerUserId !== undefined &&
+    input.ownerUserId.length > 0
+  ) {
     conditions.push(eq(chat.ownerUserId, input.ownerUserId))
   }
 

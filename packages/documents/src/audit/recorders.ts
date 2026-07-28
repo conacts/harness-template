@@ -23,7 +23,7 @@ export function resolveDocumentAuditActor(input: ResolveDocumentAuditActorInput)
     return input.actor
   }
 
-  if (input.createdByUserId) {
+  if (typeof input.createdByUserId === "string" && input.createdByUserId.length > 0) {
     return {
       id: input.createdByUserId,
       type: "user",

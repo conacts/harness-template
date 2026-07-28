@@ -80,7 +80,7 @@ function expectSecureDocument({ body, nonce, policy, response }: BrowserDocument
 function readPolicyNonce(policy: string): string {
   const nonce = readPolicyDirective(policy, "script-src").match(/'nonce-([^']+)'/)?.[1]
 
-  if (!nonce) {
+  if (nonce === undefined || nonce.length === 0) {
     throw new Error("Missing nonce in script-src directive.")
   }
 
@@ -90,7 +90,7 @@ function readPolicyNonce(policy: string): string {
 function readPolicyDirective(policy: string, name: string): string {
   const directive = policy.split("; ").find((candidate) => candidate.startsWith(`${name} `))
 
-  if (!directive) {
+  if (directive === undefined || directive.length === 0) {
     throw new Error(`Missing ${name} directive in CSP.`)
   }
 

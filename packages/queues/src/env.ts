@@ -73,11 +73,11 @@ export function getQueueTopicPrefix(queuesEnv: QueuesEnv = env): string | undefi
 export function getVercelQueueClientConfig(queuesEnv: QueuesEnv = env): QueueClientOptions {
   const config: QueueClientOptions = {}
 
-  if (queuesEnv.VERCEL_DEPLOYMENT_ID) {
+  if (queuesEnv.VERCEL_DEPLOYMENT_ID !== undefined && queuesEnv.VERCEL_DEPLOYMENT_ID.length > 0) {
     config.deploymentId = queuesEnv.VERCEL_DEPLOYMENT_ID
   }
 
-  if (queuesEnv.VERCEL_REGION) {
+  if (queuesEnv.VERCEL_REGION !== undefined && queuesEnv.VERCEL_REGION.length > 0) {
     config.region = queuesEnv.VERCEL_REGION
   }
 
@@ -93,7 +93,7 @@ export function getVercelPollingQueueClientConfig(
 export const getVercelPollingQueueClientConfigEffect = Effect.fn(
   "queues.env.getVercelPollingQueueClientConfig"
 )(function* (queuesEnv: QueuesEnv = env) {
-  if (!queuesEnv.VERCEL_REGION) {
+  if (queuesEnv.VERCEL_REGION === undefined || queuesEnv.VERCEL_REGION.length === 0) {
     return yield* Effect.fail(
       new QueueClientConfigError({
         operation: "getVercelPollingQueueClientConfig",

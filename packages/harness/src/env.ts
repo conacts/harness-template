@@ -19,7 +19,7 @@ export function parseEnvFile(content: string): EnvRecord {
     }
 
     const [, key, rawValue] = match
-    if (!key || rawValue === undefined) {
+    if (key === undefined || key.length === 0 || rawValue === undefined) {
       continue
     }
 

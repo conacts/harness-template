@@ -91,7 +91,7 @@ export function expectJourneyApiFailureEffect(
       )
     }
 
-    if (input.error) {
+    if (input.error !== undefined && input.error.length > 0) {
       const errorMessage = yield* readStringFieldEffect(record, "error", input.label)
 
       if (errorMessage !== input.error) {

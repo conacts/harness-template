@@ -51,7 +51,7 @@ for (const consumer of consumers) {
   })
 
   await writeFile(resolve(outputDir, "index.js"), code)
-  if (map) {
+  if (map !== undefined && map.length > 0) {
     await writeFile(resolve(outputDir, "index.js.map"), map)
   }
 

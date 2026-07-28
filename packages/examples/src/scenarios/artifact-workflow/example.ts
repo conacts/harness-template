@@ -236,7 +236,7 @@ function requireExampleRecordEffect<TRecord>(
   field: string,
   message: string
 ): Effect.Effect<TRecord, ExampleInputError> {
-  return record
+  return record !== undefined
     ? Effect.succeed(record)
     : Effect.fail(
         new ExampleInputError({

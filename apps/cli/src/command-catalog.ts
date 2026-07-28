@@ -39,7 +39,11 @@ export function collectCliCommandCatalog(program: Command): readonly CliCommandC
     .sort((left, right) => left.command.localeCompare(right.command))
 }
 
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+if (
+  process.argv[1] !== undefined &&
+  process.argv[1].length > 0 &&
+  fileURLToPath(import.meta.url) === process.argv[1]
+) {
   process.stdout.write(
     `${JSON.stringify({ commands: collectCliCommandCatalog(createProgram()) })}\n`
   )
@@ -65,7 +69,7 @@ function collectLeafCommandPaths(command: Command, parentPath: readonly string[]
 function classifyCommand(command: string): CliCommandCatalogEntry {
   const rootCommand = command.split(" ", 1)[0]
 
-  if (!rootCommand) {
+  if (rootCommand === undefined || rootCommand.length === 0) {
     throw new Error("Cannot classify an empty CLI command path.")
   }
 

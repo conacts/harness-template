@@ -13,7 +13,7 @@ const liveAccessToken = process.env.GOOGLE_DRIVE_CONNECTOR_ACCESS_TOKEN
 
 describe.skipIf(!liveEnabled)("google drive connector provider live", () => {
   it("checks health and lists a first page with an explicit live access token", async () => {
-    if (!liveAccessToken) {
+    if (liveAccessToken === undefined || liveAccessToken.length === 0) {
       throw new Error(
         "GOOGLE_DRIVE_CONNECTOR_ACCESS_TOKEN is required when GOOGLE_DRIVE_CONNECTOR_LIVE=1."
       )

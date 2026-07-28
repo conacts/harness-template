@@ -72,8 +72,10 @@ function assertWorkspaceValue(
 ): asserts value is Pick<WorkspaceInsert, "name" | "organizationId"> &
   Partial<Omit<WorkspaceInsert, "name" | "organizationId">> {
   const missing = [
-    value.name ? undefined : "name",
-    value.organizationId ? undefined : "organizationId",
+    value.name !== undefined && value.name.length > 0 ? undefined : "name",
+    value.organizationId !== undefined && value.organizationId.length > 0
+      ? undefined
+      : "organizationId",
   ].filter((key): key is string => Boolean(key))
 
   if (missing.length > 0) {

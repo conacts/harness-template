@@ -195,11 +195,23 @@ const authorizeApiKeyActorPolicyEffect = Effect.fn("access.service.authorizeApiK
       )
     }
 
-    if (actor.configId && scope.configId && actor.configId !== scope.configId) {
+    if (
+      actor.configId !== null &&
+      actor.configId.length > 0 &&
+      scope.configId !== null &&
+      scope.configId.length > 0 &&
+      actor.configId !== scope.configId
+    ) {
       return deny(request, "api_key_scope_denied", "API key scope does not match the actor.")
     }
 
-    if (actor.environment && scope.environment && actor.environment !== scope.environment) {
+    if (
+      actor.environment !== null &&
+      actor.environment.length > 0 &&
+      scope.environment !== null &&
+      scope.environment.length > 0 &&
+      actor.environment !== scope.environment
+    ) {
       return deny(request, "api_key_scope_denied", "API key environment does not match the actor.")
     }
 
@@ -287,7 +299,7 @@ const resolveActionMetadataEffect = Effect.fn("access.service.resolveActionMetad
   readers: AccessReaders,
   request: AccessRequest
 ) {
-  if (!request.actionId) {
+  if (request.actionId === null || request.actionId.length === 0) {
     return null
   }
 
@@ -421,7 +433,7 @@ const denyInvalidWorkspaceScopeEffect = Effect.fn("access.service.denyInvalidWor
       return deny(request, "workspace_out_of_scope", "Actor is outside the requested workspace.")
     }
 
-    if (!request.workspaceId) {
+    if (request.workspaceId === null || request.workspaceId.length === 0) {
       return null
     }
 
@@ -474,7 +486,7 @@ const denyInvalidResourceScopeEffect = Effect.fn("access.service.denyInvalidReso
       return deny(request, "workspace_out_of_scope", "Actor is outside the resource workspace.")
     }
 
-    if (!resource.id) {
+    if (resource.id === null || resource.id.length === 0) {
       return null
     }
 

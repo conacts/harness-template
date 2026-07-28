@@ -8,8 +8,8 @@ function normalizeOrigin(
     if (
       (url.protocol !== "http:" && url.protocol !== "https:") ||
       (options.requireExact && url.origin !== value) ||
-      url.username ||
-      url.password
+      url.username.length > 0 ||
+      url.password.length > 0
     ) {
       return undefined
     }
@@ -25,11 +25,12 @@ export function isRequestOriginTrusted(
   trustedOrigins: readonly string[]
 ): boolean {
   const requestOrigin = request.headers.get("origin")
-  const normalizedRequestOrigin = requestOrigin
-    ? normalizeOrigin(requestOrigin, { requireExact: true })
-    : undefined
+  const normalizedRequestOrigin =
+    requestOrigin !== null && requestOrigin.length > 0
+      ? normalizeOrigin(requestOrigin, { requireExact: true })
+      : undefined
 
-  if (!normalizedRequestOrigin) {
+  if (normalizedRequestOrigin === undefined || normalizedRequestOrigin.length === 0) {
     return false
   }
 

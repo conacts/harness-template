@@ -18,19 +18,19 @@ const invitationInputSchema = z.object({
 export async function POST(request: Request): Promise<Response> {
   const requestOrigin = getTrustedRequestOrigin(request)
 
-  if (!requestOrigin) {
+  if (requestOrigin === undefined || requestOrigin.length === 0) {
     return new Response(null, { status: 403 })
   }
 
   const invitationId = await parseInvitationId(request)
 
-  if (!invitationId) {
+  if (invitationId === undefined || invitationId.length === 0) {
     return redirectWithError(undefined, "invalid-invitation", requestOrigin)
   }
 
   const cookie = request.headers.get("cookie")
 
-  if (cookie && cookie.length > 16 * 1024) {
+  if (cookie !== null && cookie.length > 16 * 1024) {
     return redirectWithError(invitationId, "sign-in-required", requestOrigin)
   }
 
@@ -112,7 +112,9 @@ function redirectWithError(
   requestOrigin: string
 ): Response {
   const location = new URL(
-    invitationId ? getInvitationReturnTo(invitationId) : "/accept-invitation",
+    invitationId !== undefined && invitationId.length > 0
+      ? getInvitationReturnTo(invitationId)
+      : "/accept-invitation",
     requestOrigin
   )
   location.searchParams.set("error", code)

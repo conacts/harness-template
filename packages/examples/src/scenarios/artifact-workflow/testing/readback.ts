@@ -188,7 +188,7 @@ function requireFirstEffect<T>(records: readonly T[], message: string): Effect.E
   return Effect.sync(() => {
     const record = records[0]
 
-    if (!record) {
+    if (record === undefined) {
       throw new Error(message)
     }
 

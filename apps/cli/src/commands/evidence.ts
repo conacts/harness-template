@@ -358,14 +358,14 @@ function buildEvidenceConfidenceScore(options: EvidenceSupportStatusUpdateOption
       error: string
       ok: false
     } {
-  if (options.confidenceScore !== undefined && options.clearConfidenceScore) {
+  if (options.confidenceScore !== undefined && options.clearConfidenceScore === true) {
     return {
       error: "Pass either --confidence-score or --clear-confidence-score, not both.",
       ok: false,
     }
   }
 
-  if (options.clearConfidenceScore) {
+  if (options.clearConfidenceScore === true) {
     return {
       ok: true,
       value: null,

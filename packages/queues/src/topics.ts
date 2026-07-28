@@ -41,7 +41,7 @@ export function resolveQueueTopicName(
 ): string {
   const parsedTopicName = parseQueueTopicName(topicName)
 
-  if (!options.prefix) {
+  if (options.prefix === undefined || options.prefix === null || options.prefix.length === 0) {
     return parsedTopicName
   }
 

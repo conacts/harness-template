@@ -107,7 +107,12 @@ export const checkDrizzleMigrationsEffect = Effect.fn("harness.doctor.checkDrizz
 
     const row = result.value[0]
     const appliedCount = row ? Number(row.applied_count) : 0
-    const latestAppliedAt = row?.latest_applied_at ? Number(row.latest_applied_at) : null
+    const latestAppliedAt =
+      row?.latest_applied_at !== undefined &&
+      row.latest_applied_at !== null &&
+      row.latest_applied_at.length > 0
+        ? Number(row.latest_applied_at)
+        : null
     const current = appliedCount === expected.count && latestAppliedAt === expected.latestCreatedAt
 
     const report: MigrationDoctorReport = {

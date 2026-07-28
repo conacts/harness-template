@@ -252,7 +252,7 @@ function requireSingleRecord<T>(
 ): Effect.Effect<T, AiRepositoryError> {
   const row = rows[0]
 
-  if (!row) {
+  if (row === undefined) {
     return Effect.fail(
       new AiRepositoryError({
         cause: new Error(args.message),

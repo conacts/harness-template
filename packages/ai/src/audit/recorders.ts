@@ -19,7 +19,11 @@ export function resolveAiAuditActor(input: ResolveAiAuditActorInput): AuditActor
     return input.actor
   }
 
-  if (input.createdByUserId) {
+  if (
+    input.createdByUserId !== null &&
+    input.createdByUserId !== undefined &&
+    input.createdByUserId.length > 0
+  ) {
     return {
       id: input.createdByUserId,
       type: "user",
@@ -131,10 +135,10 @@ function resolveAiAuditContext(
   } satisfies AuditContext
 
   if (
-    !context.correlationId &&
-    !context.idempotencyKey &&
-    !context.requestId &&
-    !context.workflowRunId
+    (context.correlationId === null || context.correlationId.length === 0) &&
+    (context.idempotencyKey === null || context.idempotencyKey.length === 0) &&
+    (context.requestId === null || context.requestId.length === 0) &&
+    (context.workflowRunId === null || context.workflowRunId.length === 0)
   ) {
     return undefined
   }

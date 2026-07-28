@@ -333,7 +333,11 @@ function collectTransactionImportViolations(rootDirectory: string): string[] {
         continue
       }
 
-      if (!reference.specifier || !allowedImports.has(reference.specifier)) {
+      if (
+        reference.specifier === null ||
+        reference.specifier.length === 0 ||
+        !allowedImports.has(reference.specifier)
+      ) {
         violations.push(
           `${relativePath}: ${reference.kind} of ${JSON.stringify(reference.specifier)} is not allowed`
         )
@@ -506,7 +510,11 @@ function inspectLifecycleHostSource(
           sourceFile,
           `${reference.specifier === null ? "unresolved " : ""}require is forbidden in the lifecycle host`
         )
-      } else if (!reference.specifier || !allowedLifecycleHostImports.has(reference.specifier)) {
+      } else if (
+        reference.specifier === null ||
+        reference.specifier.length === 0 ||
+        !allowedLifecycleHostImports.has(reference.specifier)
+      ) {
         addViolation(
           sourceFile,
           `${reference.kind} of ${JSON.stringify(reference.specifier)} is not allowed in the lifecycle host`
@@ -514,7 +522,7 @@ function inspectLifecycleHostSource(
       }
     }
 
-    if (options.enforceExactImports) {
+    if (options.enforceExactImports === true) {
       const actualSignatures = collectStaticImportSignatures(sourceFile)
       const unexpected = actualSignatures.filter(
         (signature) => !expectedLifecycleHostImportSignatures.has(signature)
@@ -581,7 +589,7 @@ function inspectLifecycleHostSource(
     if (
       ts.isBindingElement(node) &&
       [node.name, node.propertyName].some(
-        (name) => name && ts.isIdentifier(name) && name.text === lifecycleRunnerName
+        (name) => name !== undefined && ts.isIdentifier(name) && name.text === lifecycleRunnerName
       )
     ) {
       addViolation(node, `${lifecycleRunnerName} must not be destructured or aliased`)
@@ -725,7 +733,11 @@ function inspectLifecycleCallback(
     if (ts.isNewExpression(node)) {
       const constructorName = ts.isIdentifier(node.expression) ? node.expression.text : null
 
-      if (!constructorName || !allowedCallbackConstructors.has(constructorName)) {
+      if (
+        constructorName === null ||
+        constructorName.length === 0 ||
+        !allowedCallbackConstructors.has(constructorName)
+      ) {
         addViolation(node, `forbidden callback constructor: ${formatNode(node, sourceFile)}`)
       }
     }
@@ -903,7 +915,7 @@ function getStaticImportSignature(declaration: ts.ImportDeclaration): string {
   const moduleSpecifier = getStaticString(declaration.moduleSpecifier)
   const importClause = declaration.importClause
 
-  if (!moduleSpecifier) {
+  if (moduleSpecifier === null || moduleSpecifier.length === 0) {
     return `unresolved|${declaration.moduleSpecifier.getText()}`
   }
 

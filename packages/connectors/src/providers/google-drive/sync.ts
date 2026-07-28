@@ -42,7 +42,10 @@ export function syncGoogleDriveConnectorEffect(
     const resources = yield* Effect.all(
       fileList.files.map((file) => mapGoogleDriveFileToExternalResourceEffect(file))
     )
-    const complete = input.mode === "full" || !fileList.nextPageToken
+    const complete =
+      input.mode === "full" ||
+      fileList.nextPageToken === null ||
+      fileList.nextPageToken.length === 0
 
     return {
       artifactCount: 0,
@@ -85,7 +88,7 @@ function listAllGoogleDriveFilesEffect(
       files.push(...page.files)
       pageCount += 1
       pageToken = page.nextPageToken
-    } while (pageToken)
+    } while (pageToken !== null && pageToken.length > 0)
 
     return {
       files,

@@ -15,15 +15,23 @@ const filteredEvents = events.filter((event) => {
     return false
   }
 
-  if (options.service && event.service !== options.service) {
+  if (
+    options.service !== undefined &&
+    options.service.length > 0 &&
+    event.service !== options.service
+  ) {
     return false
   }
 
-  if (options.path && event.path !== options.path) {
+  if (options.path !== undefined && options.path.length > 0 && event.path !== options.path) {
     return false
   }
 
-  if (options.requestId && event.requestId !== options.requestId) {
+  if (
+    options.requestId !== undefined &&
+    options.requestId.length > 0 &&
+    event.requestId !== options.requestId
+  ) {
     return false
   }
 
@@ -130,7 +138,7 @@ function parseArgs(args) {
 function readRequiredValue(args, index, flag) {
   const value = args[index + 1]
 
-  if (!value || value.startsWith("--")) {
+  if (value === undefined || value.length === 0 || value.startsWith("--")) {
     fail(`Expected a value after ${flag}.`)
   }
 

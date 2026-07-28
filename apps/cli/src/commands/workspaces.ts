@@ -151,7 +151,7 @@ function buildWorkspaceUpdateBody(options: WorkspaceUpdateOptions):
       error: string
       ok: false
     } {
-  if (options.description !== undefined && options.clearDescription) {
+  if (options.description !== undefined && options.clearDescription === true) {
     return {
       error: "Pass either --description or --clear-description, not both.",
       ok: false,
@@ -172,7 +172,7 @@ function buildWorkspaceUpdateBody(options: WorkspaceUpdateOptions):
     body.slug = options.slug
   }
 
-  if (options.clearDescription) {
+  if (options.clearDescription === true) {
     body.description = null
   } else if (options.description !== undefined) {
     body.description = options.description

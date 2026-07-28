@@ -181,13 +181,13 @@ function createGatewayModel(input: VercelAiGatewayTextCall) {
 }
 
 function createGatewayOptions(auth: VercelAiGatewayAuth): Parameters<typeof createGateway>[0] {
-  if (auth.apiKey) {
+  if (auth.apiKey !== null && auth.apiKey.length > 0) {
     return {
       apiKey: auth.apiKey,
     }
   }
 
-  if (auth.oidcToken) {
+  if (auth.oidcToken !== null && auth.oidcToken.length > 0) {
     return {
       // The Gateway SDK's explicit token hook is named apiKey; set the auth-method header
       // so injected OIDC tokens do not fall back to process-scoped OIDC lookup.

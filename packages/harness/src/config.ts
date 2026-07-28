@@ -238,7 +238,7 @@ export const loadHarnessConfigEffect = Effect.fn("harness.config.load")(function
 }) {
   const configPath = yield* Effect.sync(() => findHarnessConfig(options.cwd))
 
-  if (!configPath) {
+  if (configPath === null || configPath.length === 0) {
     return yield* resolveHarnessConfigEffect(undefined, null)
   }
 

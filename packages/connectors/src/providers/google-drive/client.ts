@@ -151,7 +151,11 @@ export function createGoogleDriveClient(
             q: "mimeType != 'application/vnd.google-apps.folder'",
             spaces: "drive",
             supportsAllDrives: "true",
-            ...(input.pageToken ? { pageToken: input.pageToken } : {}),
+            ...(input.pageToken !== null &&
+            input.pageToken !== undefined &&
+            input.pageToken.length > 0
+              ? { pageToken: input.pageToken }
+              : {}),
           },
           urlBase: baseUrl,
         },

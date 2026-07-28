@@ -26,7 +26,8 @@ export function createMarkdownExportRenderer(): ExportRenderer<MarkdownExportInp
               field: "title",
               value: input.title,
             })
-      const renderedBody = title ? `# ${title}\n\n${body}\n` : `${body}\n`
+      const renderedBody =
+        title !== null && title.length > 0 ? `# ${title}\n\n${body}\n` : `${body}\n`
 
       return yield* createRenderedExportEffect({
         body: renderedBody,

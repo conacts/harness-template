@@ -126,7 +126,7 @@ async function defaultResolveApplicationSessionContext(
 }
 
 export function createApiApp(options: CreateApiAppOptions = {}) {
-  if (options.requireSharedIngressRateLimitStore && !options.ingressRateLimit) {
+  if (options.requireSharedIngressRateLimitStore === true && !options.ingressRateLimit) {
     throw new Error(
       "Ingress rate limiting requires a shared IngressRateLimitStore in this runtime."
     )

@@ -149,12 +149,13 @@ function startGenerationEffect<TResult, TProviderResult>(
   args: ExecuteAiGenerationLifecycleArgs<TResult, TProviderResult>
 ): Effect.Effect<StartedAiGeneration, AiServiceError> {
   const startedAt = new Date(args.now().getTime())
-  const workspaceOwnershipInput = args.input.workspaceId
-    ? {
-        id: args.input.workspaceId,
-        organizationId: args.input.organizationId,
-      }
-    : null
+  const workspaceOwnershipInput =
+    args.input.workspaceId !== null && args.input.workspaceId.length > 0
+      ? {
+          id: args.input.workspaceId,
+          organizationId: args.input.organizationId,
+        }
+      : null
   const auditActor = args.auditContext.actor
   const auditEventContext = args.auditContext.context
   const createGenerationInput = {

@@ -76,7 +76,9 @@ export class HarnessConfigLoadError extends Data.TaggedError("HarnessConfigLoadE
       ...args,
       message: [
         "Loading harness config failed.",
-        ...(args.configPath ? [`Config: ${args.configPath}`] : []),
+        ...(args.configPath !== null && args.configPath.length > 0
+          ? [`Config: ${args.configPath}`]
+          : []),
         formatCause(args.cause),
       ].join("\n"),
     })

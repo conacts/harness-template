@@ -577,7 +577,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
 
       const subscription = yield* runLifecycleTransactionEffect(({ auditService, repository }) =>
         Effect.gen(function* () {
-          if (billingCustomerId) {
+          if (typeof billingCustomerId === "string" && billingCustomerId.length > 0) {
             yield* ensureBillingCustomerBelongsToOrganizationEffect(repository, {
               billingCustomerId,
               expectedOrganizationId: organizationId,
@@ -776,7 +776,12 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
     return Effect.gen(function* () {
       const checkoutSession = event.checkoutSession
 
-      if (!checkoutSession.organizationId || !checkoutSession.billingCheckoutSessionId) {
+      if (
+        checkoutSession.organizationId === null ||
+        checkoutSession.organizationId.length === 0 ||
+        checkoutSession.billingCheckoutSessionId === null ||
+        checkoutSession.billingCheckoutSessionId.length === 0
+      ) {
         return createUnhandledWebhookResult(event)
       }
 
@@ -809,7 +814,10 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
         )
       }
 
-      if (checkoutSession.providerSubscriptionId) {
+      if (
+        checkoutSession.providerSubscriptionId !== null &&
+        checkoutSession.providerSubscriptionId.length > 0
+      ) {
         const subscription = yield* stripeProvider.retrieveSubscriptionEffect({
           providerSubscriptionId: checkoutSession.providerSubscriptionId,
         })
@@ -934,7 +942,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
     readonly providerSubscriptionId: string
   }) {
     return Effect.gen(function* () {
-      if (input.organizationId) {
+      if (input.organizationId !== null && input.organizationId.length > 0) {
         return {
           billingCustomerId: input.billingCustomerId,
           organizationId: input.organizationId,
@@ -985,10 +993,13 @@ function resolveResumableCheckoutIntent(
 
   if (
     checkoutSession?.mode !== "subscription" ||
-    checkoutSession.providerCheckoutSessionId ||
-    !checkoutSession.idempotencyKey ||
-    !checkoutSession.expiresAt ||
-    !priceId ||
+    (checkoutSession.providerCheckoutSessionId !== null &&
+      checkoutSession.providerCheckoutSessionId.length > 0) ||
+    checkoutSession.idempotencyKey === null ||
+    checkoutSession.idempotencyKey.length === 0 ||
+    checkoutSession.expiresAt === null ||
+    priceId === null ||
+    priceId.length === 0 ||
     checkoutSession.expiresAt.getTime() <=
       requestedAt.getTime() + stripeCheckoutSessionMinimumCreationHorizonMs
   ) {

@@ -1849,7 +1849,7 @@ function createIdSequence(ids: string[]): () => string {
   return () => {
     const id = ids[index]
 
-    if (!id) {
+    if (id === undefined || id.length === 0) {
       throw new Error("Test id sequence exhausted.")
     }
 
@@ -2141,7 +2141,7 @@ function createMemoryStorageBlobService(
   const deleteEffect = (input: DeleteStorageObjectBlobInput) => {
     deleteCalls.push(input)
 
-    if (options.deleteError) {
+    if (options.deleteError !== undefined) {
       return Effect.fail(
         new StorageBlobProviderError({
           cause: options.deleteError,
@@ -2154,7 +2154,7 @@ function createMemoryStorageBlobService(
     return Effect.void
   }
   const readEffect = (input: ReadStorageObjectBlobTextInput) => {
-    if (options.readError) {
+    if (options.readError !== undefined) {
       return Effect.fail(
         new StorageBlobProviderError({
           cause: options.readError,
@@ -2180,7 +2180,7 @@ function createMemoryStorageBlobService(
     })
   }
   const uploadEffect = (input: UploadStorageObjectBlobInput) => {
-    if (options.uploadError) {
+    if (options.uploadError !== undefined) {
       return Effect.fail(
         new StorageBlobProviderError({
           cause: options.uploadError,

@@ -114,7 +114,7 @@ describe("workspaces API e2e", () => {
         false
       )
     } finally {
-      if (workspaceId) {
+      if (workspaceId !== undefined && workspaceId.length > 0) {
         await api.deleteWorkspace({ workspaceId }).catch(() => undefined)
       }
     }
@@ -173,7 +173,7 @@ describe("workspaces API e2e", () => {
         }
       )
     } finally {
-      if (workspaceId) {
+      if (workspaceId !== undefined && workspaceId.length > 0) {
         await sessionApi.deleteWorkspace({ workspaceId }).catch(() => undefined)
       }
     }

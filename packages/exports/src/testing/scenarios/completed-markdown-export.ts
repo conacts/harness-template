@@ -224,12 +224,14 @@ function createScenarioWorkspaceMap(
   workspaceId: string | null,
   organizationId: string
 ): ReadonlyMap<string, string> {
-  return workspaceId ? new Map([[workspaceId, organizationId]]) : new Map()
+  return workspaceId !== null && workspaceId.length > 0
+    ? new Map([[workspaceId, organizationId]])
+    : new Map()
 }
 
 function requireScenarioRecordEffect<TRecord>(
   record: TRecord | undefined,
   message: string
 ): Effect.Effect<TRecord, Error> {
-  return record ? Effect.succeed(record) : Effect.fail(new Error(message))
+  return record !== undefined ? Effect.succeed(record) : Effect.fail(new Error(message))
 }

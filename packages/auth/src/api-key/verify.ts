@@ -39,12 +39,19 @@ export const verifyApiKeyEffect = Effect.fn("auth.verifyApiKey")(function* (
   options: VerifyApiKeyEffectOptions = {}
 ) {
   const inferredConfigId = resolveApiKeyConfigIdFromKey(input.key)
-  const explicitConfigId = input.configId
-    ? yield* parseExplicitApiKeyConfigIdEffect(input.configId)
-    : null
+  const explicitConfigId =
+    input.configId !== undefined && input.configId.length > 0
+      ? yield* parseExplicitApiKeyConfigIdEffect(input.configId)
+      : null
   const configId = explicitConfigId ?? inferredConfigId
 
-  if (!configId || !inferredConfigId || inferredConfigId !== configId) {
+  if (
+    configId === null ||
+    configId.length === 0 ||
+    inferredConfigId === null ||
+    inferredConfigId.length === 0 ||
+    inferredConfigId !== configId
+  ) {
     return null
   }
 

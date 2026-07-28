@@ -23,7 +23,8 @@ export function resolveRelatedProjectUrl(options: ResolveRelatedProjectUrlOption
 }
 
 export function resolveRelatedProjectUrls(options: ResolveRelatedProjectUrlOptions) {
-  const fallbackUrls = options.fallbackUrl ? [options.fallbackUrl] : []
+  const fallbackUrls =
+    options.fallbackUrl !== undefined && options.fallbackUrl.length > 0 ? [options.fallbackUrl] : []
 
   if (options.runtime.kind !== "vercel") {
     return fallbackUrls
@@ -69,7 +70,7 @@ export function resolveVercelSelfUrl(options: ResolveVercelSelfUrlOptions) {
 }
 
 export function toVercelHttpsUrl(value: string | undefined) {
-  if (!value) {
+  if (value === undefined || value.length === 0) {
     return undefined
   }
 

@@ -450,7 +450,7 @@ function rejectCredentialLikeMetadataEffect(
 ): Effect.Effect<void, ConnectorsInputError> {
   const path = findCredentialLikeMetadataPath(value)
 
-  if (path) {
+  if (path !== null && path.length > 0) {
     return Effect.fail(
       new ConnectorsInputError({
         field: `${field}.${path}`,
@@ -476,7 +476,7 @@ function findCredentialLikeMetadataPath(value: unknown): string | null {
     for (const [index, entry] of value.entries()) {
       const path = findCredentialLikeMetadataPath(entry)
 
-      if (path) {
+      if (path !== null && path.length > 0) {
         return `${index}.${path}`
       }
     }
@@ -495,7 +495,7 @@ function findCredentialLikeMetadataPath(value: unknown): string | null {
 
     const path = findCredentialLikeMetadataPath(entry)
 
-    if (path) {
+    if (path !== null && path.length > 0) {
       return `${key}.${path}`
     }
   }
