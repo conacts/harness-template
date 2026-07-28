@@ -42,6 +42,166 @@ describe("registry source graph", () => {
     })
   })
 
+  it("preserves the valid graph compatibility contract", () => {
+    const report = deriveRegistrySourceGraph(fixture())
+
+    assert.deepStrictEqual(
+      {
+        catalog: report.catalog,
+        edges: report.edges,
+        itemStates: report.nodes.items.map((item) => ({
+          id: item.id,
+          itemKind: item.itemKind,
+          qualification: item.qualification,
+          qualifiedByPackIds: item.itemKind === "atomic" ? item.qualifiedByPackIds : undefined,
+          sourceOwnerId: item.sourceOwnerId,
+          support: item.support,
+        })),
+        packs: report.packs,
+        root: report.root,
+        schemaVersion: report.schemaVersion,
+        summary: report.summary,
+        workspaceStates: report.nodes.workspaces.map((workspace) => ({
+          id: workspace.id,
+          qualification: workspace.qualification,
+          qualifiedByPackIds: workspace.qualifiedByPackIds,
+          registryItemName: workspace.registryItemName,
+          support: workspace.support,
+        })),
+      },
+      {
+        catalog: {
+          catalogVersion: "1.2.3",
+          releaseTag: "v1.2.3",
+          repository: "https://github.com/owner/repo",
+        },
+        edges: [
+          {
+            address: "owner/repo/capability-b",
+            from: "item:capability-a",
+            id: "registry-dependency:item:capability-a->item:capability-b",
+            kind: "registry-dependency",
+            scope: "atomic-runtime",
+            to: "item:capability-b",
+          },
+          {
+            address: "owner/repo/capability-a",
+            from: "item:pack-test",
+            id: "registry-dependency:item:pack-test->item:capability-a",
+            kind: "registry-dependency",
+            scope: "pack-composition",
+            to: "item:capability-a",
+          },
+          {
+            from: "item:capability-a",
+            id: "source-owner:item:capability-a->workspace:@repo/a",
+            kind: "source-owner",
+            to: "workspace:@repo/a",
+          },
+          {
+            from: "item:capability-b",
+            id: "source-owner:item:capability-b->workspace:@repo/b",
+            kind: "source-owner",
+            to: "workspace:@repo/b",
+          },
+          {
+            from: "workspace:@repo/a",
+            id: "workspace-dependency:workspace:@repo/a->workspace:@repo/b:runtime",
+            kind: "workspace-dependency",
+            scope: "runtime",
+            specifier: "workspace:*",
+            to: "workspace:@repo/b",
+          },
+        ],
+        itemStates: [
+          {
+            id: "item:capability-a",
+            itemKind: "atomic",
+            qualification: "qualified",
+            qualifiedByPackIds: ["item:pack-test"],
+            sourceOwnerId: "workspace:@repo/a",
+            support: "supported",
+          },
+          {
+            id: "item:capability-b",
+            itemKind: "atomic",
+            qualification: "qualified",
+            qualifiedByPackIds: ["item:pack-test"],
+            sourceOwnerId: "workspace:@repo/b",
+            support: "supported",
+          },
+          {
+            id: "item:pack-test",
+            itemKind: "pack",
+            qualification: "qualified",
+            qualifiedByPackIds: undefined,
+            sourceOwnerId: null,
+            support: "supported",
+          },
+        ],
+        packs: [
+          {
+            consumerPrerequisiteWorkspaceIds: [],
+            directItemIds: ["item:capability-a"],
+            evidence: [
+              { evidencePaths: [], name: "action", status: "not-applicable" },
+              { evidencePaths: [], name: "audit", status: "not-applicable" },
+              {
+                evidencePaths: ["packages/a/src/access.ts"],
+                name: "authorization",
+                status: "present",
+              },
+              { evidencePaths: [], name: "journey", status: "not-applicable" },
+              { evidencePaths: [], name: "side-effect", status: "not-applicable" },
+            ],
+            itemId: "item:pack-test",
+            itemName: "pack-test",
+            manifestPath: "registry/packs/registry.json",
+            npmPackageIds: [],
+            qualification: "qualified",
+            transitiveItemIds: ["item:capability-a", "item:capability-b"],
+            workspaceIds: ["workspace:@repo/a", "workspace:@repo/b"],
+          },
+        ],
+        root: {
+          includedManifestPaths: [
+            "packages/a/registry.json",
+            "packages/b/registry.json",
+            "registry/packs/registry.json",
+          ],
+          manifestPath: "registry.json",
+        },
+        schemaVersion: 1,
+        summary: {
+          atomicItems: 2,
+          candidates: 0,
+          deferred: 0,
+          findings: 0,
+          npmPackages: 0,
+          packs: 1,
+          qualifiedPacks: 1,
+          workspaces: 2,
+        },
+        workspaceStates: [
+          {
+            id: "workspace:@repo/a",
+            qualification: "qualified",
+            qualifiedByPackIds: ["item:pack-test"],
+            registryItemName: "capability-a",
+            support: "supported",
+          },
+          {
+            id: "workspace:@repo/b",
+            qualification: "qualified",
+            qualifiedByPackIds: ["item:pack-test"],
+            registryItemName: "capability-b",
+            support: "supported",
+          },
+        ],
+      }
+    )
+  })
+
   it("rejects missing registry closure and dependency cycles", () => {
     const missing = deriveRegistrySourceGraph(fixture({ missingEdge: true }))
     const cyclic = deriveRegistrySourceGraph(fixture({ cycle: true }))
