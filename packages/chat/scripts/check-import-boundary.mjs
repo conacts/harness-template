@@ -5,6 +5,14 @@ const packageDirectory = fileURLToPath(new URL("..", import.meta.url))
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url))
 const tsxCliPath = fileURLToPath(import.meta.resolve("tsx/cli"))
 
+/**
+ * @typedef {{
+ *   createChatService: "function",
+ *   createMemoryChatRepository: "function",
+ *   ownerValidatorInRoot: false
+ * }} ChatImportProbe
+ */
+
 execFileSync("pnpm", ["exec", "turbo", "build", "--filter=@repo/chat"], {
   cwd: repositoryRoot,
   stdio: "inherit",
@@ -57,6 +65,11 @@ process.stdout.write(
   })}\n`
 )
 
+/**
+ * @param {string} command
+ * @param {string[]} args
+ * @returns {ChatImportProbe}
+ */
 function runProbe(command, args) {
   const output = execFileSync(command, args, {
     cwd: packageDirectory,
@@ -64,11 +77,29 @@ function runProbe(command, args) {
     env: probeEnvironment,
     stdio: ["ignore", "pipe", "pipe"],
   })
+  /** @type {unknown} */
   const parsed = JSON.parse(output)
 
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new Error("Expected the Chat import-boundary probe to return an object.")
+  if (
+    !isUnknownRecord(parsed) ||
+    parsed.createChatService !== "function" ||
+    parsed.createMemoryChatRepository !== "function" ||
+    parsed.ownerValidatorInRoot !== false
+  ) {
+    throw new Error("Expected the Chat import-boundary probe to return the validated result.")
   }
 
-  return parsed
+  return {
+    createChatService: parsed.createChatService,
+    createMemoryChatRepository: parsed.createMemoryChatRepository,
+    ownerValidatorInRoot: parsed.ownerValidatorInRoot,
+  }
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isUnknownRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
