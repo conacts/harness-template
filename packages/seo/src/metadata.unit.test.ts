@@ -50,4 +50,17 @@ describe("createMetadata", () => {
       ],
     })
   })
+
+  it("preserves URL object site origins", () => {
+    const siteUrl = new URL("https://example.com/docs")
+    const metadata = createMetadata({
+      title: "Docs",
+      description: "Project documentation.",
+      site: {
+        siteUrl,
+      },
+    })
+
+    expect(metadata.metadataBase).toBe(siteUrl)
+  })
 })

@@ -63,7 +63,9 @@ export function createMetadata({
     description,
     applicationName: site.applicationName,
     metadataBase:
-      typeof site.siteUrl === "string" && site.siteUrl.length > 0 ? toUrl(site.siteUrl) : undefined,
+      site.siteUrl instanceof URL || (typeof site.siteUrl === "string" && site.siteUrl.length > 0)
+        ? toUrl(site.siteUrl)
+        : undefined,
     authors: site.author ? [site.author] : undefined,
     creator: site.author?.name,
     formatDetection: {
