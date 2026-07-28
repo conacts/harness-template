@@ -471,7 +471,7 @@ describe("registry source graph", () => {
     assert.deepEqual(extracted, ["sqlite", "test"])
   })
 
-  it("does not disclose unsafe dependency specifiers or registry addresses", () => {
+  it("does not disclose unsafe dependency specifiers, registry addresses, or metadata", () => {
     const input = fixture()
     const credentialBearingSpecifier =
       "https://registry-user:do-not-print-this-token@example.test/package.tgz"
@@ -490,13 +490,18 @@ describe("registry source graph", () => {
           item.name === "capability-a"
             ? {
                 ...item,
+                author: credentialBearingSpecifier,
+                categories: [credentialBearingSpecifier],
                 css: { secret: credentialBearingSpecifier },
                 cssVars: { light: { secret: credentialBearingSpecifier } },
                 dependencies: [...(item.dependencies ?? []), credentialBearingSpecifier],
+                description: credentialBearingSpecifier,
                 devDependencies: [...(item.devDependencies ?? []), credentialBearingSpecifier],
+                docs: credentialBearingSpecifier,
                 extends: credentialBearingSpecifier,
                 meta: { endpoint: credentialBearingSpecifier },
                 registryDependencies: [...item.registryDependencies, credentialBearingSpecifier],
+                title: credentialBearingSpecifier,
               }
             : item
         ),
@@ -526,6 +531,9 @@ describe("registry source graph", () => {
       summary: report.summary,
     })
     const serializedGraph = stringifyRegistrySourceGraph(report)
+    const reportedDefinition = report.nodes.items.find(
+      (item) => item.name === "capability-a"
+    )?.definition
     const malformedRepositoryGraph = stringifyRegistrySourceGraph(
       deriveRegistrySourceGraph({
         ...input,
@@ -549,6 +557,13 @@ describe("registry source graph", () => {
       "ITEM_NPM_DEPENDENCY_UNDECLARED"
     )
     assert.strictEqual(report.catalog.repository, "https://github.com/owner/repo")
+    assert.deepInclude(reportedDefinition ?? {}, {
+      author: "[REDACTED]",
+      categories: ["[REDACTED]"],
+      description: "[REDACTED]",
+      docs: "[REDACTED]",
+      title: "[REDACTED]",
+    })
     assert.notInclude(serializedCheckOutput, credentialBearingSpecifier)
     assert.notInclude(serializedCheckOutput, "registry-user")
     assert.notInclude(serializedCheckOutput, "do-not-print-this-token")

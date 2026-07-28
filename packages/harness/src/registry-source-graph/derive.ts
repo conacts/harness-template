@@ -173,6 +173,8 @@ export function deriveRegistrySourceGraph(inputs: RegistrySourceInputs): Registr
             },
       definition: {
         ...item.definition,
+        ...(item.definition.author === undefined ? {} : { author: "[REDACTED]" }),
+        ...(item.definition.categories === undefined ? {} : { categories: ["[REDACTED]"] }),
         ...(item.definition.css === undefined ? {} : { css: "[REDACTED]" }),
         ...(item.definition.cssVars === undefined ? {} : { cssVars: "[REDACTED]" }),
         ...(item.definition.dependencies === undefined
@@ -180,16 +182,19 @@ export function deriveRegistrySourceGraph(inputs: RegistrySourceInputs): Registr
           : {
               dependencies: item.definition.dependencies.map(registryItemDependencyForReport),
             }),
+        ...(item.definition.description === undefined ? {} : { description: "[REDACTED]" }),
         ...(item.definition.devDependencies === undefined
           ? {}
           : {
               devDependencies: item.definition.devDependencies.map(registryItemDependencyForReport),
             }),
+        ...(item.definition.docs === undefined ? {} : { docs: "[REDACTED]" }),
         ...(item.definition.extends === undefined ? {} : { extends: "[REDACTED]" }),
         ...(item.definition.meta === undefined ? {} : { meta: "[REDACTED]" }),
         registryDependencies: item.definition.registryDependencies.map((address) =>
           registryDependencyAddressForReport(address, repositoryAddress)
         ),
+        ...(item.definition.title === undefined ? {} : { title: "[REDACTED]" }),
       },
       evidence:
         item.itemKind === "atomic"
