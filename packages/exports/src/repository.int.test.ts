@@ -56,11 +56,12 @@ describe("Drizzle exports repository", () => {
       slug: `exports-order-${runId}`,
     })
     const timestamp = new Date("2026-07-28T00:00:00.000Z")
-    const artifactIds = ["b", "c", "a"].map((suffix) => `export_artifact_order_${runId}_${suffix}`)
-    const orderingArtifactId = artifactIds[0]
-    if (!orderingArtifactId) {
-      throw new Error("Expected an ordering export fixture.")
-    }
+    const orderingArtifactId = `export_artifact_order_${runId}_b`
+    const artifactIds = [
+      orderingArtifactId,
+      `export_artifact_order_${runId}_c`,
+      `export_artifact_order_${runId}_a`,
+    ]
     const cleanupIds = ["b", "c", "a"].map(
       (suffix) => `export_storage_cleanup_order_${runId}_${suffix}`
     )

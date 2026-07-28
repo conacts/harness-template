@@ -144,11 +144,8 @@ describe("Drizzle evidence repository", () => {
       })
     )
     const orderingTimestamp = new Date("2026-07-28T00:00:00.000Z")
-    const orderingClaimIds = ["b", "c", "a"].map((suffix) => `eclaim_order_${runId}_${suffix}`)
-    const orderingClaimId = orderingClaimIds[0]
-    if (!orderingClaimId) {
-      throw new Error("Expected an ordering claim fixture.")
-    }
+    const orderingClaimId = `eclaim_order_${runId}_b`
+    const orderingClaimIds = [orderingClaimId, `eclaim_order_${runId}_c`, `eclaim_order_${runId}_a`]
     for (const id of orderingClaimIds) {
       await Effect.runPromise(
         repository.createEvidenceClaimEffect({
@@ -162,8 +159,15 @@ describe("Drizzle evidence repository", () => {
         })
       )
     }
-    const orderingCitationIds = ["b", "c", "a"].map((suffix) => `ecite_order_${runId}_${suffix}`)
-    for (const [index, id] of orderingCitationIds.entries()) {
+    const orderingCitationInputs = [
+      { id: `ecite_order_${runId}_b`, relation: "supports" },
+      { id: `ecite_order_${runId}_c`, relation: "contradicts" },
+      { id: `ecite_order_${runId}_a`, relation: "related" },
+    ] satisfies ReadonlyArray<{
+      readonly id: string
+      readonly relation: "supports" | "contradicts" | "related"
+    }>
+    for (const { id, relation } of orderingCitationInputs) {
       await Effect.runPromise(
         repository.createEvidenceCitationEffect({
           createdAt: orderingTimestamp,
@@ -173,10 +177,7 @@ describe("Drizzle evidence repository", () => {
           evidenceClaimId: orderingClaimId,
           id,
           organizationId: primaryOrganization.id,
-          relation: ["supports", "contradicts", "related"][index] as
-            | "supports"
-            | "contradicts"
-            | "related",
+          relation,
         })
       )
     }
