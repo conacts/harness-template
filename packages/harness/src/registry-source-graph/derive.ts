@@ -185,6 +185,7 @@ export function deriveRegistrySourceGraph(inputs: RegistrySourceInputs): Registr
               devDependencies: item.definition.devDependencies.map(registryItemDependencyForReport),
             }),
         ...(item.definition.extends === undefined ? {} : { extends: "[REDACTED]" }),
+        ...(item.definition.meta === undefined ? {} : { meta: "[REDACTED]" }),
         registryDependencies: item.definition.registryDependencies.map((address) =>
           registryDependencyAddressForReport(address, repositoryAddress)
         ),

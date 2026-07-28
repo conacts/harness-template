@@ -259,6 +259,7 @@ describe("registry source graph", () => {
                 dependencies: [...(item.dependencies ?? []), credentialBearingSpecifier],
                 devDependencies: [...(item.devDependencies ?? []), credentialBearingSpecifier],
                 extends: credentialBearingSpecifier,
+                meta: { endpoint: credentialBearingSpecifier },
                 registryDependencies: [...item.registryDependencies, credentialBearingSpecifier],
               }
             : item
