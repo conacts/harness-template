@@ -16,6 +16,7 @@ import {
   type WorkspaceOutboxError,
   type WorkspaceQueuePublishError,
 } from "../errors.js"
+import { compareRepositoryIds, postgresCText } from "../repository-ordering.js"
 import type { WorkspaceQueuePublisher } from "./publishers.js"
 import {
   workspaceCreatedQueuePayloadSchema,
@@ -152,7 +153,10 @@ export function createDrizzleWorkspaceOutboxRepository(
                 )
               )
             )
-            .orderBy(asc(workspaceOutboxEvent.createdAt), asc(workspaceOutboxEvent.id))
+            .orderBy(
+              asc(workspaceOutboxEvent.createdAt),
+              asc(postgresCText(workspaceOutboxEvent.id))
+            )
             .limit(input.limit ?? 25),
         catch: (cause) =>
           new WorkspaceOutboxRepositoryError({
@@ -358,7 +362,7 @@ function sortWorkspaceOutboxEventsAscending(
     return createdAtDifference
   }
 
-  return left.id.localeCompare(right.id)
+  return compareRepositoryIds(left.id, right.id)
 }
 
 export const dispatchWorkspaceOutboxEventEffect = Effect.fn("workspaces.outbox.dispatch")(

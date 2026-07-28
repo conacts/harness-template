@@ -7,6 +7,7 @@ import type {
   WorkspaceRepository,
   UpdateWorkspaceRecordInput,
 } from "../repository.js"
+import { compareRepositoryIds } from "../repository-ordering.js"
 
 import { buildWorkspaceRecord } from "./factories/index.js"
 
@@ -178,5 +179,5 @@ function sortWorkspacesDescending(left: WorkspaceRecord, right: WorkspaceRecord)
     return createdAtDifference
   }
 
-  return right.id.localeCompare(left.id)
+  return compareRepositoryIds(right.id, left.id)
 }

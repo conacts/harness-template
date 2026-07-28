@@ -11,6 +11,7 @@ import {
 import type { DatabaseRepositoryExecutor, DefaultDatabaseExecutor } from "@repo/db/transaction"
 
 import { DocumentsRepositoryError } from "./errors.js"
+import { postgresCText } from "./repository-ordering.js"
 import type {
   DocumentParseRunStatus,
   DocumentSourceSpanKind,
@@ -267,7 +268,11 @@ export function createDrizzleDocumentsRepository(database: DocumentsDatabase): D
           .select()
           .from(document)
           .where(eq(document.organizationId, input.organizationId))
-          .orderBy(desc(document.createdAt), desc(document.updatedAt), desc(document.id))
+          .orderBy(
+            desc(document.createdAt),
+            desc(document.updatedAt),
+            desc(postgresCText(document.id))
+          )
           .limit(input.limit),
       catch: (cause) =>
         new DocumentsRepositoryError({
@@ -327,7 +332,7 @@ export function createDrizzleDocumentsRepository(database: DocumentsDatabase): D
           .orderBy(
             asc(documentVersion.versionNumber),
             asc(documentVersion.createdAt),
-            asc(documentVersion.id)
+            asc(postgresCText(documentVersion.id))
           ),
       catch: (cause) =>
         new DocumentsRepositoryError({
@@ -449,7 +454,7 @@ export function createDrizzleDocumentsRepository(database: DocumentsDatabase): D
           .orderBy(
             asc(documentChunk.chunkIndex),
             asc(documentChunk.createdAt),
-            asc(documentChunk.id)
+            asc(postgresCText(documentChunk.id))
           )
           .limit(input.limit),
       catch: (cause) =>
@@ -508,7 +513,7 @@ export function createDrizzleDocumentsRepository(database: DocumentsDatabase): D
             .select()
             .from(documentSourceSpan)
             .where(and(...createDocumentSourceSpanConditions(input)))
-            .orderBy(asc(documentSourceSpan.createdAt), asc(documentSourceSpan.id))
+            .orderBy(asc(documentSourceSpan.createdAt), asc(postgresCText(documentSourceSpan.id)))
             .limit(input.limit),
         catch: (cause) =>
           new DocumentsRepositoryError({

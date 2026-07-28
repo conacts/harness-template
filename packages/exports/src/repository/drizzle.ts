@@ -6,6 +6,7 @@ import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
 import { createExportCompletionStorageObjectEligibilityPredicate } from "@repo/storage"
 
 import { ExportRepositoryError } from "../errors.js"
+import { postgresCText } from "../repository-ordering.js"
 import type {
   CompleteExportArtifactRecordInput,
   CreateExportStorageCleanupRequestInput,
@@ -208,7 +209,7 @@ export function createDrizzleExportsRepository(database: ExportsDatabase): Expor
           .orderBy(
             desc(exportArtifact.createdAt),
             desc(exportArtifact.updatedAt),
-            desc(exportArtifact.id)
+            desc(postgresCText(exportArtifact.id))
           )
           .limit(input.limit),
       catch: (cause) =>
@@ -301,7 +302,10 @@ export function createDrizzleExportsRepository(database: ExportsDatabase): Expor
               )
             )
           )
-          .orderBy(asc(exportStorageCleanupRequest.createdAt), asc(exportStorageCleanupRequest.id))
+          .orderBy(
+            asc(exportStorageCleanupRequest.createdAt),
+            asc(postgresCText(exportStorageCleanupRequest.id))
+          )
           .limit(input.limit ?? 25),
       catch: (cause) =>
         new ExportRepositoryError({

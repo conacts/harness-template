@@ -17,7 +17,13 @@ describe("workspace outbox dispatch", () => {
       const now = new Date("2026-05-19T00:05:00.000Z")
       const repository = createInMemoryWorkspaceOutboxRepository()
 
-      for (const id of ["workspace_outbox_b", "workspace_outbox_c", "workspace_outbox_a"]) {
+      for (const id of [
+        "workspace_outbox_x_a",
+        "workspace_outbox_x😀",
+        "workspace_outbox_x-a",
+        "workspace_outbox_x\uE000",
+        "workspace_outbox_xé",
+      ]) {
         yield* repository.createWorkspaceOutboxEventEffect({
           eventName: "workspace.created",
           id,
@@ -32,7 +38,13 @@ describe("workspace outbox dispatch", () => {
 
       assert.deepStrictEqual(
         ready.map((event) => event.id),
-        ["workspace_outbox_a", "workspace_outbox_b", "workspace_outbox_c"]
+        [
+          "workspace_outbox_x-a",
+          "workspace_outbox_x_a",
+          "workspace_outbox_xé",
+          "workspace_outbox_x\uE000",
+          "workspace_outbox_x😀",
+        ]
       )
     })
   )

@@ -17,7 +17,8 @@ describe("memory documents repository", () => {
     Effect.gen(function* () {
       const timestamp = new Date("2026-07-28T00:00:00.000Z")
       const repository = createMemoryDocumentsRepository({ now: () => timestamp })
-      const documentIds = ["doc_tie_b", "doc_tie_c", "doc_tie_a"]
+      const orderSuffixes = ["x_a", "x😀", "x-a", "x\uE000", "xé"]
+      const documentIds = orderSuffixes.map((suffix) => `doc_tie_${suffix}`)
 
       for (const id of documentIds) {
         yield* repository.createDocumentEffect(
@@ -60,7 +61,7 @@ describe("memory documents repository", () => {
           })
         )
       }
-      for (const id of ["docchunk_tie_b", "docchunk_tie_c", "docchunk_tie_a"]) {
+      for (const id of orderSuffixes.map((suffix) => `docchunk_tie_${suffix}`)) {
         yield* repository.createDocumentChunkEffect(
           buildCreateDocumentChunkRecordInput({
             chunkIndex: 0,
@@ -73,11 +74,11 @@ describe("memory documents repository", () => {
           })
         )
       }
-      for (const id of ["docspan_tie_b", "docspan_tie_c", "docspan_tie_a"]) {
+      for (const id of orderSuffixes.map((suffix) => `docspan_tie_${suffix}`)) {
         yield* repository.createDocumentSourceSpanEffect(
           buildCreateDocumentSourceSpanRecordInput({
             createdAt: timestamp,
-            documentChunkId: "docchunk_tie_a",
+            documentChunkId: "docchunk_tie_x_a",
             documentId: parent.id,
             documentVersionId: "docver_tie_a",
             id,
@@ -106,8 +107,8 @@ describe("memory documents repository", () => {
       })
 
       assert.deepStrictEqual(
-        documents.slice(0, 3).map((record) => record.id),
-        ["doc_tie_c", "doc_tie_b", "doc_tie_a"]
+        documents.slice(0, 5).map((record) => record.id),
+        ["doc_tie_x😀", "doc_tie_x\uE000", "doc_tie_xé", "doc_tie_x_a", "doc_tie_x-a"]
       )
       assert.deepStrictEqual(
         versions.map((record) => record.id),
@@ -115,11 +116,23 @@ describe("memory documents repository", () => {
       )
       assert.deepStrictEqual(
         chunks.map((record) => record.id),
-        ["docchunk_tie_a", "docchunk_tie_b", "docchunk_tie_c"]
+        [
+          "docchunk_tie_x-a",
+          "docchunk_tie_x_a",
+          "docchunk_tie_xé",
+          "docchunk_tie_x\uE000",
+          "docchunk_tie_x😀",
+        ]
       )
       assert.deepStrictEqual(
         spans.map((record) => record.id),
-        ["docspan_tie_a", "docspan_tie_b", "docspan_tie_c"]
+        [
+          "docspan_tie_x-a",
+          "docspan_tie_x_a",
+          "docspan_tie_xé",
+          "docspan_tie_x\uE000",
+          "docspan_tie_x😀",
+        ]
       )
     })
   )

@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 
 import { ConnectorsConflictError } from "../errors.js"
+import { compareRepositoryIds } from "../repository-ordering.js"
 import type {
   ConnectorConnectionRecord,
   ConnectorsRepository,
@@ -481,7 +482,7 @@ function sortConnectorConnectionsDescending(
     return updatedAtDifference
   }
 
-  return right.id.localeCompare(left.id)
+  return compareRepositoryIds(right.id, left.id)
 }
 
 function sortConnectorExternalArtifactsDescending(
@@ -500,7 +501,7 @@ function sortConnectorExternalArtifactsDescending(
     return createdAtDifference
   }
 
-  return right.id.localeCompare(left.id)
+  return compareRepositoryIds(right.id, left.id)
 }
 
 function sortConnectorExternalResourcesDescending(
@@ -519,5 +520,5 @@ function sortConnectorExternalResourcesDescending(
     return updatedAtDifference
   }
 
-  return right.id.localeCompare(left.id)
+  return compareRepositoryIds(right.id, left.id)
 }

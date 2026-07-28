@@ -4,6 +4,7 @@ import { Effect } from "effect"
 import { connectorExternalArtifact } from "@repo/db/schema"
 
 import { ConnectorsRepositoryError } from "../../errors.js"
+import { postgresCText } from "../../repository-ordering.js"
 import type {
   ConnectorsDatabase,
   ConnectorsRepository,
@@ -76,7 +77,7 @@ export function createDrizzleConnectorExternalArtifactRepository(
           .orderBy(
             desc(connectorExternalArtifact.fetchedAt),
             desc(connectorExternalArtifact.createdAt),
-            desc(connectorExternalArtifact.id)
+            desc(postgresCText(connectorExternalArtifact.id))
           )
           .limit(input.limit),
       catch: (cause) =>

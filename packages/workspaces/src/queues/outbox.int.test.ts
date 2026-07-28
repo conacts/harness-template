@@ -32,9 +32,11 @@ afterEach(async () => {
 describe("Drizzle workspace outbox transitions", () => {
   it("uses id as the final ascending ready-event tie-breaker", async () => {
     const events = await Promise.all([
-      createOutboxFixture("order_b"),
-      createOutboxFixture("order_c"),
-      createOutboxFixture("order_a"),
+      createOutboxFixture("order_x_a"),
+      createOutboxFixture("order_x😀"),
+      createOutboxFixture("order_x-a"),
+      createOutboxFixture("order_x\uE000"),
+      createOutboxFixture("order_xé"),
     ])
     const timestamp = new Date("2026-07-20T19:00:00.000Z")
 
@@ -52,7 +54,7 @@ describe("Drizzle workspace outbox transitions", () => {
     )
 
     expect(ready.map((event) => event.id)).toEqual(
-      [...events].map((event) => event.id).sort((left, right) => left.localeCompare(right))
+      [events[2], events[0], events[4], events[3], events[1]].map((event) => event.id)
     )
   })
 

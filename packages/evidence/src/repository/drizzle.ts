@@ -6,6 +6,7 @@ import { evidenceCitation, evidenceClaim, workspace } from "@repo/db/schema"
 import { createDocumentsCitationSourceReader } from "@repo/documents/citation-source"
 
 import { EvidenceCitationConflictError, EvidenceRepositoryError } from "../errors.js"
+import { postgresCText } from "../repository-ordering.js"
 import type {
   CreateEvidenceCitationRecordInput,
   CreateEvidenceClaimRecordInput,
@@ -80,7 +81,7 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
           .orderBy(
             desc(evidenceClaim.createdAt),
             desc(evidenceClaim.updatedAt),
-            desc(evidenceClaim.id)
+            desc(postgresCText(evidenceClaim.id))
           )
           .limit(input.limit),
       catch: (cause) =>
@@ -230,7 +231,7 @@ export function createDrizzleEvidenceRepository(database: EvidenceDatabase): Evi
               eq(evidenceCitation.organizationId, input.organizationId)
             )
           )
-          .orderBy(asc(evidenceCitation.createdAt), asc(evidenceCitation.id))
+          .orderBy(asc(evidenceCitation.createdAt), asc(postgresCText(evidenceCitation.id)))
 
         if (input.limit !== undefined) {
           return query.limit(input.limit)

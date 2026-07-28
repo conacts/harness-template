@@ -48,20 +48,21 @@ describe("Drizzle documents repository", () => {
     })
     const timestamp = new Date("2026-07-28T00:00:00.000Z")
     const parentId = `doc_order_${runId}_parent`
+    const orderSuffixes = ["x_a", "x😀", "x-a", "x\uE000", "xé"]
     const versionIds = ["b", "c", "a"].map((suffix) => `docver_order_${runId}_${suffix}`)
-    const chunkIds = ["b", "c", "a"].map((suffix) => `docchunk_order_${runId}_${suffix}`)
-    const parseRunIds = ["b", "c", "a"].map((suffix) => `docparse_order_${runId}_${suffix}`)
-    const spanIds = ["b", "c", "a"].map((suffix) => `docspan_order_${runId}_${suffix}`)
+    const chunkIds = orderSuffixes.map((suffix) => `docchunk_order_${runId}_${suffix}`)
+    const parseRunIds = orderSuffixes.map((suffix) => `docparse_order_${runId}_${suffix}`)
+    const spanIds = orderSuffixes.map((suffix) => `docspan_order_${runId}_${suffix}`)
     const versionNumbers = [2, 1, 3]
 
     createdOrganizationIds.push(testOrganization.id)
     createdDocumentIds.push(
       parentId,
-      ...["b", "c", "a"].map((suffix) => `doc_order_${runId}_${suffix}`)
+      ...orderSuffixes.map((suffix) => `doc_order_${runId}_${suffix}`)
     )
 
     await dbClient.db.insert(organization).values(testOrganization)
-    for (const suffix of ["b", "c", "a"]) {
+    for (const suffix of orderSuffixes) {
       await Effect.runPromise(
         repository.createDocumentEffect(
           buildCreateDocumentRecordInput({
@@ -182,17 +183,17 @@ describe("Drizzle documents repository", () => {
       })
     )
 
-    expect(documents.slice(0, 3).map((record) => record.id)).toEqual(
-      ["c", "b", "a"].map((suffix) => `doc_order_${runId}_${suffix}`)
+    expect(documents.slice(0, 5).map((record) => record.id)).toEqual(
+      ["x😀", "x\uE000", "xé", "x_a", "x-a"].map((suffix) => `doc_order_${runId}_${suffix}`)
     )
     expect(versions.map((record) => record.id)).toEqual(
       ["c", "b", "a"].map((suffix) => `docver_order_${runId}_${suffix}`)
     )
     expect(chunks.map((record) => record.id)).toEqual(
-      ["a", "b", "c"].map((suffix) => `docchunk_order_${runId}_${suffix}`)
+      ["x-a", "x_a", "xé", "x\uE000", "x😀"].map((suffix) => `docchunk_order_${runId}_${suffix}`)
     )
     expect(spans.map((record) => record.id)).toEqual(
-      ["a", "b", "c"].map((suffix) => `docspan_order_${runId}_${suffix}`)
+      ["x-a", "x_a", "xé", "x\uE000", "x😀"].map((suffix) => `docspan_order_${runId}_${suffix}`)
     )
   })
 

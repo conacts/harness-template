@@ -18,6 +18,7 @@ export async function runConnectorsRepositoryContract(
   const organizationId = input.organizationId
   const createdAt = connectorsTestDate
   const updatedAt = new Date(connectorsTestDate.getTime() + 1_000)
+  const repositoryOrderSuffixes = ["x_a", "x😀", "x-a", "x\uE000", "xé"]
 
   const connection = await Effect.runPromise(
     input.repository.createConnectorConnectionEffect({
@@ -356,7 +357,7 @@ export async function runConnectorsRepositoryContract(
       updatedAt: createdAt,
     })
   )
-  const tiedConnectionInputs = ["c", "a"].map((suffix) => ({
+  const tiedConnectionInputs = repositoryOrderSuffixes.map((suffix) => ({
     createdAt: new Date(createdAt.getTime() + 2_000),
     credentialRefId: id(`credential_order_tie_${suffix}`),
     credentialRefType: "test_fixture" as const,
@@ -382,17 +383,20 @@ export async function runConnectorsRepositoryContract(
   )
 
   assert.deepEqual(
-    orderedConnections.slice(0, 5).map((record) => record.id),
+    orderedConnections.slice(0, 8).map((record) => record.id),
     [
       newerCreatedOlderUpdatedConnection.id,
-      id("connection_order_tie_c"),
-      id("connection_order_tie_a"),
+      id("connection_order_tie_x😀"),
+      id("connection_order_tie_x\uE000"),
+      id("connection_order_tie_xé"),
+      id("connection_order_tie_x_a"),
+      id("connection_order_tie_x-a"),
       connection.id,
       olderCreatedNewerUpdatedConnection.id,
     ]
   )
 
-  for (const suffix of ["b", "c", "a"]) {
+  for (const suffix of repositoryOrderSuffixes) {
     await Effect.runPromise(
       input.repository.upsertConnectorExternalResourceEffect({
         connectionId: connection.id,
@@ -435,16 +439,18 @@ export async function runConnectorsRepositoryContract(
   )
 
   assert.deepEqual(
-    orderedResources.slice(0, 4).map((record) => record.id),
+    orderedResources.slice(0, 6).map((record) => record.id),
     [
       id("resource_order_new"),
-      id("resource_order_tie_c"),
-      id("resource_order_tie_b"),
-      id("resource_order_tie_a"),
+      id("resource_order_tie_x😀"),
+      id("resource_order_tie_x\uE000"),
+      id("resource_order_tie_xé"),
+      id("resource_order_tie_x_a"),
+      id("resource_order_tie_x-a"),
     ]
   )
 
-  for (const suffix of ["b", "c", "a"]) {
+  for (const suffix of repositoryOrderSuffixes) {
     await Effect.runPromise(
       input.repository.createConnectorExternalArtifactEffect({
         byteSize: 1,
@@ -493,12 +499,14 @@ export async function runConnectorsRepositoryContract(
   )
 
   assert.deepEqual(
-    orderedArtifacts.slice(0, 4).map((record) => record.id),
+    orderedArtifacts.slice(0, 6).map((record) => record.id),
     [
       id("artifact_order_new"),
-      id("artifact_order_tie_c"),
-      id("artifact_order_tie_b"),
-      id("artifact_order_tie_a"),
+      id("artifact_order_tie_x😀"),
+      id("artifact_order_tie_x\uE000"),
+      id("artifact_order_tie_xé"),
+      id("artifact_order_tie_x_a"),
+      id("artifact_order_tie_x-a"),
     ]
   )
 }

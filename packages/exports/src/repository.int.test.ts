@@ -56,13 +56,10 @@ describe("Drizzle exports repository", () => {
       slug: `exports-order-${runId}`,
     })
     const timestamp = new Date("2026-07-28T00:00:00.000Z")
-    const orderingArtifactId = `export_artifact_order_${runId}_b`
-    const artifactIds = [
-      orderingArtifactId,
-      `export_artifact_order_${runId}_c`,
-      `export_artifact_order_${runId}_a`,
-    ]
-    const cleanupIds = ["b", "c", "a"].map(
+    const orderSuffixes = ["x_a", "x😀", "x-a", "x\uE000", "xé"]
+    const orderingArtifactId = `export_artifact_order_${runId}_x_a`
+    const artifactIds = orderSuffixes.map((suffix) => `export_artifact_order_${runId}_${suffix}`)
+    const cleanupIds = orderSuffixes.map(
       (suffix) => `export_storage_cleanup_order_${runId}_${suffix}`
     )
     const exportStorageObject = buildStorageObject({
@@ -123,14 +120,18 @@ describe("Drizzle exports repository", () => {
       .filter((id) => cleanupIds.includes(id))
 
     expect(artifacts.map((record) => record.id)).toEqual([
-      `export_artifact_order_${runId}_c`,
-      `export_artifact_order_${runId}_b`,
-      `export_artifact_order_${runId}_a`,
+      `export_artifact_order_${runId}_x😀`,
+      `export_artifact_order_${runId}_x\uE000`,
+      `export_artifact_order_${runId}_xé`,
+      `export_artifact_order_${runId}_x_a`,
+      `export_artifact_order_${runId}_x-a`,
     ])
     expect(relevantCleanupIds).toEqual([
-      `export_storage_cleanup_order_${runId}_a`,
-      `export_storage_cleanup_order_${runId}_b`,
-      `export_storage_cleanup_order_${runId}_c`,
+      `export_storage_cleanup_order_${runId}_x-a`,
+      `export_storage_cleanup_order_${runId}_x_a`,
+      `export_storage_cleanup_order_${runId}_xé`,
+      `export_storage_cleanup_order_${runId}_x\uE000`,
+      `export_storage_cleanup_order_${runId}_x😀`,
     ])
   })
 

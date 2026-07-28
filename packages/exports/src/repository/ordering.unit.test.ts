@@ -9,7 +9,9 @@ describe("memory exports repository ordering", () => {
       const repository = createMemoryExportsRepository()
       const timestamp = new Date("2026-07-28T00:00:00.000Z")
 
-      for (const id of ["export_tie_b", "export_tie_c", "export_tie_a"]) {
+      const orderSuffixes = ["x_a", "x😀", "x-a", "x\uE000", "xé"]
+
+      for (const id of orderSuffixes.map((suffix) => `export_tie_${suffix}`)) {
         yield* repository.createExportArtifactEffect({
           createdAt: timestamp,
           fileName: `${id}.json`,
@@ -23,10 +25,10 @@ describe("memory exports repository ordering", () => {
           updatedAt: timestamp,
         })
       }
-      for (const id of ["cleanup_tie_b", "cleanup_tie_c", "cleanup_tie_a"]) {
+      for (const id of orderSuffixes.map((suffix) => `cleanup_tie_${suffix}`)) {
         yield* repository.createExportStorageCleanupRequestEffect({
           createdAt: timestamp,
-          exportArtifactId: "export_tie_a",
+          exportArtifactId: "export_tie_x_a",
           id,
           idempotencyKey: id,
           organizationId: "org_1",
@@ -46,11 +48,23 @@ describe("memory exports repository ordering", () => {
 
       assert.deepStrictEqual(
         artifacts.map((record) => record.id),
-        ["export_tie_c", "export_tie_b", "export_tie_a"]
+        [
+          "export_tie_x😀",
+          "export_tie_x\uE000",
+          "export_tie_xé",
+          "export_tie_x_a",
+          "export_tie_x-a",
+        ]
       )
       assert.deepStrictEqual(
         cleanupRequests.map((record) => record.id),
-        ["cleanup_tie_a", "cleanup_tie_b", "cleanup_tie_c"]
+        [
+          "cleanup_tie_x-a",
+          "cleanup_tie_x_a",
+          "cleanup_tie_xé",
+          "cleanup_tie_x\uE000",
+          "cleanup_tie_x😀",
+        ]
       )
     })
   )

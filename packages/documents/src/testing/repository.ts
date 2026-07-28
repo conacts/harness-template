@@ -18,6 +18,7 @@ import type {
   ListDocumentVersionRecordsInput,
   UpdateDocumentParseRunRecordInput,
 } from "../repository.js"
+import { compareRepositoryIds } from "../repository-ordering.js"
 import { documentsTestDate } from "./types.js"
 
 export type CreateMemoryDocumentsRepositoryOptions = {
@@ -400,7 +401,7 @@ function sortDocumentsDescending(left: DocumentRecord, right: DocumentRecord): n
     return updatedAtDifference
   }
 
-  return right.id.localeCompare(left.id)
+  return compareRepositoryIds(right.id, left.id)
 }
 
 function sortVersionsAscending(left: DocumentVersionRecord, right: DocumentVersionRecord): number {
@@ -416,7 +417,7 @@ function sortVersionsAscending(left: DocumentVersionRecord, right: DocumentVersi
     return createdAtDifference
   }
 
-  return left.id.localeCompare(right.id)
+  return compareRepositoryIds(left.id, right.id)
 }
 
 function sortChunksAscending(left: DocumentChunkRecord, right: DocumentChunkRecord): number {
@@ -432,7 +433,7 @@ function sortChunksAscending(left: DocumentChunkRecord, right: DocumentChunkReco
     return createdAtDifference
   }
 
-  return left.id.localeCompare(right.id)
+  return compareRepositoryIds(left.id, right.id)
 }
 
 function sortSourceSpansAscending(
@@ -445,5 +446,5 @@ function sortSourceSpansAscending(
     return createdAtDifference
   }
 
-  return left.id.localeCompare(right.id)
+  return compareRepositoryIds(left.id, right.id)
 }

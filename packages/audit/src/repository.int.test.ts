@@ -44,7 +44,8 @@ describe("Drizzle audit event repository", () => {
       slug: `audit-order-${runId}`,
     })
     const timestamp = new Date("2026-07-28T00:00:00.000Z")
-    const ids = ["b", "c", "a"].map((suffix) => `audit_order_${runId}_${suffix}`)
+    const suffixes = ["x_a", "x😀", "x-a", "x\uE000", "xé"]
+    const ids = suffixes.map((suffix) => `audit_order_${runId}_${suffix}`)
 
     createdOrganizationIds.push(testOrganization.id)
     createdAuditEventIds.push(...ids)
@@ -72,9 +73,11 @@ describe("Drizzle audit event repository", () => {
     )
 
     expect(records.map((record) => record.id)).toEqual([
-      `audit_order_${runId}_c`,
-      `audit_order_${runId}_b`,
-      `audit_order_${runId}_a`,
+      `audit_order_${runId}_x😀`,
+      `audit_order_${runId}_x\uE000`,
+      `audit_order_${runId}_xé`,
+      `audit_order_${runId}_x_a`,
+      `audit_order_${runId}_x-a`,
     ])
   })
 

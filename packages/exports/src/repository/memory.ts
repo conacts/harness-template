@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 
 import { ExportRepositoryError } from "../errors.js"
+import { compareRepositoryIds } from "../repository-ordering.js"
 import type {
   CompleteExportArtifactRecordInput,
   CreateExportStorageCleanupRequestInput,
@@ -365,7 +366,7 @@ function sortExportArtifactsDescending(
     return updatedAtDifference
   }
 
-  return right.id.localeCompare(left.id)
+  return compareRepositoryIds(right.id, left.id)
 }
 
 function sortExportStorageCleanupRequestsAscending(
@@ -378,5 +379,5 @@ function sortExportStorageCleanupRequestsAscending(
     return createdAtDifference
   }
 
-  return left.id.localeCompare(right.id)
+  return compareRepositoryIds(left.id, right.id)
 }

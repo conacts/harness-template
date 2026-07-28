@@ -10,7 +10,9 @@ describe("memory evidence repository", () => {
       const repository = createMemoryEvidenceRepository()
       const timestamp = new Date("2026-07-28T00:00:00.000Z")
 
-      for (const id of ["eclaim_tie_b", "eclaim_tie_c", "eclaim_tie_a"]) {
+      const orderSuffixes = ["x_a", "x😀", "x-a", "x\uE000", "xé"]
+
+      for (const id of orderSuffixes.map((suffix) => `eclaim_tie_${suffix}`)) {
         yield* repository.createEvidenceClaimEffect({
           claimText: id,
           createdAt: timestamp,
@@ -19,17 +21,15 @@ describe("memory evidence repository", () => {
           updatedAt: timestamp,
         })
       }
-      for (const [id, relation] of [
-        ["ecite_tie_b", "supports"],
-        ["ecite_tie_c", "contradicts"],
-        ["ecite_tie_a", "related"],
-      ] as const) {
+      for (const [index, id] of orderSuffixes.map((suffix) => `ecite_tie_${suffix}`).entries()) {
+        const relation = index % 3 === 0 ? "supports" : index % 3 === 1 ? "contradicts" : "related"
+
         yield* repository.createEvidenceCitationEffect({
           createdAt: timestamp,
           documentChunkId: `chunk_${id}`,
           documentId: "doc_1",
           documentVersionId: "docver_1",
-          evidenceClaimId: "eclaim_tie_a",
+          evidenceClaimId: "eclaim_tie_x_a",
           id,
           organizationId: "org_1",
           relation,
@@ -41,17 +41,23 @@ describe("memory evidence repository", () => {
         organizationId: "org_1",
       })
       const citations = yield* repository.listEvidenceCitationsEffect({
-        evidenceClaimId: "eclaim_tie_a",
+        evidenceClaimId: "eclaim_tie_x_a",
         organizationId: "org_1",
       })
 
       assert.deepStrictEqual(
         claims.map((record) => record.id),
-        ["eclaim_tie_c", "eclaim_tie_b", "eclaim_tie_a"]
+        [
+          "eclaim_tie_x😀",
+          "eclaim_tie_x\uE000",
+          "eclaim_tie_xé",
+          "eclaim_tie_x_a",
+          "eclaim_tie_x-a",
+        ]
       )
       assert.deepStrictEqual(
         citations.map((record) => record.id),
-        ["ecite_tie_a", "ecite_tie_b", "ecite_tie_c"]
+        ["ecite_tie_x-a", "ecite_tie_x_a", "ecite_tie_xé", "ecite_tie_x\uE000", "ecite_tie_x😀"]
       )
     })
   )

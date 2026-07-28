@@ -15,6 +15,7 @@ import type {
   UpdateEvidenceClaimSupportStatusRecordInput,
 } from "../repository.js"
 import { EvidenceCitationConflictError } from "../errors.js"
+import { compareRepositoryIds } from "../repository-ordering.js"
 import { evidenceTestDate } from "./types.js"
 
 export type CreateMemoryEvidenceRepositoryOptions = {
@@ -301,7 +302,7 @@ function sortClaimsDescending(left: EvidenceClaimRecord, right: EvidenceClaimRec
     return updatedAtDifference
   }
 
-  return right.id.localeCompare(left.id)
+  return compareRepositoryIds(right.id, left.id)
 }
 
 function sortCitationsAscending(
@@ -314,7 +315,7 @@ function sortCitationsAscending(
     return createdAtDifference
   }
 
-  return left.id.localeCompare(right.id)
+  return compareRepositoryIds(left.id, right.id)
 }
 
 function createSourceKey(input: EvidenceCitationSourceRecord): string {

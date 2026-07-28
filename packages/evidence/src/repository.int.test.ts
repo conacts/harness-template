@@ -144,8 +144,9 @@ describe("Drizzle evidence repository", () => {
       })
     )
     const orderingTimestamp = new Date("2026-07-28T00:00:00.000Z")
-    const orderingClaimId = `eclaim_order_${runId}_b`
-    const orderingClaimIds = [orderingClaimId, `eclaim_order_${runId}_c`, `eclaim_order_${runId}_a`]
+    const orderingSuffixes = ["x_a", "x-a", "xé"]
+    const orderingClaimId = `eclaim_order_${runId}_x_a`
+    const orderingClaimIds = orderingSuffixes.map((suffix) => `eclaim_order_${runId}_${suffix}`)
     for (const id of orderingClaimIds) {
       await Effect.runPromise(
         repository.createEvidenceClaimEffect({
@@ -159,14 +160,15 @@ describe("Drizzle evidence repository", () => {
         })
       )
     }
-    const orderingCitationInputs = [
-      { id: `ecite_order_${runId}_b`, relation: "supports" },
-      { id: `ecite_order_${runId}_c`, relation: "contradicts" },
-      { id: `ecite_order_${runId}_a`, relation: "related" },
-    ] satisfies ReadonlyArray<{
-      readonly id: string
-      readonly relation: "supports" | "contradicts" | "related"
-    }>
+    const orderingCitationInputs = orderingSuffixes.map((suffix, index) => {
+      const relation: "supports" | "contradicts" | "related" =
+        index % 3 === 0 ? "supports" : index % 3 === 1 ? "contradicts" : "related"
+
+      return {
+        id: `ecite_order_${runId}_${suffix}`,
+        relation,
+      }
+    })
     for (const { id, relation } of orderingCitationInputs) {
       await Effect.runPromise(
         repository.createEvidenceCitationEffect({
@@ -341,14 +343,14 @@ describe("Drizzle evidence repository", () => {
     expect(limitedCitations.map((record) => record.id)).toEqual([citation.id])
     expect(otherOrganizationClaim).toBeNull()
     expect(orderingClaims.map((record) => record.id)).toEqual([
-      `eclaim_order_${runId}_c`,
-      `eclaim_order_${runId}_b`,
-      `eclaim_order_${runId}_a`,
+      `eclaim_order_${runId}_xé`,
+      `eclaim_order_${runId}_x_a`,
+      `eclaim_order_${runId}_x-a`,
     ])
     expect(orderingCitations.map((record) => record.id)).toEqual([
-      `ecite_order_${runId}_a`,
-      `ecite_order_${runId}_b`,
-      `ecite_order_${runId}_c`,
+      `ecite_order_${runId}_x-a`,
+      `ecite_order_${runId}_x_a`,
+      `ecite_order_${runId}_xé`,
     ])
   })
 })
