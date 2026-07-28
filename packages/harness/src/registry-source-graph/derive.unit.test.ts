@@ -254,6 +254,11 @@ describe("registry source graph", () => {
           item.name === "capability-a"
             ? {
                 ...item,
+                css: { secret: credentialBearingSpecifier },
+                cssVars: { light: { secret: credentialBearingSpecifier } },
+                dependencies: [...(item.dependencies ?? []), credentialBearingSpecifier],
+                devDependencies: [...(item.devDependencies ?? []), credentialBearingSpecifier],
+                extends: credentialBearingSpecifier,
                 registryDependencies: [...item.registryDependencies, credentialBearingSpecifier],
               }
             : item
@@ -301,6 +306,10 @@ describe("registry source graph", () => {
     assert.include(
       report.findings.map((candidate) => candidate.code),
       "REGISTRY_ITEM_ADDRESS_INVALID"
+    )
+    assert.include(
+      report.findings.map((candidate) => candidate.code),
+      "ITEM_NPM_DEPENDENCY_UNDECLARED"
     )
     assert.strictEqual(report.catalog.repository, "https://github.com/owner/repo")
     assert.notInclude(serializedCheckOutput, credentialBearingSpecifier)

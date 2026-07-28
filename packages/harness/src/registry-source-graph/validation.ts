@@ -140,6 +140,12 @@ export function registryDependencySpecifierForReport(
   return isSafeRegistryDependencySpecifier(dependencyName, specifier) ? specifier : "[REDACTED]"
 }
 
+export function registryItemDependencyForReport(dependency: string): string {
+  return /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*$/i.test(dependency)
+    ? dependency
+    : "[REDACTED]"
+}
+
 function isSafeRegistryDependencySpecifier(dependencyName: string, specifier: string): boolean {
   return dependencyName.startsWith("@repo/")
     ? specifier === "workspace:*"
@@ -367,13 +373,14 @@ export function validateInstallMetadata(item: ItemRecord, findings: MutableFindi
     ...(item.definition.devDependencies ?? []),
   ]) {
     if (!declaredNpm.has(dependency)) {
+      const reportedDependency = registryItemDependencyForReport(dependency)
       findings.push(
         finding(
           "ITEM_NPM_DEPENDENCY_UNDECLARED",
-          `${item.name} declares item-level npm dependency ${dependency} absent from package.json.`,
+          `${item.name} declares item-level npm dependency ${reportedDependency} absent from package.json.`,
           item.manifestPath,
           item.id,
-          npmId(dependency)
+          reportedDependency === "[REDACTED]" ? null : npmId(reportedDependency)
         )
       )
     }

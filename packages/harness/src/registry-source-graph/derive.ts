@@ -46,6 +46,7 @@ import {
   validateCandidateDispositions,
   validateIncludes,
   validateInstallMetadata,
+  registryItemDependencyForReport,
   validateRegistryCycles,
   validateRequiredSurfaces,
   registryDependencySpecifierForReport,
@@ -171,6 +172,19 @@ export function deriveRegistrySourceGraph(inputs: RegistrySourceInputs): Registr
             },
       definition: {
         ...item.definition,
+        ...(item.definition.css === undefined ? {} : { css: "[REDACTED]" }),
+        ...(item.definition.cssVars === undefined ? {} : { cssVars: "[REDACTED]" }),
+        ...(item.definition.dependencies === undefined
+          ? {}
+          : {
+              dependencies: item.definition.dependencies.map(registryItemDependencyForReport),
+            }),
+        ...(item.definition.devDependencies === undefined
+          ? {}
+          : {
+              devDependencies: item.definition.devDependencies.map(registryItemDependencyForReport),
+            }),
+        ...(item.definition.extends === undefined ? {} : { extends: "[REDACTED]" }),
         registryDependencies: item.definition.registryDependencies.map((address) =>
           registryDependencyAddressForReport(address, repositoryAddress)
         ),
