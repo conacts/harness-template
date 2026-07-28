@@ -15,6 +15,8 @@ tools automatically.
 - Skills CLI (`skills`) for restoring repo-pinned agent skills
 - Docker or another reachable Postgres-compatible database host
 - A modern browser for UI and auth verification
+- A TCP listener inspector: `ss` from `iproute2` on Linux or the built-in
+  `lsof` command on macOS. `Dockerfile.agent` installs both Linux tools.
 - Portless is installed from this repo's dev dependency. `pnpm dev` expects its
   local HTTPS proxy on unprivileged port `1355`, so proxy startup must not use
   `sudo`. First-time certificate trust may still require local administrator

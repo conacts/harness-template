@@ -3,14 +3,15 @@ import { promisify } from "node:util"
 
 import {
   findNonLoopbackIpv4,
+  getTcpListenerCommand,
   isLoopbackHost,
   parseListenerHosts,
-  tcpListenerCommand,
   toNetworkUrl,
 } from "./runtime-loopback.mjs"
 
 const execFileAsync = promisify(execFile)
 const logLimit = 65_536
+const tcpListenerCommand = getTcpListenerCommand()
 const services = [
   {
     canonicalUrl: requireUrl("HARNESS_APP_URL"),
@@ -286,7 +287,7 @@ async function readListenerHosts(ports) {
     const { stdout } = await execFileAsync(tcpListenerCommand.file, tcpListenerCommand.args)
     return parseListenerHosts(stdout, ports)
   } catch (error) {
-    if (isErrorWithCode(error, 1)) {
+    if (tcpListenerCommand.file === "lsof" && isErrorWithCode(error, 1)) {
       return new Map(ports.map((port) => [port, []]))
     }
     throw error
