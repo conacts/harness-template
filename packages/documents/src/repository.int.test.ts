@@ -40,6 +40,163 @@ afterEach(async () => {
 })
 
 describe("Drizzle documents repository", () => {
+  it("uses complete deterministic tuples for every collection query", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const testOrganization = buildOrganization({
+      id: `org_documents_order_${runId}`,
+      slug: `documents-order-${runId}`,
+    })
+    const timestamp = new Date("2026-07-28T00:00:00.000Z")
+    const parentId = `doc_order_${runId}_parent`
+    const orderSuffixes = ["x_a", "x😀", "x-a", "x\uE000", "xé"]
+    const versionIds = ["b", "c", "a"].map((suffix) => `docver_order_${runId}_${suffix}`)
+    const chunkIds = orderSuffixes.map((suffix) => `docchunk_order_${runId}_${suffix}`)
+    const parseRunIds = orderSuffixes.map((suffix) => `docparse_order_${runId}_${suffix}`)
+    const spanIds = orderSuffixes.map((suffix) => `docspan_order_${runId}_${suffix}`)
+    const versionNumbers = [2, 1, 3]
+
+    createdOrganizationIds.push(testOrganization.id)
+    createdDocumentIds.push(
+      parentId,
+      ...orderSuffixes.map((suffix) => `doc_order_${runId}_${suffix}`)
+    )
+
+    await dbClient.db.insert(organization).values(testOrganization)
+    for (const suffix of orderSuffixes) {
+      await Effect.runPromise(
+        repository.createDocumentEffect(
+          buildCreateDocumentRecordInput({
+            createdAt: timestamp,
+            id: `doc_order_${runId}_${suffix}`,
+            organizationId: testOrganization.id,
+            title: `Order ${suffix}`,
+            updatedAt: timestamp,
+          })
+        )
+      )
+    }
+    await Effect.runPromise(
+      repository.createDocumentEffect(
+        buildCreateDocumentRecordInput({
+          createdAt: new Date(timestamp.getTime() - 1),
+          id: parentId,
+          organizationId: testOrganization.id,
+          title: "Order parent",
+          updatedAt: timestamp,
+        })
+      )
+    )
+    for (const [index, id] of versionIds.entries()) {
+      await Effect.runPromise(
+        repository.createDocumentVersionEffect(
+          buildCreateDocumentVersionRecordInput({
+            createdAt: timestamp,
+            documentId: parentId,
+            id,
+            organizationId: testOrganization.id,
+            versionNumber: versionNumbers[index],
+          })
+        )
+      )
+    }
+
+    await expect(
+      Effect.runPromise(
+        repository.createDocumentVersionEffect(
+          buildCreateDocumentVersionRecordInput({
+            createdAt: timestamp,
+            documentId: parentId,
+            id: `docver_order_${runId}_duplicate`,
+            organizationId: testOrganization.id,
+            versionNumber: versionNumbers[1],
+          })
+        )
+      )
+    ).rejects.toMatchObject({
+      _tag: "DocumentsRepositoryError",
+      operation: "createDocumentVersion",
+    })
+
+    for (const id of parseRunIds) {
+      await Effect.runPromise(
+        repository.createDocumentParseRunEffect(
+          buildCreateDocumentParseRunRecordInput({
+            documentId: parentId,
+            documentVersionId: versionIds[2],
+            id,
+            organizationId: testOrganization.id,
+          })
+        )
+      )
+    }
+    for (const [index, id] of chunkIds.entries()) {
+      await Effect.runPromise(
+        repository.createDocumentChunkEffect(
+          buildCreateDocumentChunkRecordInput({
+            chunkIndex: 0,
+            createdAt: timestamp,
+            documentId: parentId,
+            documentParseRunId: parseRunIds[index],
+            documentVersionId: versionIds[2],
+            id,
+            organizationId: testOrganization.id,
+          })
+        )
+      )
+    }
+    for (const id of spanIds) {
+      await Effect.runPromise(
+        repository.createDocumentSourceSpanEffect(
+          buildCreateDocumentSourceSpanRecordInput({
+            createdAt: timestamp,
+            documentChunkId: chunkIds[2],
+            documentId: parentId,
+            documentVersionId: versionIds[2],
+            id,
+            organizationId: testOrganization.id,
+          })
+        )
+      )
+    }
+
+    const documents = await Effect.runPromise(
+      repository.listDocumentsEffect({ limit: 10, organizationId: testOrganization.id })
+    )
+    const versions = await Effect.runPromise(
+      repository.listDocumentVersionsEffect({
+        documentId: parentId,
+        organizationId: testOrganization.id,
+      })
+    )
+    const chunks = await Effect.runPromise(
+      repository.listDocumentChunksEffect({
+        documentVersionId: versionIds[2],
+        limit: 10,
+        organizationId: testOrganization.id,
+      })
+    )
+    const spans = await Effect.runPromise(
+      repository.listDocumentSourceSpansEffect({
+        documentVersionId: versionIds[2],
+        limit: 10,
+        organizationId: testOrganization.id,
+      })
+    )
+
+    expect(documents.slice(0, 5).map((record) => record.id)).toEqual(
+      ["x😀", "x\uE000", "xé", "x_a", "x-a"].map((suffix) => `doc_order_${runId}_${suffix}`)
+    )
+    expect(versions.map((record) => record.id)).toEqual(
+      ["c", "b", "a"].map((suffix) => `docver_order_${runId}_${suffix}`)
+    )
+    expect(chunks.map((record) => record.id)).toEqual(
+      ["x-a", "x_a", "xé", "x\uE000", "x😀"].map((suffix) => `docchunk_order_${runId}_${suffix}`)
+    )
+    expect(spans.map((record) => record.id)).toEqual(
+      ["x-a", "x_a", "xé", "x\uE000", "x😀"].map((suffix) => `docspan_order_${runId}_${suffix}`)
+    )
+  })
+
   it("persists document records and scopes artifact state by organization", async () => {
     const runId = crypto.randomUUID().slice(0, 8)
     const primaryOrganization = buildOrganization({

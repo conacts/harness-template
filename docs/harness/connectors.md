@@ -80,6 +80,10 @@ Stage 6 keeps hardening package-owned and deterministic:
 - Resource replay is idempotent. Repeating the same provider resource in a sync
   updates the existing `connector_external_resource` row instead of creating a
   duplicate.
+- External-resource lists are live views ordered by
+  `(lastSeenAt, updatedAt, id)` descending. Because sync replay may change the
+  first two fields, callers must not treat an earlier list position as a stable
+  snapshot or pagination cursor.
 - Tombstones are opt-in from a complete full sync. Provider workflows enable
   them only when the provider result says the scan is complete, so partial
   paginated full syncs do not delete unseen pages. Deleted resources are

@@ -332,12 +332,12 @@ describe("agents persistence composition", () => {
       assert.strictEqual(artifact.resourceId, "document_validated")
       assert.strictEqual(artifact.documentId, "document_validated")
       assert.deepStrictEqual(
-        events.map((event) => event.action),
+        events.map((event) => event.action).sort((left, right) => left.localeCompare(right)),
         [
-          "agent.run.started",
-          "agent.tool.invoked",
-          "agent.run.step.recorded",
           "agent.artifact.recorded",
+          "agent.run.started",
+          "agent.run.step.recorded",
+          "agent.tool.invoked",
           "agent.tool.invoked",
         ]
       )

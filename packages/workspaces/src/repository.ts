@@ -6,6 +6,7 @@ import { workspace } from "@repo/db/schema"
 import type { DatabaseRepositoryExecutor, DefaultDatabaseExecutor } from "@repo/db/transaction"
 
 import { WorkspaceRepositoryError, WorkspaceSlugConflictError } from "./errors.js"
+import { postgresCText } from "./repository-ordering.js"
 
 export type WorkspaceRecord = InferSelectModel<typeof workspace>
 export const workspaceSummaryRecentLimit = 3
@@ -137,7 +138,7 @@ export function createDrizzleWorkspaceRepository(database: WorkspaceDatabase): W
               .select()
               .from(workspace)
               .where(eq(workspace.organizationId, input.organizationId))
-              .orderBy(desc(workspace.createdAt))
+              .orderBy(desc(workspace.createdAt), desc(postgresCText(workspace.id)))
               .limit(workspaceSummaryRecentLimit),
             database
               .select({ total: count() })
@@ -167,7 +168,7 @@ export function createDrizzleWorkspaceRepository(database: WorkspaceDatabase): W
           .select()
           .from(workspace)
           .where(eq(workspace.organizationId, input.organizationId))
-          .orderBy(desc(workspace.createdAt)),
+          .orderBy(desc(workspace.createdAt), desc(postgresCText(workspace.id))),
       catch: (cause) =>
         new WorkspaceRepositoryError({
           cause,

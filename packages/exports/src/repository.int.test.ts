@@ -49,6 +49,92 @@ afterEach(async () => {
 })
 
 describe("Drizzle exports repository", () => {
+  it("uses complete deterministic tuples for artifacts and cleanup requests", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const testOrganization = buildOrganization({
+      id: `org_exports_order_${runId}`,
+      slug: `exports-order-${runId}`,
+    })
+    const timestamp = new Date("2026-07-28T00:00:00.000Z")
+    const orderSuffixes = ["x_a", "x😀", "x-a", "x\uE000", "xé"]
+    const orderingArtifactId = `export_artifact_order_${runId}_x_a`
+    const artifactIds = orderSuffixes.map((suffix) => `export_artifact_order_${runId}_${suffix}`)
+    const cleanupIds = orderSuffixes.map(
+      (suffix) => `export_storage_cleanup_order_${runId}_${suffix}`
+    )
+    const exportStorageObject = buildStorageObject({
+      contentType: "text/markdown",
+      id: `obj_exports_order_${runId}`,
+      organizationId: testOrganization.id,
+      ownerId: testOrganization.id,
+      ownerType: "organization",
+      purpose: "export",
+    })
+
+    createdExportArtifactIds.push(...artifactIds)
+    createdExportStorageCleanupRequestIds.push(...cleanupIds)
+    createdOrganizationIds.push(testOrganization.id)
+    createdStorageObjectIds.push(exportStorageObject.id)
+
+    await dbClient.db.insert(organization).values(testOrganization)
+    await dbClient.db.insert(storageObject).values(exportStorageObject)
+    for (const id of artifactIds) {
+      await Effect.runPromise(
+        repository.createExportArtifactEffect(
+          createExportArtifactInput(testOrganization.id, {
+            createdAt: timestamp,
+            id,
+            updatedAt: timestamp,
+          })
+        )
+      )
+    }
+    for (const [index, id] of cleanupIds.entries()) {
+      await Effect.runPromise(
+        repository.createExportStorageCleanupRequestEffect({
+          createdAt: timestamp,
+          exportArtifactId: orderingArtifactId,
+          id,
+          idempotencyKey: `export.storage.cleanup:order:${runId}:${index}`,
+          organizationId: testOrganization.id,
+          reason: "completion_failed",
+          storageObjectId: exportStorageObject.id,
+          updatedAt: timestamp,
+        })
+      )
+    }
+
+    const artifacts = await Effect.runPromise(
+      repository.listExportArtifactsEffect({
+        limit: 10,
+        organizationId: testOrganization.id,
+      })
+    )
+    const readyCleanupRequests = await Effect.runPromise(
+      repository.listReadyExportStorageCleanupRequestsEffect({
+        now: timestamp,
+      })
+    )
+    const relevantCleanupIds = readyCleanupRequests
+      .map((record) => record.id)
+      .filter((id) => cleanupIds.includes(id))
+
+    expect(artifacts.map((record) => record.id)).toEqual([
+      `export_artifact_order_${runId}_x😀`,
+      `export_artifact_order_${runId}_x\uE000`,
+      `export_artifact_order_${runId}_xé`,
+      `export_artifact_order_${runId}_x_a`,
+      `export_artifact_order_${runId}_x-a`,
+    ])
+    expect(relevantCleanupIds).toEqual([
+      `export_storage_cleanup_order_${runId}_x-a`,
+      `export_storage_cleanup_order_${runId}_x_a`,
+      `export_storage_cleanup_order_${runId}_xé`,
+      `export_storage_cleanup_order_${runId}_x\uE000`,
+      `export_storage_cleanup_order_${runId}_x😀`,
+    ])
+  })
+
   it("persists and lists export artifact records by organization", async () => {
     const runId = crypto.randomUUID().slice(0, 8)
     const primaryOrganization = buildOrganization({

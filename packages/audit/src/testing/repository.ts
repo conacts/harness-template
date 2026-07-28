@@ -7,6 +7,7 @@ import type {
   ListAuditEventRecordsInput,
 } from "../repository.js"
 import { AuditRepositoryError } from "../errors.js"
+import { compareRepositoryIds } from "../repository-ordering.js"
 import { auditTestDate } from "./types.js"
 
 export type CreateMemoryAuditEventRepositoryOptions = {
@@ -111,5 +112,11 @@ function sortAuditEventsDescending(left: AuditEventRecord, right: AuditEventReco
     return occurredAtDifference
   }
 
-  return right.createdAt.getTime() - left.createdAt.getTime()
+  const createdAtDifference = right.createdAt.getTime() - left.createdAt.getTime()
+
+  if (createdAtDifference !== 0) {
+    return createdAtDifference
+  }
+
+  return compareRepositoryIds(right.id, left.id)
 }

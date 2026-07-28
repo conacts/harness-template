@@ -11,6 +11,7 @@ import {
 import type { DatabaseRepositoryExecutor, DefaultDatabaseExecutor } from "@repo/db/transaction"
 
 import { DocumentsRepositoryError } from "./errors.js"
+import { postgresCText } from "./repository-ordering.js"
 import type {
   DocumentParseRunStatus,
   DocumentSourceSpanKind,
@@ -267,7 +268,11 @@ export function createDrizzleDocumentsRepository(database: DocumentsDatabase): D
           .select()
           .from(document)
           .where(eq(document.organizationId, input.organizationId))
-          .orderBy(desc(document.createdAt), desc(document.updatedAt))
+          .orderBy(
+            desc(document.createdAt),
+            desc(document.updatedAt),
+            desc(postgresCText(document.id))
+          )
           .limit(input.limit),
       catch: (cause) =>
         new DocumentsRepositoryError({
@@ -324,7 +329,11 @@ export function createDrizzleDocumentsRepository(database: DocumentsDatabase): D
               eq(documentVersion.organizationId, input.organizationId)
             )
           )
-          .orderBy(asc(documentVersion.versionNumber), asc(documentVersion.createdAt)),
+          .orderBy(
+            asc(documentVersion.versionNumber),
+            asc(documentVersion.createdAt),
+            asc(postgresCText(documentVersion.id))
+          ),
       catch: (cause) =>
         new DocumentsRepositoryError({
           cause,
@@ -442,7 +451,11 @@ export function createDrizzleDocumentsRepository(database: DocumentsDatabase): D
           .select()
           .from(documentChunk)
           .where(and(...createDocumentChunkConditions(input)))
-          .orderBy(asc(documentChunk.chunkIndex), asc(documentChunk.createdAt))
+          .orderBy(
+            asc(documentChunk.chunkIndex),
+            asc(documentChunk.createdAt),
+            asc(postgresCText(documentChunk.id))
+          )
           .limit(input.limit),
       catch: (cause) =>
         new DocumentsRepositoryError({
@@ -500,7 +513,7 @@ export function createDrizzleDocumentsRepository(database: DocumentsDatabase): D
             .select()
             .from(documentSourceSpan)
             .where(and(...createDocumentSourceSpanConditions(input)))
-            .orderBy(asc(documentSourceSpan.createdAt))
+            .orderBy(asc(documentSourceSpan.createdAt), asc(postgresCText(documentSourceSpan.id)))
             .limit(input.limit),
         catch: (cause) =>
           new DocumentsRepositoryError({
