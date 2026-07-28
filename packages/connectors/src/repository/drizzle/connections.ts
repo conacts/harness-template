@@ -5,6 +5,7 @@ import { isPostgresError, POSTGRES_SQLSTATE } from "@repo/db/postgres-errors"
 import { connectorConnection } from "@repo/db/schema"
 
 import { ConnectorsConflictError, ConnectorsRepositoryError } from "../../errors.js"
+import { postgresCText } from "../../repository-ordering.js"
 import type {
   ConnectorConnectionWriteError,
   ConnectorsDatabase,
@@ -72,7 +73,11 @@ export function createDrizzleConnectorConnectionRepository(
             .select()
             .from(connectorConnection)
             .where(and(...createConnectionConditions(input)))
-            .orderBy(desc(connectorConnection.createdAt), desc(connectorConnection.updatedAt))
+            .orderBy(
+              desc(connectorConnection.createdAt),
+              desc(connectorConnection.updatedAt),
+              desc(postgresCText(connectorConnection.id))
+            )
             .limit(input.limit),
         catch: (cause) =>
           new ConnectorsRepositoryError({

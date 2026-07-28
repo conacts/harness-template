@@ -1,5 +1,5 @@
 import { buildOrganization, cleanupTestDatabaseResources } from "@repo/db/testing"
-import { organization } from "@repo/db/schema"
+import { auditEvent, organization } from "@repo/db/schema"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { Effect } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
@@ -37,6 +37,50 @@ afterEach(async () => {
 })
 
 describe("Drizzle audit event repository", () => {
+  it("uses the immutable id as the final descending tie-breaker", async () => {
+    const runId = crypto.randomUUID().slice(0, 8)
+    const testOrganization = buildOrganization({
+      id: `org_audit_order_${runId}`,
+      slug: `audit-order-${runId}`,
+    })
+    const timestamp = new Date("2026-07-28T00:00:00.000Z")
+    const suffixes = ["x_a", "x😀", "x-a", "x\uE000", "xé"]
+    const ids = suffixes.map((suffix) => `audit_order_${runId}_${suffix}`)
+
+    createdOrganizationIds.push(testOrganization.id)
+    createdAuditEventIds.push(...ids)
+
+    await dbClient.db.insert(organization).values(testOrganization)
+    await dbClient.db.insert(auditEvent).values(
+      ids.map((id) => ({
+        action: "workspace.updated",
+        actorType: "system" as const,
+        createdAt: timestamp,
+        id,
+        occurredAt: timestamp,
+        organizationId: testOrganization.id,
+        outcome: "success" as const,
+        resourceId: "workspace_order",
+        resourceType: "workspace",
+      }))
+    )
+
+    const records = await Effect.runPromise(
+      repository.listAuditEventsEffect({
+        limit: 10,
+        organizationId: testOrganization.id,
+      })
+    )
+
+    expect(records.map((record) => record.id)).toEqual([
+      `audit_order_${runId}_x😀`,
+      `audit_order_${runId}_x\uE000`,
+      `audit_order_${runId}_xé`,
+      `audit_order_${runId}_x_a`,
+      `audit_order_${runId}_x-a`,
+    ])
+  })
+
   it("persists append-only audit events and scopes timelines by organization", async () => {
     const runId = crypto.randomUUID().slice(0, 8)
     const primaryOrganization = buildOrganization({

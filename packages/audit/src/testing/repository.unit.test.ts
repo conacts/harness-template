@@ -103,4 +103,41 @@ describe("memory audit event repository", () => {
       )
     })
   )
+
+  it.effect("uses the immutable id as the final descending tie-breaker", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryAuditEventRepository({
+        now: () => auditTestDate,
+      })
+      const input = {
+        action: "workspace.updated",
+        actorType: "api_key" as const,
+        occurredAt: auditTestDate,
+        organizationId: "org_1",
+        outcome: "success" as const,
+        resourceId: "workspace_1",
+        resourceType: "workspace",
+      }
+
+      for (const id of [
+        "audit_tie_x_a",
+        "audit_tie_x😀",
+        "audit_tie_x-a",
+        "audit_tie_x\uE000",
+        "audit_tie_xé",
+      ]) {
+        yield* repository.createAuditEventEffect({ ...input, id })
+      }
+
+      const records = yield* repository.listAuditEventsEffect({
+        limit: 10,
+        organizationId: "org_1",
+      })
+
+      assert.deepStrictEqual(
+        records.map((record) => record.id),
+        ["audit_tie_x😀", "audit_tie_x\uE000", "audit_tie_xé", "audit_tie_x_a", "audit_tie_x-a"]
+      )
+    })
+  )
 })

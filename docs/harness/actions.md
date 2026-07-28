@@ -65,6 +65,23 @@ Classification does not grant access and does not replace an action manifest.
 It makes the absence of a standalone action deliberate and reviewable while the
 service or its authorized caller continues to enforce the recorded boundary.
 
+Within `ServiceMethodAccessClassifications<Service, ActionId>`,
+`required-authorization` is intentionally narrower than the standalone
+classification vocabulary. Classified service members must use
+single-signature property functions or explicit unions of them. Each property
+function must have a first required parameter that structurally requires
+`readonly authorization: unknown`, and every explicit union branch must satisfy
+that shape. Multi-signature callable types are unsupported, including
+overloaded method declarations, overloaded callable properties, and function
+intersections, because TypeScript conditional inference exposes only their
+final call signature. Model those callable paths as separate properties or an
+explicit union of single-signature property functions instead. Optional,
+missing, or later-argument authorization and uninspectable or zero-argument
+methods fail the compile-time mapping inside this supported boundary. This
+proves only that the required field exists; it does not validate the value or
+replace runtime authorization. Other classifications remain independent of
+method input shape.
+
 API middleware remains useful as a transport gate. For example, a route can
 require an API key with coarse `organization:write` permission before it parses
 or routes a request. That gate is not enough for product authorization because

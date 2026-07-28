@@ -12,6 +12,43 @@ import {
 } from "./index.js"
 
 describe("workspace outbox dispatch", () => {
+  it.effect("uses id as the final ascending ready-event tie-breaker", () =>
+    Effect.gen(function* () {
+      const now = new Date("2026-05-19T00:05:00.000Z")
+      const repository = createInMemoryWorkspaceOutboxRepository()
+
+      for (const id of [
+        "workspace_outbox_x_a",
+        "workspace_outbox_x😀",
+        "workspace_outbox_x-a",
+        "workspace_outbox_x\uE000",
+        "workspace_outbox_xé",
+      ]) {
+        yield* repository.createWorkspaceOutboxEventEffect({
+          eventName: "workspace.created",
+          id,
+          idempotencyKey: `workspace.created:${id}`,
+          organizationId: "org_123",
+          payloadJson: { workspaceId: id },
+          workspaceId: id,
+        })
+      }
+
+      const ready = yield* repository.listReadyWorkspaceOutboxEventsEffect({ now })
+
+      assert.deepStrictEqual(
+        ready.map((event) => event.id),
+        [
+          "workspace_outbox_x-a",
+          "workspace_outbox_x_a",
+          "workspace_outbox_xé",
+          "workspace_outbox_x\uE000",
+          "workspace_outbox_x😀",
+        ]
+      )
+    })
+  )
+
   it.effect("publishes workspace.created with an idempotency key and marks it delivered", () =>
     Effect.gen(function* () {
       const repository = createInMemoryWorkspaceOutboxRepository()
