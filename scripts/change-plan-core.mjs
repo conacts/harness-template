@@ -154,6 +154,14 @@ const isRegistryGraphPath = pathMatcher({
   prefixes: ["packages/harness/src/registry-source-graph/"],
 })
 /** @type {(file: string) => boolean} */
+const isRegistryClassificationPath = pathMatcher({
+  exact: ["repository.classification.json"],
+})
+/** @type {(file: string) => boolean} */
+const isRegistryConsumerPrerequisitePath = pathMatcher({
+  prefixes: ["packages/typescript-config/", "packages/vitest-config/"],
+})
+/** @type {(file: string) => boolean} */
 const isRegistryPilotPath = pathMatcher({
   prefixes: [
     "packages/access/",
@@ -173,10 +181,17 @@ const isDistributionPolicyInputPath = (file) =>
   isTopLevelWorkspaceManifestPath(file) || matchesDistributionPolicyInputPath(file)
 /** @type {(file: string) => boolean} */
 const isRegistryValidationPath = (file) =>
-  isDistributionPolicyInputPath(file) || isRegistryGraphPath(file) || isRegistryPilotPath(file)
+  isDistributionPolicyInputPath(file) ||
+  isRegistryClassificationPath(file) ||
+  isRegistryGraphPath(file) ||
+  isRegistryPilotPath(file)
 /** @type {(file: string) => boolean} */
 const isRegistryVerificationPath = (file) =>
-  isRegistryDistributionPath(file) || isRegistryGraphPath(file) || isRegistryPilotPath(file)
+  isRegistryClassificationPath(file) ||
+  isRegistryConsumerPrerequisitePath(file) ||
+  isRegistryDistributionPath(file) ||
+  isRegistryGraphPath(file) ||
+  isRegistryPilotPath(file)
 /** @type {(file: string) => boolean} */
 const isDeploymentContainerPath = pathMatcher({
   exact: [

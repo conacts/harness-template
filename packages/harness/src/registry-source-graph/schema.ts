@@ -1,5 +1,7 @@
 import { Schema } from "effect"
 
+import type { RepositoryInvariantFindingCode } from "../repository-invariants/report.js"
+
 export const REGISTRY_SOURCE_GRAPH_SCHEMA_VERSION = 1 as const
 
 export type JsonPrimitive = boolean | number | string | null
@@ -152,10 +154,16 @@ export interface RegistryProvenanceInput {
   readonly sourcePath: string
 }
 
+export interface RegistryInvariantFindingInput {
+  readonly code: RepositoryInvariantFindingCode
+  readonly workspacePath: string
+}
+
 export interface RegistrySourceInputs {
   readonly candidates: RegistryCandidatePolicyInput
   readonly classifications: readonly RegistryClassificationInput[]
   readonly distribution: RegistryDistributionInput
+  readonly invariantFindings: readonly RegistryInvariantFindingInput[]
   readonly manifests: readonly RegistryManifestInput[]
   readonly provenances: readonly RegistryProvenanceInput[]
   readonly rootManifestPath: "registry.json"
@@ -318,6 +326,7 @@ export const registrySourceGraphFindingCodes = [
   "REGISTRY_FILE_TYPE_INVALID",
   "REGISTRY_INSTALL_METADATA_FORBIDDEN",
   "REGISTRY_ITEM_ADDRESS_INVALID",
+  "REPOSITORY_INVARIANT_VIOLATION",
   "SOURCE_FILE_MISSING",
   "SOURCE_PATH_FORBIDDEN",
   "SOURCE_PATH_COLLISION",

@@ -96,6 +96,7 @@ export function deriveRegistrySourceGraph(inputs: RegistrySourceInputs): Registr
     workspaces.map((workspace) => [workspace.input.workspacePath, workspace])
   )
 
+  validateRepositoryInvariantFindings(inputs, findings)
   validateCandidateDispositions(inputs, workspaceByPath, findings)
 
   const itemRecords = deriveItemRecords(manifests, workspaces, findings)
@@ -278,6 +279,21 @@ export function deriveRegistrySourceGraph(inputs: RegistrySourceInputs): Registr
       qualifiedPacks: qualifiedPackIds.size,
       workspaces: workspaceNodes.length,
     },
+  }
+}
+
+function validateRepositoryInvariantFindings(
+  inputs: RegistrySourceInputs,
+  findings: MutableFinding[]
+): void {
+  for (const invariant of inputs.invariantFindings) {
+    findings.push(
+      finding(
+        "REPOSITORY_INVARIANT_VIOLATION",
+        `Repository invariant ${invariant.code} blocks registry qualification.`,
+        invariant.workspacePath
+      )
+    )
   }
 }
 

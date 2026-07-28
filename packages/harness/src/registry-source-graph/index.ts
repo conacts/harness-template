@@ -53,6 +53,7 @@ export {
   type RegistryFileClaim,
   type RegistryFileKind,
   type RegistryGraphNodeId,
+  type RegistryInvariantFindingInput,
   type RegistryItemDefinition,
   type RegistryItemId,
   type RegistryItemKind,

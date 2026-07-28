@@ -1,18 +1,22 @@
 import { lstat, readdir, readFile } from "node:fs/promises"
-import { isBuiltin } from "node:module"
 import path from "node:path"
 
 import { Effect, Schema } from "effect"
-import ts from "typescript"
 
+import { DistributionPolicyDocument } from "../distribution-policy/schema.js"
+import { evaluateRepositoryInvariantPolicy } from "../repository-invariants/policy.js"
 import { createRepositoryInvariantReportEffect } from "../repository-invariants/report.js"
+import { extractPackageImports } from "./imports.js"
 import {
-  isForbiddenRegistryImportSpecifier,
   isGeneratedRegistrySourcePath,
   isSafeRegistryRelativePath,
   normalizeRegistryRelativePath,
 } from "./safety.js"
-import { compareCodeUnits, REGISTRY_ITEM_NAME_PATTERN } from "./utils.js"
+import {
+  compareCodeUnits,
+  REGISTRY_ITEM_NAME_PATTERN,
+  WORKSPACE_PACKAGE_NAME_PATTERN,
+} from "./utils.js"
 import {
   type JsonValue,
   type RegistryCandidatePolicyInput,
@@ -30,6 +34,9 @@ import {
 
 const nonEmptyString = Schema.String.check(Schema.isNonEmpty())
 const registryItemNameString = Schema.String.check(Schema.isPattern(REGISTRY_ITEM_NAME_PATTERN))
+const workspacePackageNameString = Schema.String.check(
+  Schema.isPattern(WORKSPACE_PACKAGE_NAME_PATTERN)
+)
 const workspacePathString = nonEmptyString.check(Schema.isPattern(/^(apps|packages)\/[a-z0-9-]+$/))
 const stringRecord = Schema.Record(Schema.String, Schema.String)
 const jsonPrimitiveSchema = Schema.Union([
@@ -84,7 +91,7 @@ const RegistryManifestDocument = Schema.Struct({
 const WorkspacePackageDocument = Schema.Struct({
   dependencies: Schema.optionalKey(stringRecord),
   devDependencies: Schema.optionalKey(stringRecord),
-  name: nonEmptyString,
+  name: workspacePackageNameString,
   optionalDependencies: Schema.optionalKey(stringRecord),
   peerDependencies: Schema.optionalKey(stringRecord),
   scripts: Schema.optionalKey(stringRecord),
@@ -117,7 +124,7 @@ const ClassificationDocument = Schema.Struct({
 })
 
 const DistributionDocument = Schema.Struct({
-  catalogVersion: nonEmptyString,
+  catalogVersion: DistributionPolicyDocument.fields.catalogVersion,
   license: nonEmptyString,
   registryItems: Schema.Array(
     Schema.Struct({
@@ -145,7 +152,7 @@ const CandidatePolicyDocument = Schema.Struct({
 })
 
 const ProvenanceDocument = Schema.Struct({
-  catalogVersion: nonEmptyString,
+  catalogVersion: DistributionPolicyDocument.fields.catalogVersion,
   itemName: registryItemNameString,
   license: nonEmptyString,
   releaseTag: nonEmptyString,
@@ -160,8 +167,6 @@ export interface LoadRegistrySourceInputsOptions {
   readonly root: string
 }
 
-const ignoredWorkspaceEntryNames = new Set(["registry.json"])
-
 export const loadRegistrySourceInputsEffect = Effect.fn("harness.registrySourceGraph.loadInputs")(
   function* (options: LoadRegistrySourceInputsOptions) {
     const root = path.resolve(options.root)
@@ -175,6 +180,8 @@ export const loadRegistrySourceInputsEffect = Effect.fn("harness.registrySourceG
       root,
       "distribution.json",
       DistributionDocument
+    ).pipe(
+      Effect.flatMap((document) => validateCatalogIdentityEffect("distribution.json", document))
     )
     const candidateDocument = yield* readJsonDocumentEffect(
       root,
@@ -192,6 +199,12 @@ export const loadRegistrySourceInputsEffect = Effect.fn("harness.registrySourceG
           })
       )
     )
+    const invariantFindings = evaluateRepositoryInvariantPolicy(
+      invariantReport.findings
+    ).hardFailures.map((finding) => ({
+      code: finding.code,
+      workspacePath: finding.workspace,
+    }))
     const surfaceEvidenceByWorkspace = new Map(
       invariantReport.workspaces.map((workspace) => [
         workspace.workspace,
@@ -261,6 +274,7 @@ export const loadRegistrySourceInputsEffect = Effect.fn("harness.registrySourceG
       candidates,
       classifications,
       distribution,
+      invariantFindings,
       manifests,
       provenances,
       rootManifestPath: "registry.json",
@@ -471,13 +485,11 @@ const readWorkspaceSourceEntriesEffect = Effect.fn(
       for (const entry of [...directoryEntries].sort((left, right) =>
         compareCodeUnits(left.name, right.name)
       )) {
-        if (ignoredWorkspaceEntryNames.has(entry.name)) {
-          continue
-        }
-
         const relativePath = normalizeRegistryRelativePath(`${relativeDirectory}/${entry.name}`)
 
-        if (isGeneratedRegistrySourcePath(relativePath)) {
+        if (relativePath === `${workspacePath}/registry.json`) {
+          continue
+        } else if (isGeneratedRegistrySourcePath(relativePath)) {
           continue
         } else if (entry.isSymbolicLink()) {
           entries.push({ kind: "symlink", path: relativePath })
@@ -524,7 +536,11 @@ const readProvenanceEffect = Effect.fn("harness.registrySourceGraph.readProvenan
 ) {
   const normalizedSourcePath = normalizeRegistryRelativePath(sourcePath)
   const fileKind = yield* readFileKindEffect(root, normalizedSourcePath)
-  const document = yield* readJsonDocumentEffect(root, normalizedSourcePath, ProvenanceDocument)
+  const document = yield* readJsonDocumentEffect(
+    root,
+    normalizedSourcePath,
+    ProvenanceDocument
+  ).pipe(Effect.flatMap((value) => validateCatalogIdentityEffect(normalizedSourcePath, value)))
 
   return {
     catalogVersion: document.catalogVersion,
@@ -568,6 +584,21 @@ function readJsonDocumentEffect<S extends Schema.Top>(
           })
     )
   )
+}
+
+function validateCatalogIdentityEffect<
+  Document extends { readonly catalogVersion: string; readonly releaseTag: string },
+>(relativePath: string, document: Document): Effect.Effect<Document, RegistrySourceGraphError> {
+  return document.releaseTag === `v${document.catalogVersion}`
+    ? Effect.succeed(document)
+    : Effect.fail(
+        new RegistrySourceGraphError({
+          cause: new Error("Registry catalog identity validation failed."),
+          code: "REGISTRY_SOURCE_SCHEMA_DECODE_FAILED",
+          filePath: relativePath,
+          message: `Registry source document is invalid: ${relativePath}.`,
+        })
+      )
 }
 
 function readTextEffect(root: string, relativePath: string) {
@@ -715,67 +746,4 @@ function normalizeEvidencePath(workspacePath: string, evidencePath: string): str
   return normalized.startsWith("apps/") || normalized.startsWith("packages/")
     ? normalized
     : `${workspacePath}/${normalized}`
-}
-
-export function extractPackageImports(source: string): readonly string[] {
-  const matches = new Set<string>()
-  const sourceFile = ts.createSourceFile(
-    "registry-source.tsx",
-    source,
-    ts.ScriptTarget.Latest,
-    true,
-    ts.ScriptKind.TSX
-  )
-
-  const recordSpecifier = (specifier: string): void => {
-    if (isForbiddenRegistryImportSpecifier(specifier)) {
-      matches.add(specifier)
-    } else if (
-      !specifier.startsWith(".") &&
-      !specifier.startsWith("#") &&
-      !specifier.startsWith("bun:") &&
-      !isBuiltin(specifier)
-    ) {
-      matches.add(toImportedPackageName(specifier))
-    }
-  }
-
-  const visit = (node: ts.Node): void => {
-    if (
-      (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
-      node.moduleSpecifier !== undefined &&
-      ts.isStringLiteralLike(node.moduleSpecifier)
-    ) {
-      recordSpecifier(node.moduleSpecifier.text)
-    } else if (ts.isCallExpression(node)) {
-      const argument = node.arguments[0]
-      const isImportCall = node.expression.kind === ts.SyntaxKind.ImportKeyword
-      const isRequireCall = ts.isIdentifier(node.expression) && node.expression.text === "require"
-      const isRequireResolveCall =
-        ts.isPropertyAccessExpression(node.expression) &&
-        ts.isIdentifier(node.expression.expression) &&
-        node.expression.expression.text === "require" &&
-        node.expression.name.text === "resolve"
-
-      if (
-        argument !== undefined &&
-        ts.isStringLiteralLike(argument) &&
-        (isImportCall || isRequireCall || isRequireResolveCall)
-      ) {
-        recordSpecifier(argument.text)
-      }
-    }
-
-    ts.forEachChild(node, visit)
-  }
-
-  visit(sourceFile)
-
-  return [...matches].sort(compareCodeUnits)
-}
-
-function toImportedPackageName(specifier: string): string {
-  const segments = specifier.split("/")
-
-  return specifier.startsWith("@") ? segments.slice(0, 2).join("/") : (segments[0] ?? specifier)
 }

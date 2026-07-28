@@ -430,6 +430,11 @@ export function validateRequiredSurfaces(item: ItemRecord, findings: MutableFind
 
 function isSafeExternalDependencySpecifier(specifier: string): boolean {
   const normalizedSpecifier = specifier.toLowerCase()
+  const isRegistryAlias = /^npm:(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*@[^/\\:]+$/i.test(
+    specifier
+  )
+  const hasNonRegistryAddressSyntax = specifier.includes("/") || specifier.includes(":")
+  const isTarball = /\.(?:tar|tar\.gz|tgz)$/i.test(specifier)
   const unsafePrefixes = [
     "file:",
     "git:",
@@ -445,6 +450,8 @@ function isSafeExternalDependencySpecifier(specifier: string): boolean {
 
   return (
     specifier.length > 0 &&
+    !isTarball &&
+    (!hasNonRegistryAddressSyntax || isRegistryAlias) &&
     !unsafePrefixes.some((prefix) => normalizedSpecifier.startsWith(prefix)) &&
     !specifier.includes("\\") &&
     !specifier.includes("\0") &&

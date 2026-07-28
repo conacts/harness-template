@@ -89,6 +89,11 @@ pack closure; qualification evidence; and stable findings. It contains no
 timestamp, absolute checkout path, generated success claim, or copied file
 body.
 
+Selected hard repository-invariant findings are imported as bounded graph
+findings at their owning workspace path. A pack whose closure or compatible
+consumer prerequisites touch that workspace cannot qualify until the
+classification contradiction is resolved.
+
 Runtime `@repo/*` dependencies must have matching internal registry edges and
 must close inside a qualified pack. Development-only configuration workspaces
 remain explicit compatible-consumer prerequisites rather than installable

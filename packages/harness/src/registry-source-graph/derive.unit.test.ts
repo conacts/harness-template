@@ -10,7 +10,7 @@ import {
   getQualifiedRegistryPacks,
   stringifyRegistrySourceGraph,
 } from "./derive.js"
-import { extractPackageImports, loadRegistrySourceInputsEffect } from "./source.js"
+import { extractPackageImports } from "./imports.js"
 import {
   isForbiddenRegistryInstallTarget,
   isForbiddenRegistrySourcePath,
@@ -22,6 +22,7 @@ import type {
   RegistrySourceInputs,
   RegistryWorkspaceManifestInput,
 } from "./schema.js"
+import { loadRegistrySourceInputsEffect } from "./source.js"
 
 describe("registry source graph", () => {
   it("derives a qualified transitive pack with stable owner ids and evidence", () => {
@@ -533,6 +534,7 @@ describe("registry source graph", () => {
         'const template = `import("template-literal-only")`',
         'import "runtime-package/subpath"',
         'export type { RuntimeType } from "@scope/exported/types"',
+        'import dependency = require("import-equals-package/subpath")',
         'const resolved = require.resolve("@scope/resolved/runtime")',
         'const dynamic = import("dynamic-package")',
       ].join("\n")
@@ -542,6 +544,7 @@ describe("registry source graph", () => {
       "@scope/exported",
       "@scope/resolved",
       "dynamic-package",
+      "import-equals-package",
       "runtime-package",
     ])
   })
@@ -708,10 +711,13 @@ describe("registry source graph", () => {
     assert.include(malformedRepositoryGraph, '"repository":"[REDACTED]"')
   })
 
-  it("rejects relative local filesystem dependency specifiers", () => {
+  it("rejects relative, tarball, and shorthand non-registry dependency specifiers", () => {
     const localDependencies = [
       { name: "local-folder-package", specifier: "./vendor/package" },
       { name: "local-tarball-package", specifier: "./vendor/package.tgz" },
+      { name: "bare-tarball-package", specifier: "vendor.tgz" },
+      { name: "nested-tarball-package", specifier: "vendor/package.tar.gz" },
+      { name: "shorthand-git-package", specifier: "owner/repository" },
     ]
     const input = replaceItem(fixture(), "capability-a", (item) => ({
       ...item,
@@ -739,20 +745,45 @@ describe("registry source graph", () => {
       report.findings
         .filter((finding) => finding.code === "WORKSPACE_DEPENDENCY_PROTOCOL_UNSAFE")
         .map((finding) => finding.message),
-      [
-        "@repo/a uses an unsafe dependency specifier for local-folder-package.",
-        "@repo/a uses an unsafe dependency specifier for local-tarball-package.",
-      ]
+      localDependencies
+        .map((dependency) => `@repo/a uses an unsafe dependency specifier for ${dependency.name}.`)
+        .sort()
     )
     assert.deepEqual(
       report.edges.flatMap((edge) =>
         edge.kind === "npm-dependency" &&
-        (edge.to === "npm:local-folder-package" || edge.to === "npm:local-tarball-package")
+        localDependencies.some((dependency) => edge.to === `npm:${dependency.name}`)
           ? [edge.specifier]
           : []
       ),
-      ["[REDACTED]", "[REDACTED]"]
+      localDependencies.map(() => "[REDACTED]")
     )
+    assert.strictEqual(
+      report.packs.find((pack) => pack.itemName === "pack-test")?.qualification,
+      "candidate"
+    )
+  })
+
+  it("blocks pack qualification when a hard repository invariant touches its closure", () => {
+    const input = fixture()
+    const report = deriveRegistrySourceGraph({
+      ...input,
+      invariantFindings: [
+        {
+          code: "INTENTIONALLY_ABSENT_SURFACE_PRESENT",
+          workspacePath: "packages/a",
+        },
+      ],
+    })
+
+    assert.deepInclude(report.findings, {
+      code: "REPOSITORY_INVARIANT_VIOLATION",
+      itemId: null,
+      message:
+        "Repository invariant INTENTIONALLY_ABSENT_SURFACE_PRESENT blocks registry qualification.",
+      path: "packages/a",
+      relatedId: null,
+    })
     assert.strictEqual(
       report.packs.find((pack) => pack.itemName === "pack-test")?.qualification,
       "candidate"
@@ -1120,7 +1151,7 @@ describe("registry source graph", () => {
           )
 
           const classificationError = yield* Effect.flip(loadRegistrySourceInputsEffect({ root }))
-          assertRejectedItemName(
+          assertRejectedSourceValue(
             classificationError,
             "repository.classification.json",
             credentialBearingName,
@@ -1140,7 +1171,7 @@ describe("registry source graph", () => {
           )
 
           const distributionError = yield* Effect.flip(loadRegistrySourceInputsEffect({ root }))
-          assertRejectedItemName(
+          assertRejectedSourceValue(
             distributionError,
             "distribution.json",
             credentialBearingName,
@@ -1154,9 +1185,121 @@ describe("registry source graph", () => {
         })
     )
   )
+
+  it.effect("retains nested registry sources and imports hard repository invariant findings", () =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => createRegistrySourceLoaderFixture({ intentionallyAbsentAccess: true })),
+      ({ root }) =>
+        Effect.gen(function* () {
+          const inputs = yield* loadRegistrySourceInputsEffect({ root })
+          const workspace = inputs.workspaces.find(
+            (candidate) => candidate.workspacePath === "packages/fixture"
+          )
+
+          assert.deepEqual(
+            workspace?.sourceEntries.map((entry) => entry.path),
+            [
+              "packages/fixture/package.json",
+              "packages/fixture/src/access.ts",
+              "packages/fixture/src/registry.json",
+            ]
+          )
+          assert.deepEqual(inputs.invariantFindings, [
+            {
+              code: "INTENTIONALLY_ABSENT_SURFACE_PRESENT",
+              workspacePath: "packages/fixture",
+            },
+          ])
+        }),
+      ({ root }) =>
+        Effect.sync(() => {
+          fs.rmSync(root, { force: true, recursive: true })
+        })
+    )
+  )
+
+  it.effect("rejects noncanonical workspace package names before graph output", () =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const fixtureRoot = createRegistrySourceLoaderFixture()
+        const credentialBearingName =
+          "https://workspace-user:do-not-print-this-workspace-token@example.test/package"
+        fs.writeFileSync(
+          path.join(fixtureRoot.root, "packages/fixture/package.json"),
+          JSON.stringify({ name: credentialBearingName })
+        )
+        return { ...fixtureRoot, credentialBearingName }
+      }),
+      ({ credentialBearingName, root }) =>
+        Effect.gen(function* () {
+          const error = yield* Effect.flip(loadRegistrySourceInputsEffect({ root }))
+
+          assertRejectedSourceValue(
+            error,
+            "packages/fixture/package.json",
+            credentialBearingName,
+            "workspace-user",
+            "do-not-print-this-workspace-token"
+          )
+        }),
+      ({ root }) =>
+        Effect.sync(() => {
+          fs.rmSync(root, { force: true, recursive: true })
+        })
+    )
+  )
+
+  it.effect("rejects noncanonical catalog versions and release tags before graph output", () =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const fixtureRoot = createRegistrySourceLoaderFixture()
+        const credentialBearingCatalog =
+          "https://catalog-user:do-not-print-this-catalog-token@example.test/version"
+        const credentialBearingRelease =
+          "https://release-user:do-not-print-this-release-token@example.test/tag"
+        return {
+          ...fixtureRoot,
+          credentialBearingCatalog,
+          credentialBearingRelease,
+        }
+      }),
+      ({ credentialBearingCatalog, credentialBearingRelease, distribution, root }) =>
+        Effect.gen(function* () {
+          fs.writeFileSync(
+            path.join(root, "distribution.json"),
+            JSON.stringify({ ...distribution, catalogVersion: credentialBearingCatalog })
+          )
+          const catalogError = yield* Effect.flip(loadRegistrySourceInputsEffect({ root }))
+          assertRejectedSourceValue(
+            catalogError,
+            "distribution.json",
+            credentialBearingCatalog,
+            "catalog-user",
+            "do-not-print-this-catalog-token"
+          )
+
+          fs.writeFileSync(
+            path.join(root, "distribution.json"),
+            JSON.stringify({ ...distribution, releaseTag: credentialBearingRelease })
+          )
+          const releaseError = yield* Effect.flip(loadRegistrySourceInputsEffect({ root }))
+          assertRejectedSourceValue(
+            releaseError,
+            "distribution.json",
+            credentialBearingRelease,
+            "release-user",
+            "do-not-print-this-release-token"
+          )
+        }),
+      ({ root }) =>
+        Effect.sync(() => {
+          fs.rmSync(root, { force: true, recursive: true })
+        })
+    )
+  )
 })
 
-function assertRejectedItemName(
+function assertRejectedSourceValue(
   error: {
     readonly _tag: string
     readonly code: string
@@ -1181,6 +1324,69 @@ function assertRejectedItemName(
   assert.notInclude(checkCommandOutput, credentialBearingName)
   assert.notInclude(checkCommandOutput, credentialUser)
   assert.notInclude(checkCommandOutput, credentialToken)
+}
+
+function createRegistrySourceLoaderFixture(
+  options: { readonly intentionallyAbsentAccess?: boolean } = {}
+) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "registry-graph-loader-"))
+  const distribution = {
+    catalogVersion: "1.0.0",
+    license: "UNLICENSED",
+    registryItems: [],
+    releaseTag: "v1.0.0",
+    repository: "https://github.com/owner/repo",
+    schemaVersion: 2,
+  }
+  fs.mkdirSync(path.join(root, "apps"), { recursive: true })
+  fs.mkdirSync(path.join(root, "registry"), { recursive: true })
+  fs.mkdirSync(path.join(root, "packages/fixture/src"), { recursive: true })
+  fs.writeFileSync(
+    path.join(root, "registry.json"),
+    JSON.stringify({ include: ["packages/fixture/registry.json"], items: [] })
+  )
+  fs.writeFileSync(
+    path.join(root, "registry/candidates.json"),
+    JSON.stringify({
+      candidates: [],
+      defaultQualification: "reference-only",
+      schemaVersion: 1,
+    })
+  )
+  fs.writeFileSync(
+    path.join(root, "repository.classification.json"),
+    JSON.stringify({
+      schemaVersion: 1,
+      workspaces: [
+        {
+          classificationStatus: "classified",
+          distributionRole: "capability",
+          implementationKind: "durable-primitive",
+          installationStatus: "optional",
+          intentionallyAbsentSurfaces: options.intentionallyAbsentAccess === true ? ["access"] : [],
+          maturity: "durable",
+          registry: { eligible: false },
+          workspace: "packages/fixture",
+        },
+      ],
+    })
+  )
+  fs.writeFileSync(path.join(root, "distribution.json"), JSON.stringify(distribution))
+  fs.writeFileSync(
+    path.join(root, "packages/fixture/package.json"),
+    JSON.stringify({ name: "@repo/fixture" })
+  )
+  fs.writeFileSync(path.join(root, "packages/fixture/registry.json"), JSON.stringify({ items: [] }))
+  fs.writeFileSync(
+    path.join(root, "packages/fixture/src/access.ts"),
+    "export const access = true\n"
+  )
+  fs.writeFileSync(
+    path.join(root, "packages/fixture/src/registry.json"),
+    JSON.stringify({ nested: true })
+  )
+
+  return { distribution, root }
 }
 
 type FixtureOptions = {
@@ -1350,6 +1556,7 @@ function fixture(options: FixtureOptions = {}): RegistrySourceInputs {
       repository: "https://github.com/owner/repo",
       schemaVersion: 2,
     },
+    invariantFindings: [],
     manifests,
     provenances: [
       provenance("capability-a", "packages/a/source-provenance.json"),

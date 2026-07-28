@@ -309,6 +309,15 @@ void test("distribution and registry paths include the ordered strict invariant 
       ["pnpm registry:validate", "pnpm registry:check", "pnpm invariants:check:strict"],
     ],
     [
+      "repository.classification.json",
+      ["pnpm registry:validate", "pnpm registry:check", "pnpm invariants:check:strict"],
+    ],
+    [
+      "packages/typescript-config/src/base.json",
+      ["pnpm registry:check", "pnpm invariants:check:strict"],
+    ],
+    ["packages/vitest-config/src/base.ts", ["pnpm registry:check", "pnpm invariants:check:strict"]],
+    [
       "packages/harness/src/registry-source-graph/derive.ts",
       ["pnpm registry:validate", "pnpm registry:check", "pnpm invariants:check:strict"],
     ],

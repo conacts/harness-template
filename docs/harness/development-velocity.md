@@ -110,6 +110,13 @@ distribution policy report reads those files directly. Strict mode remains
 explicit because the normal PR gate intentionally does not fail on advisory
 dependency-direction findings.
 
+Repository classification changes recommend registry validation, disposable
+consumer verification, and strict invariant enforcement because the source
+graph consumes that policy directly. Changes under `packages/typescript-config`
+or `packages/vitest-config` also recommend the disposable registry check and
+strict invariant gate because qualified packs copy those workspaces into the
+compatible consumer as derived prerequisites.
+
 The working-tree overlay preserves both the source and destination of detected
 renames. The planner compares workspace manifests from the merge base, the
 committed head, and the current graph. When a dirty path has no current
