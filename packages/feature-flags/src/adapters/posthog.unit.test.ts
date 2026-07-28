@@ -11,6 +11,7 @@ import {
   type PostHogFlagClient,
   type PostHogFlagEvaluation,
 } from "./posthog.js"
+import { createFlag } from "../lib/create-flag.js"
 
 const decisionContext = {
   cookies: RequestCookiesAdapter.seal(new RequestCookies(new Headers())),
@@ -30,6 +31,23 @@ describe("createPostHogFeatureFlagAdapter", () => {
         entities: undefined,
       })
     ).resolves.toBe(false)
+    expect(evaluateFlags).not.toHaveBeenCalled()
+  })
+
+  it("preserves an enabled flag default when the composed flag has no actor", async () => {
+    const evaluateFlags = vi.fn<PostHogFlagClient["evaluateFlags"]>()
+    const adapter = createPostHogFeatureFlagAdapter({ evaluateFlags })
+    const enabledFlag = createFlag("show-beta-feature", {
+      adapter,
+      defaultValue: true,
+    })
+
+    await expect(
+      decideFlag(enabledFlag, {
+        ...decisionContext,
+        entities: undefined,
+      })
+    ).resolves.toBe(true)
     expect(evaluateFlags).not.toHaveBeenCalled()
   })
 
@@ -74,4 +92,34 @@ describe("createPostHogFeatureFlagAdapter", () => {
       })
     ).resolves.toBe(true)
   })
+
+  it("preserves an enabled flag default through composition for a non-boolean value", async () => {
+    const adapter = createPostHogFeatureFlagAdapter({
+      evaluateFlags: vi.fn<PostHogFlagClient["evaluateFlags"]>(async () => ({
+        getFlag: () => "unexpected",
+      })),
+    })
+    const enabledFlag = createFlag("show-beta-feature", {
+      adapter,
+      defaultValue: true,
+    })
+
+    await expect(
+      decideFlag(enabledFlag, {
+        ...decisionContext,
+        entities: { key: "actor-1" },
+      })
+    ).resolves.toBe(true)
+  })
 })
+
+function decideFlag(
+  featureFlag: ReturnType<typeof createFlag>,
+  context: Parameters<NonNullable<ReturnType<typeof createFlag>["decide"]>>[0]
+) {
+  if (featureFlag.decide === undefined) {
+    throw new Error("Expected a feature flag decision function.")
+  }
+
+  return Promise.resolve(featureFlag.decide(context))
+}

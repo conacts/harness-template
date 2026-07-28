@@ -28,7 +28,7 @@ describe("createFlag", () => {
     }
     const configuredFlag = createFlag("configured", {
       adapter,
-      defaultValue: false,
+      defaultValue: true,
       identify: async () => ({ key: "actor-1" }),
     })
     const entities = { key: "actor-1" } satisfies FeatureFlagActor
@@ -44,7 +44,7 @@ describe("createFlag", () => {
     const [receivedContext] = decide.mock.calls[0] ?? []
     expect(receivedContext).toBeDefined()
     expect(receivedContext?.cookies).toBe(decisionContext.cookies)
-    expect(receivedContext?.defaultValue).toBeUndefined()
+    expect(receivedContext?.defaultValue).toBe(true)
     expect(receivedContext?.entities).toEqual(entities)
     expect(receivedContext?.headers).toBe(decisionContext.headers)
     expect(receivedContext?.key).toBe("configured")

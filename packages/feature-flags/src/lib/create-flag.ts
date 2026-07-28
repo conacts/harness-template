@@ -34,9 +34,18 @@ export function createFlag(key: string, options: CreateFeatureFlagOptions = {}) 
   }
 
   if (options.adapter !== undefined) {
+    const adapter = options.adapter
+
     return flag<boolean, FeatureFlagActor>({
       ...definition,
-      adapter: options.adapter,
+      adapter: {
+        ...adapter,
+        decide: (context) =>
+          adapter.decide({
+            ...context,
+            defaultValue,
+          }),
+      },
     })
   }
 
