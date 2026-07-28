@@ -437,7 +437,14 @@ const readWorkspaceManifestEffect = Effect.fn("harness.registrySourceGraph.readW
 function collectWorkspaceLifecycleScripts(
   document: WorkspacePackageDocument
 ): RegistryWorkspaceManifestInput["lifecycleScripts"] {
-  const lifecycleScriptNames = ["install", "postinstall", "preinstall"] as const
+  const lifecycleScriptNames = [
+    "preinstall",
+    "install",
+    "postinstall",
+    "preprepare",
+    "prepare",
+    "postprepare",
+  ] as const
 
   return lifecycleScriptNames.filter((name) => document.scripts?.[name] !== undefined)
 }

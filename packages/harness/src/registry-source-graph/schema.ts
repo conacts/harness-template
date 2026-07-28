@@ -13,7 +13,13 @@ export type RegistrySupportStatus = "reference-only" | "supported"
 export type RegistryQualificationStatus = "candidate" | "deferred" | "not-eligible" | "qualified"
 export type RegistryDependencyScope = "development-prerequisite" | "optional" | "peer" | "runtime"
 export type RegistryEvidenceStatus = "missing" | "not-applicable" | "present"
-export type RegistryLifecycleScriptName = "install" | "postinstall" | "preinstall"
+export type RegistryLifecycleScriptName =
+  | "install"
+  | "postinstall"
+  | "postprepare"
+  | "preinstall"
+  | "prepare"
+  | "preprepare"
 
 export type RegistryItemId = `item:${string}`
 export type RegistryWorkspaceId = `workspace:${string}`

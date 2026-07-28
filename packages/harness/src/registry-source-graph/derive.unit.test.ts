@@ -306,25 +306,31 @@ describe("registry source graph", () => {
 
   it("rejects untested dependency lifecycle scripts before pack qualification", () => {
     const input = fixture()
+    const lifecycleScripts = [
+      "preinstall",
+      "install",
+      "postinstall",
+      "preprepare",
+      "prepare",
+      "postprepare",
+    ] as const
     const report = deriveRegistrySourceGraph({
       ...input,
       workspaces: input.workspaces.map((workspace) =>
-        workspace.packageName === "@repo/a"
-          ? { ...workspace, lifecycleScripts: ["postinstall"] }
-          : workspace
+        workspace.packageName === "@repo/a" ? { ...workspace, lifecycleScripts } : workspace
       ),
     })
-    const finding = report.findings.find(
-      (candidate) => candidate.code === "WORKSPACE_LIFECYCLE_SCRIPT_UNTESTED"
-    )
 
-    assert.deepEqual(finding, {
-      code: "WORKSPACE_LIFECYCLE_SCRIPT_UNTESTED",
-      itemId: null,
-      message: "@repo/a declares unsupported dependency lifecycle script postinstall.",
-      path: "packages/a/package.json",
-      relatedId: "workspace:@repo/a",
-    })
+    assert.deepEqual(
+      report.findings
+        .filter((candidate) => candidate.code === "WORKSPACE_LIFECYCLE_SCRIPT_UNTESTED")
+        .map((finding) => finding.message),
+      lifecycleScripts
+        .map(
+          (scriptName) => `@repo/a declares unsupported dependency lifecycle script ${scriptName}.`
+        )
+        .sort()
+    )
     assert.strictEqual(
       report.packs.find((pack) => pack.itemName === "pack-test")?.qualification,
       "candidate"
@@ -1290,6 +1296,44 @@ describe("registry source graph", () => {
             "release-user",
             "do-not-print-this-release-token"
           )
+        }),
+      ({ root }) =>
+        Effect.sync(() => {
+          fs.rmSync(root, { force: true, recursive: true })
+        })
+    )
+  )
+
+  it.effect("discovers every pnpm dependency lifecycle hook before qualification", () =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const fixtureRoot = createRegistrySourceLoaderFixture()
+        const scripts = {
+          install: "node install.js",
+          postinstall: "node postinstall.js",
+          postprepare: "node postprepare.js",
+          preinstall: "node preinstall.js",
+          prepare: "node prepare.js",
+          preprepare: "node preprepare.js",
+        }
+        fs.writeFileSync(
+          path.join(fixtureRoot.root, "packages/fixture/package.json"),
+          JSON.stringify({ name: "@repo/fixture", scripts })
+        )
+        return fixtureRoot
+      }),
+      ({ root }) =>
+        Effect.gen(function* () {
+          const inputs = yield* loadRegistrySourceInputsEffect({ root })
+
+          assert.deepEqual(inputs.workspaces[0]?.lifecycleScripts, [
+            "preinstall",
+            "install",
+            "postinstall",
+            "preprepare",
+            "prepare",
+            "postprepare",
+          ])
         }),
       ({ root }) =>
         Effect.sync(() => {
