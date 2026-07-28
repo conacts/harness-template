@@ -135,7 +135,7 @@ const CandidatePolicyDocument = Schema.Struct({
   candidates: Schema.Array(
     Schema.Struct({
       issue: Schema.optionalKey(nonEmptyString),
-      itemName: nonEmptyString,
+      itemName: registryItemNameString,
       qualification: Schema.Literals(["deferred", "reference-only"]),
       reason: nonEmptyString,
     })

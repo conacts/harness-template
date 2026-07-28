@@ -986,6 +986,66 @@ describe("registry source graph", () => {
         })
     )
   )
+
+  it.effect("rejects noncanonical candidate item names before graph or check output", () =>
+    Effect.acquireUseRelease(
+      Effect.sync(() => {
+        const root = fs.mkdtempSync(path.join(os.tmpdir(), "registry-graph-candidate-name-"))
+        const repositoryRoot = path.resolve(process.cwd(), "../..")
+        const credentialBearingName =
+          "https://candidate-user:do-not-print-this-candidate-token@example.test/package"
+        fs.mkdirSync(path.join(root, "registry"))
+        fs.writeFileSync(path.join(root, "registry.json"), JSON.stringify({ items: [] }))
+        fs.copyFileSync(
+          path.join(repositoryRoot, "repository.classification.json"),
+          path.join(root, "repository.classification.json")
+        )
+        fs.copyFileSync(
+          path.join(repositoryRoot, "distribution.json"),
+          path.join(root, "distribution.json")
+        )
+        fs.writeFileSync(
+          path.join(root, "registry/candidates.json"),
+          JSON.stringify({
+            candidates: [
+              {
+                itemName: credentialBearingName,
+                qualification: "reference-only",
+                reason: "Not yet distributed.",
+              },
+            ],
+            defaultQualification: "reference-only",
+            schemaVersion: 1,
+          })
+        )
+        return { credentialBearingName, root }
+      }),
+      ({ credentialBearingName, root }) =>
+        Effect.gen(function* () {
+          const error = yield* Effect.flip(loadRegistrySourceInputsEffect({ root }))
+          const graphCommandOutput = JSON.stringify(error)
+          const checkCommandOutput = error.message
+
+          assert.strictEqual(error._tag, "RegistrySourceGraphError")
+          assert.strictEqual(error.code, "REGISTRY_SOURCE_SCHEMA_DECODE_FAILED")
+          assert.strictEqual(error.filePath, "registry/candidates.json")
+          assert.strictEqual(
+            error.message,
+            "Registry source document is invalid: registry/candidates.json."
+          )
+          assert.notInclude(graphCommandOutput, credentialBearingName)
+          assert.notInclude(graphCommandOutput, "candidate-user")
+          assert.notInclude(graphCommandOutput, "do-not-print-this-candidate-token")
+          assert.notInclude(checkCommandOutput, credentialBearingName)
+          assert.notInclude(checkCommandOutput, "candidate-user")
+          assert.notInclude(checkCommandOutput, "do-not-print-this-candidate-token")
+        }),
+      ({ root }) =>
+        Effect.sync(() => {
+          fs.rmSync(root, { force: true, recursive: true })
+        })
+    )
+  )
 })
 
 type FixtureOptions = {
