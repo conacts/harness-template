@@ -356,6 +356,11 @@ Keep labels boring and reusable:
   `area:exports`, `area:generators`, `area:journeys`, `area:payments`,
   `area:queues`, `area:storage`, `area:workflows`, `area:workspaces`.
 
+`deferred:registry` is the one temporary delivery-deferment label: automatic
+cycle formation and replacement must skip it until a human removes it. It
+applies only to source-registry work, not unrelated uses of the word
+“registry”.
+
 Create a new label only when multiple future issues will use it.
 
 ## Priorities

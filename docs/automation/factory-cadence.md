@@ -36,6 +36,13 @@ the current fixed cohort. Cycle rollover never admits an issue merely because
 it belongs to the release, and release membership never overrides an unresolved
 blocker or the Ready Contract.
 
+Source-registry work is a deferred optional lane while the generic application
+foundation is still being stabilized. An issue carrying `deferred:registry`
+must not enter an automatically formed or replacement cycle cohort. A human
+explicitly re-admits it by removing that label after revalidating the product
+need; this rule does not classify unrelated machine-resource or command
+registries as source-registry work.
+
 ## Fixed Cohorts And Immediate Rollover
 
 The current cycle is a fixed delivery cohort, not a queue that is refilled as
@@ -76,8 +83,9 @@ management controls, not gates that idle an otherwise healthy pipeline.
 - Monday `07:30`, sprint planning: audit the active fixed cohort and prepare the
   cycle-free ready horizon. Form a cohort only when the current cycle is empty
   or explicitly `forming`; never top up an open cohort. When program control is
-  active, admit only release issues that reach the terminal issue. Prefer the
-  critical dependency path, then independent roots that unlock separate areas.
+  active, admit only release issues that reach the terminal issue and do not
+  carry `deferred:registry`. Prefer the critical dependency path, then
+  independent roots that unlock separate areas.
 - Wednesday `12:00`, mid-cycle risk review: rebalance priority only when
   evidence changes; do not churn scope to make charts look healthy.
 - Friday `16:00`, sprint review and retrospective: summarize merged outcomes,

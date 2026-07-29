@@ -308,7 +308,8 @@ Move an issue from `Backlog` to `Todo` only when:
 - relevant authorization, tenant, durability, audit, provider, and failure
   boundaries are named;
 - no unresolved decision remains; and
-- the issue is not an unrevalidated scout finding or systemic blocker record.
+- the issue is not an unrevalidated scout finding, systemic blocker record, or
+  `deferred:registry` work item.
 
 Promotion and cycle commitment are separate decisions. Ready issues normally
 remain cycle-free in `Todo`. Add an issue to the current cycle only while
