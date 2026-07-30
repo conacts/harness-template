@@ -35,7 +35,7 @@ import {
   resolveSessionActorEffect as resolveSessionActorBaseEffect,
   type SessionAuthApi,
   type SessionMembershipReader,
-} from "./session/resolve.js"
+} from "./session-policy.js"
 import { createSessionMembershipReader } from "./session/reader.js"
 
 export { auth }

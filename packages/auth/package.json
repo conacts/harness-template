@@ -64,6 +64,14 @@
       "types": "./src/server.ts",
       "default": "./src/server.ts"
     },
+    "./session-policy": {
+      "production": {
+        "types": "./dist/src/session-policy.d.ts",
+        "default": "./dist/src/session-policy.js"
+      },
+      "types": "./src/session-policy.ts",
+      "default": "./src/session-policy.ts"
+    },
     "./testing": {
       "production": {
         "types": "./dist/src/testing/index.d.ts",
