@@ -5,6 +5,15 @@ const packageDirectory = fileURLToPath(new URL("..", import.meta.url))
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url))
 const tsxCliPath = fileURLToPath(import.meta.resolve("tsx/cli"))
 
+/**
+ * @typedef {import("node:child_process").SpawnSyncReturns<string>} ProbeResult
+ * @typedef {{
+ *   createEmailService: "function"
+ *   createInMemoryEmailTransport: "function"
+ *   sendOrganizationInvitationEffect: "function"
+ * }} EmailImportProbe
+ */
+
 execFileSync("pnpm", ["exec", "turbo", "build", "--filter=@repo/email"], {
   cwd: repositoryRoot,
   stdio: "inherit",
@@ -71,10 +80,13 @@ const productionResendProbe = runProbe(
   {}
 )
 
-for (const [mode, probe] of [
+/** @type {Array<["source" | "production", ProbeResult]>} */
+const resendProbes = [
   ["source", sourceResendProbe],
   ["production", productionResendProbe],
-]) {
+]
+
+for (const [mode, probe] of resendProbes) {
   if (probe.status === 0 || !probe.stderr.includes("Denied email import boundary: resend")) {
     throw new Error(
       [
@@ -98,6 +110,10 @@ process.stdout.write(
   })}\n`
 )
 
+/**
+ * @param {string[]} specifiers
+ * @returns {string}
+ */
 function createDenyImportsUrl(specifiers) {
   const source = `
     import { registerHooks } from "node:module"
@@ -118,6 +134,11 @@ function createDenyImportsUrl(specifiers) {
   return `data:text/javascript,${encodeURIComponent(source)}`
 }
 
+/**
+ * @param {string[]} args
+ * @param {Record<string, string>} envOverrides
+ * @returns {EmailImportProbe}
+ */
 function runSuccessfulProbe(args, envOverrides) {
   const probe = runProbe(args, envOverrides)
 
@@ -125,6 +146,7 @@ function runSuccessfulProbe(args, envOverrides) {
     throw new Error(probe.stderr)
   }
 
+  /** @type {unknown} */
   const parsed = JSON.parse(probe.stdout)
 
   if (
@@ -139,6 +161,11 @@ function runSuccessfulProbe(args, envOverrides) {
   return parsed
 }
 
+/**
+ * @param {string[]} args
+ * @param {Record<string, string>} envOverrides
+ * @returns {ProbeResult}
+ */
 function runProbe(args, envOverrides) {
   return spawnSync(process.execPath, args, {
     cwd: packageDirectory,
@@ -148,6 +175,10 @@ function runProbe(args, envOverrides) {
   })
 }
 
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
 function isUnknownRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
