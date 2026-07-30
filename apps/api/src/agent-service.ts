@@ -2,11 +2,12 @@ import type { AgentsApiService } from "@repo/api"
 import type { RegisteredTool, ToolsService } from "@repo/tools"
 
 export type CreateApiAgentsServiceOptions = {
+  readonly cursorSigningKey: string
   readonly includeHarnessDevTools?: boolean
 }
 
 export async function createApiAgentsService(
-  options: CreateApiAgentsServiceOptions = {}
+  options: CreateApiAgentsServiceOptions
 ): Promise<AgentsApiService> {
   const [
     { createAgentExecutionLinkValidator, createAgentsService },
@@ -25,6 +26,7 @@ export async function createApiAgentsService(
   return createAgentsApiService({
     agents: createAgentsService({
       artifactLinks,
+      cursorSigningKey: options.cursorSigningKey,
       executionLinks: createAgentExecutionLinkValidator({
         aiGenerations: createAiGenerationReader(),
       }),

@@ -221,6 +221,7 @@ describe("agent CLI command handlers", () => {
 
       if (readFetchInputUrl(input).includes("/runs?")) {
         return Response.json({
+          nextCursor: "cursor_next",
           runs: [agentRunResponse],
           total: 1,
         })
@@ -286,6 +287,7 @@ describe("agent CLI command handlers", () => {
     await expect(
       runAgentRunList({
         apiKey: "test-key",
+        cursor: "cursor_123",
         env,
         fetch,
         limit: 25,
@@ -295,6 +297,7 @@ describe("agent CLI command handlers", () => {
     ).resolves.toMatchObject({
       command: "agents list-runs",
       data: {
+        nextCursor: "cursor_next",
         total: 1,
       },
       ok: true,
@@ -362,7 +365,7 @@ describe("agent CLI command handlers", () => {
         body: undefined,
         method: "GET",
         target:
-          "https://api.example.test/agents/runs?limit=25&status=running&workspaceId=workspace_123",
+          "https://api.example.test/agents/runs?cursor=cursor_123&limit=25&status=running&workspaceId=workspace_123",
       },
       {
         body: undefined,

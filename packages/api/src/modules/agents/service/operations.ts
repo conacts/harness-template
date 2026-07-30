@@ -98,11 +98,12 @@ export const listRunsEffect = Effect.fn("api.agents.service.listRuns")(function*
   input: AgentRunListQuery
 ) {
   const context = yield* createAgentContextEffect(actor)
-  const runs = yield* agents.listAgentRunsEffect(context, input)
+  const page = yield* agents.listAgentRunsPageEffect(context, input)
 
   return {
-    runs: runs.map(serializeRun),
-    total: runs.length,
+    nextCursor: page.nextCursor,
+    runs: page.runs.map(serializeRun),
+    total: page.total,
   }
 })
 

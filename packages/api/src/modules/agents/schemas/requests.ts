@@ -400,6 +400,13 @@ export const agentApprovalParamsSchema = z.object({
 })
 
 export const agentRunListQuerySchema = z.object({
+  cursor: nonBlankStringSchema.optional().openapi({
+    example: "eyJ2ZXJzaW9uIjoxfQ.digest",
+    param: {
+      in: "query",
+      name: "cursor",
+    },
+  }),
   limit: z.coerce
     .number()
     .int()

@@ -81,6 +81,9 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
       allowedImport("./records.js", {
         values: ["getNonTerminalRunRecordEffect", "getOptionalProfileEffect", "getRunRecordEffect"],
       }),
+      allowedImport("./run-page-cursor.js", {
+        values: ["decodeAgentRunCursorEffect", "encodeAgentRunCursor"],
+      }),
       allowedImport("./scope.js", {
         values: [
           "assertContextEffect",

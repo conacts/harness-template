@@ -1231,6 +1231,7 @@ export interface components {
       | "AGENT_ACCESS_DENIED"
       | "AGENT_ACCESS_INVALID"
       | "AGENT_ACCESS_READER_FAILED"
+      | "AGENT_CURSOR_INVALID"
       | "AGENT_INVALID_STATE"
       | "AGENT_LINK_MISMATCH"
       | "AGENT_ORGANIZATION_REQUIRED"
@@ -2443,6 +2444,8 @@ export interface components {
       workspaceId?: string | null
     }
     AgentRunListResponse: {
+      /** @example null */
+      nextCursor: string | null
       runs: components["schemas"]["AgentRun"][]
       /** @example 1 */
       total: number
@@ -7263,6 +7266,7 @@ export interface operations {
   listAgentRuns: {
     parameters: {
       query?: {
+        cursor?: string
         limit?: number
         status?:
           | "pending"

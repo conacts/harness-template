@@ -1,6 +1,7 @@
 import { Effect } from "effect"
 
 import { createAgentLifecycleFlow, expectAuditActionsFlow } from "../flows/index.js"
+import { listAgentRunsStep, startAgentRunStep } from "../steps/index.js"
 import { describe, expect, test } from "../test.js"
 
 describe("agents API journey", () => {
@@ -52,5 +53,58 @@ describe("agents API journey", () => {
         "workspace.created",
       ])
     )
+  })
+
+  test("continues through bounded run pages without duplicate cursor tokens", async ({
+    scenario,
+  }) => {
+    const profileId = (await Effect.runPromise(createAgentLifecycleFlow({ scenario }))).profile.id
+
+    await startAgentRunStep(scenario.api, {
+      agentProfileId: profileId,
+      allowedToolIds: ["harness.echo"],
+      objective: "Create a second paginated run.",
+      origin: "api",
+      permissions: ["harness:write"],
+      workspaceId: scenario.workspaceId,
+    })
+    await startAgentRunStep(scenario.api, {
+      agentProfileId: profileId,
+      allowedToolIds: ["harness.echo"],
+      objective: "Create a third paginated run.",
+      origin: "api",
+      permissions: ["harness:write"],
+      workspaceId: scenario.workspaceId,
+    })
+
+    const seenCursors = new Set<string>()
+    const runIds: string[] = []
+    let cursor: string | undefined
+    let total: number | undefined
+
+    for (let pageNumber = 0; pageNumber < 4; pageNumber += 1) {
+      const page = await listAgentRunsStep(scenario.api, {
+        cursor,
+        limit: 1,
+        workspaceId: scenario.workspaceId,
+      })
+
+      total = page.total
+      runIds.push(...page.runs.map(({ id }) => id))
+
+      if (page.nextCursor === null) {
+        cursor = undefined
+        break
+      }
+
+      expect(seenCursors.has(page.nextCursor)).toBe(false)
+      seenCursors.add(page.nextCursor)
+      cursor = page.nextCursor
+    }
+
+    expect(cursor).toBeUndefined()
+    expect(total).toBe(3)
+    expect(runIds).toHaveLength(3)
+    expect(new Set(runIds).size).toBe(3)
   })
 })

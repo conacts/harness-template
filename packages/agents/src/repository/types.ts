@@ -33,6 +33,17 @@ export type AgentToolInvocationRecord = AgentToolInvocationRow
 export type AgentApprovalRequestRecord = AgentApprovalRequestRow
 export type AgentArtifactRecord = AgentArtifactRow
 
+export type AgentRunPageAnchor = {
+  readonly createdAt: string
+  readonly id: string
+}
+
+export type AgentRunRecordPage = {
+  readonly nextAnchor: AgentRunPageAnchor | null
+  readonly runs: readonly AgentRunRecord[]
+  readonly total: number
+}
+
 export type AgentChatLinkRecord = {
   readonly id: string
   readonly organizationId: string
@@ -105,6 +116,10 @@ export type ListAgentRunsRecordInput = {
   readonly organizationId: string
   readonly status?: AgentRunStatus
   readonly workspaceId?: string | null
+}
+
+export type ListAgentRunsPageRecordInput = ListAgentRunsRecordInput & {
+  readonly cursor?: AgentRunPageAnchor
 }
 
 export type UpdateAgentRunStatusRecordInput = {
@@ -298,9 +313,9 @@ export type AgentsRepository = {
   readonly findChatStreamByIdEffect: (input: {
     readonly chatStreamId: string
   }) => Effect.Effect<AgentChatStreamLinkRecord | null, AgentsRepositoryError>
-  readonly listAgentRunsEffect: (
-    input: ListAgentRunsRecordInput
-  ) => Effect.Effect<AgentRunRecord[], AgentsRepositoryError>
+  readonly listAgentRunsPageEffect: (
+    input: ListAgentRunsPageRecordInput
+  ) => Effect.Effect<AgentRunRecordPage, AgentsRepositoryError>
   readonly updateAgentApprovalRequestStatusEffect: (
     input: UpdateAgentApprovalRequestStatusRecordInput
   ) => Effect.Effect<AgentApprovalRequestRecord | null, AgentsRepositoryError>

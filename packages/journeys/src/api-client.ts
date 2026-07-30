@@ -369,6 +369,7 @@ function createJourneyApiClientWithRequester<Result>(
         method: "GET",
         path: "/agents/runs",
         query: {
+          cursor: query.cursor,
           limit: query.limit,
           status: query.status,
         },

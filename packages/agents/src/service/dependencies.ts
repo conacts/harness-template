@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto"
+
 import { createAuditService, type AuditContext, type AuditService } from "@repo/audit"
 import { createToolsService, type ToolsService } from "@repo/tools"
 import { Effect } from "effect"
@@ -12,7 +14,7 @@ import {
   createAgentToolInvocationId,
   type AgentOrganizationContext,
 } from "../agents.js"
-import { AgentsRepositoryError } from "../errors.js"
+import { AgentsConfigurationError, AgentsRepositoryError } from "../errors.js"
 import { createDefaultAgentsRepositoryEffect, type AgentsRepository } from "../repository/index.js"
 import {
   createAgentsLifecycleTransactionRunner,
@@ -41,6 +43,7 @@ export type AgentsServiceDependencies = {
   readonly executionLinks: AgentExecutionLinkValidator
   readonly now: () => Date
   readonly packageName: string
+  readonly resolveCursorSigningKeyEffect: () => Effect.Effect<string, AgentsConfigurationError>
   readonly resolveRepositoryEffect: () => Effect.Effect<AgentsRepository, AgentsRepositoryError>
   readonly runLifecycleTransactionEffect: RunAgentsServiceLifecycleTransactionEffect
   readonly toolsService: ToolsService
@@ -67,6 +70,7 @@ export function createAgentsServiceDependencies(
 ): AgentsServiceDependencies {
   validateAgentsPersistenceOptions(options)
 
+  const cursorSigningKey = resolveCursorSigningKey(options.cursorSigningKey)
   const persistenceMode = options.persistenceMode ?? "database"
   const getRepository = persistenceMode === "database" ? undefined : options.getRepository
   const resolveRepositoryEffect = Effect.fn("agents.service.resolveRepository")(function* () {
@@ -85,6 +89,9 @@ export function createAgentsServiceDependencies(
   })
   const createApprovalRequestId = options.createApprovalRequestId ?? createAgentApprovalRequestId
   const createToolInvocationId = options.createToolInvocationId ?? createAgentToolInvocationId
+  const resolveCursorSigningKeyEffect = Effect.fn("agents.service.resolveCursorSigningKey")(() =>
+    Effect.succeed(cursorSigningKey)
+  )
   const now = options.now ?? (() => new Date())
   const persistenceLifecycleTransactionEffect: RunAgentsLifecycleTransactionEffect = (() => {
     switch (options.persistenceMode) {
@@ -132,10 +139,23 @@ export function createAgentsServiceDependencies(
     executionLinks: options.executionLinks ?? createAgentExecutionLinkValidator(),
     now,
     packageName: options.packageName ?? "@repo/agents",
+    resolveCursorSigningKeyEffect,
     resolveRepositoryEffect,
     runLifecycleTransactionEffect,
     toolsService: options.tools ?? createToolsService(),
   }
+}
+
+function resolveCursorSigningKey(configuredSigningKey: string | undefined): string {
+  const signingKey = configuredSigningKey ?? randomBytes(32).toString("base64url")
+
+  if (signingKey.length < 32) {
+    throw new AgentsConfigurationError({
+      setting: "cursorSigningKey",
+    })
+  }
+
+  return signingKey
 }
 
 type AgentsPersistenceOptionsValidationInput = {

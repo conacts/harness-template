@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 describe("API agent service", () => {
+  const cursorSigningKey = "agent-run-cursor-test-signing-key-1234567890"
+
   afterEach(() => {
     vi.doUnmock("@repo/agents")
     vi.doUnmock("@repo/ai")
@@ -23,7 +25,7 @@ describe("API agent service", () => {
 
     const agentService = await import("./agent-service.js")
 
-    await expect(agentService.createApiAgentsService()).resolves.toBeDefined()
+    await expect(agentService.createApiAgentsService({ cursorSigningKey })).resolves.toBeDefined()
     expect(tools.createToolsService).toHaveBeenCalledWith({
       packageName: "apps/api",
       tools: [tools.exportTool],
@@ -34,6 +36,7 @@ describe("API agent service", () => {
     })
     expect(modules.createAgentsService).toHaveBeenCalledWith({
       artifactLinks: modules.artifactLinks,
+      cursorSigningKey,
       executionLinks: modules.executionLinks,
       tools: tools.toolsService,
     })
@@ -52,7 +55,9 @@ describe("API agent service", () => {
 
     const { createApiAgentsService } = await import("./agent-service.js")
 
-    await expect(createApiAgentsService({ includeHarnessDevTools: true })).resolves.toBeDefined()
+    await expect(
+      createApiAgentsService({ cursorSigningKey, includeHarnessDevTools: true })
+    ).resolves.toBeDefined()
     expect(createHarnessDevTools).toHaveBeenCalledTimes(1)
     expect(tools.createToolsService).toHaveBeenCalledWith({
       packageName: "apps/api",
@@ -60,6 +65,7 @@ describe("API agent service", () => {
     })
     expect(modules.createAgentsService).toHaveBeenCalledWith({
       artifactLinks: modules.artifactLinks,
+      cursorSigningKey,
       executionLinks: modules.executionLinks,
       tools: tools.toolsService,
     })
@@ -69,6 +75,7 @@ describe("API agent service", () => {
 
 type MockAgentsServiceOptions = {
   readonly artifactLinks?: unknown
+  readonly cursorSigningKey?: string
   readonly executionLinks?: unknown
   readonly tools?: unknown
 }

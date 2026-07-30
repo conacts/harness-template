@@ -68,9 +68,16 @@ export type StartAgentRunResult = {
 }
 
 export type ListAgentRunsInput = {
+  readonly cursor?: string
   readonly limit?: number
   readonly status?: AgentRunRecord["status"]
   readonly workspaceId?: string | null
+}
+
+export type AgentRunPage = {
+  readonly nextCursor: string | null
+  readonly runs: readonly AgentRunRecord[]
+  readonly total: number
 }
 
 export type RecordAgentStepInput = {
@@ -222,6 +229,10 @@ export type AgentsService = {
     context: AgentOrganizationContext,
     input?: ListAgentRunsInput
   ) => AgentsServiceEffect<readonly AgentRunRecord[]>
+  readonly listAgentRunsPageEffect: (
+    context: AgentOrganizationContext,
+    input?: ListAgentRunsInput
+  ) => AgentsServiceEffect<AgentRunPage>
   readonly getNextAgentRunStepSequenceEffect: (
     context: AgentOrganizationContext,
     input: { readonly agentRunId: string }
@@ -276,6 +287,7 @@ type CreateAgentsServiceCommonOptions = {
   readonly createRunId?: () => string
   readonly createStepId?: () => string
   readonly createToolInvocationId?: () => string
+  readonly cursorSigningKey?: string
   readonly executionLinks?: AgentExecutionLinkValidator
   readonly now?: () => Date
   readonly packageName?: string

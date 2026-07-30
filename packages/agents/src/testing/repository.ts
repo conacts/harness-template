@@ -20,6 +20,7 @@ import type {
   CreateAgentRunStepRecordInput,
   CreateAgentToolInvocationRecordInput,
   ListAgentRunsRecordInput,
+  ListAgentRunsPageRecordInput,
   UpdateAgentApprovalRequestStatusRecordInput,
   UpdateAgentRunStatusRecordInput,
   UpdateAgentToolInvocationStatusRecordInput,
@@ -199,14 +200,7 @@ export function createMemoryAgentsRepository(
       Effect.sync(() => cloneNullable(chatMessages.get(input.chatMessageId) ?? null)),
     findChatStreamByIdEffect: (input) =>
       Effect.sync(() => cloneNullable(chatStreams.get(input.chatStreamId) ?? null)),
-    listAgentRunsEffect: (input) =>
-      Effect.sync(() =>
-        [...runs.values()]
-          .filter((record) => matchesRunListInput(record, input))
-          .sort(sortRunsDescending)
-          .slice(0, input.limit)
-          .map(cloneRecord)
-      ),
+    listAgentRunsPageEffect: (input) => Effect.sync(() => listAgentRunsPage(input, runs)),
     listApprovalRequests: () => [...approvalRequests.values()].map(cloneRecord),
     listArtifacts: () => [...artifacts.values()].map(cloneRecord),
     listPermissionSnapshots: () => [...permissionSnapshots.values()].map(cloneRecord),
@@ -494,6 +488,41 @@ function matchesRunListInput(record: AgentRunRecord, input: ListAgentRunsRecordI
   }
 
   return true
+}
+
+function listAgentRunsPage(
+  input: ListAgentRunsPageRecordInput,
+  records: ReadonlyMap<string, AgentRunRecord>
+) {
+  const matchingRuns = [...records.values()]
+    .filter((record) => matchesRunListInput(record, input))
+    .sort(sortRunsDescending)
+  const cursor = input.cursor
+  const pageCandidates = cursor
+    ? matchingRuns.filter((record) => isRunAfterCursor(record, cursor))
+    : matchingRuns
+  const runs = pageCandidates.slice(0, input.limit).map(cloneRecord)
+  const lastRun = pageCandidates.length > input.limit ? runs.at(-1) : undefined
+
+  return {
+    nextAnchor: lastRun
+      ? {
+          createdAt: lastRun.createdAt.toISOString(),
+          id: lastRun.id,
+        }
+      : null,
+    runs,
+    total: matchingRuns.length,
+  }
+}
+
+function isRunAfterCursor(
+  record: AgentRunRecord,
+  cursor: NonNullable<ListAgentRunsPageRecordInput["cursor"]>
+): boolean {
+  const createdAtDelta = record.createdAt.getTime() - new Date(cursor.createdAt).getTime()
+
+  return createdAtDelta < 0 || (createdAtDelta === 0 && record.id.localeCompare(cursor.id) < 0)
 }
 
 function sortRunsDescending(left: AgentRunRecord, right: AgentRunRecord): number {

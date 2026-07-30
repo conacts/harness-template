@@ -42,6 +42,7 @@ export type AgentRunJourneyStep = {
 }
 
 export type AgentRunListJourneyStep = {
+  readonly nextCursor: string | null
   readonly runs: AgentRunJourneyStep[]
   readonly total: number
 }
@@ -240,6 +241,7 @@ function parseAgentRunListEffect(
     )
 
     return {
+      nextCursor: yield* readNullableStringFieldEffect(response, "nextCursor", "agentRunList"),
       runs,
       total: yield* readNumberFieldEffect(response, "total", "agentRunList"),
     }
