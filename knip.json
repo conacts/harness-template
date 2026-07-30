@@ -69,7 +69,7 @@
       "project": ["src/**/*.ts"]
     },
     "packages/analytics": {
-      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],
+      "entry": ["src/**/index.ts", "src/**/*.unit.test.{ts,tsx}"],
       "project": ["src/**/*.{ts,tsx}"]
     },
     "packages/evidence": {

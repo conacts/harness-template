@@ -10,6 +10,8 @@ import { createMetadata } from "@repo/seo/metadata"
 import { TooltipProvider } from "@repo/ui/components/tooltip"
 import { cn } from "@repo/ui/lib/utils"
 
+import { deploymentRuntime } from "../env"
+
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans-override" })
 
 const fontMono = Geist_Mono({
@@ -48,7 +50,7 @@ export default async function RootLayout({
     >
       <body>
         <JsonLd code={applicationJsonLd} />
-        <AnalyticsProvider>
+        <AnalyticsProvider runtime={deploymentRuntime.kind}>
           <ThemeProvider defaultTheme={defaultTheme} nonce={nonce ?? undefined}>
             <TooltipProvider>{children}</TooltipProvider>
           </ThemeProvider>
