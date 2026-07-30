@@ -486,6 +486,7 @@ but does not invalidate the completed merge. Promote a `Backlog` successor to
 `Todo` only when:
 
 - every `blockedBy` relation is `Done`;
+- the issue has neither `deferred:registry` nor `delivery:discovery`;
 - an active program either does not exist or the successor belongs to its
   release and reaches its terminal issue;
 - the gap remains confirmed against current `main`;

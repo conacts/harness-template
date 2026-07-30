@@ -70,8 +70,24 @@ Linear lease, and make retained branches claimable after an abandoned builder
 lease. This path applies when the linked issue is `Todo`, when it is an
 `In Progress` claim with no active lease, or when it is a `Backlog` issue with
 an exact-head `codex-published-partial` whose blocker is objectively resolved.
-The deterministic branch must exist and no PR may exist. An expired parseable
-lease is inactive for this purpose.
+It also applies to an `In Review` issue only after the PR reconciler records a
+closed-without-merge handoff naming the exact closed PR, deterministic branch,
+and current branch head:
+
+```md
+<!-- codex-closed-pr-orphan-handoff
+linear_issue: HAR-N
+pr: <url>
+branch: codex/har-N-short-slug
+branch_head_sha: <sha>
+status: pending
+recorded_at: <timestamp>
+-->
+```
+
+The deterministic branch must exist and no open PR may exist. A closed PR is
+eligible only through that exact-head handoff. An expired parseable lease is
+inactive for this purpose.
 
 On the first safe observation, append this parseable comment to the Linear
 issue:
@@ -101,21 +117,28 @@ run, require all of these facts before appending a new marker with
 
 The adoptable marker repeats the issue, branch, observed head, merge base, and
 observation time so a builder can reject stale evidence. Keep a `Todo` issue in
-`Todo`. Move a legacy `In Progress` issue with no parseable lease, or a
-`Backlog` issue recovered from an exact-head partial, to `Todo` only together
-with this exact-head adoptable marker.
+`Todo`. Keep a closed-PR handoff in `In Review`; the PR reconciler consumes its
+exact-head adoptable marker and owns the later `In Review -> Todo` transition.
+Move a legacy `In Progress` issue with no parseable lease, or a `Backlog` issue
+recovered from an exact-head partial, to `Todo` only together with this
+exact-head adoptable marker.
 
 An implementation diff is adoptable only when a current
 `codex-published-partial` marker names the exact branch head, its blocker is
 resolved, the changed paths remain inside the issue scope, and its focused
 checks are credible. Record that partial marker as the adoption source. Without
 that evidence, an implementation diff, unexpected divergence, or invalid issue
-moves the issue to `Backlog` with recovery evidence instead.
+gets a `status: rejected` orphan marker with recovery evidence. For a
+closed-PR handoff, leave the issue `In Review` for the PR reconciler to consume
+that rejection and move it to `Backlog`; for every other orphan path, the lease
+reaper moves it to `Backlog` directly.
 
-The lease reaper never pushes, rewrites, or deletes the branch. The builder owns the
-atomic adoption attempt by fast-forwarding the observed head with a unique
-empty recovery-claim commit. A later lease makes older orphan markers terminal;
-a changed branch head without a lease starts a new two-observation cycle.
+The lease reaper never pushes, rewrites, or deletes the branch, and it never
+reconciles the closed PR or changes the state of its `In Review` handoff. The
+builder owns the atomic adoption attempt by fast-forwarding the observed head
+with a unique empty recovery-claim commit. A later lease makes older orphan
+markers terminal; a changed branch head without a lease starts a new
+two-observation cycle.
 
 ## Lease Recovery
 
@@ -164,10 +187,15 @@ For Linear issues in `In Review`:
   decision;
 - merged PR: record merge and exact-head evidence, move to `Done`, then inspect
   successors;
-- closed without merge: move to `Todo` only when no deterministic branch
-  remains. When a code-empty branch remains, use Orphan Branch Recovery and
-  require its exact-head adoptable marker before publishing `Todo`; otherwise
-  move to `Backlog` with the branch and recovery evidence.
+- closed without merge and no deterministic branch: move to `Todo` only when
+  the issue remains ready;
+- closed without merge and a deterministic branch remains: append the exact
+  `codex-closed-pr-orphan-handoff` marker and keep the issue `In Review`. Do not
+  perform orphan recovery. On a later run, consume the lease reaper's
+  exact-head `status: adoptable` marker by moving the issue to `Todo`, or
+  consume its `status: rejected` marker by moving the issue to `Backlog` with
+  the branch and recovery evidence. Append a handoff marker with
+  `status: completed` and the consumed orphan marker in the same transition.
 
 Moving an already-merged issue to `Done` is drift repair, not reconciler merge
 authority.
@@ -441,8 +469,12 @@ Do not carry `Has Questions`, `Needs Human Assistance`, dependency-blocked,
 `deferred:registry`, or `delivery:discovery` work. Do not cancel, downgrade, or
 mark an issue late because 24 hours passed.
 
-Before rollover, reconcile already-terminal PR facts and compute the complete
-carryover plan. Write `status: closing`, then call Linear's authenticated
+Before rollover, require every already-terminal PR fact to have been reconciled
+by the PR reconciler, then compute the complete carryover plan. If a terminal
+PR is still awaiting reconciliation, leave the wave open, record the PR
+reconciler as next owner, and stop without changing cycle state. The cycle
+steward never performs that reconciliation. Once the prerequisite is clear,
+write `status: closing`, then call Linear's authenticated
 `cycleStartUpcomingCycleToday` mutation once. Read both cycles and every
 assignment back, using `cycleUpdate` only for the marker and exact supported
 cycle fields. Browser interaction is not a mutation path and its absence on
