@@ -29,7 +29,10 @@ describe("AnalyticsProvider", () => {
     const children = readProviderChildren("vercel")
     const analytics = children[1]
 
-    expect(isValidElement(analytics)).toBe(true)
-    expect((analytics as ReactElement).type).toBe(VercelAnalytics)
+    if (!isValidElement(analytics)) {
+      throw new Error("Expected the Vercel Analytics component")
+    }
+
+    expect(analytics.type).toBe(VercelAnalytics)
   })
 })
