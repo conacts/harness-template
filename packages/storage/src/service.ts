@@ -7,7 +7,6 @@ import {
   StorageObjectNotFoundError,
   StorageObjectRepositoryError,
   StorageProviderConfigurationError,
-  type StorageBlobError,
   type StorageObjectError,
   type StorageProviderError,
 } from "./errors.js"
