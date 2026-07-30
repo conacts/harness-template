@@ -31,8 +31,17 @@ readers remain with the product package that owns those lookup facts.
 
 ## Browser Session Resolution
 
+`@repo/auth/session-policy` is the runtime-free browser policy boundary. It
+exports `resolveSessionActorEffect`, the structural `SessionAuthApi` and
+`SessionMembershipReader` ports, the typed session failures, and the relevant
+product-actor types. Standalone consumers and tests may import this entry point
+with auth, database, and email environment absent and inject their own readers.
+It does not initialize Better Auth, load the database client, or open a
+provider connection.
+
 Use `resolveSessionActor` from `@repo/auth/server` at a framework boundary. The
-resolver:
+server entry point composes the same policy with live Better Auth and
+database-backed membership readers. The resolver:
 
 1. accepts only the request cookie credential, rejects values above 16 KiB,
    and constructs the `Headers` object for Better Auth's `getSession` API;

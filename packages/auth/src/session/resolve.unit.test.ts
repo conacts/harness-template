@@ -8,12 +8,10 @@ import {
   SessionPermissionDeniedError,
   SessionResolutionFailedError,
   SessionUnauthenticatedError,
-} from "./errors.js"
-import {
   resolveSessionActorEffect,
   type SessionAuthApi,
   type SessionMembershipReader,
-} from "./resolve.js"
+} from "../session-policy.js"
 
 const cookie = "better-auth.session_token=redacted"
 
@@ -165,6 +163,51 @@ describe("browser session actor resolution", () => {
 
       assert.instanceOf(inactiveMembership, SessionMembershipInactiveError)
       assert.instanceOf(permissionDenied, SessionPermissionDeniedError)
+    })
+  )
+
+  it.effect("fails closed for unknown roles and inconsistent membership records", () =>
+    Effect.gen(function* () {
+      const unknownRole = yield* Effect.flip(
+        resolveSessionActorEffect(
+          {
+            cookie,
+            permissions: {
+              workspace: ["read"],
+            },
+          },
+          {
+            authApi: validAuthApi,
+            memberships: {
+              findMembership: async () => ({
+                id: "member_123",
+                organizationId: "org_123",
+                role: "custom-unknown-role",
+                userId: "user_123",
+              }),
+            },
+          }
+        )
+      )
+      const mismatchedMembership = yield* Effect.flip(
+        resolveSessionActorEffect(
+          { cookie },
+          {
+            authApi: validAuthApi,
+            memberships: {
+              findMembership: async () => ({
+                id: "member_123",
+                organizationId: "org_other",
+                role: "member",
+                userId: "user_other",
+              }),
+            },
+          }
+        )
+      )
+
+      assert.instanceOf(unknownRole, SessionPermissionDeniedError)
+      assert.instanceOf(mismatchedMembership, SessionMembershipInactiveError)
     })
   )
 

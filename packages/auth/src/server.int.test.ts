@@ -11,6 +11,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { apiKeyConfigIds } from "./api-key/policy.js"
 import { apiKeyConfigDefinitions } from "./api-key/config.js"
+import { SessionUnauthenticatedError } from "./session-policy.js"
 
 type AuthServerModule = typeof import("./server.js")
 type DbClientModule = typeof import("@repo/db/client")
@@ -683,9 +684,9 @@ describe("Better Auth browser session actors", () => {
     })
     const headers = await createActiveOrganizationSession(testUser.id, testOrganization.id)
 
-    await expect(authServer.resolveSessionActor({ cookie: null })).rejects.toMatchObject({
-      code: "AUTH_SESSION_UNAUTHENTICATED",
-    })
+    await expect(authServer.resolveSessionActor({ cookie: null })).rejects.toBeInstanceOf(
+      SessionUnauthenticatedError
+    )
 
     await expect(
       authServer.resolveSessionActor({

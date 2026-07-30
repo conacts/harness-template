@@ -5,7 +5,7 @@ import {
   type SessionActorResolverInput,
   type UserActorContext,
 } from "../actor.js"
-import { resolveOrganizationRolePermissions } from "../organization/index.js"
+import { resolveOrganizationRolePermissions } from "../organization/access-control.js"
 import {
   SessionMembershipInactiveError,
   SessionOrganizationMismatchError,
