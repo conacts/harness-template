@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto"
+import { createHash, createHmac } from "node:crypto"
 
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
@@ -15,12 +15,13 @@ const anchor = {
   createdAt: "2026-01-02T03:04:05.000123Z",
   id: "run_2",
 }
+const signingKey = "agent-run-cursor-test-signing-key-1234567890"
 
 describe("agent run page cursors", () => {
   it.effect("round trips a versioned URL-safe cursor", () =>
     Effect.gen(function* () {
-      const cursor = encodeAgentRunCursor(anchor, scope)
-      const decoded = yield* decodeAgentRunCursorEffect(cursor, scope)
+      const cursor = encodeAgentRunCursor(anchor, scope, signingKey)
+      const decoded = yield* decodeAgentRunCursorEffect(cursor, scope, signingKey)
 
       assert.match(cursor, /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/)
       assert.deepStrictEqual(decoded, anchor)
@@ -29,11 +30,13 @@ describe("agent run page cursors", () => {
 
   it.effect("rejects malformed and tampered cursors with a safe typed error", () =>
     Effect.gen(function* () {
-      const cursor = encodeAgentRunCursor(anchor, scope)
-      const malformedError = yield* Effect.flip(decodeAgentRunCursorEffect("not-a-cursor", scope))
+      const cursor = encodeAgentRunCursor(anchor, scope, signingKey)
+      const malformedError = yield* Effect.flip(
+        decodeAgentRunCursorEffect("not-a-cursor", scope, signingKey)
+      )
       const replacement = cursor.endsWith("a") ? "b" : "a"
       const tamperedError = yield* Effect.flip(
-        decodeAgentRunCursorEffect(`${cursor.slice(0, -1)}${replacement}`, scope)
+        decodeAgentRunCursorEffect(`${cursor.slice(0, -1)}${replacement}`, scope, signingKey)
       )
 
       assert.instanceOf(malformedError, AgentsInvalidCursorError)
@@ -43,9 +46,28 @@ describe("agent run page cursors", () => {
     })
   )
 
+  it.effect("rejects a changed payload with a recomputed public digest", () =>
+    Effect.gen(function* () {
+      const cursor = encodeAgentRunCursor(anchor, scope, signingKey)
+      const [encodedPayload] = cursor.split(".")
+      const payload = JSON.parse(
+        Buffer.from(encodedPayload ?? "", "base64url").toString("utf8")
+      ) as {
+        anchor: { id: string }
+      }
+      payload.anchor.id = "run_attacker_selected"
+      const changedPayload = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url")
+      const forgedCursor = `${changedPayload}.${digestPayloadPublicly(changedPayload)}`
+      const error = yield* Effect.flip(decodeAgentRunCursorEffect(forgedCursor, scope, signingKey))
+
+      assert.instanceOf(error, AgentsInvalidCursorError)
+      assert.strictEqual(error.reason, "malformed_or_tampered")
+    })
+  )
+
   it.effect("rejects unsupported versions and changed query scope", () =>
     Effect.gen(function* () {
-      const cursor = encodeAgentRunCursor(anchor, scope)
+      const cursor = encodeAgentRunCursor(anchor, scope, signingKey)
       const unsupportedPayload = Buffer.from(
         JSON.stringify({
           anchor: {
@@ -63,25 +85,39 @@ describe("agent run page cursors", () => {
         }),
         "utf8"
       ).toString("base64url")
-      const unsupportedCursor = `${unsupportedPayload}.${digestPayload(unsupportedPayload)}`
-      const versionError = yield* Effect.flip(decodeAgentRunCursorEffect(unsupportedCursor, scope))
+      const unsupportedCursor = `${unsupportedPayload}.${signPayload(unsupportedPayload)}`
+      const versionError = yield* Effect.flip(
+        decodeAgentRunCursorEffect(unsupportedCursor, scope, signingKey)
+      )
       const organizationError = yield* Effect.flip(
-        decodeAgentRunCursorEffect(cursor, {
-          ...scope,
-          organizationId: "org_2",
-        })
+        decodeAgentRunCursorEffect(
+          cursor,
+          {
+            ...scope,
+            organizationId: "org_2",
+          },
+          signingKey
+        )
       )
       const workspaceError = yield* Effect.flip(
-        decodeAgentRunCursorEffect(cursor, {
-          ...scope,
-          workspaceId: "workspace_2",
-        })
+        decodeAgentRunCursorEffect(
+          cursor,
+          {
+            ...scope,
+            workspaceId: "workspace_2",
+          },
+          signingKey
+        )
       )
       const statusError = yield* Effect.flip(
-        decodeAgentRunCursorEffect(cursor, {
-          ...scope,
-          status: "completed",
-        })
+        decodeAgentRunCursorEffect(
+          cursor,
+          {
+            ...scope,
+            status: "completed",
+          },
+          signingKey
+        )
       )
 
       assert.strictEqual(versionError.reason, "malformed_or_tampered")
@@ -92,8 +128,14 @@ describe("agent run page cursors", () => {
   )
 })
 
-function digestPayload(encodedPayload: string): string {
+function digestPayloadPublicly(encodedPayload: string): string {
   return createHash("sha256")
+    .update(`agents.run.cursor.v1\0${encodedPayload}`, "utf8")
+    .digest("base64url")
+}
+
+function signPayload(encodedPayload: string): string {
+  return createHmac("sha256", signingKey)
     .update(`agents.run.cursor.v1\0${encodedPayload}`, "utf8")
     .digest("base64url")
 }

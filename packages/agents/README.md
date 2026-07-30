@@ -77,7 +77,9 @@ the last returned row. Cursors are versioned, URL-safe, and bound to the
 organization, exact nullable workspace mode, status filter, and sort contract;
 page size is deliberately not bound so callers can change it while continuing.
 Malformed, changed-version, tampered, or mismatched-query cursors fail with
-`AgentsInvalidCursorError` and never disclose decoded payloads. A cursor is a
+`AgentsInvalidCursorError` and never disclose decoded payloads. Cursor payloads
+are authenticated with an HMAC key injected by the API runtime; a public digest
+is not treated as tamper protection. A cursor is a
 continuation token, not an authorization credential: access and organization
 or workspace checks run independently on every request.
 

@@ -41,6 +41,21 @@ export class AgentsInvalidCursorError extends Schema.TaggedErrorClass<AgentsInva
   }
 }
 
+export class AgentsConfigurationError extends Schema.TaggedErrorClass<AgentsConfigurationError>()(
+  "AgentsConfigurationError",
+  {
+    message: Schema.String,
+    setting: Schema.String,
+  }
+) {
+  constructor(args: { readonly setting: string }) {
+    super({
+      message: "The Agents service is missing required runtime configuration.",
+      setting: args.setting,
+    })
+  }
+}
+
 export class AgentsNotFoundError extends Schema.TaggedErrorClass<AgentsNotFoundError>()(
   "AgentsNotFoundError",
   {
@@ -262,6 +277,7 @@ export type AgentsServiceError =
   | AgentsArtifactLinkNotFoundError
   | AgentsArtifactLinkValidationError
   | AgentsAuditRecordError
+  | AgentsConfigurationError
   | AgentsInputError
   | AgentsInvalidCursorError
   | AgentsLinkMismatchError

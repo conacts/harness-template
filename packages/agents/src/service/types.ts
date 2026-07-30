@@ -287,6 +287,7 @@ type CreateAgentsServiceCommonOptions = {
   readonly createRunId?: () => string
   readonly createStepId?: () => string
   readonly createToolInvocationId?: () => string
+  readonly cursorSigningKey?: string
   readonly executionLinks?: AgentExecutionLinkValidator
   readonly now?: () => Date
   readonly packageName?: string

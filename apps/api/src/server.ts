@@ -27,6 +27,7 @@ const ingressRateLimit = await createApiIngressRateLimitOptions({
   requireSharedStore: runtimePolicy.requireSharedIngressRateLimitStore,
 })
 const agentsService = await createApiAgentsService({
+  cursorSigningKey: env.BETTER_AUTH_SECRET,
   includeHarnessDevTools: runtimePolicy.includeHarnessDevTools,
 })
 const localStorageService = createInMemoryStorageService(runtimePolicy.useInMemoryStorage)

@@ -235,6 +235,7 @@ export function createAgentRunOperations(
     context: AgentOrganizationContext,
     input: ListAgentRunsInput = {}
   ) {
+    const cursorSigningKey = yield* dependencies.resolveCursorSigningKeyEffect()
     yield* assertContextEffect(context)
     const repository = yield* dependencies.resolveRepositoryEffect()
     const limit = normalizeLimit(input.limit, defaultRunListLimit, maxRunListLimit)
@@ -263,7 +264,7 @@ export function createAgentRunOperations(
     }
     const cursor =
       input.cursor !== undefined
-        ? yield* decodeAgentRunCursorEffect(input.cursor, cursorScope)
+        ? yield* decodeAgentRunCursorEffect(input.cursor, cursorScope, cursorSigningKey)
         : undefined
     const page = yield* repository.listAgentRunsPageEffect({
       cursor,
@@ -274,7 +275,9 @@ export function createAgentRunOperations(
     })
 
     return {
-      nextCursor: page.nextAnchor ? encodeAgentRunCursor(page.nextAnchor, cursorScope) : null,
+      nextCursor: page.nextAnchor
+        ? encodeAgentRunCursor(page.nextAnchor, cursorScope, cursorSigningKey)
+        : null,
       runs: page.runs,
       total: page.total,
     }

@@ -324,6 +324,7 @@ function createLifecycleHarness(executionLinks?: AgentExecutionLinkValidator) {
     createRunId: createSequenceIdFactory("agent_run"),
     createStepId: createSequenceIdFactory("agent_step"),
     createToolInvocationId: createSequenceIdFactory("agent_tool"),
+    cursorSigningKey: "agent-run-cursor-test-signing-key-1234567890",
     executionLinks,
     getRepository: () => agentsRepository,
     now: () => testDate,

@@ -1151,6 +1151,7 @@ function createTestService(
     createStepId: createSequenceIdFactory("agent_step"),
     createToolInvocationId:
       factories.createToolInvocationId ?? createSequenceIdFactory("agent_tool"),
+    cursorSigningKey: "agent-run-cursor-test-signing-key-1234567890",
     audit,
     getRepository: () => repository,
     now: factories.now ?? (() => testDate),

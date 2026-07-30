@@ -24,6 +24,8 @@ export function toAgentsApiError(error: AgentsApiServiceError): ApiError {
       return new ApiError(404, "AGENT_ARTIFACT_LINK_NOT_FOUND", error.message)
     case "AgentsArtifactLinkValidationError":
       return new ApiError(500, "AGENT_ARTIFACT_LINK_VALIDATION_FAILED", error.message)
+    case "AgentsConfigurationError":
+      return new ApiError(500, "INTERNAL_SERVER_ERROR", error.message)
     case "AgentsInputError":
       return new ApiError(400, "AGENT_VALIDATION_FAILED", error.message)
     case "AgentsInvalidCursorError":

@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from "node:crypto"
+import { createHmac, timingSafeEqual } from "node:crypto"
 
 import { Effect } from "effect"
 import { z } from "zod"
@@ -9,7 +9,7 @@ import type { AgentRunPageAnchor } from "../repository/index.js"
 
 const agentRunCursorVersion = 1
 const agentRunCursorOrder = "created_at_desc_id_desc"
-const cursorDigestDomain = "agents.run.cursor.v1"
+const cursorSignatureDomain = "agents.run.cursor.v1"
 
 const cursorPayloadSchema = z
   .object({
@@ -42,7 +42,8 @@ export type AgentRunCursorScope = {
 
 export function encodeAgentRunCursor(
   anchor: AgentRunPageAnchor,
-  scope: AgentRunCursorScope
+  scope: AgentRunCursorScope,
+  signingKey: string
 ): string {
   const payload: AgentRunCursorPayload = {
     anchor: {
@@ -55,15 +56,16 @@ export function encodeAgentRunCursor(
   }
   const encodedPayload = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url")
 
-  return `${encodedPayload}.${digestPayload(encodedPayload)}`
+  return `${encodedPayload}.${signPayload(encodedPayload, signingKey)}`
 }
 
 export const decodeAgentRunCursorEffect = Effect.fn("agents.cursor.decodeRunPage")(function* (
   cursor: string,
-  scope: AgentRunCursorScope
+  scope: AgentRunCursorScope,
+  signingKey: string
 ) {
   const payload = yield* Effect.try({
-    try: () => decodeCursor(cursor),
+    try: () => decodeCursor(cursor, signingKey),
     catch: () => new AgentsInvalidCursorError({ reason: "malformed_or_tampered" }),
   })
 
@@ -77,29 +79,29 @@ export const decodeAgentRunCursorEffect = Effect.fn("agents.cursor.decodeRunPage
   } satisfies AgentRunPageAnchor
 })
 
-function decodeCursor(cursor: string): AgentRunCursorPayload {
-  const [encodedPayload, encodedDigest, extra] = cursor.split(".")
+function decodeCursor(cursor: string, signingKey: string): AgentRunCursorPayload {
+  const [encodedPayload, encodedSignature, extra] = cursor.split(".")
 
   if (
     extra !== undefined ||
     encodedPayload === undefined ||
     encodedPayload.length === 0 ||
-    encodedDigest === undefined ||
-    encodedDigest.length === 0 ||
+    encodedSignature === undefined ||
+    encodedSignature.length === 0 ||
     Buffer.from(encodedPayload, "base64url").toString("base64url") !== encodedPayload ||
-    Buffer.from(encodedDigest, "base64url").toString("base64url") !== encodedDigest
+    Buffer.from(encodedSignature, "base64url").toString("base64url") !== encodedSignature
   ) {
     throw new Error("Invalid cursor envelope.")
   }
 
-  const expectedDigest = Buffer.from(digestPayload(encodedPayload), "base64url")
-  const actualDigest = Buffer.from(encodedDigest, "base64url")
+  const expectedSignature = Buffer.from(signPayload(encodedPayload, signingKey), "base64url")
+  const actualSignature = Buffer.from(encodedSignature, "base64url")
 
   if (
-    actualDigest.length !== expectedDigest.length ||
-    !timingSafeEqual(actualDigest, expectedDigest)
+    actualSignature.length !== expectedSignature.length ||
+    !timingSafeEqual(actualSignature, expectedSignature)
   ) {
-    throw new Error("Invalid cursor digest.")
+    throw new Error("Invalid cursor signature.")
   }
 
   return cursorPayloadSchema.parse(
@@ -107,9 +109,9 @@ function decodeCursor(cursor: string): AgentRunCursorPayload {
   )
 }
 
-function digestPayload(encodedPayload: string): string {
-  return createHash("sha256")
-    .update(`${cursorDigestDomain}\0${encodedPayload}`, "utf8")
+function signPayload(encodedPayload: string, signingKey: string): string {
+  return createHmac("sha256", signingKey)
+    .update(`${cursorSignatureDomain}\0${encodedPayload}`, "utf8")
     .digest("base64url")
 }
 
