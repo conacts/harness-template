@@ -196,7 +196,8 @@ For a valid `shadow` or `active` program:
 An active blocker outside the release, an unreachable active issue, a cycle, or
 a blocked `Todo` issue is program drift. New program-scoped claims and
 promotions stop until the graph is repaired and reread. Reviewers, responders,
-and janitors still reconcile already claimed durable work.
+and the applicable maintenance workers still reconcile already claimed durable
+work.
 
 ## Role Eligibility
 
@@ -207,12 +208,17 @@ does not grant new mutation rights.
   graph. Adding, removing, or replacing release scope must preserve the graph
   invariants. It does not use target dates or cycle assignment as dependency
   substitutes.
-- **Janitor/promoter:** may promote only an active release issue that can reach
-  the terminal issue when the program is active. It repairs evidence-backed
-  state drift but does not silently admit new release scope or change the
-  terminal issue.
+- **Queue promoter:** may promote only an active release issue that can reach
+  the terminal issue when the program is active. It does not assign cycles,
+  silently admit new release scope, or change the terminal issue.
+- **Lease reaper, PR reconciler, and recovery operator:** repair only their
+  evidence-backed state families. Existing durable work remains reconcilable
+  despite later program drift.
+- **Cycle steward:** may admit only release issues that reach the terminal
+  issue. It owns daily-wave formation and rollover but never changes release
+  membership or the terminal issue.
 - **Builder:** may claim only an unblocked `Todo` issue that belongs to both the
-  active release and the open fixed cycle cohort and can reach the terminal
+  active release and the open daily wave and can reach the terminal
   issue. Shadow mode adds no builder filter.
 - **Reviewer and responder:** finish or reconcile a valid existing PR
   regardless of later program membership changes. They must report the mismatch
@@ -258,7 +264,7 @@ failure. Resolve every release page and required relation before declaring the
 gate clean. A truncated or over-limit cohort, incomplete relation projection,
 or other breach of the bounded graph preflight is an invalid result.
 
-Reviewer and responder reconciliation, janitor recovery of already claimed
+Reviewer and responder reconciliation, maintenance recovery of already claimed
 durable work, and the auditor's read-only inspection do not select new program
 work and therefore do not stop on this gate. They report the drift while
 finishing or reconciling their existing bounded target.
@@ -303,15 +309,16 @@ under the normal ledger noise contract. GitHub issue 9 is an emergency fallback
 only while Linear is unavailable.
 
 An audit finding is evidence, not mutation authority. The planner or human
-repairs scope; the janitor repairs bounded state drift; implementation roles
-repair source through normal issues and PRs.
+repairs scope; each maintenance worker repairs only its bounded state family;
+implementation roles repair source through normal issues and PRs.
 
 ## Activation Gate
 
 Change `shadow` to `active` only when all of the following are true:
 
 - repository contracts and deployed selector logic implement the same schema;
-- planner, janitor, and builder shadow selection is recorded;
+- planner, queue-promoter, cycle-steward, and builder shadow selection is
+  recorded;
 - the program auditor reports no cycle, unreachable active issue, active
   external blocker, canceled external blocker relation, blocked `Todo`,
   invalid terminal issue, or malformed marker;

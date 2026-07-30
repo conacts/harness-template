@@ -63,7 +63,7 @@ the single candidate selected by the ordering above.
 
 Skip issues that:
 
-- are not named in the active fixed cohort, or the cohort marker is missing,
+- are not named in the active daily wave's derived active set, or the cohort marker is missing,
   `forming`, `closing`, or inconsistent with cycle membership;
 - are outside the active program release, cannot reach its terminal issue, or
   depend on an active blocker outside that release;
@@ -96,6 +96,32 @@ Do not claim an issue with an unanswered material question. Move it to
 about reversible implementation details already bounded by the issue and
 repository contracts.
 
+Publish a delivery-scope audit in the same pre-claim comment:
+
+```md
+<!-- codex-delivery-scope
+linear_issue: HAR-N
+result: ready|discovery|required_split
+observable_outcomes: <count>
+review_envelope: bounded|at_risk|over_limit
+recorded_at: <timestamp>
+-->
+```
+
+Use `ready` only when one observable outcome still fits one reviewable PR and
+the issue's complete diff, discussion, contracts, and verification can
+reasonably stay within the reviewer's bounded input envelope. Likely package
+count is evidence, not an automatic rejection; multiple independently valuable
+outcomes, unresolved product shaping, or a known over-limit review footprint
+are rejection signals.
+
+For `discovery` or `required_split`, do not create the branch. Move the issue
+back to `Backlog`, add `delivery:discovery` only when open-ended shaping is
+still required, and propose the smallest blocker-linked child outcomes without
+promoting them. The queue promoter or human owner must independently revalidate
+those children. This correction is successful admission control, not a failed
+builder run.
+
 ## Lock And Claim
 
 Create the deterministic branch from current `origin/main` and push it before
@@ -106,7 +132,7 @@ codex/har-N-short-slug
 ```
 
 If the remote branch already exists, skip the issue unless an open PR proves it
-should be reconciled to `In Review` or the janitor has left a current
+should be reconciled to `In Review` or the lease reaper has left a current
 `<!-- codex-orphan-branch -->` marker with `status: adoptable` for that exact
 branch head. Never treat a branch collision by itself as a successful claim.
 
@@ -124,7 +150,7 @@ To adopt a marked orphan branch:
 
 The recovery-claim commit changes no files. Bring the claimed branch up to the
 current `origin/main` before implementation when needed. If adoption itself
-crashes, the janitor can observe the new code-empty head and repeat the same
+crashes, the lease reaper can observe the new code-empty head and repeat the same
 protocol without deleting or rewriting the branch.
 
 After the remote branch exists:
@@ -152,6 +178,9 @@ active; do not leave a stale claim merely because the task is large.
 - Update durable docs in the same change.
 - Create linked Linear follow-ups for unrelated findings.
 - Use normal commits and never force-push by default.
+- Re-run the delivery-scope audit before materially expanding beyond the
+  pre-claim outcome. Do not let sunk implementation effort turn adjacent work
+  into acceptance criteria.
 
 Continue until the signed PR handoff succeeds or a real interruption is
 proven. Do not stop merely because the run is long; extend the lease and leave
@@ -168,6 +197,13 @@ one as a generic substitute for the other.
 When a focused fix was already pushed, record both its
 `codex-published-partial` and the branch-capable `codex-ticket-blocker` marker.
 Recoverable run failures preserve the stage and leave a useful handoff.
+
+If repository investigation after the claim proves that the original acceptance
+criteria themselves cannot fit one reviewable PR, stop before further
+expansion. Finish and publish only a coherent independently valuable slice when
+the issue already authorizes that outcome. Otherwise preserve the branch,
+record the exact split or product decision required, and use `Has Questions`;
+never misclassify scope ambiguity as hands-on human assistance.
 
 ## Verification And Signoff
 

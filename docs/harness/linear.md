@@ -82,7 +82,7 @@ Every active issue in a governed release must reach the terminal issue through
 blocker must belong to the release, and a `Todo` issue must have no unresolved
 blocker. Completed external prerequisites may remain as historical evidence.
 
-`shadow` program status is audit-only and cannot alter an open fixed cohort.
+`shadow` program status is audit-only and cannot alter an open daily wave.
 `active` status makes release membership and terminal reachability mandatory
 for new planning, promotion, cohort formation, and builder claims. Cycles still
 limit work in progress; they never define the roadmap.
@@ -145,6 +145,20 @@ implementation transcript. Acceptance criteria should describe observable
 success, authorization and tenant behavior, durable side effects, failure
 behavior, and honest empty or provider states where relevant.
 
+### Discovery Versus Delivery
+
+Open-ended ideas belong in discovery before they become implementation work.
+Apply `delivery:discovery` when the issue still needs product shaping, boundary
+research, or decomposition. A discovery issue may produce a decision, non-goals,
+a prototype, and a blocker-linked tree of bounded child issues; unattended
+builders must not implement or cycle-assign it.
+
+A delivery issue is eligible for the Ready Contract only when one observable
+outcome fits one reviewable PR. Do not convert a broad discovery issue into a
+large implementation transcript. Close the discovery artifact when its
+decision is recorded, and admit its independently bounded children through the
+normal Ready Contract.
+
 ## Ready Contract
 
 An issue may move to `Todo` only when all of the following are true:
@@ -160,6 +174,8 @@ An issue may move to `Todo` only when all of the following are true:
 - blocker and duplicate relations are correct; and
 - when program control is active, the issue belongs to its release and reaches
   its terminal issue; and
+- the issue does not carry `delivery:discovery` or another delivery deferment;
+  and
 - no unresolved decision would materially change the implementation.
 
 Speculative findings and unverified old review notes stay in `Backlog`.
@@ -207,31 +223,30 @@ For unattended delivery, each forward transition has one owner:
 
 | Transition | Owner | Required evidence |
 | --- | --- | --- |
-| `Backlog -> Todo` | Reviewer after merge or janitor/promoter. | Every blocker is Done and the Ready Contract was revalidated against current `main`. |
+| `Backlog -> Todo` | Reviewer after merge or queue promoter. | Every blocker is Done and the Ready Contract was revalidated against current `main`. |
 | `Todo -> In Progress` | Builder. | The deterministic remote branch lock exists and a builder lease is recorded. |
 | `In Progress -> In Review` | Builder. | A ready PR exists and `signoff/ci` succeeds on its exact pushed head. |
 | `In Review -> Done` | Independent reviewer/merger. | The reviewed exact head was squash-merged and completion evidence is recorded. |
 | Any nonterminal state -> `Has Questions` | Role that proves a material answer is required. | A parseable question marker batches every known material question, inferred answers, prior state, and recovery test. |
-| `Has Questions` -> prior/recovery state | Janitor/promoter. | Every material question has an attributable answer and the issue remains valid at the recorded branch/head when applicable. |
+| `Has Questions` -> prior/recovery state | Recovery operator. | Every material question has an attributable answer and the issue remains valid at the recorded branch/head when applicable. |
 | `In Progress` or `In Review` -> `Needs Human Assistance` | Role that proves the ticket blocker. | A parseable blocker marker names the prior state, evidence, exact requested action, and recovery test. |
-| `Needs Human Assistance` -> prior state | Janitor/promoter. | The requested action is objectively complete, every blocker is Done, and retained PR evidence still matches the recorded exact head. |
+| `Needs Human Assistance` -> prior state | Recovery operator. | The requested action is objectively complete, every blocker is Done, and retained PR evidence still matches the recorded exact head. |
 
-The janitor may repair Linear after an event that already happened externally,
-such as reconciling an already-merged PR to `Done`; it does not gain merge
-authority. GitHub labels represent review sub-states without expanding the
-Linear workflow: `status:needs-review-response` hands the PR to the responder,
-while `status:needs-human` records hands-on intervention or an external action.
-Both normally keep the PR open; `status:needs-human` mirrors the Linear
-`Needs Human Assistance` state for GitHub routing.
+The PR reconciler may repair Linear after an event that already happened
+externally, such as reconciling an already-merged PR to `Done`; it does not gain
+merge authority. GitHub labels represent review sub-states without expanding
+the Linear workflow: `status:needs-review-response` hands the PR to the
+responder, while `status:needs-human` records hands-on intervention or an
+external action. Both normally keep the PR open; `status:needs-human` mirrors
+the Linear `Needs Human Assistance` state for GitHub routing.
 
 A retained open PR may return directly from `Needs Human Assistance` to
-`In Review` only as
-janitor-owned drift restoration after a parseable ticket-blocker marker is
-resolved with objective evidence. The PR must remain on the recorded branch and
-unchanged exact signed head, every blocker must be `Done`, and the issue's
-scope and acceptance criteria must still hold. This exception does not let the
-janitor review code, merge, or advance new implementation past the normal
-builder transitions.
+`In Review` only as recovery-operator-owned drift restoration after a parseable
+ticket-blocker marker is resolved with objective evidence. The PR must remain
+on the recorded branch and unchanged exact signed head, every blocker must be
+`Done`, and the issue's scope and acceptance criteria must still hold. This
+exception does not let the recovery operator review code, merge, or advance new
+implementation past the normal builder transitions.
 
 An unsigned retained PR has one narrower exception: after its blocker is
 formally resolved, an exact `codex-partial-adoption` marker may restore the
@@ -253,47 +268,56 @@ Use four interruption classes:
   relation, move the issue to `Needs Human Assistance`, comment with evidence
   and the exact requested action, add a parseable open ticket-blocker marker
   when a pushed branch or PR is retained, and leave unrelated automation
-  active. The janitor may close that marker only after the requested action is
-  independently proven and no blocker remains. Signed PRs use direct
+  active. The recovery operator may close that marker only after the requested
+  action is independently proven and no blocker remains. Signed PRs use direct
   restoration; unsigned partials use the responder-only adoption exception
   above.
 - **Recoverable run failure:** preserves the current stage and leaves a handoff
-  for retry or janitor recovery.
+  for retry or lease-reaper recovery.
 - **Systemic blocker:** shared auth, repository access, runtime, signoff, or
   merge capability is unavailable. Create or update one deduplicated
   `source:automation` blocker issue with a stable key. Matching scheduled roles
-  must no-op until the janitor proves recovery and closes the breaker. The
-  janitor bypasses a matching breaker only for its named safe recovery probe
-  and blocker-record updates, not for unrelated reconciliation or promotion.
+  must no-op until the exclusive maintenance owner proves recovery and closes
+  the breaker. General provider failures belong to the recovery operator;
+  cycle-marker, assignment, formation, and rollover failures belong to the
+  cycle steward. The owner bypasses a matching breaker only for its named safe
+  recovery probe and blocker-record updates, not for unrelated work.
 
 Read [`../automation/autonomous-development.md`](../automation/autonomous-development.md)
 for the marker, notification, lease, and role contracts.
 
 ## Cycles
 
-HAR keeps a one-week Linear schedule as a maximum time envelope, with no
-cooldown and a six-cycle planning horizon. A cycle may finish early; when its
-fixed cohort is terminal, use Linear's [Start cycle today](https://linear.app/docs/use-cycles#start-a-cycle-today)
-operation to complete it and begin the next cycle immediately.
+HAR uses cycles as daily delivery waves, not deadlines. The objective is roughly
+one completed wave per 24 hours, with no cooldown. A wave may close earlier when
+no valid delivery or reconciliation transition remains. At 24 hours it may
+carry valid active branch or PR work forward without treating carryover as
+failure.
 
-Cycles are bounded commitments, not the roadmap, and they never grant
-implementation readiness. The active cycle description contains a
-`codex-cycle-cohort` marker naming at most six committed issues. Keep `Backlog`
-and cycle-free ready `Todo` inventory outside cycles, and do not populate future
-cycles. Use projects, milestones, priority, and blocker relations for future
+The active cycle description contains an append-only `codex-cycle-cohort`
+marker naming every original admission, later exit, replacement, and carryover.
+Never rewrite the original issue list to conceal historical membership. Keep
+`Backlog` and cycle-free ready `Todo` outside cycles, and do not populate future
+cycles. Use projects, releases, priority, and blocker relations for future
 dependency waves.
 
-An open cohort is never topped up when work completes. Replace at most one
-issue only when the original leaves delivery before useful work is claimed due
-to questions, required human intervention, or a newly discovered dependency;
-record that replacement in the marker. When all named issues are terminal and
-their PRs are reconciled, close the cohort and form the next one immediately
-with one to six ready issues.
+At early rollover, interrupted work exits and the steward starts the next wave
+as soon as the derived active set has no valid next transition. At daily
+turnover, valid `In Progress` branches and live `In Review` PRs may carry into
+the successor and consume its capacity; unclaimed `Todo` returns to the ready
+horizon for re-ranking. Questions, human-assistance work, and dependency
+blockers remain cycle-free until recovery.
+
+Only the cycle steward may form or roll a wave. It uses Linear's authenticated
+`cycleStartUpcomingCycleToday` operation and exact readback; browser interaction
+is not a supported mutation path. See
+[`../automation/factory-cadence.md`](../automation/factory-cadence.md) and
+[`../automation/janitor-automation.md`](../automation/janitor-automation.md).
 
 ## Standard Delivery Loop
 
 1. Choose the highest-priority unblocked `Todo` issue allowed by the active
-   program and open fixed cohort, unless the user directs otherwise.
+   program and open daily wave, unless the user directs otherwise.
 2. Create and push `codex/har-123-short-slug` from current `origin/main`; branch
    creation is the hard lock.
 3. Only after the remote branch exists, record the builder lease, re-read the
@@ -360,6 +384,11 @@ Keep labels boring and reusable:
 cycle formation and replacement must skip it until a human removes it. It
 applies only to source-registry work, not unrelated uses of the word
 “registry”.
+
+`delivery:discovery` classifies reusable shaping work that must produce a
+decision or bounded child tickets before unattended implementation. The label
+exists in the HAR team and excludes the issue from promotion, cycle formation,
+replacement, and builder selection.
 
 Create a new label only when multiple future issues will use it.
 

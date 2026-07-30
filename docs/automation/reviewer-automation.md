@@ -140,12 +140,12 @@ or unresolved relation prevents safe completion.
 - move the issue to `Needs Human Assistance`;
 - record an open `<!-- codex-ticket-blocker -->` marker with a stable blocker
   key, prior state, PR, branch, exact head, evidence, and requested action so
-  the janitor can prove or reject a later restoration;
+  the recovery operator can prove or reject a later restoration;
 - mention `@Connor Sheehan` with the exact requested action; and
 - do not close or merge the PR automatically.
 
 The reviewer does not restore its own blocked decision. After the external
-action is objectively complete, the janitor may return the unchanged,
+action is objectively complete, the recovery operator may return the unchanged,
 exact-head-signed PR to `In Review` under the shared recovery contract; the
 next independent reviewer still owns any merge decision.
 
@@ -183,8 +183,8 @@ After merge:
    Ledger, using GitHub issue #9 only when Linear is unavailable.
 
 If GitHub merges but Linear cannot be updated, record a systemic Linear blocker
-when possible. The janitor must later reconcile the already-merged PR; never
-attempt a second merge.
+when possible. The PR reconciler must later reflect the already-merged PR into
+Linear; never attempt a second merge.
 
 ## Completion Test
 

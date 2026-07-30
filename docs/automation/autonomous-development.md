@@ -24,20 +24,20 @@ Release-scoped selection and terminal-path invariants are defined in
 Backlog --promoter--> Todo --builder--> In Progress --builder--> In Review
 In Review --reviewer/merger--> Done
 In Review --reviewer--> needs response --responder--> In Review
-Todo/In Progress/In Review --material question--> Has Questions --janitor--> recorded state
-In Progress/In Review --ticket blocker--> Needs Human Assistance --janitor--> prior state
+Todo/In Progress/In Review --material question--> Has Questions --recovery operator--> recorded state
+In Progress/In Review --ticket blocker--> Needs Human Assistance --recovery operator--> prior state
 ```
 
 ## Linear State Machine
 
 | State | Meaning | Forward-transition owner | Exit condition |
 | --- | --- | --- | --- |
-| `Backlog` | Needs evidence, a decision, revalidation, or a blocker resolution. | Reviewer after merge or janitor/promoter. | All blockers are Done and the issue still satisfies the Ready Contract. |
+| `Backlog` | Needs evidence, a decision, revalidation, or a blocker resolution. | Reviewer after merge or queue promoter. | All blockers are Done and the issue still satisfies the Ready Contract. |
 | `Todo` | Ready for autonomous implementation. | Builder. | A deterministic remote branch lock exists and the builder lease is recorded. |
 | `In Progress` | One builder owns an active branch. | Builder. | A ready PR exists and `signoff/ci` succeeds on its exact pushed head. |
 | `In Review` | GitHub owns the handoff. The PR may be under review or response. | Reviewer/merger. | The reviewed PR is squash-merged and completion evidence is recorded. |
-| `Has Questions` | One or more material answers are needed; no hands-on external action is required. | Janitor after attributable answers. | Every batched question is answered and the recorded recovery state remains safe. |
-| `Needs Human Assistance` | Automation is waiting for one named human decision, credential, approval, or external action. | Janitor after objective recovery evidence. | The marker's requested action is proven complete and every blocker is Done. |
+| `Has Questions` | One or more material answers are needed; no hands-on external action is required. | Recovery operator after attributable answers. | Every batched question is answered and the recorded recovery state remains safe. |
+| `Needs Human Assistance` | Automation is waiting for one named human decision, credential, approval, or external action. | Recovery operator after objective recovery evidence. | The marker's requested action is proven complete and every blocker is Done. |
 | `Done` | The accepted implementation is merged. | Terminal. | None. |
 | `Canceled` / `Duplicate` | Work is intentionally closed elsewhere or no longer valid. | Human or bounded triage agent. | None. |
 
@@ -55,14 +55,20 @@ sub-states:
 open PR exists; it is not a substitute for the Linear state or blocker
 relations.
 
+Do not add an authoritative “validated” label. Labels are mutable routing
+hints and become stale when a PR head changes. Successful `signoff/ci`, the
+parseable responder handoff, and the independent reviewer decision each name
+the exact SHA they validate; a later commit must earn all applicable evidence
+again.
+
 `Has Questions` does not use `status:needs-human`. A parseable Linear question
 marker is the source of truth so an answer queue cannot be mistaken for a
 credential or external-action request.
 
-Only the listed transition owner may advance an issue. The janitor may repair a
-state after an externally completed event, such as moving an issue to `Done`
-after it confirms that the linked PR already merged; it does not perform the
-merge itself.
+Only the listed transition owner may advance an issue. The PR reconciler may
+repair state after an externally completed event, such as moving an issue to
+`Done` after it confirms that the linked PR already merged; it does not perform
+the merge itself.
 
 ## Role Boundaries
 
@@ -72,7 +78,11 @@ merge itself.
 | Builder | One unblocked `Todo` issue. | Yes, on the deterministic issue branch. | `Todo -> In Progress -> In Review`. |
 | Reviewer/merger | One open Codex PR linked to an `In Review` issue. | No. | Requests response, records a blocker, or merges and moves `In Review -> Done`. |
 | Responder | One PR with an actionable review or check signal. | Yes, on the existing PR branch. | Keeps the issue `In Review`; returns the new exact head to reviewer ownership. |
-| Janitor/promoter | Stale leases, merged/closed PRs, ticket/systemic blocker recovery, and newly unblocked issues. | No. | Repairs drift, restores resolved ticket-blocked work to its valid prior state, and promotes `Backlog -> Todo` when the Ready Contract is still true. |
+| Lease reaper | Stale leases and deterministic orphan branches. | No. | Makes abandoned claims safely adoptable or returns them to an explicit non-active state. |
+| PR reconciler | Open, merged, or closed PR facts for `In Review` issues. | No. | Reflects already-terminal GitHub events and repairs routing labels. |
+| Recovery operator | Structured questions, ticket blockers, published partials, and systemic breakers. | No. | Restores only the state proven by the matching recovery contract. |
+| Queue promoter | Newly unblocked `Backlog` issues. | No. | Revalidates and owns `Backlog -> Todo`; never assigns a cycle. |
+| Cycle steward | The current and next Linear cycles plus cycle-free ready `Todo`. | No. | Forms daily waves, records exits and carryover, and owns verified rollover. |
 | Program auditor | One shadow or active program marker and its release graph. | No. | Records read-only graph health; never changes work state. |
 
 Roles define outcomes and forbidden actions, not implementation recipes. A
@@ -96,7 +106,7 @@ issue, and lease. This ordering keeps a crash from producing an `In Progress`
 issue with no claim record.
 
 A branch push and Linear lease are not atomic. When that gap leaves a
-deterministic branch on a `Todo` issue, the janitor must prove the branch is
+deterministic branch on a `Todo` issue, the lease reaper must prove the branch is
 stable and contains no implementation diff before marking its exact head
 adoptable. A later builder acquires that marker with a unique, normal
 fast-forward recovery-claim commit. The winning builder re-reads the remote
@@ -137,7 +147,7 @@ Before selecting work, every role must:
    issues for open breakers that match the role or `all`, before making any
    provider call named by a breaker;
 6. stop without work-state mutation when a matching breaker is open, except
-   for the janitor's bounded recovery probe below.
+   for the exclusive maintenance owner of its named bounded recovery below.
 7. confirm required GitHub and Linear reads work only when no matching breaker
    is open;
 8. resolve release-scoped program control as defined in
@@ -149,17 +159,20 @@ Before selecting work, every role must:
    cohort before applying any candidate filter; and
 10. stop when any required preflight fails.
 
-Reviewers, responders, and janitor reconciliation of already claimed durable
-work do not apply step 9 as a stop gate while finishing or reconciling the
-existing PR, branch, lease, or blocker target. They report program drift and
-complete that bounded reconciliation. Any later promotion or cohort mutation
-is new-work selection and must pass step 9 independently.
+Reviewers, responders, and the applicable maintenance worker do not apply step
+9 as a stop gate while finishing or reconciling an already claimed PR, branch,
+lease, or blocker target. They report program drift and complete that bounded
+reconciliation. Any later promotion or cohort mutation is new-work selection
+and must pass step 9 independently.
 
-The janitor must not treat a matching breaker, including `scope: all`, as a
-reason to skip the recovery probe that owns that breaker. It may bypass the
-breaker only to run the marker's named safe recovery test and record whether
-the breaker remains open or is resolved. While that breaker is open, it must
-not perform unrelated lease recovery, PR reconciliation, or queue promotion.
+The exclusive maintenance owner must not treat a matching breaker, including
+`scope: all`, as a reason to skip its named safe recovery test. It may bypass
+the breaker only to run that test and record whether the breaker remains open
+or is resolved. While the breaker is open, it must not perform unrelated work.
+General provider and cross-role breakers belong to the recovery operator;
+cycle-marker, assignment, formation, and rollover breakers belong to the cycle
+steward. Legacy `scope: janitor` markers route by that required action rather
+than authorizing every maintenance worker.
 
 ### Linear request budget
 
@@ -216,11 +229,12 @@ reviewer must confirm merge access. A missing optional provider, preview
 deployment, or manual cloud-parity run is not systemic unless the selected
 issue explicitly requires it.
 
-A blocker observed during this preflight is a strict no-op except for the
-janitor recovery path: do not lease, edit, commit, push, label, or change Linear
-state. Use the deduplicated ledger comment contract. If a blocker is discovered
-only after an implementation role has completed a focused, validated fix,
-follow the publish-then-stop exception in `durable-handoffs.md`.
+A blocker observed during this preflight is a strict no-op except for its
+exclusive maintenance recovery path: do not lease, edit, commit, push, label,
+or change Linear state. Use the deduplicated ledger comment contract. If a
+blocker is discovered only after an implementation role has completed a
+focused, validated fix, follow the publish-then-stop exception in
+`durable-handoffs.md`.
 
 ## Interruption Model
 
@@ -277,7 +291,7 @@ or other hands-on action prevents one issue from completing safely.
 - stop the current run without pausing unrelated roles.
 
 When no PR exists, the blocker comment must still name the prior state, exact
-requested action, and objective recovery test. After recovery, the janitor may
+requested action, and objective recovery test. After recovery, the recovery operator may
 complete a decision-only issue or return an implementation issue to `Backlog`
 for Ready Contract revalidation and normal promotion.
 
@@ -299,14 +313,14 @@ recorded_at: <timestamp>
 
 Use `pr: none` for branch-only pushed work so blocker recovery can still append
 the matching resolved marker before orphan adoption. The prose next to the
-marker names the evidence and exact external action. The
-janitor owns recovery after that action is independently observable. It may
+marker names the evidence and exact external action. The recovery operator owns
+recovery after that action is independently observable. It may
 append a matching `status: resolved` marker and restore the issue directly from
 `Needs Human Assistance` to `In Review` only when every Linear blocker is
 `Done`, no other ticket blocker remains open, the issue and acceptance criteria
 are still valid, the PR is open on the recorded branch, and `signoff/ci`
 succeeds on its unchanged exact head. This is drift restoration for retained
-review work, not a new forward-transition owner. The janitor removes
+review work, not a new forward-transition owner. The recovery operator removes
 `status:needs-human`, restores `status:needs-review-response` only when an
 actionable code signal remains, and otherwise returns ownership to the
 reviewer. Ambiguous evidence, a changed head, or work that now requires
@@ -314,7 +328,8 @@ implementation leaves the issue in `Needs Human Assistance` with the exact
 next action recorded.
 
 When the unchanged head instead has an unsigned `codex-published-partial`, the
-janitor follows Published Partial Recovery in `janitor-automation.md`. It makes
+recovery operator follows Published Partial Recovery in
+`janitor-automation.md`. It makes
 an open PR claimable by the responder, or routes a branch-only partial through
 the two-observation orphan path, without signing or claiming readiness itself.
 
@@ -333,7 +348,7 @@ recovery attempt unless new evidence materially changes the diagnosis.
 When recovery succeeds before the deadline, append a matching resolved marker
 and continue only while the existing lease remains valid. When recovery fails
 or the deadline expires, preserve the current stage when the lease still
-supports continuation, record enough evidence for the next role or janitor,
+supports continuation, record enough evidence for the next role or lease reaper,
 and stop the current run. Do not create a systemic breaker for an isolated
 recoverable failure.
 
@@ -385,17 +400,18 @@ is unavailable, write the same marker to GitHub issue #9 when possible. Local
 memory may deduplicate repeat attempts until an external record is possible.
 
 An open marker is a circuit breaker: matching roles wake on schedule, make no
-work-state changes, and exit. The janitor is the exception only for the bounded
-recovery probe and blocker-record updates defined above. This logical pause is
-preferable to disabling the schedule because the janitor can probe the failing
-preflight. When the condition is demonstrably healthy, the janitor records a
-matching `resolved` marker, marks the blocker issue `Done`, and normal work
-resumes.
+work-state changes, and exit. Its exclusive maintenance owner is the exception
+only for the bounded recovery probe and blocker-record updates defined above.
+This logical pause is preferable to disabling the schedule because the owner
+can probe the failing preflight. When the condition is demonstrably healthy, it
+records a matching `resolved` marker, marks the blocker issue `Done`, and normal
+work resumes.
 
-For `linear-rate-limit`, the janitor must not probe before `retry_not_before`.
+For `linear-rate-limit`, the recovery operator must not probe before
+`retry_not_before`.
 The timestamp is the server-provided full-reset time, not the first moment the
 leaky bucket happens to admit one request. A successful probe resolves the
-breaker and ends that janitor run; ordinary reconciliation resumes on the next
+breaker and ends that recovery run; ordinary reconciliation resumes on the next
 scheduled role pulse. This prevents one partially refilled request from being
 misclassified as a restored request budget.
 
@@ -462,11 +478,11 @@ signals.
 ## Successor Promotion
 
 After a merge, the reviewer inspects issues directly blocked by the completed
-issue. The janitor periodically performs the same reconciliation across active
-projects. This inspection does not inherit the existing PR's graph-gate
-exemption. Under an active program, run the complete bounded program graph
-preflight before promoting any successor; graph drift stops the promotion but
-does not invalidate the completed merge. Promote a `Backlog` successor to
+issue. The queue promoter periodically performs the same readiness inspection
+across active projects. This inspection does not inherit the existing PR's
+graph-gate exemption. Under an active program, run the complete bounded program
+graph preflight before promoting any successor; graph drift stops the promotion
+but does not invalidate the completed merge. Promote a `Backlog` successor to
 `Todo` only when:
 
 - every `blockedBy` relation is `Done`;
@@ -506,18 +522,22 @@ and must rerun the complete merge gate for the exact current head.
 
 | Minute | Role |
 | --- | --- |
+| `:00` hourly | Lease reaper |
 | `:05` hourly | Builder |
+| `:15` hourly | PR reconciler |
 | `:20` and `:50` hourly | Reviewer/merger |
+| `:30` hourly | Recovery operator |
 | `:35` hourly | Responder |
-| `:55` hourly | Janitor/promoter |
+| `:45` hourly | Queue promoter |
+| `:55` hourly | Cycle steward |
 | `08:00` daily | Scout |
 
-All unattended roles use `gpt-5.6-sol` with high reasoning. Each role handles
-at most one implementation issue or PR per run; the janitor may reconcile a
-bounded batch of state-only records. A role that misses its intended handoff
-because the prior run is still active simply no-ops or picks another eligible
-item; clock position never bypasses a lease, blocker, exact-head signoff, or
-review requirement.
+All unattended roles run only on the active `cs-box` host and use
+`gpt-5.6-sol` with high reasoning. Developer-machine automation overlays remain
+paused. Each role handles at most one owned transition per run. A role that
+misses its intended handoff because the prior run is still active simply no-ops
+or picks another eligible item; clock position never bypasses a lease, blocker,
+exact-head signoff, or review requirement.
 
 ## Flow
 
