@@ -74,3 +74,21 @@ PostHog admin API workflow. Normal capture only needs the project token.
 Operational logging uses `POSTHOG_LOGS_API_KEY` and `POSTHOG_LOGS_HOST` through
 `packages/logger`. Do not read those variables in `packages/analytics`, and do
 not use `NEXT_PUBLIC_POSTHOG_*` values as logger drain configuration.
+
+## Disabled Client Graph Measurement
+
+HAR-132 measured production builds on Node `v24.15.0` and Next.js `16.2.12`
+with no PostHog token. These are whole generated-chunk measurements, not
+attributed SDK sizes; each chunk contains other compiled code.
+
+| App | Static-import baseline raw / gzip | Lazy initial chunk raw / gzip | Deferred SDK chunk raw / gzip |
+| --- | --- | --- | --- |
+| Product app | 452,276 / 143,721 bytes | 229,465 / 71,790 bytes | 222,745 / 72,315 bytes |
+| Marketing web | 736,304 / 207,532 bytes | 512,808 / 135,540 bytes | 222,745 / 72,315 bytes |
+
+Splitting the module changed the initial chunks by 222,811 raw / 71,931 gzip
+bytes for the product app and 223,496 raw / 71,992 gzip bytes for the marketing
+web app. Do not interpret those differences as isolated `posthog-js` package
+weight. A provider-absent production browser smoke confirmed that the deferred
+SDK chunk and `/ingest` were not requested; configured deployments still retain
+the deferred payload.
