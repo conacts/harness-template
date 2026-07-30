@@ -163,7 +163,9 @@ export function createStorageService<ProviderError = StorageProviderError>(
         try: async () => {
           const { createStorageBlobService } = await import("./providers/vercel/index.js")
 
-          return createStorageBlobService() as StorageLifecycleProviderService<ResolvedProviderError>
+          return widenStorageLifecycleProviderServiceError<StorageProviderError, ProviderError>(
+            createStorageBlobService()
+          )
         },
         catch: (cause) =>
           new StorageProviderConfigurationError({
@@ -172,14 +174,16 @@ export function createStorageService<ProviderError = StorageProviderError>(
       })
     }
 
-    return (yield* Effect.tryPromise({
+    const provider = yield* Effect.tryPromise({
       try: () => Promise.resolve(getBlobService()),
       catch: (cause) =>
         new StorageObjectRepositoryError({
           cause,
           operation: "resolveStorageBlobService",
         }),
-    })) as StorageLifecycleProviderService<ResolvedProviderError>
+    })
+
+    return widenStorageLifecycleProviderServiceError<ProviderError, StorageProviderError>(provider)
   })
   const resolveRepositoryEffect = Effect.fn("storage.service.resolveRepository")(function* () {
     if (!getRepository) {
@@ -752,6 +756,12 @@ export function createStorageService<ProviderError = StorageProviderError>(
     reserveStorageObjectEffect,
     uploadReservedStorageObjectEffect,
   }
+}
+
+function widenStorageLifecycleProviderServiceError<ProviderError, AdditionalError>(
+  service: StorageLifecycleProviderService<ProviderError>
+): StorageLifecycleProviderService<ProviderError | AdditionalError> {
+  return service
 }
 
 export function createStorageObjectId(): string {
