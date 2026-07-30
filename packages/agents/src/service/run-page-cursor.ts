@@ -82,8 +82,10 @@ function decodeCursor(cursor: string): AgentRunCursorPayload {
 
   if (
     extra !== undefined ||
-    !encodedPayload ||
-    !encodedDigest ||
+    encodedPayload === undefined ||
+    encodedPayload.length === 0 ||
+    encodedDigest === undefined ||
+    encodedDigest.length === 0 ||
     Buffer.from(encodedPayload, "base64url").toString("base64url") !== encodedPayload ||
     Buffer.from(encodedDigest, "base64url").toString("base64url") !== encodedDigest
   ) {

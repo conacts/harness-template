@@ -261,9 +261,10 @@ export function createAgentRunOperations(
       status: input.status,
       workspaceId,
     }
-    const cursor = input.cursor
-      ? yield* decodeAgentRunCursorEffect(input.cursor, cursorScope)
-      : undefined
+    const cursor =
+      input.cursor !== undefined
+        ? yield* decodeAgentRunCursorEffect(input.cursor, cursorScope)
+        : undefined
     const page = yield* repository.listAgentRunsPageEffect({
       cursor,
       limit,

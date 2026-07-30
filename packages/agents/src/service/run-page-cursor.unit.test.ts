@@ -46,13 +46,19 @@ describe("agent run page cursors", () => {
   it.effect("rejects unsupported versions and changed query scope", () =>
     Effect.gen(function* () {
       const cursor = encodeAgentRunCursor(anchor, scope)
-      const [encodedPayload] = cursor.split(".")
-      const payload = JSON.parse(
-        Buffer.from(encodedPayload ?? "", "base64url").toString("utf8")
-      ) as Record<string, unknown>
       const unsupportedPayload = Buffer.from(
         JSON.stringify({
-          ...payload,
+          anchor: {
+            createdAt: anchor.createdAt.toISOString(),
+            id: anchor.id,
+          },
+          order: "created_at_desc_id_desc",
+          scope: {
+            organizationId: scope.organizationId,
+            status: scope.status,
+            workspaceId: scope.workspaceId,
+            workspaceMode: "exact",
+          },
           version: 2,
         }),
         "utf8"
