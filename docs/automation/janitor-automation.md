@@ -69,7 +69,20 @@ Recover the non-atomic gap between the builder's remote branch push and its
 Linear lease, and make retained branches claimable after an abandoned builder
 lease. This path applies when the linked issue is `Todo`, when it is an
 `In Progress` claim with no active lease, or when it is a `Backlog` issue with
-an exact-head `codex-published-partial` whose blocker is objectively resolved.
+an exact-head `codex-published-partial` whose blocker is objectively resolved
+and a pending recovery-operator handoff names that same branch and head:
+
+```md
+<!-- codex-partial-orphan-handoff
+linear_issue: HAR-N
+branch: codex/har-N-short-slug
+published_head_sha: <sha>
+blocker_key: <stable-key>
+status: pending
+recorded_at: <timestamp>
+-->
+```
+
 It also applies to an `In Review` issue only after the PR reconciler records a
 closed-without-merge handoff naming the exact closed PR, deterministic branch,
 and current branch head:
@@ -121,7 +134,8 @@ observation time so a builder can reject stale evidence. Keep a `Todo` issue in
 exact-head adoptable marker and owns the later `In Review -> Todo` transition.
 Move a legacy `In Progress` issue with no parseable lease, or a `Backlog` issue
 recovered from an exact-head partial, to `Todo` only together with this
-exact-head adoptable marker.
+exact-head adoptable marker. Append the matching partial-orphan handoff with
+`status: completed` in the same `Backlog -> Todo` transition.
 
 An implementation diff is adoptable only when a current
 `codex-published-partial` marker names the exact branch head, its blocker is
@@ -131,7 +145,9 @@ that evidence, an implementation diff, unexpected divergence, or invalid issue
 gets a `status: rejected` orphan marker with recovery evidence. For a
 closed-PR handoff, leave the issue `In Review` for the PR reconciler to consume
 that rejection and move it to `Backlog`; for every other orphan path, the lease
-reaper moves it to `Backlog` directly.
+reaper moves it to `Backlog` directly. Append a rejected partial-orphan handoff
+with `status: completed` and the rejection evidence so it cannot be selected
+again without a new recovery-operator handoff.
 
 The lease reaper never pushes, rewrites, or deletes the branch, and it never
 reconciles the closed PR or changes the state of its `In Review` handoff. The
@@ -173,7 +189,22 @@ For an expired reviewer lease:
 
 - PR is open and unchanged: leave it available for the next reviewer;
 - PR head changed during review: record that the old decision cannot apply;
-- PR merged: reconcile completion instead of attempting review again.
+- PR merged: append this exact handoff, keep the issue `In Review`, and stop:
+
+  ```md
+  <!-- codex-merged-pr-reconciliation-handoff
+  linear_issue: HAR-N
+  pr: <url>
+  reviewed_head_sha: <sha>
+  merge_commit_sha: <sha>
+  status: pending
+  recorded_at: <timestamp>
+  -->
+  ```
+
+  Dedupe it by issue, PR, reviewed head, and merge commit. The PR reconciler
+  owns terminal readback, completion evidence, and the later
+  `In Review -> Done` transition.
 
 ## PR Reconciliation
 
@@ -186,7 +217,8 @@ For Linear issues in `In Review`:
 - open PR: keep `In Review` and reconcile labels with the latest review
   decision;
 - merged PR: record merge and exact-head evidence, move to `Done`, then inspect
-  successors;
+  successors. If a matching `codex-merged-pr-reconciliation-handoff` exists,
+  append it with `status: completed` in the same transition;
 - closed without merge and no deterministic branch: move to `Todo` only when
   the issue remains ready;
 - closed without merge and a deterministic branch remains: append the exact
@@ -203,7 +235,7 @@ authority.
 ## Published Partial Recovery
 
 This section belongs only to the recovery operator. The recovery operator may
-adopt an unsigned `codex-published-partial` only after objective
+route an unsigned `codex-published-partial` toward adoption only after objective
 evidence proves its recorded blocker is resolved. First complete the matching
 Ticket Blocker Recovery or Circuit Breaker Recovery protocol and append that
 blocker's `status: resolved` marker. Require every `blockedBy` relation to be
@@ -235,17 +267,22 @@ to `In Review`, remove `status:needs-human`, add
 responder owns remaining verification, exact-head signoff, thread and label
 cleanup, and the ready handoff.
 
-For a branch-only partial, use Orphan Branch Recovery after the hands-on
-blocker is resolved even when the issue is in `Needs Human Assistance`. Its two
-observations and exact-head adoptable marker return the issue to `Todo`; the
-builder then owns the atomic recovery claim, remaining checks, signoff, and PR
-handoff.
+For a branch-only partial, after the blocker-resolution marker is durable,
+append the exact `codex-partial-orphan-handoff` marker, move the issue from
+`Needs Human Assistance` to `Backlog`, and remove `status:needs-human` if it is
+present. The recovery operator does not observe or classify the branch. The
+lease reaper selects only that exact pending handoff and applies Orphan Branch
+Recovery; its two observations and exact-head adoptable marker return the issue
+to `Todo`. This `Needs Human Assistance -> Backlog` handoff is recovery routing,
+not queue promotion. The builder then owns the atomic recovery claim, remaining
+checks, signoff, and PR handoff.
 
-Do not adopt a partial when the blocker remains open, the head or scope changed,
+Do not route a partial when the blocker remains open, the head or scope changed,
 focused checks are missing or failed, or ownership is ambiguous. Keep the issue
-in `Needs Human Assistance` and record the exact missing recovery fact.
-Adoption makes pushed work claimable; it does not publish `signoff/ci`, resolve
-review findings, or claim review readiness.
+in `Needs Human Assistance` and record the exact missing recovery fact. Recovery
+routing makes pushed work eligible for the next independent adoption step; it
+does not publish `signoff/ci`, resolve review findings, or claim review
+readiness.
 
 ## Ticket Blocker Recovery
 
@@ -285,7 +322,8 @@ supersedes it. When the partial names a PR, also require that PR to remain open,
 target `main`, use the recorded branch, and have the same exact head. Do not
 change Linear state or labels in this step. After the marker is durable,
 continue through Published Partial Recovery, which routes an open PR to the
-responder and branch-only work through two-observation Orphan Branch Recovery.
+responder and moves branch-only work to `Backlog` with the exact pending
+partial-orphan handoff required by two-observation Orphan Branch Recovery.
 If any fact is ambiguous, leave the blocker open and record the exact missing
 evidence.
 

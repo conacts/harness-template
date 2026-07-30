@@ -171,14 +171,16 @@ with the pushed branch and head so the recovery operator can later close the blo
 before making the partial adoptable.
 
 After the blocker is objectively resolved and its matching blocker marker is
-closed, the recovery operator may make the unchanged exact-head partial
-adoptable. An open PR returns to the responder with
+closed, the recovery operator may route the unchanged exact-head partial toward
+adoption. An open PR returns to the responder with
 `status:needs-review-response`; a branch-only partial enters Orphan Branch
-Recovery even when the ticket was moved to `Backlog`. The adopting
-implementation role owns any remaining broad checks, exact-head signoff, PR
-creation or readiness, and normal handoff. Maintenance adoption never signs
-the commit or claims that it is review-ready. Open-PR adoption uses the parseable
-`codex-partial-adoption` schema in `janitor-automation.md`.
+Recovery only after the recovery operator moves the ticket to `Backlog` with
+the exact pending `codex-partial-orphan-handoff` defined in
+`janitor-automation.md`. The adopting implementation role owns any remaining
+broad checks, exact-head signoff, PR creation or readiness, and normal handoff.
+Maintenance adoption never signs the commit or claims that it is review-ready.
+Open-PR adoption uses the parseable `codex-partial-adoption` schema in
+`janitor-automation.md`.
 
 This exception is unavailable when the blocker is GitHub authentication,
 branch writes, remote divergence, possible secret exposure, failed focused
