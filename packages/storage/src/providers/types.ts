@@ -55,19 +55,34 @@ export type StorageProviderTextResult = {
   readonly etag: string
 }
 
-export type StorageProviderEffect<T> = Effect.Effect<T, StorageProviderError>
+export type StorageProviderEffect<T, ProviderError = StorageProviderError> = Effect.Effect<
+  T,
+  ProviderError
+>
 
-export type StorageProviderService<UploadInput, DeleteInput, ReadInput, UploadResult> = {
-  readonly deleteStorageObjectEffect: (input: DeleteInput) => StorageProviderEffect<void>
+export type StorageProviderService<
+  UploadInput,
+  DeleteInput,
+  ReadInput,
+  UploadResult,
+  ProviderError = StorageProviderError,
+> = {
+  readonly deleteStorageObjectEffect: (
+    input: DeleteInput
+  ) => StorageProviderEffect<void, ProviderError>
   readonly readStorageObjectTextEffect: (
     input: ReadInput
-  ) => StorageProviderEffect<StorageProviderTextResult>
-  readonly uploadStorageObjectEffect: (input: UploadInput) => StorageProviderEffect<UploadResult>
+  ) => StorageProviderEffect<StorageProviderTextResult, ProviderError>
+  readonly uploadStorageObjectEffect: (
+    input: UploadInput
+  ) => StorageProviderEffect<UploadResult, ProviderError>
 }
 
-export type StorageLifecycleProviderService = StorageProviderService<
-  UploadStorageProviderObjectInput<StorageProviderBody>,
-  DeleteStorageProviderObjectInput,
-  ReadStorageProviderObjectTextInput,
-  StorageProviderUploadResult
->
+export type StorageLifecycleProviderService<ProviderError = StorageProviderError> =
+  StorageProviderService<
+    UploadStorageProviderObjectInput<StorageProviderBody>,
+    DeleteStorageProviderObjectInput,
+    ReadStorageProviderObjectTextInput,
+    StorageProviderUploadResult,
+    ProviderError
+  >

@@ -201,6 +201,51 @@ describe("createStorageService", () => {
     })
   )
 
+  it.effect("preserves a custom provider error through the generic lifecycle contract", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const providerError = new TestStorageProviderError("s3 upload unavailable")
+      const provider: StorageLifecycleProviderService<TestStorageProviderError> = {
+        deleteStorageObjectEffect: () => Effect.void,
+        readStorageObjectTextEffect: () => Effect.fail(providerError),
+        uploadStorageObjectEffect: () => Effect.fail(providerError),
+      }
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => provider,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+      const owner = {
+        organizationId: "org_1",
+        type: "organization" as const,
+      }
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        owner,
+        purpose: "document",
+      })
+      const error = yield* Effect.flip(
+        service.uploadReservedStorageObjectEffect({
+          body: "hello",
+          owner,
+          storageObjectId: "obj_1",
+        })
+      )
+      const record = yield* service.getStorageObjectEffect({
+        owner,
+        storageObjectId: "obj_1",
+      })
+
+      assert.strictEqual(error, providerError)
+      assert.instanceOf(error, TestStorageProviderError)
+      assert.strictEqual(error.provider, "s3")
+      assert.strictEqual(record.status, "failed")
+    })
+  )
+
   it.effect("allows only one concurrent upload to claim a pending reservation", () =>
     Effect.gen(function* () {
       const memoryRepository = createMemoryStorageObjectRepository()
@@ -2340,6 +2385,11 @@ function createStorageTextResult(
     contentType: "text/plain",
     etag: `etag_${objectKey}`,
   }
+}
+
+class TestStorageProviderError extends Error {
+  readonly _tag = "TestStorageProviderError"
+  readonly provider = "s3"
 }
 
 function createStorageUploadResult(

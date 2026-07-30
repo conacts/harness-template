@@ -9,6 +9,7 @@ import {
   StorageProviderConfigurationError,
   type StorageBlobError,
   type StorageObjectError,
+  type StorageProviderError,
 } from "./errors.js"
 import type {
   StorageLifecycleProviderService,
@@ -28,7 +29,10 @@ import { assertStorageProviderObjectKeyEffect } from "./providers/object-key.js"
 import type { StorageObjectRecord, StorageObjectRepository } from "./repository.js"
 import { createDefaultStorageObjectRepositoryEffect } from "./repository.js"
 
-export type StorageServiceEffect<T> = Effect.Effect<T, StorageBlobError | StorageObjectError>
+export type StorageServiceEffect<T, ProviderError = StorageProviderError> = Effect.Effect<
+  T,
+  ProviderError | StorageProviderError | StorageObjectError
+>
 
 const STORAGE_UPLOAD_OPERATION_TIMEOUT_MS = 14 * 60 * 1000
 export const STORAGE_UPLOAD_SETTLEMENT_LEASE_MS = 15 * 60 * 1000
@@ -88,65 +92,68 @@ export type ReadStorageObjectTextResult = {
   readonly storageObject: StorageObjectRecord
 }
 
-export type StorageService = {
+export type StorageService<ProviderError = StorageProviderError> = {
   readonly deleteStorageObjectEffect: (input: {
     readonly abortSignal?: AbortSignal
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
     readonly token?: string
-  }) => StorageServiceEffect<StorageObjectRecord>
+  }) => StorageServiceEffect<StorageObjectRecord, ProviderError>
   readonly getStorageObjectEffect: (input: {
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
-  }) => StorageServiceEffect<StorageObjectRecord>
+  }) => StorageServiceEffect<StorageObjectRecord, ProviderError>
   readonly listStorageObjectsEffect: (input: {
     readonly owner: StorageObjectOwner
-  }) => StorageServiceEffect<StorageObjectRecord[]>
+  }) => StorageServiceEffect<StorageObjectRecord[], ProviderError>
   readonly markStorageObjectAvailableEffect: (input: {
     readonly checksumSha256?: string | null
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
-  }) => StorageServiceEffect<StorageObjectRecord>
+  }) => StorageServiceEffect<StorageObjectRecord, ProviderError>
   readonly markStorageObjectDeletedEffect: (input: {
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
-  }) => StorageServiceEffect<StorageObjectRecord>
+  }) => StorageServiceEffect<StorageObjectRecord, ProviderError>
   readonly markStorageObjectFailedEffect: (input: {
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
-  }) => StorageServiceEffect<StorageObjectRecord>
+  }) => StorageServiceEffect<StorageObjectRecord, ProviderError>
   readonly readStorageObjectTextEffect: (
     input: ReadStorageObjectTextInput
-  ) => StorageServiceEffect<ReadStorageObjectTextResult>
+  ) => StorageServiceEffect<ReadStorageObjectTextResult, ProviderError>
   readonly reserveStorageObjectEffect: (
     input: ReserveStorageObjectInput
-  ) => StorageServiceEffect<StorageObjectRecord>
+  ) => StorageServiceEffect<StorageObjectRecord, ProviderError>
   readonly uploadReservedStorageObjectEffect: (
     input: UploadReservedStorageObjectInput
-  ) => StorageServiceEffect<UploadReservedStorageObjectResult>
+  ) => StorageServiceEffect<UploadReservedStorageObjectResult, ProviderError>
 }
 
-export type StorageRepairService = StorageService & {
-  readonly repairStorageObjectEffect: (input: {
-    readonly abortSignal?: AbortSignal
-    readonly owner: StorageObjectOwner
-    readonly storageObjectId: string
-    readonly token?: string
-  }) => StorageServiceEffect<RepairStorageObjectResult>
-}
+export type StorageRepairService<ProviderError = StorageProviderError> =
+  StorageService<ProviderError> & {
+    readonly repairStorageObjectEffect: (input: {
+      readonly abortSignal?: AbortSignal
+      readonly owner: StorageObjectOwner
+      readonly storageObjectId: string
+      readonly token?: string
+    }) => StorageServiceEffect<RepairStorageObjectResult, ProviderError>
+  }
 
-export type CreateStorageServiceOptions = {
+export type CreateStorageServiceOptions<ProviderError = StorageProviderError> = {
   readonly createId?: () => string
   readonly getBlobService?: () =>
-    | Promise<StorageLifecycleProviderService>
-    | StorageLifecycleProviderService
+    | Promise<StorageLifecycleProviderService<ProviderError>>
+    | StorageLifecycleProviderService<ProviderError>
   readonly getRepository?: () => Promise<StorageObjectRepository> | StorageObjectRepository
   readonly now?: () => Date
 }
 
-export function createStorageService(
-  options: CreateStorageServiceOptions = {}
-): StorageRepairService {
+export function createStorageService<ProviderError = StorageProviderError>(
+  options: CreateStorageServiceOptions<ProviderError> = {}
+): StorageRepairService<ProviderError> {
+  type ResolvedProviderError = ProviderError | StorageProviderError
+
   const createId = options.createId ?? createStorageObjectId
   const getBlobService = options.getBlobService
   const getRepository = options.getRepository
@@ -157,7 +164,7 @@ export function createStorageService(
         try: async () => {
           const { createStorageBlobService } = await import("./providers/vercel/index.js")
 
-          return createStorageBlobService()
+          return createStorageBlobService() as StorageLifecycleProviderService<ResolvedProviderError>
         },
         catch: (cause) =>
           new StorageProviderConfigurationError({
@@ -166,14 +173,14 @@ export function createStorageService(
       })
     }
 
-    return yield* Effect.tryPromise({
+    return (yield* Effect.tryPromise({
       try: () => Promise.resolve(getBlobService()),
       catch: (cause) =>
         new StorageObjectRepositoryError({
           cause,
           operation: "resolveStorageBlobService",
         }),
-    })
+    })) as StorageLifecycleProviderService<ResolvedProviderError>
   })
   const resolveRepositoryEffect = Effect.fn("storage.service.resolveRepository")(function* () {
     if (!getRepository) {
@@ -466,7 +473,7 @@ export function createStorageService(
   const settleFailedStorageObjectUploadEffect = Effect.fn("storage.service.settleFailedUpload")(
     function* (
       input: { readonly owner: StorageObjectOwner; readonly storageObjectId: string },
-      error: StorageBlobError
+      error: ResolvedProviderError
     ) {
       yield* markStorageObjectUploadSettledEffect(input).pipe(
         Effect.catchTag("StorageObjectRepositoryError", () =>
