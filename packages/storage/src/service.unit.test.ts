@@ -133,6 +133,7 @@ describe("createStorageService", () => {
     Effect.gen(function* () {
       const repository = createMemoryStorageObjectRepository()
       const storedText = new Map<string, string>()
+      const requestedProviders: string[] = []
       const provider: StorageLifecycleProviderService = {
         deleteStorageObjectEffect: (input) =>
           Effect.sync(() => {
@@ -167,7 +168,10 @@ describe("createStorageService", () => {
       }
       const service = createStorageService({
         createId: () => "obj_1",
-        getBlobService: () => provider,
+        getBlobService: (storageObjectProvider) => {
+          requestedProviders.push(storageObjectProvider)
+          return provider
+        },
         getRepository: () => repository,
         now: () => stableDate,
       })
@@ -181,6 +185,7 @@ describe("createStorageService", () => {
         contentType: "text/plain",
         originalFilename: "notes.txt",
         owner,
+        provider: "local_fake",
         purpose: "document",
       })
       yield* service.uploadReservedStorageObjectEffect({
@@ -194,8 +199,17 @@ describe("createStorageService", () => {
         storageObjectId: "obj_1",
         token: "generic-provider-token",
       })
+      const deleted = yield* service.deleteStorageObjectEffect({
+        owner,
+        storageObjectId: "obj_1",
+        token: "generic-provider-token",
+      })
 
       assert.strictEqual(read.contentText, "hello")
+      assert.strictEqual(read.storageObject.provider, "local_fake")
+      assert.strictEqual(deleted.status, "deleted")
+      assert.isFalse(storedText.has(read.storageObject.objectKey))
+      assert.deepStrictEqual(requestedProviders, ["local_fake", "local_fake", "local_fake"])
       assert.notProperty(provider, "uploadStorageObjectBlobEffect")
       assert.notProperty(provider, "readStorageObjectBlobTextEffect")
       assert.notProperty(provider, "deleteStorageObjectBlobEffect")
@@ -226,6 +240,7 @@ describe("createStorageService", () => {
         byteSize: 5,
         contentType: "text/plain",
         owner,
+        provider: "s3",
         purpose: "document",
       })
       const error = yield* Effect.flip(
@@ -1564,15 +1579,11 @@ describe("createStorageService", () => {
     })
   )
 
-  it.effect("rejects byte operations for unsupported providers", () =>
+  it.effect("rejects byte operations for unsupported providers without an injected service", () =>
     Effect.gen(function* () {
       const repository = createMemoryStorageObjectRepository()
-      const blobService = createMemoryStorageBlobService({
-        textByObjectKey: new Map([["orgs/org_1/documents/obj_1/notes.txt", "hello"]]),
-      })
       const service = createStorageService({
         createId: () => "obj_1",
-        getBlobService: () => blobService.service,
         getRepository: () => repository,
         now: () => stableDate,
       })
@@ -1630,9 +1641,6 @@ describe("createStorageService", () => {
       assert.strictEqual(readError.field, "provider")
       assert.instanceOf(deleteError, StorageObjectInputError)
       assert.strictEqual(deleteError.field, "provider")
-      assert.strictEqual(blobService.uploadCalls.length, 0)
-      assert.strictEqual(blobService.readCalls.length, 0)
-      assert.strictEqual(blobService.deleteCalls.length, 0)
     })
   )
 

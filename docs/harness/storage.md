@@ -289,16 +289,20 @@ operation needs it. The adapter resolves `BLOB_READ_WRITE_TOKEN` lazily only
 when that operation does not supply its own token, so app-owned explicit
 credentials remain usable even when the fallback environment value is absent
 or malformed. Injecting `getBlobService` is the provider-neutral lifecycle
-path: the injected value implements `StorageLifecycleProviderService` with only
-the generic upload, read, and delete effects. Vercel-specific `*BlobEffect`
-aliases and branded token types remain at the provider and root compatibility
-boundaries. The generic provider and lifecycle service types parameterize their
-expected failure type, so another adapter can preserve its own typed errors
-without reporting them as Blob failures; the default type argument retains the
-current Vercel compatibility surface. A rejected asynchronous injected-provider
-resolver fails as the non-retryable `StorageProviderResolutionError`, never as a
-repository error; the original failure remains available as its cause.
-Injection does not enable auto-detection or an implicit memory fallback.
+path: the resolver receives the storage object's recorded provider and returns
+an explicitly selected `StorageLifecycleProviderService` with only the generic
+upload, read, and delete effects. This lets accurately tagged `s3` or
+`local_fake` records reach an injected adapter without auto-detection or an
+implicit memory fallback. Without that injection, high-level byte operations
+remain Vercel-only and reject another provider before loading the default
+adapter. Vercel-specific `*BlobEffect` aliases and branded token types remain at
+the provider and root compatibility boundaries. The generic provider and
+lifecycle service types parameterize their expected failure type, so another
+adapter can preserve its own typed errors without reporting them as Blob
+failures; the default type argument retains the current Vercel compatibility
+surface. A rejected asynchronous injected-provider resolver fails as the
+non-retryable `StorageProviderResolutionError`, never as a repository error;
+the original failure remains available as its cause.
 Documents, Connectors, and Exports consume `/core` so their injected service and
 testing entrypoints remain usable with unrelated Blob configuration. Their
 service-option contracts preserve the injected provider error parameter until
@@ -342,11 +346,11 @@ Blob writes must be boring and deterministic:
 
 Product packages should prefer `uploadReservedStorageObjectEffect` and
 `deleteStorageObjectEffect` over calling the lower-level Blob adapter directly.
-Those high-level byte operations currently support `vercel_blob` objects only.
-Rows reserved with future providers such as `s3` or `local_fake` may still use
-metadata-only lifecycle helpers when another documented adapter has handled the
-bytes, but storage-owned upload/read/delete helpers must reject unsupported
-providers until real provider dispatch exists. The lower-level adapter remains
+Those high-level byte operations support `vercel_blob` through the default
+adapter and support another recorded provider only through an explicitly
+injected provider resolver. Rows reserved with future providers such as `s3` or
+`local_fake` may still use metadata-only lifecycle helpers when another
+documented adapter has handled the bytes. The lower-level adapter remains
 useful for provider-specific tests or future flows that need a different
 metadata transaction boundary.
 
