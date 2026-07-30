@@ -10,6 +10,7 @@ import {
   StorageObjectInputError,
   StorageObjectNotFoundError,
   StorageObjectRepositoryError,
+  StorageProviderResolutionError,
 } from "./errors.js"
 import type { StorageProviderTextResult, StorageProviderUploadResult } from "./blob.js"
 import type {
@@ -243,6 +244,45 @@ describe("createStorageService", () => {
       assert.instanceOf(error, TestStorageProviderError)
       assert.strictEqual(error.provider, "s3")
       assert.strictEqual(record.status, "failed")
+    })
+  )
+
+  it.effect("classifies injected provider resolution failures as provider errors", () =>
+    Effect.gen(function* () {
+      const providerError = new TestStorageProviderError("s3 credentials unavailable")
+      const repository = createMemoryStorageObjectRepository()
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => Promise.reject(providerError),
+        getRepository: () => repository,
+      })
+      const owner = {
+        organizationId: "org_1",
+        type: "organization" as const,
+      }
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        owner,
+        purpose: "document",
+      })
+      yield* service.markStorageObjectAvailableEffect({
+        owner,
+        storageObjectId: "obj_1",
+      })
+      const error = yield* Effect.flip(
+        service.readStorageObjectTextEffect({
+          owner,
+          storageObjectId: "obj_1",
+        })
+      )
+
+      assert.instanceOf(error, StorageProviderResolutionError)
+      assert.notInstanceOf(error, StorageObjectRepositoryError)
+      assert.strictEqual(error.cause, providerError)
+      assert.strictEqual(error.operation, "resolveStorageProviderService")
+      assert.isFalse(error.retryable)
     })
   )
 

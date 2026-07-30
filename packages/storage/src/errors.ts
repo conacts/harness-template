@@ -84,6 +84,25 @@ export class StorageProviderConfigurationError extends Schema.TaggedErrorClass<S
   }
 }
 
+export class StorageProviderResolutionError extends Schema.TaggedErrorClass<StorageProviderResolutionError>()(
+  "StorageProviderResolutionError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+    operation: Schema.Literals(["resolveStorageProviderService"]),
+    retryable: Schema.Boolean,
+  }
+) {
+  constructor(args: { readonly cause: unknown }) {
+    super({
+      ...args,
+      message: "Storage provider resolution failed: resolveStorageProviderService.",
+      operation: "resolveStorageProviderService",
+      retryable: false,
+    })
+  }
+}
+
 export class StorageBlobProviderError extends Schema.TaggedErrorClass<StorageBlobProviderError>()(
   "StorageBlobProviderError",
   {
@@ -122,6 +141,7 @@ export type StorageBlobError =
   | StorageBlobNotFoundError
   | StorageBlobProviderError
   | StorageProviderConfigurationError
+  | StorageProviderResolutionError
 
 export type StorageProviderError = StorageBlobError
 

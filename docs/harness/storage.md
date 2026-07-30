@@ -295,10 +295,12 @@ aliases and branded token types remain at the provider and root compatibility
 boundaries. The generic provider and lifecycle service types parameterize their
 expected failure type, so another adapter can preserve its own typed errors
 without reporting them as Blob failures; the default type argument retains the
-current Vercel compatibility surface. Injection does not enable auto-detection
-or an implicit memory fallback. Documents, Connectors, and Exports consume
-`/core` so their injected service and testing entrypoints remain usable with
-unrelated Blob configuration.
+current Vercel compatibility surface. A rejected asynchronous injected-provider
+resolver fails as the non-retryable `StorageProviderResolutionError`, never as a
+repository error; the original failure remains available as its cause.
+Injection does not enable auto-detection or an implicit memory fallback.
+Documents, Connectors, and Exports consume `/core` so their injected service and
+testing entrypoints remain usable with unrelated Blob configuration.
 
 Files SDK is the portability layer for provider byte operations. New byte
 providers should first implement the storage provider contract through a

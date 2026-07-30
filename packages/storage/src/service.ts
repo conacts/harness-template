@@ -7,6 +7,7 @@ import {
   StorageObjectNotFoundError,
   StorageObjectRepositoryError,
   StorageProviderConfigurationError,
+  StorageProviderResolutionError,
   type StorageObjectError,
   type StorageProviderError,
 } from "./errors.js"
@@ -177,9 +178,8 @@ export function createStorageService<ProviderError = StorageProviderError>(
     const provider = yield* Effect.tryPromise({
       try: () => Promise.resolve(getBlobService()),
       catch: (cause) =>
-        new StorageObjectRepositoryError({
+        new StorageProviderResolutionError({
           cause,
-          operation: "resolveStorageBlobService",
         }),
     })
 
