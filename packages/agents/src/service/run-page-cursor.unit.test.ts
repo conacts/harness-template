@@ -50,13 +50,13 @@ describe("agent run page cursors", () => {
     Effect.gen(function* () {
       const cursor = encodeAgentRunCursor(anchor, scope, signingKey)
       const [encodedPayload] = cursor.split(".")
-      const payload = JSON.parse(
-        Buffer.from(encodedPayload ?? "", "base64url").toString("utf8")
-      ) as {
-        anchor: { id: string }
-      }
-      payload.anchor.id = "run_attacker_selected"
-      const changedPayload = Buffer.from(JSON.stringify(payload), "utf8").toString("base64url")
+      const payload = Buffer.from(encodedPayload ?? "", "base64url").toString("utf8")
+      const changedPayload = Buffer.from(
+        payload.replace(`"id":"${anchor.id}"`, `"id":"run_attacker_selected"`),
+        "utf8"
+      ).toString("base64url")
+
+      assert.notStrictEqual(changedPayload, encodedPayload)
       const forgedCursor = `${changedPayload}.${digestPayloadPublicly(changedPayload)}`
       const error = yield* Effect.flip(decodeAgentRunCursorEffect(forgedCursor, scope, signingKey))
 
