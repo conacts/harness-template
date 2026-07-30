@@ -269,6 +269,16 @@ const defaultProviderFailureProbes = {
     probeEnvironment
   ),
 }
+const missingDefaultProviderFailureProbes = {
+  production: runSuccessfulDefaultProviderFailureProbe(
+    ["--conditions=production", "--input-type=module", "--eval", defaultProviderFailureProbe],
+    {}
+  ),
+  source: runSuccessfulDefaultProviderFailureProbe(
+    [tsxCliPath, "--eval", defaultProviderFailureProbe],
+    {}
+  ),
+}
 const downstreamProbes = consumerProbes.map((probe) => ({
   exportName: probe.exportName,
   production: runSuccessfulConsumerProbe(probe, "production"),
@@ -312,6 +322,7 @@ process.stdout.write(
     modes: ["source", "production"],
     ok: true,
     defaultProviderFailureProbes,
+    missingDefaultProviderFailureProbes,
     downstreamProbes,
     probes: {
       production: productionProbe,

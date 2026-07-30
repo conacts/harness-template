@@ -162,9 +162,13 @@ export function createStorageService<ProviderError = StorageProviderError>(
       return yield* Effect.tryPromise({
         try: async () => {
           const { createStorageBlobService } = await import("./providers/vercel/index.js")
+          const { getBlobReadWriteToken } = await import("./env.js")
+          const token = getBlobReadWriteToken()
 
           return widenStorageLifecycleProviderServiceError<StorageProviderError, ProviderError>(
-            createStorageBlobService()
+            createStorageBlobService({
+              getToken: () => token,
+            })
           )
         },
         catch: (cause) =>
