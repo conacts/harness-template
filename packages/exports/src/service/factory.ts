@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-import type { StorageError } from "@repo/storage"
+import type { StorageError } from "@repo/storage/core"
 
 import {
   recordExportCompletedAuditEffect,

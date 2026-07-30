@@ -1,6 +1,6 @@
 import { createAuditService } from "@repo/audit"
 import type { DocumentsService } from "@repo/documents"
-import type { StorageService } from "@repo/storage"
+import type { StorageService } from "@repo/storage/core"
 import { Effect } from "effect"
 
 import type { ConnectorProviderId } from "../connectors.js"
@@ -118,7 +118,7 @@ export function createConnectorsServiceDependencies(
 
       return yield* Effect.tryPromise({
         try: async () => {
-          const { createStorageService } = await import("@repo/storage")
+          const { createStorageService } = await import("@repo/storage/core")
 
           return createStorageService()
         },

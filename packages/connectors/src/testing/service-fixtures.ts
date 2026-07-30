@@ -13,7 +13,7 @@ import {
   type StorageService,
   type UploadReservedStorageObjectInput,
   type UploadReservedStorageObjectResult,
-} from "@repo/storage"
+} from "@repo/storage/core"
 import { Effect } from "effect"
 
 import { ConnectorsProviderError } from "../errors.js"

@@ -4,7 +4,7 @@ import {
   StorageObjectInputError,
   type StorageObjectRecord,
   type StorageService,
-} from "@repo/storage"
+} from "@repo/storage/core"
 
 import { exportsTestDate } from "./types.js"
 

@@ -1,6 +1,6 @@
 import type { AuditService } from "@repo/audit"
 import type { AccessActorInput, AccessPermissionGrant } from "@repo/access"
-import type { StorageService } from "@repo/storage"
+import type { StorageService } from "@repo/storage/core"
 import type { Effect } from "effect"
 
 import type { ExportAuditContext } from "../audit/index.js"

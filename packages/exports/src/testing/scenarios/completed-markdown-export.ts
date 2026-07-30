@@ -6,7 +6,7 @@ import {
   type AuditService,
 } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
-import type { StorageObjectRecord, StorageService } from "@repo/storage"
+import type { StorageObjectRecord, StorageService } from "@repo/storage/core"
 import { Effect } from "effect"
 
 import { createMarkdownExportRenderer, type MarkdownExportInput } from "../../renderers/index.js"

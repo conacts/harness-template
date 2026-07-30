@@ -22,7 +22,8 @@ import {
   buildOrganization,
   cleanupTestDatabaseResources,
 } from "@repo/db/testing"
-import { createStorageService, type StorageBlobService } from "@repo/storage"
+import { createStorageService } from "@repo/storage/core"
+import type { StorageBlobService } from "@repo/storage/providers/vercel"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { connectorAuditActions } from "./audit/index.js"

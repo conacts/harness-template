@@ -266,6 +266,27 @@ Vercel Blob adapter lives under `packages/storage/src/providers/vercel`. Keep
 product-facing storage behavior at the package root; the provider directory is
 the adapter boundary to external SDKs.
 
+Use the declared package entrypoints to keep that boundary observable:
+
+- `@repo/storage/core` owns provider-neutral object vocabulary, typed errors,
+  repository/service contracts, and lifecycle construction. Importing it does
+  not validate `BLOB_READ_WRITE_TOKEN` or load Files SDK or Vercel modules.
+- `@repo/storage/providers/memory` is the explicit process-local byte adapter
+  for injected tests and supported local flows.
+- `@repo/storage/providers/vercel` owns Blob environment validation, Files SDK,
+  the Vercel client, and the default hosted byte adapter. Missing or invalid
+  provider configuration fails when this adapter is selected.
+- `@repo/storage` remains the bounded pre-1.0 compatibility surface. It
+  re-exports provider-owned APIs and may therefore evaluate their runtime
+  requirements; new provider-neutral consumers should use `/core`.
+
+`createStorageService()` defers the default Vercel adapter import until a byte
+operation needs it. Injecting `getBlobService` is the provider-neutral
+lifecycle path; it does not enable auto-detection or an implicit memory
+fallback. Documents, Connectors, and Exports consume `/core` so their injected
+service and testing entrypoints remain usable with unrelated Blob
+configuration.
+
 Files SDK is the portability layer for provider byte operations. New byte
 providers should first implement the storage provider contract through a
 package-local Files SDK adapter or client factory, then wire provider dispatch

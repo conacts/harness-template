@@ -3,7 +3,7 @@ import { Effect } from "effect"
 
 import { exportArtifact, exportStorageCleanupRequest, workspace } from "@repo/db/schema"
 import type { DatabaseRepositoryExecutor } from "@repo/db/transaction"
-import { createExportCompletionStorageObjectEligibilityPredicate } from "@repo/storage"
+import { createExportCompletionStorageObjectEligibilityPredicate } from "@repo/storage/core"
 
 import { ExportRepositoryError } from "../errors.js"
 import { postgresCText } from "../repository-ordering.js"

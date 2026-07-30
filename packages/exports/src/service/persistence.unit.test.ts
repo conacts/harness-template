@@ -1,6 +1,6 @@
 import { AuditRepositoryError, createAuditService, type AuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
-import type { StorageService } from "@repo/storage"
+import type { StorageService } from "@repo/storage/core"
 import { Effect } from "effect"
 import { describe, expect, it } from "@effect/vitest"
 

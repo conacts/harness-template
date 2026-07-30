@@ -1,5 +1,5 @@
 import { createAuditService } from "@repo/audit"
-import { createStorageService, type StorageService } from "@repo/storage"
+import { createStorageService, type StorageService } from "@repo/storage/core"
 import { Effect } from "effect"
 
 import { ExportRepositoryError } from "../errors.js"

@@ -2,7 +2,7 @@ import {
   StorageObjectNotFoundError,
   type StorageError,
   type StorageObjectRecord,
-} from "@repo/storage"
+} from "@repo/storage/core"
 import { Effect } from "effect"
 
 import { DocumentsInputError, DocumentsStorageObjectError } from "../errors.js"

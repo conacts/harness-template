@@ -9,12 +9,11 @@ import {
   type StorageBlobError,
   type StorageObjectError,
 } from "./errors.js"
-import {
-  createStorageBlobService,
-  type StorageBlobBody,
-  type StorageBlobService,
-  type StorageProviderAccess,
-  type StorageProviderUploadResult,
+import type {
+  StorageBlobBody,
+  StorageBlobService,
+  StorageProviderAccess,
+  StorageProviderUploadResult,
 } from "./blob.js"
 import type { BlobReadWriteToken } from "./env.js"
 import {
@@ -25,7 +24,7 @@ import {
   type StorageObjectPurpose,
   type StorageObjectVisibility,
 } from "./objects.js"
-import { assertStorageProviderObjectKeyEffect } from "./providers/index.js"
+import { assertStorageProviderObjectKeyEffect } from "./providers/object-key.js"
 import type { StorageObjectRecord, StorageObjectRepository } from "./repository.js"
 import { createDefaultStorageObjectRepositoryEffect } from "./repository.js"
 
@@ -152,7 +151,18 @@ export function createStorageService(
   const now = options.now ?? (() => new Date())
   const resolveBlobServiceEffect = Effect.fn("storage.service.resolveBlobService")(function* () {
     if (!getBlobService) {
-      return createStorageBlobService()
+      return yield* Effect.tryPromise({
+        try: async () => {
+          const { createStorageBlobService } = await import("./providers/vercel/index.js")
+
+          return createStorageBlobService()
+        },
+        catch: (cause) =>
+          new StorageObjectRepositoryError({
+            cause,
+            operation: "resolveStorageBlobService",
+          }),
+      })
     }
 
     return yield* Effect.tryPromise({

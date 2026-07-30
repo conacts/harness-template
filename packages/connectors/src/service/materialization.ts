@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 
 import type { DocumentsAccessAuthorizationInput } from "@repo/documents"
-import type { StorageObjectOwner, StorageService } from "@repo/storage"
+import type { StorageObjectOwner, StorageService } from "@repo/storage/core"
 import { Effect } from "effect"
 
 import { ConnectorsInputError, ConnectorsMaterializationError } from "../errors.js"

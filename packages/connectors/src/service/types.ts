@@ -5,7 +5,7 @@ import type {
   DocumentsAccessAuthorizationInput,
   DocumentsService,
 } from "@repo/documents"
-import type { StorageObjectRecord, StorageService } from "@repo/storage"
+import type { StorageObjectRecord, StorageService } from "@repo/storage/core"
 import type { Effect } from "effect"
 
 import type {
