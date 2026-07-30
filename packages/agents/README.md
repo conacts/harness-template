@@ -44,6 +44,7 @@ Current service methods:
 - `createAgentProfileEffect`
 - `startAgentRunEffect`
 - `getAgentRunEffect`
+- `listAgentRunsPageEffect`
 - `getAgentResourceLinkTargetEffect`
 - `listAgentRunsEffect`
 - `recordAgentStepEffect`
@@ -61,6 +62,42 @@ wrappers when downstream providers, audit, queues, or repositories fail.
 The service receives explicit organization context on every method. Run-owned
 children are written through the run scope, terminal runs are append-closed, and
 approval/tool transitions are recorded as durable state changes.
+
+### Agent run collection pages
+
+`listAgentRunsPageEffect` is the canonical bounded collection operation.
+`listAgentRunsEffect` remains as an array-only compatibility wrapper over that
+operation. The page response contains `runs`, a truthful count of every row
+matching the filters in `total`, and an opaque `nextCursor`. A null
+`nextCursor` is the only end-of-collection signal.
+
+The package owns the cursor codec, query binding, and repository keyset. Pages
+use `(createdAt DESC, id DESC)`, fetch `limit + 1`, and continue strictly after
+the last returned row. Cursors are versioned, URL-safe, and bound to the
+organization, exact nullable workspace mode, status filter, and sort contract;
+page size is deliberately not bound so callers can change it while continuing.
+Malformed, changed-version, tampered, or mismatched-query cursors fail with
+`AgentsInvalidCursorError` and never disclose decoded payloads. A cursor is a
+continuation token, not an authorization credential: access and organization
+or workspace checks run independently on every request.
+
+Rows inserted ahead of an existing cursor do not disturb that traversal. A new
+traversal is required to see them. Consumers that drain pages must impose a
+page bound and reject repeated cursor tokens.
+
+Keep this implementation owner-local while it is the first pagination pilot:
+
+- `src/service/run-page-cursor.ts` owns the public continuation contract;
+- `src/repository/types.ts` owns the storage-facing anchor;
+- memory and Drizzle repositories implement the same `limit + 1` keyset and
+  truthful-count behavior;
+- the API, generated client, CLI, and journeys only pass and expose the opaque
+  cursor.
+
+Do not extract a generic pagination package after this single slice. The second
+pilot should be a nested-scope collection such as document chunks so extraction
+is informed by parent-resource scope, owner-specific filter normalization, and
+another independent Drizzle consumer.
 
 ## Source Layout
 
@@ -83,6 +120,8 @@ approval/tool transitions are recorded as durable state changes.
   permissions, approval policy, hashing, and error sanitization.
 - `src/service/status.ts` owns status transitions, timestamp normalization, and
   run update helpers.
+- `src/service/run-page-cursor.ts` owns the versioned, query-bound agent-run
+  continuation token.
 - `src/service/scope.ts` owns organization/workspace context checks.
 - `src/service/transactions/` owns the database, direct, and caller-supplied
   transaction runners for audited lifecycle writes.

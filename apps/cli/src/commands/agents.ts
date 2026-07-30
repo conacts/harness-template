@@ -180,6 +180,7 @@ const runAgentRunListEffect = Effect.fn("cli.commands.agents.listRuns")(function
     options,
     (client) =>
       client.agents.listRunsEffect({
+        cursor: options.cursor,
         limit: options.limit,
         status: options.status,
         workspaceId: options.workspaceId,

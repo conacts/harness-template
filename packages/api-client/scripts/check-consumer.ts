@@ -69,6 +69,7 @@ try {
       const target = runtime.buildApiClientUrl("https://api.example.test", "/health")
 
       process.stdout.write(JSON.stringify({
+        agentsListMethod: typeof operationClient.agents.listRunsEffect,
         rootClient: typeof root.createApiOperationsClient,
         clientMethod: typeof operationClient.workspaces.list,
         runtimeTarget: target,
@@ -102,6 +103,7 @@ try {
   for (const [mode, probe] of probes) {
     if (
       probe.rootClient !== "function" ||
+      probe.agentsListMethod !== "function" ||
       probe.clientMethod !== "function" ||
       probe.runtimeTarget !== "https://api.example.test/health"
     ) {

@@ -76,7 +76,8 @@ pnpm cli chats fail-stream --api-key org_test_... --chat-id chat_123 --stream-id
 pnpm cli chats cancel-stream --api-key org_test_... --chat-id chat_123 --stream-id chatstream_123
 pnpm cli agents create-profile --api-key org_test_... --name "Questionnaire Assistant" --slug questionnaire-assistant --default-model-profile fast
 pnpm cli agents start-run --api-key org_test_... --objective "Draft questionnaire answers." --origin api --agent-profile-id agent_profile_123
-pnpm cli agents list-runs --api-key org_test_... --status running --workspace-id workspace_123
+pnpm cli agents list-runs --api-key org_test_... --status running --workspace-id workspace_123 --limit 25
+pnpm cli agents list-runs --api-key org_test_... --status running --workspace-id workspace_123 --limit 25 --cursor eyJ2ZXJzaW9uIjox...
 pnpm cli agents get-run --api-key org_test_... --agent-run-id agent_run_123
 pnpm cli agents record-step --api-key org_test_... --agent-run-id agent_run_123 --sequence 1 --kind tool_call --status completed --title "Fetch evidence"
 pnpm cli agents record-tool-invocation --api-key org_test_... --agent-run-id agent_run_123 --tool-id documents.parse --status completed --approval-required false
@@ -493,3 +494,9 @@ snapshot tool and permission policy. JSON option flags accept API-shaped values
 and preserve API validation errors in the default JSON failure output. Use
 `--approval-required true` or `--approval-required false` when recording dynamic
 tool invocations that need an explicit approval decision.
+
+`agents list-runs` returns `runs`, a truthful filtered `total`, and
+`nextCursor`. Pass a non-null `nextCursor` back through `--cursor` to continue;
+null is the only end-of-collection signal. Treat the cursor as opaque. It is
+bound to the organization, workspace, status filter, and sort contract, but not
+to `--limit`, so a later page may use a different positive limit.

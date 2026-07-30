@@ -444,7 +444,7 @@ describe("agents persistence composition", () => {
 
     const callback: LifecycleCallback = ({ repository }) => {
       // @ts-expect-error Root list reads must stay outside lifecycle callbacks.
-      void repository.listAgentRunsEffect
+      void repository.listAgentRunsPageEffect
       // @ts-expect-error Chat-owned projection reads must stay outside lifecycle callbacks.
       void repository.findChatByIdEffect
 

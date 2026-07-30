@@ -26,6 +26,21 @@ export class AgentsInputError extends Schema.TaggedErrorClass<AgentsInputError>(
   }
 ) {}
 
+export class AgentsInvalidCursorError extends Schema.TaggedErrorClass<AgentsInvalidCursorError>()(
+  "AgentsInvalidCursorError",
+  {
+    message: Schema.String,
+    reason: Schema.String,
+  }
+) {
+  constructor(args: { readonly reason: string }) {
+    super({
+      message: "The agent run cursor is invalid for this collection query.",
+      reason: args.reason,
+    })
+  }
+}
+
 export class AgentsNotFoundError extends Schema.TaggedErrorClass<AgentsNotFoundError>()(
   "AgentsNotFoundError",
   {
@@ -248,6 +263,7 @@ export type AgentsServiceError =
   | AgentsArtifactLinkValidationError
   | AgentsAuditRecordError
   | AgentsInputError
+  | AgentsInvalidCursorError
   | AgentsLinkMismatchError
   | AgentsNotFoundError
   | AgentsRepositoryError

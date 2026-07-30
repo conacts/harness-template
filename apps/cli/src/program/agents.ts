@@ -116,6 +116,7 @@ export function registerAgentCommands(context: CommandRegistrationContext): void
 
   addApiOptions(agents.command("list-runs"))
     .description("List agent runs through the API.")
+    .option("--cursor <cursor>", "Opaque continuation cursor.")
     .option("--workspace-id <id>", "Workspace id filter.")
     .option("--status <status>", "Agent run status filter.", parseRunStatus)
     .option("--limit <count>", "Maximum runs to return.", parsePositiveInteger)
@@ -123,6 +124,7 @@ export function registerAgentCommands(context: CommandRegistrationContext): void
       await writeResult(
         runAgentRunList({
           ...resolveCommandOptions(commandOptions, program, options),
+          cursor: options.cursor,
           limit: options.limit,
           status: options.status,
           workspaceId: options.workspaceId,
@@ -401,7 +403,7 @@ type AgentRunStartCommandOptions = ApiOptionValues &
   }
 
 type AgentRunListCommandOptions = ApiOptionValues &
-  Pick<AgentRunListOptions, "limit" | "status" | "workspaceId">
+  Pick<AgentRunListOptions, "cursor" | "limit" | "status" | "workspaceId">
 
 type AgentRunIdCommandOptions = ApiOptionValues & {
   agentRunId: string

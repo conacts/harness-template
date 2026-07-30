@@ -11,6 +11,7 @@ import {
   AgentsArtifactLinkNotFoundError,
   AgentsAuditRecordError,
   AgentsInputError,
+  AgentsInvalidCursorError,
   AgentsLinkMismatchError,
   AgentsNotFoundError,
   AgentsScopeMismatchError,
@@ -23,6 +24,7 @@ import {
   createAgentArtifactLinkValidator,
   type AgentArtifactLinkValidator,
 } from "./service/artifact-links.js"
+import { buildAgentRunRecord } from "./testing/factories/index.js"
 import { createMemoryAgentsRepository } from "./testing/repository.js"
 
 const testDate = new Date("2026-01-01T00:00:00.000Z")
@@ -57,6 +59,81 @@ describe("createAgentsService", () => {
         ok: true,
         packageName: "@repo/agents",
       })
+    })
+  )
+
+  it.effect("returns continuable pages and binds cursors to the exact query", () =>
+    Effect.gen(function* () {
+      const { repository, service } = createTestService({
+        runs: [
+          buildAgentRunRecord({
+            createdAt: new Date("2025-12-03T00:00:00.000Z"),
+            id: "run_3",
+            organizationId: "org_1",
+            workspaceId: "workspace_1",
+          }),
+          buildAgentRunRecord({
+            createdAt: new Date("2025-12-02T00:00:00.000Z"),
+            id: "run_2",
+            organizationId: "org_1",
+            workspaceId: "workspace_1",
+          }),
+          buildAgentRunRecord({
+            createdAt: new Date("2025-12-01T00:00:00.000Z"),
+            id: "run_1",
+            organizationId: "org_1",
+            workspaceId: "workspace_1",
+          }),
+        ],
+      })
+      const first = yield* service.listAgentRunsPageEffect(testContext, {
+        limit: 2,
+      })
+      yield* repository.createAgentRunEffect({
+        allowedToolIdsJson: [],
+        id: "run_newer",
+        initiatingActorType: "system",
+        modelProfile: "fast",
+        objective: "Inserted after the first page.",
+        organizationId: "org_1",
+        origin: "api",
+        startedAt: testDate,
+        workspaceId: "workspace_1",
+      })
+      const second = yield* service.listAgentRunsPageEffect(testContext, {
+        cursor: first.nextCursor ?? undefined,
+        limit: 1,
+      })
+      const fresh = yield* service.listAgentRunsPageEffect(testContext, {
+        limit: 1,
+      })
+      const mismatch = yield* Effect.flip(
+        service.listAgentRunsPageEffect(testContext, {
+          cursor: first.nextCursor ?? undefined,
+          limit: 1,
+          status: "completed",
+        })
+      )
+
+      assert.deepStrictEqual(
+        first.runs.map(({ id }) => id),
+        ["run_3", "run_2"]
+      )
+      assert.strictEqual(first.total, 3)
+      assert.isString(first.nextCursor)
+      assert.deepStrictEqual(
+        second.runs.map(({ id }) => id),
+        ["run_1"]
+      )
+      assert.strictEqual(second.total, 4)
+      assert.isNull(second.nextCursor)
+      assert.deepStrictEqual(
+        fresh.runs.map(({ id }) => id),
+        ["run_newer"]
+      )
+      assert.strictEqual(fresh.total, 4)
+      assert.instanceOf(mismatch, AgentsInvalidCursorError)
+      assert.strictEqual(mismatch.reason, "query_mismatch")
     })
   )
 

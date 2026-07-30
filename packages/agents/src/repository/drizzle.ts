@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from "drizzle-orm"
+import { and, count, desc, eq, isNull, lt, or, sql } from "drizzle-orm"
 import { Effect } from "effect"
 
 import {
@@ -26,6 +26,7 @@ import type {
   CreateAgentRunStepRecordInput,
   CreateAgentToolInvocationRecordInput,
   ListAgentRunsRecordInput,
+  ListAgentRunsPageRecordInput,
   UpdateAgentApprovalRequestStatusRecordInput,
   UpdateAgentRunStatusRecordInput,
   UpdateAgentToolInvocationStatusRecordInput,
@@ -268,19 +269,52 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
 
     return rows[0] ?? null
   })
-  const listAgentRunsEffect = Effect.fn("agents.repository.listRuns")(function* (
-    input: ListAgentRunsRecordInput
+  const listAgentRunsPageEffect = Effect.fn("agents.repository.listRunPage")(function* (
+    input: ListAgentRunsPageRecordInput
   ) {
+    const filteredConditions = createAgentRunListConditions(input)
+    const pageConditions = [...filteredConditions]
+
+    if (input.cursor) {
+      const cursorCondition = or(
+        lt(agentRun.createdAt, input.cursor.createdAt),
+        and(eq(agentRun.createdAt, input.cursor.createdAt), lt(agentRun.id, input.cursor.id))
+      )
+
+      if (cursorCondition) {
+        pageConditions.push(cursorCondition)
+      }
+    }
+
     const rows = yield* queryEffect("listAgentRuns", () =>
       database
         .select()
         .from(agentRun)
-        .where(and(...createAgentRunListConditions(input)))
+        .where(and(...pageConditions))
         .orderBy(desc(agentRun.createdAt), desc(agentRun.id))
-        .limit(input.limit)
+        .limit(input.limit + 1)
     )
+    const countRows = yield* queryEffect("countAgentRuns", () =>
+      database
+        .select({
+          value: count(),
+        })
+        .from(agentRun)
+        .where(and(...filteredConditions))
+    )
+    const runs = rows.slice(0, input.limit)
+    const lastRun = rows.length > input.limit ? runs.at(-1) : undefined
 
-    return rows
+    return {
+      nextAnchor: lastRun
+        ? {
+            createdAt: lastRun.createdAt,
+            id: lastRun.id,
+          }
+        : null,
+      runs,
+      total: countRows[0]?.value ?? 0,
+    }
   })
   const updateAgentRunStatusEffect = Effect.fn("agents.repository.updateRunStatus")(function* (
     input: UpdateAgentRunStatusRecordInput
@@ -525,7 +559,7 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
     findChatMessageByIdEffect,
     findChatStreamByIdEffect,
     hasPendingAgentApprovalRequestsByRunIdEffect,
-    listAgentRunsEffect,
+    listAgentRunsPageEffect,
     updateAgentApprovalRequestStatusEffect,
     updateAgentRunStatusEffect,
     updateAgentToolInvocationStatusEffect,

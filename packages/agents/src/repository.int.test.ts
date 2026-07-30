@@ -7,8 +7,17 @@ import {
   buildWorkspace,
   cleanupTestDatabaseResources,
 } from "@repo/db/testing"
-import { chat, chatMessage, chatStream, organization, user, workspace } from "@repo/db/schema"
+import {
+  agentRun,
+  chat,
+  chatMessage,
+  chatStream,
+  organization,
+  user,
+  workspace,
+} from "@repo/db/schema"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
+import { eq } from "drizzle-orm"
 import { Effect } from "effect"
 import { afterEach, beforeAll, describe, expect, it } from "vitest"
 
@@ -59,6 +68,77 @@ afterEach(async () => {
 })
 
 describe("Drizzle agents repository", () => {
+  it("traverses truthful deterministic run pages with equal timestamps", async () => {
+    const testId = crypto.randomUUID().slice(0, 8)
+    const testOrganization = buildOrganization({
+      id: `org_agents_page_${testId}`,
+      slug: `agents-page-${testId}`,
+    })
+    const testWorkspace = buildWorkspace({
+      id: `workspace_agents_page_${testId}`,
+      organizationId: testOrganization.id,
+      slug: `agents-page-${testId}`,
+    })
+    const createdAt = new Date("2026-01-02T00:00:00.000Z")
+    const runIds = [5, 4, 3, 2, 1].map((sequence) => `agent_run_page_${testId}_${sequence}`)
+
+    createdOrganizationIds.push(testOrganization.id)
+    createdWorkspaceIds.push(testWorkspace.id)
+    createdAgentRunIds.push(...runIds)
+
+    await dbClient.db.insert(organization).values(testOrganization)
+    await dbClient.db.insert(workspace).values(testWorkspace)
+
+    for (const id of runIds) {
+      await Effect.runPromise(
+        repository.createAgentRunEffect({
+          allowedToolIdsJson: [],
+          id,
+          initiatingActorType: "system",
+          modelProfile: "fast",
+          objective: `Paginate ${id}.`,
+          organizationId: testOrganization.id,
+          origin: "api",
+          startedAt: createdAt,
+          workspaceId: testWorkspace.id,
+        })
+      )
+      await dbClient.db.update(agentRun).set({ createdAt }).where(eq(agentRun.id, id))
+    }
+
+    const first = await Effect.runPromise(
+      repository.listAgentRunsPageEffect({
+        limit: 2,
+        organizationId: testOrganization.id,
+        workspaceId: testWorkspace.id,
+      })
+    )
+    const second = await Effect.runPromise(
+      repository.listAgentRunsPageEffect({
+        cursor: first.nextAnchor ?? undefined,
+        limit: 2,
+        organizationId: testOrganization.id,
+        workspaceId: testWorkspace.id,
+      })
+    )
+    const third = await Effect.runPromise(
+      repository.listAgentRunsPageEffect({
+        cursor: second.nextAnchor ?? undefined,
+        limit: 2,
+        organizationId: testOrganization.id,
+        workspaceId: testWorkspace.id,
+      })
+    )
+
+    expect(first.runs.map(({ id }) => id)).toEqual(runIds.slice(0, 2))
+    expect(second.runs.map(({ id }) => id)).toEqual(runIds.slice(2, 4))
+    expect(third.runs.map(({ id }) => id)).toEqual(runIds.slice(4))
+    expect([first.total, second.total, third.total]).toEqual([5, 5, 5])
+    expect(first.nextAnchor).not.toBeNull()
+    expect(second.nextAnchor).not.toBeNull()
+    expect(third.nextAnchor).toBeNull()
+  })
+
   it("persists the agent ledger while enforcing organization scoping", async () => {
     const runId = crypto.randomUUID().slice(0, 8)
     const startedAt = new Date("2026-01-01T00:00:00.000Z")
@@ -317,13 +397,13 @@ describe("Drizzle agents repository", () => {
       })
     )
     const visibleRuns = await Effect.runPromise(
-      repository.listAgentRunsEffect({
+      repository.listAgentRunsPageEffect({
         limit: 10,
         organizationId: primaryOrganization.id,
       })
     )
     const completedRuns = await Effect.runPromise(
-      repository.listAgentRunsEffect({
+      repository.listAgentRunsPageEffect({
         limit: 10,
         organizationId: primaryOrganization.id,
         status: "completed",
@@ -385,8 +465,8 @@ describe("Drizzle agents repository", () => {
     expect(fetchedArtifact?.id).toBe(artifact.id)
     expect(fetchedArtifact?.workspaceId).toBe(primaryWorkspace.id)
     expect(wrongOrganizationArtifact).toBeNull()
-    expect(visibleRuns.map((record) => record.id)).toEqual([run.id])
-    expect(completedRuns.map((record) => record.id)).toEqual([run.id])
+    expect(visibleRuns.runs.map((record) => record.id)).toEqual([run.id])
+    expect(completedRuns.runs.map((record) => record.id)).toEqual([run.id])
     expect(fetchedPermissionSnapshot?.id).toBe(permissionSnapshot.id)
     expect(fetchedTool?.id).toBe(toolInvocation.id)
     expect(fetchedToolByCallId?.id).toBe(toolInvocation.id)

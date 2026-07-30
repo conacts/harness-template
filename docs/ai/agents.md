@@ -212,6 +212,7 @@ Initial service methods:
 createAgentProfileEffect
 startAgentRunEffect
 getAgentRunEffect
+listAgentRunsPageEffect
 listAgentRunsEffect
 recordAgentStepEffect
 recordAgentToolInvocationEffect
@@ -223,6 +224,19 @@ completeAgentRunEffect
 failAgentRunEffect
 cancelAgentRunEffect
 ```
+
+Agent run listing is a live view with owner-local cursor pagination.
+`listAgentRunsPageEffect` returns `runs`, a truthful filtered `total`, and an
+opaque `nextCursor`; null is the only completion signal.
+`listAgentRunsEffect` is the array-only compatibility wrapper. Continuation is
+ordered by `(createdAt DESC, id DESC)`, so rows inserted ahead of a cursor stay
+out of that traversal and appear on a fresh traversal. Cursors remain subject
+to the same organization, workspace, and access checks as an initial request;
+they never act as authorization.
+
+This is the first pagination pilot. Keep its codec and keyset contract in
+`packages/agents` until a second owner such as nested document chunks proves
+which scope and filter-normalization behavior is actually reusable.
 
 AI SDK runtime helpers should live under `packages/agents/src/sdk/`, not inside
 the core service. The current v7 adapter wraps `WorkflowAgent`, builds

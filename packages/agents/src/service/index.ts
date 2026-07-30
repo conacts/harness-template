@@ -6,6 +6,7 @@ export type {
   AgentsHealth,
   AgentsPersistenceMode,
   AgentsRepositoryResolver,
+  AgentRunPage,
   AgentResourceLinkTarget,
   AgentResourceLinkTargetInput,
   AgentsService,

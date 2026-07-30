@@ -47,6 +47,22 @@ const validActor = {
 } satisfies ApiActorContext
 
 describe("agent API lifecycle", () => {
+  it("returns a safe 400 error for an invalid collection cursor", async () => {
+    const harness = createLifecycleHarness()
+    const app = createTestAgentApp(harness.service)
+    const response = await app.request("/runs?cursor=not-a-valid-cursor", {
+      headers: {
+        [apiKeyHeaderName]: "valid-key",
+      },
+    })
+
+    await expect(response.json()).resolves.toEqual({
+      code: "AGENT_CURSOR_INVALID",
+      error: "The agent run cursor is invalid for this collection query.",
+    })
+    expect(response.status).toBe(400)
+  })
+
   it("rejects a sibling-workspace AI generation through the HTTP boundary", async () => {
     const aiRepository = createMemoryAiGenerationRepository()
     await Effect.runPromise(
@@ -269,6 +285,7 @@ describe("agent API lifecycle", () => {
     expect(failed.errorCode).toBe("provider_error")
     expect(canceled.status).toBe("canceled")
     expect(listed.total).toBe(3)
+    expect(listed.nextCursor).toBeNull()
     expect(runsById.get(completedRun.id)?.status).toBe("completed")
     expect(runsById.get(failed.id)?.status).toBe("failed")
     expect(runsById.get(canceled.id)?.status).toBe("canceled")

@@ -425,6 +425,9 @@ export const requestAgentToolApprovalResponseSchema = z
 
 export const agentRunListResponseSchema = z
   .object({
+    nextCursor: z.string().nullable().openapi({
+      example: null,
+    }),
     runs: z.array(agentRunResponseSchema),
     total: z.number().int().nonnegative().openapi({
       example: 1,

@@ -44,6 +44,7 @@ import type {
   StartAgentRunInput,
   StartAgentRunResult,
 } from "./types.js"
+import { decodeAgentRunCursorEffect, encodeAgentRunCursor } from "./run-page-cursor.js"
 
 const defaultRunListLimit = 100
 const maxRunListLimit = 500
@@ -57,6 +58,7 @@ export function createAgentRunOperations(
   | "failAgentRunEffect"
   | "getAgentRunEffect"
   | "listAgentRunsEffect"
+  | "listAgentRunsPageEffect"
   | "startAgentRunEffect"
 > {
   const startAgentRunEffect = Effect.fn("agents.service.startRun")(function* (
@@ -229,7 +231,7 @@ export function createAgentRunOperations(
     return run
   })
 
-  const listAgentRunsEffect = Effect.fn("agents.service.listRuns")(function* (
+  const listAgentRunsPageEffect = Effect.fn("agents.service.listRunPage")(function* (
     context: AgentOrganizationContext,
     input: ListAgentRunsInput = {}
   ) {
@@ -254,13 +256,32 @@ export function createAgentRunOperations(
       workspaceId: workspaceId ?? null,
     })
 
-    return yield* repository.listAgentRunsEffect({
+    const cursorScope = {
+      organizationId: context.organizationId,
+      status: input.status,
+      workspaceId,
+    }
+    const cursor = input.cursor
+      ? yield* decodeAgentRunCursorEffect(input.cursor, cursorScope)
+      : undefined
+    const page = yield* repository.listAgentRunsPageEffect({
+      cursor,
       limit,
       organizationId: context.organizationId,
       status: input.status,
       workspaceId,
     })
+
+    return {
+      nextCursor: page.nextAnchor ? encodeAgentRunCursor(page.nextAnchor, cursorScope) : null,
+      runs: page.runs,
+      total: page.total,
+    }
   })
+  const listAgentRunsEffect = Effect.fn("agents.service.listRuns")(
+    (context: AgentOrganizationContext, input: ListAgentRunsInput = {}) =>
+      Effect.map(listAgentRunsPageEffect(context, input), (page) => page.runs)
+  )
 
   const completeAgentRunEffect = Effect.fn("agents.service.completeRun")(function* (
     context: AgentOrganizationContext,
@@ -429,6 +450,7 @@ export function createAgentRunOperations(
     failAgentRunEffect,
     getAgentRunEffect,
     listAgentRunsEffect,
+    listAgentRunsPageEffect,
     startAgentRunEffect,
   }
 }

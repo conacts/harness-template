@@ -91,7 +91,7 @@ describe("agent routes", () => {
       service,
       verifyApiKey: async () => validActor,
     })
-    const listResponse = await app.request("/runs?limit=10&status=running", {
+    const listResponse = await app.request("/runs?cursor=cursor_123&limit=10&status=running", {
       headers: {
         [apiKeyHeaderName]: "valid-key",
       },
@@ -131,6 +131,7 @@ describe("agent routes", () => {
     await expect(listResponse.json()).resolves.toEqual(buildRunListResponse())
     expect(listResponse.status).toBe(200)
     expect(service.listRunsEffect).toHaveBeenCalledWith(validActor, {
+      cursor: "cursor_123",
       limit: 10,
       status: "running",
     })
@@ -547,6 +548,7 @@ function buildStartRunResponse(): StartAgentRunResponse {
 
 function buildRunListResponse(): AgentRunListResponse {
   return {
+    nextCursor: null,
     runs: [buildRunResponse()],
     total: 1,
   }
