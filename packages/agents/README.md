@@ -78,8 +78,11 @@ organization, exact nullable workspace mode, status filter, and sort contract;
 page size is deliberately not bound so callers can change it while continuing.
 Malformed, changed-version, tampered, or mismatched-query cursors fail with
 `AgentsInvalidCursorError` and never disclose decoded payloads. Cursor payloads
-are authenticated with an HMAC key injected by the API runtime; a public digest
-is not treated as tamper protection. A cursor is a
+are authenticated with an HMAC key; a public digest is not treated as tamper
+protection. Hosted runtimes inject a stable key. Provider-free default
+construction creates a private service-local key so the default collection
+path remains usable, while an explicitly configured key shorter than 32
+characters fails during service construction. A cursor is a
 continuation token, not an authorization credential: access and organization
 or workspace checks run independently on every request.
 

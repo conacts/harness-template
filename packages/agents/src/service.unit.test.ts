@@ -10,6 +10,7 @@ import type { AgentOrganizationContext } from "./agents.js"
 import {
   AgentsArtifactLinkNotFoundError,
   AgentsAuditRecordError,
+  AgentsConfigurationError,
   AgentsInputError,
   AgentsInvalidCursorError,
   AgentsLinkMismatchError,
@@ -136,6 +137,60 @@ describe("createAgentsService", () => {
       assert.strictEqual(mismatch.reason, "query_mismatch")
     })
   )
+
+  it.effect("keeps provider-free collection defaults usable with a private signing key", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryAgentsRepository({
+        runs: [
+          buildAgentRunRecord({
+            createdAt: new Date("2025-12-02T00:00:00.000Z"),
+            id: "run_2",
+            organizationId: "org_1",
+            workspaceId: "workspace_1",
+          }),
+          buildAgentRunRecord({
+            createdAt: new Date("2025-12-01T00:00:00.000Z"),
+            id: "run_1",
+            organizationId: "org_1",
+            workspaceId: "workspace_1",
+          }),
+        ],
+      })
+      const service = createAgentsService({
+        audit: createTestAuditService(),
+        getRepository: () => repository,
+        persistenceMode: "direct",
+      })
+      const first = yield* service.listAgentRunsPageEffect(testContext, {
+        limit: 1,
+      })
+      const second = yield* service.listAgentRunsPageEffect(testContext, {
+        cursor: first.nextCursor ?? undefined,
+        limit: 1,
+      })
+
+      assert.deepStrictEqual(
+        first.runs.map(({ id }) => id),
+        ["run_2"]
+      )
+      assert.isString(first.nextCursor)
+      assert.deepStrictEqual(
+        second.runs.map(({ id }) => id),
+        ["run_1"]
+      )
+      assert.isNull(second.nextCursor)
+    })
+  )
+
+  it("rejects a short explicit cursor signing key during service construction", () => {
+    assert.throws(
+      () =>
+        createAgentsService({
+          cursorSigningKey: "too-short",
+        }),
+      AgentsConfigurationError
+    )
+  })
 
   it.effect("creates profiles and starts runs with permission snapshots", () =>
     Effect.gen(function* () {

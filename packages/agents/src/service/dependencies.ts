@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto"
+
 import { createAuditService, type AuditContext, type AuditService } from "@repo/audit"
 import { createToolsService, type ToolsService } from "@repo/tools"
 import { Effect } from "effect"
@@ -68,6 +70,7 @@ export function createAgentsServiceDependencies(
 ): AgentsServiceDependencies {
   validateAgentsPersistenceOptions(options)
 
+  const cursorSigningKey = resolveCursorSigningKey(options.cursorSigningKey)
   const persistenceMode = options.persistenceMode ?? "database"
   const getRepository = persistenceMode === "database" ? undefined : options.getRepository
   const resolveRepositoryEffect = Effect.fn("agents.service.resolveRepository")(function* () {
@@ -86,20 +89,8 @@ export function createAgentsServiceDependencies(
   })
   const createApprovalRequestId = options.createApprovalRequestId ?? createAgentApprovalRequestId
   const createToolInvocationId = options.createToolInvocationId ?? createAgentToolInvocationId
-  const resolveCursorSigningKeyEffect = Effect.fn("agents.service.resolveCursorSigningKey")(
-    function* () {
-      const signingKey = options.cursorSigningKey
-
-      if (signingKey === undefined || signingKey.length < 32) {
-        return yield* Effect.fail(
-          new AgentsConfigurationError({
-            setting: "cursorSigningKey",
-          })
-        )
-      }
-
-      return signingKey
-    }
+  const resolveCursorSigningKeyEffect = Effect.fn("agents.service.resolveCursorSigningKey")(() =>
+    Effect.succeed(cursorSigningKey)
   )
   const now = options.now ?? (() => new Date())
   const persistenceLifecycleTransactionEffect: RunAgentsLifecycleTransactionEffect = (() => {
@@ -153,6 +144,18 @@ export function createAgentsServiceDependencies(
     runLifecycleTransactionEffect,
     toolsService: options.tools ?? createToolsService(),
   }
+}
+
+function resolveCursorSigningKey(configuredSigningKey: string | undefined): string {
+  const signingKey = configuredSigningKey ?? randomBytes(32).toString("base64url")
+
+  if (signingKey.length < 32) {
+    throw new AgentsConfigurationError({
+      setting: "cursorSigningKey",
+    })
+  }
+
+  return signingKey
 }
 
 type AgentsPersistenceOptionsValidationInput = {
