@@ -46,6 +46,7 @@ describe("initializeAnalytics", () => {
 
   afterEach(() => {
     vi.doUnmock("posthog-js")
+    vi.useRealTimers()
     vi.unstubAllEnvs()
   })
 
@@ -79,24 +80,33 @@ describe("initializeAnalytics", () => {
     expect(testState.init).toHaveBeenCalledTimes(1)
   })
 
-  it("retries initialization after a deferred PostHog load fails", async () => {
+  it("automatically retries initialization after a deferred PostHog load fails", async () => {
+    vi.useFakeTimers()
     testState.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN = "phc_test"
     testState.moduleLoadFailuresRemaining = 1
     const { initializeAnalytics } = await import("./instrumentation-client.js")
 
     initializeAnalytics()
 
-    await vi.waitFor(() => {
-      expect(testState.moduleLoads).toBe(1)
-    })
-    await Promise.resolve()
+    await vi.runAllTimersAsync()
+
+    expect(testState.moduleLoads).toBe(2)
+    expect(testState.init).toHaveBeenCalledTimes(1)
+  })
+
+  it("stops after one automatic retry", async () => {
+    vi.useFakeTimers()
+    testState.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN = "phc_test"
+    testState.moduleLoadFailuresRemaining = 2
+    const { initializeAnalytics } = await import("./instrumentation-client.js")
 
     initializeAnalytics()
 
-    await vi.waitFor(() => {
-      expect(testState.init).toHaveBeenCalledTimes(1)
-    })
+    await vi.runAllTimersAsync()
+
     expect(testState.moduleLoads).toBe(2)
+    expect(testState.init).not.toHaveBeenCalled()
+    expect(vi.getTimerCount()).toBe(0)
   })
 })
 

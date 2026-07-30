@@ -29,6 +29,8 @@ keeps those contracts separate.
 PostHog and Google Analytics are optional. If
 `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` is not set, client and server PostHog
 initialization are skipped.
+When a configured browser client fails to load, the instrumentation boundary
+schedules one delayed retry and then stops instead of retrying indefinitely.
 
 The deployable app that captures browser events owns the runtime values. Put
 local values in `apps/app/.env.local` or `apps/web/.env.local`, using the
