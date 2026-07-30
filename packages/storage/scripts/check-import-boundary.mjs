@@ -195,6 +195,43 @@ const providerFreeProbe = `
     memoryProvider: typeof memory.createInMemoryStorageBlobService,
   }))
 `
+const defaultProviderFailureProbe = `(async () => {
+  const core = await import("@repo/storage/core")
+  const { Effect } = await import("effect")
+
+  const storageObject = {
+    id: "obj_default_provider_failure",
+    objectKey: "orgs/org_import_boundary/documents/obj_default_provider_failure/proof.txt",
+    provider: "vercel_blob",
+    status: "available",
+  }
+  const repository = {
+    findStorageObjectByIdEffect: () => Effect.succeed(storageObject),
+  }
+  const service = core.createStorageService({
+    getRepository: () => repository,
+  })
+  const result = await Effect.runPromise(
+    service.readStorageObjectTextEffect({
+      owner: {
+        organizationId: "org_import_boundary",
+        type: "organization",
+      },
+      storageObjectId: storageObject.id,
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.succeed({
+          operation: error.operation,
+          provider: error.provider,
+          retryable: error.retryable,
+          tag: error._tag,
+        })
+      )
+    )
+  )
+
+  process.stdout.write(JSON.stringify(result))
+})()`
 const probeEnvironment = {
   BLOB_READ_WRITE_TOKEN: "malformed-unrelated-provider-token",
 }
@@ -222,6 +259,16 @@ const productionProbe = runSuccessfulProbe(
   ],
   probeEnvironment
 )
+const defaultProviderFailureProbes = {
+  production: runSuccessfulDefaultProviderFailureProbe(
+    ["--conditions=production", "--input-type=module", "--eval", defaultProviderFailureProbe],
+    probeEnvironment
+  ),
+  source: runSuccessfulDefaultProviderFailureProbe(
+    [tsxCliPath, "--eval", defaultProviderFailureProbe],
+    probeEnvironment
+  ),
+}
 const downstreamProbes = consumerProbes.map((probe) => ({
   exportName: probe.exportName,
   production: runSuccessfulConsumerProbe(probe, "production"),
@@ -264,6 +311,7 @@ process.stdout.write(
   `${JSON.stringify({
     modes: ["source", "production"],
     ok: true,
+    defaultProviderFailureProbes,
     downstreamProbes,
     probes: {
       production: productionProbe,
@@ -322,6 +370,36 @@ function runSuccessfulProbe(args, envOverrides) {
     parsed.lifecycle.status !== "available"
   ) {
     throw new Error("Expected the Storage import-boundary probe to return the validated result.")
+  }
+
+  return parsed
+}
+
+/**
+ * @param {string[]} args
+ * @param {NodeJS.ProcessEnv} envOverrides
+ * @returns {Record<string, unknown>}
+ */
+function runSuccessfulDefaultProviderFailureProbe(args, envOverrides) {
+  const probe = runProbe(args, envOverrides)
+
+  if (probe.status !== 0) {
+    throw new Error(probe.stderr)
+  }
+
+  /** @type {unknown} */
+  const parsed = JSON.parse(probe.stdout)
+
+  if (
+    !isUnknownRecord(parsed) ||
+    parsed.tag !== "StorageProviderConfigurationError" ||
+    parsed.operation !== "resolveStorageBlobService" ||
+    parsed.provider !== "vercel_blob" ||
+    parsed.retryable !== false
+  ) {
+    throw new Error(
+      "Expected the default Storage byte operation to report a non-retryable provider configuration error."
+    )
   }
 
   return parsed

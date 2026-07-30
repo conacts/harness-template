@@ -6,6 +6,7 @@ import {
   StorageObjectInputError,
   StorageObjectNotFoundError,
   StorageObjectRepositoryError,
+  StorageProviderConfigurationError,
   type StorageBlobError,
   type StorageObjectError,
 } from "./errors.js"
@@ -158,9 +159,8 @@ export function createStorageService(
           return createStorageBlobService()
         },
         catch: (cause) =>
-          new StorageObjectRepositoryError({
+          new StorageProviderConfigurationError({
             cause,
-            operation: "resolveStorageBlobService",
           }),
       })
     }

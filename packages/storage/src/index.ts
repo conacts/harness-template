@@ -5,6 +5,7 @@ export {
   StorageObjectInputError,
   StorageObjectNotFoundError,
   StorageObjectRepositoryError,
+  StorageProviderConfigurationError,
   type StorageBlobError,
   type StorageError,
   type StorageObjectError,

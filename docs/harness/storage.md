@@ -275,7 +275,9 @@ Use the declared package entrypoints to keep that boundary observable:
   for injected tests and supported local flows.
 - `@repo/storage/providers/vercel` owns Blob environment validation, Files SDK,
   the Vercel client, and the default hosted byte adapter. Missing or invalid
-  provider configuration fails when this adapter is selected.
+  provider configuration fails as `StorageProviderConfigurationError` when
+  this adapter is selected; adapter resolution is never reported as a
+  repository failure.
 - `@repo/storage` remains the bounded pre-1.0 compatibility surface. It
   re-exports provider-owned APIs and may therefore evaluate their runtime
   requirements; new provider-neutral consumers should use `/core`.
