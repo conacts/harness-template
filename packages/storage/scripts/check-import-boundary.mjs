@@ -1,9 +1,20 @@
 import { execFileSync, spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 
+/**
+ * @typedef {{
+ *   directory: string
+ *   exportName: string
+ *   specifier: string
+ * }} ConsumerProbe
+ */
+
+/** @typedef {"production" | "source"} ProbeMode */
+
 const packageDirectory = fileURLToPath(new URL("..", import.meta.url))
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url))
 const tsxCliPath = fileURLToPath(import.meta.resolve("tsx/cli"))
+/** @type {ConsumerProbe[]} */
 const consumerProbes = [
   {
     directory: fileURLToPath(new URL("../../connectors", import.meta.url)),
@@ -232,10 +243,13 @@ const productionVercelProbe = runProbe(
   probeEnvironment
 )
 
-for (const [mode, probe] of [
+/** @type {Array<[ProbeMode, ReturnType<typeof runProbe>]>} */
+const vercelProbes = [
   ["source", sourceVercelProbe],
   ["production", productionVercelProbe],
-]) {
+]
+
+for (const [mode, probe] of vercelProbes) {
   if (probe.status === 0 || !probe.stderr.includes("Invalid storage environment.")) {
     throw new Error(
       [
@@ -260,6 +274,10 @@ process.stdout.write(
   })}\n`
 )
 
+/**
+ * @param {string[]} specifiers
+ * @returns {string}
+ */
 function createDenyImportsUrl(specifiers) {
   const source = `
     import { registerHooks } from "node:module"
@@ -280,6 +298,11 @@ function createDenyImportsUrl(specifiers) {
   return `data:text/javascript,${encodeURIComponent(source)}`
 }
 
+/**
+ * @param {string[]} args
+ * @param {NodeJS.ProcessEnv} envOverrides
+ * @returns {Record<string, unknown>}
+ */
 function runSuccessfulProbe(args, envOverrides) {
   const probe = runProbe(args, envOverrides)
 
@@ -287,6 +310,7 @@ function runSuccessfulProbe(args, envOverrides) {
     throw new Error(probe.stderr)
   }
 
+  /** @type {unknown} */
   const parsed = JSON.parse(probe.stdout)
 
   if (
@@ -303,6 +327,11 @@ function runSuccessfulProbe(args, envOverrides) {
   return parsed
 }
 
+/**
+ * @param {ConsumerProbe} probe
+ * @param {ProbeMode} mode
+ * @returns {Record<string, unknown>}
+ */
 function runSuccessfulConsumerProbe(probe, mode) {
   const expression = `
     const packageModule = await import(${JSON.stringify(probe.specifier)})
@@ -327,6 +356,7 @@ function runSuccessfulConsumerProbe(probe, mode) {
     throw new Error(result.stderr)
   }
 
+  /** @type {unknown} */
   const parsed = JSON.parse(result.stdout)
 
   if (!isUnknownRecord(parsed) || parsed.exportedValue !== "function") {
@@ -336,6 +366,11 @@ function runSuccessfulConsumerProbe(probe, mode) {
   return parsed
 }
 
+/**
+ * @param {string[]} args
+ * @param {NodeJS.ProcessEnv} envOverrides
+ * @param {string} [cwd]
+ */
 function runProbe(args, envOverrides, cwd = packageDirectory) {
   return spawnSync(process.execPath, args, {
     cwd,
@@ -345,6 +380,10 @@ function runProbe(args, envOverrides, cwd = packageDirectory) {
   })
 }
 
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
 function isUnknownRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
