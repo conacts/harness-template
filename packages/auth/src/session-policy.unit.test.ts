@@ -14,13 +14,15 @@ const tsxExecutable = resolve(authPackageDirectory, "node_modules/.bin/tsx")
 
 describe("@repo/auth/session-policy import boundary", () => {
   it("declares source and production exports for the runtime-free entry point", () => {
-    const packageJson = JSON.parse(
+    const packageJson: unknown = JSON.parse(
       readFileSync(resolve(authPackageDirectory, "package.json"), "utf8")
-    ) as {
-      exports?: Record<string, unknown>
-    }
+    )
+    const sessionPolicyExport =
+      isUnknownRecord(packageJson) && isUnknownRecord(packageJson.exports)
+        ? packageJson.exports["./session-policy"]
+        : undefined
 
-    expect(packageJson.exports?.["./session-policy"]).toEqual({
+    expect(sessionPolicyExport).toEqual({
       production: {
         types: "./dist/src/session-policy.d.ts",
         default: "./dist/src/session-policy.js",
@@ -91,3 +93,7 @@ void import(${JSON.stringify(sessionPolicyEntryUrl)}).then(
     }
   })
 })
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
