@@ -276,9 +276,10 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
     const pageConditions = [...filteredConditions]
 
     if (input.cursor) {
+      const cursorCreatedAt = sql`${input.cursor.createdAt}::timestamptz`
       const cursorCondition = or(
-        lt(agentRun.createdAt, input.cursor.createdAt),
-        and(eq(agentRun.createdAt, input.cursor.createdAt), lt(agentRun.id, input.cursor.id))
+        lt(agentRun.createdAt, cursorCreatedAt),
+        and(eq(agentRun.createdAt, cursorCreatedAt), lt(agentRun.id, input.cursor.id))
       )
 
       if (cursorCondition) {
@@ -288,7 +289,13 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
 
     const rows = yield* queryEffect("listAgentRuns", () =>
       database
-        .select()
+        .select({
+          cursorCreatedAt:
+            sql<string>`to_char(${agentRun.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+              "cursor_created_at"
+            ),
+          run: agentRun,
+        })
         .from(agentRun)
         .where(and(...pageConditions))
         .orderBy(desc(agentRun.createdAt), desc(agentRun.id))
@@ -302,14 +309,14 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
         .from(agentRun)
         .where(and(...filteredConditions))
     )
-    const runs = rows.slice(0, input.limit)
-    const lastRun = rows.length > input.limit ? runs.at(-1) : undefined
+    const runs = rows.slice(0, input.limit).map(({ run }) => run)
+    const lastRow = rows.length > input.limit ? rows.at(input.limit - 1) : undefined
 
     return {
-      nextAnchor: lastRun
+      nextAnchor: lastRow
         ? {
-            createdAt: lastRun.createdAt,
-            id: lastRun.id,
+            createdAt: lastRow.cursorCreatedAt,
+            id: lastRow.run.id,
           }
         : null,
       runs,

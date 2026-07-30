@@ -83,7 +83,7 @@ describe("memory agents repository pagination", () => {
       })
       const terminal = yield* repository.listAgentRunsPageEffect({
         cursor: {
-          createdAt: new Date("2000-01-01T00:00:00.000Z"),
+          createdAt: "2000-01-01T00:00:00.000Z",
           id: "before_all_runs",
         },
         limit: 1,

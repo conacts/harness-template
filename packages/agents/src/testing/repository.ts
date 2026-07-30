@@ -507,7 +507,7 @@ function listAgentRunsPage(
   return {
     nextAnchor: lastRun
       ? {
-          createdAt: new Date(lastRun.createdAt.getTime()),
+          createdAt: lastRun.createdAt.toISOString(),
           id: lastRun.id,
         }
       : null,
@@ -520,7 +520,7 @@ function isRunAfterCursor(
   record: AgentRunRecord,
   cursor: NonNullable<ListAgentRunsPageRecordInput["cursor"]>
 ): boolean {
-  const createdAtDelta = record.createdAt.getTime() - cursor.createdAt.getTime()
+  const createdAtDelta = record.createdAt.getTime() - new Date(cursor.createdAt).getTime()
 
   return createdAtDelta < 0 || (createdAtDelta === 0 && record.id.localeCompare(cursor.id) < 0)
 }

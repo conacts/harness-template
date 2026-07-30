@@ -12,7 +12,7 @@ const scope = {
   workspaceId: "workspace_1",
 }
 const anchor = {
-  createdAt: new Date("2026-01-02T03:04:05.000Z"),
+  createdAt: "2026-01-02T03:04:05.000123Z",
   id: "run_2",
 }
 
@@ -49,7 +49,7 @@ describe("agent run page cursors", () => {
       const unsupportedPayload = Buffer.from(
         JSON.stringify({
           anchor: {
-            createdAt: anchor.createdAt.toISOString(),
+            createdAt: anchor.createdAt,
             id: anchor.id,
           },
           order: "created_at_desc_id_desc",

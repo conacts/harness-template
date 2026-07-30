@@ -34,7 +34,7 @@ export type AgentApprovalRequestRecord = AgentApprovalRequestRow
 export type AgentArtifactRecord = AgentArtifactRow
 
 export type AgentRunPageAnchor = {
-  readonly createdAt: Date
+  readonly createdAt: string
   readonly id: string
 }
 

@@ -139,6 +139,82 @@ describe("Drizzle agents repository", () => {
     expect(third.nextAnchor).toBeNull()
   })
 
+  it("preserves sub-millisecond timestamp anchors across page boundaries", async () => {
+    const testId = crypto.randomUUID().slice(0, 8)
+    const testOrganization = buildOrganization({
+      id: `org_agents_precision_${testId}`,
+      slug: `agents-precision-${testId}`,
+    })
+    const testWorkspace = buildWorkspace({
+      id: `workspace_agents_precision_${testId}`,
+      organizationId: testOrganization.id,
+      slug: `agents-precision-${testId}`,
+    })
+    const runTimestamps = [
+      [`agent_run_precision_${testId}_newest`, "2026-01-02T00:00:00.000900Z"],
+      [`agent_run_precision_${testId}_middle`, "2026-01-02T00:00:00.000500Z"],
+      [`agent_run_precision_${testId}_oldest`, "2026-01-02T00:00:00.000100Z"],
+    ] as const
+
+    createdOrganizationIds.push(testOrganization.id)
+    createdWorkspaceIds.push(testWorkspace.id)
+    createdAgentRunIds.push(...runTimestamps.map(([id]) => id))
+
+    await dbClient.db.insert(organization).values(testOrganization)
+    await dbClient.db.insert(workspace).values(testWorkspace)
+
+    for (const [id, createdAt] of runTimestamps) {
+      await Effect.runPromise(
+        repository.createAgentRunEffect({
+          allowedToolIdsJson: [],
+          id,
+          initiatingActorType: "system",
+          modelProfile: "fast",
+          objective: `Paginate ${id}.`,
+          organizationId: testOrganization.id,
+          origin: "api",
+          startedAt: new Date(createdAt),
+          workspaceId: testWorkspace.id,
+        })
+      )
+      await dbClient.pool.query(
+        'update "agent_run" set "created_at" = $1::timestamptz where "id" = $2',
+        [createdAt, id]
+      )
+    }
+
+    const first = await Effect.runPromise(
+      repository.listAgentRunsPageEffect({
+        limit: 1,
+        organizationId: testOrganization.id,
+        workspaceId: testWorkspace.id,
+      })
+    )
+    const second = await Effect.runPromise(
+      repository.listAgentRunsPageEffect({
+        cursor: first.nextAnchor ?? undefined,
+        limit: 1,
+        organizationId: testOrganization.id,
+        workspaceId: testWorkspace.id,
+      })
+    )
+    const third = await Effect.runPromise(
+      repository.listAgentRunsPageEffect({
+        cursor: second.nextAnchor ?? undefined,
+        limit: 1,
+        organizationId: testOrganization.id,
+        workspaceId: testWorkspace.id,
+      })
+    )
+
+    expect(first.runs.map(({ id }) => id)).toEqual([runTimestamps[0][0]])
+    expect(second.runs.map(({ id }) => id)).toEqual([runTimestamps[1][0]])
+    expect(third.runs.map(({ id }) => id)).toEqual([runTimestamps[2][0]])
+    expect(first.nextAnchor?.createdAt).toBe(runTimestamps[0][1])
+    expect(second.nextAnchor?.createdAt).toBe(runTimestamps[1][1])
+    expect(third.nextAnchor).toBeNull()
+  })
+
   it("persists the agent ledger while enforcing organization scoping", async () => {
     const runId = crypto.randomUUID().slice(0, 8)
     const startedAt = new Date("2026-01-01T00:00:00.000Z")

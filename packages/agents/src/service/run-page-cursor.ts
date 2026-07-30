@@ -46,7 +46,7 @@ export function encodeAgentRunCursor(
 ): string {
   const payload: AgentRunCursorPayload = {
     anchor: {
-      createdAt: anchor.createdAt.toISOString(),
+      createdAt: anchor.createdAt,
       id: anchor.id,
     },
     order: agentRunCursorOrder,
@@ -72,7 +72,7 @@ export const decodeAgentRunCursorEffect = Effect.fn("agents.cursor.decodeRunPage
   }
 
   return {
-    createdAt: new Date(payload.anchor.createdAt),
+    createdAt: payload.anchor.createdAt,
     id: payload.anchor.id,
   } satisfies AgentRunPageAnchor
 })
