@@ -161,6 +161,30 @@ two-observation cycle.
 This section belongs only to the lease reaper.
 
 Use the latest parseable lease of each kind. Do nothing while it is unexpired.
+When an expired lease assessment leaves the issue `In Progress` or `In Review`,
+append this exact-state handoff after performing the recovery action:
+
+```md
+<!-- codex-expired-lease-handoff
+linear_issue: HAR-N
+lease_kind: builder|responder|reviewer
+expired_at: <timestamp>
+branch: <deterministic-branch-or-none>
+observed_head_sha: <sha-or-none>
+pr: <url-or-none>
+disposition: carry-recoverable
+next_owner: lease-reaper|builder|responder|reviewer|pr-reconciler
+status: completed
+recorded_at: <timestamp>
+-->
+```
+
+The handoff is valid only for the exact current branch head and PR fact observed
+after the lease expired. A changed head, changed PR state, newer lease, or
+different issue state invalidates it. The handoff does not make the old lease
+active and does not authorize another role's mutation; it proves only that the
+lease reaper evaluated the stale claim and that carrying the issue into a
+successor wave will not strand unexamined work on the closed wave.
 
 For an expired builder lease:
 
@@ -494,10 +518,12 @@ Rollover is eligible as soon as either:
 The first condition permits immediate early rollover. The second creates a soft
 daily scheduling boundary, not a delivery deadline. At daily turnover:
 
-- carry `In Progress` work only with a valid deterministic branch and current
-  builder lease;
+- carry `In Progress` work only with a valid deterministic branch and either a
+  current builder lease or an exact current-head
+  `codex-expired-lease-handoff` naming the recovery owner;
 - carry `In Review` work only with a live linked PR and coherent current-head
-  routing evidence;
+  routing evidence; if its latest role lease expired, require the same
+  post-expiry handoff for the current PR fact;
 - record each carry-out on the old marker and carry-in on the new marker;
 - count carryovers against the successor's capacity before selecting fresh
   `Todo`; and
@@ -507,12 +533,15 @@ Do not carry `Has Questions`, `Needs Human Assistance`, dependency-blocked,
 `deferred:registry`, or `delivery:discovery` work. Do not cancel, downgrade, or
 mark an issue late because 24 hours passed.
 
-Before rollover, require every already-terminal PR fact to have been reconciled
-by the PR reconciler, then compute the complete carryover plan. If a terminal
-PR is still awaiting reconciliation, leave the wave open, record the PR
-reconciler as next owner, and stop without changing cycle state. The cycle
-steward never performs that reconciliation. Once the prerequisite is clear,
-write `status: closing`, then call Linear's authenticated
+Before rollover, require every expired lease affecting an active issue to have
+a valid post-expiry `codex-expired-lease-handoff`, and require every
+already-terminal PR fact to have been reconciled by the PR reconciler. If an
+expired lease lacks exact current-state evidence, leave the wave open, record
+the lease reaper as next owner, and stop without changing cycle state. If a
+terminal PR is still awaiting reconciliation, do the same with the PR
+reconciler as next owner. The cycle steward never performs either
+reconciliation. Once both prerequisites are clear, compute the complete
+carryover plan, write `status: closing`, then call Linear's authenticated
 `cycleStartUpcomingCycleToday` mutation once. Read both cycles and every
 assignment back, using `cycleUpdate` only for the marker and exact supported
 cycle fields. Browser interaction is not a mutation path and its absence on
