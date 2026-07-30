@@ -7,6 +7,7 @@ import {
   StorageBlobKeyError,
   StorageBlobNotFoundError,
   StorageBlobProviderError,
+  StorageProviderConfigurationError,
 } from "../../errors.js"
 import {
   createVercelBlobClient,
@@ -270,6 +271,64 @@ describe("createVercelBlobProvider", () => {
       assert.strictEqual(result.pathname, "orgs/org_1/uploads/obj_1/file.txt")
       assert.strictEqual(fakeBlob.createClientCalls.length, 0)
       assert.strictEqual(fakeBlob.uploadCalls.length, 1)
+    })
+  )
+
+  it.effect("prefers explicit operation tokens over the environment fallback", () =>
+    Effect.gen(function* () {
+      const fakeBlob = createFakeStorageBlobClientFactory({
+        textByObjectKey: new Map([["orgs/org_1/uploads/obj_1/file.txt", "hello"]]),
+      })
+      const service = createVercelBlobProvider({
+        createClient: fakeBlob.createClient,
+        getToken: () => {
+          throw new Error("Environment token resolution should not run.")
+        },
+      })
+      const objectKey = "orgs/org_1/uploads/obj_1/file.txt"
+
+      yield* service.uploadStorageObjectBlobEffect({
+        body: "hello",
+        objectKey,
+        token: "vercel_blob_rw_operation",
+      })
+      yield* service.readStorageObjectBlobTextEffect({
+        objectKey,
+        token: "vercel_blob_rw_operation",
+      })
+      yield* service.deleteStorageObjectBlobEffect({
+        objectKey,
+        token: "vercel_blob_rw_operation",
+      })
+
+      assert.deepStrictEqual(
+        fakeBlob.createClientCalls.map((call) => call.token),
+        ["vercel_blob_rw_operation", "vercel_blob_rw_operation", "vercel_blob_rw_operation"]
+      )
+    })
+  )
+
+  it.effect("classifies a failed environment fallback as provider configuration", () =>
+    Effect.gen(function* () {
+      const fakeBlob = createFakeStorageBlobClientFactory()
+      const service = createVercelBlobProvider({
+        createClient: fakeBlob.createClient,
+        getToken: () => {
+          throw new Error("BLOB_READ_WRITE_TOKEN is required for storage writes.")
+        },
+      })
+
+      const error = yield* Effect.flip(
+        service.readStorageObjectBlobTextEffect({
+          objectKey: "orgs/org_1/uploads/obj_1/file.txt",
+        })
+      )
+
+      assert.instanceOf(error, StorageProviderConfigurationError)
+      assert.strictEqual(error.operation, "resolveStorageBlobService")
+      assert.strictEqual(error.provider, "vercel_blob")
+      assert.isFalse(error.retryable)
+      assert.strictEqual(fakeBlob.createClientCalls.length, 0)
     })
   )
 

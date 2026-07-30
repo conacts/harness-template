@@ -6,30 +6,34 @@ import {
   StorageObjectInputError,
   StorageObjectNotFoundError,
   StorageObjectRepositoryError,
-  type StorageBlobError,
+  StorageProviderConfigurationError,
+  StorageProviderResolutionError,
   type StorageObjectError,
+  type StorageProviderError,
 } from "./errors.js"
-import {
-  createStorageBlobService,
-  type StorageBlobBody,
-  type StorageBlobService,
-  type StorageProviderAccess,
-  type StorageProviderUploadResult,
-} from "./blob.js"
-import type { BlobReadWriteToken } from "./env.js"
+import type {
+  StorageLifecycleProviderService,
+  StorageProviderAccess,
+  StorageProviderBody,
+  StorageProviderUploadResult,
+} from "./providers/types.js"
 import {
   createStorageObjectKey,
   normalizeStorageObjectOwner,
+  STORAGE_OBJECT_PROVIDERS,
   type StorageObjectOwner,
   type StorageObjectProvider,
   type StorageObjectPurpose,
   type StorageObjectVisibility,
 } from "./objects.js"
-import { assertStorageProviderObjectKeyEffect } from "./providers/index.js"
+import { assertStorageProviderObjectKeyEffect } from "./providers/object-key.js"
 import type { StorageObjectRecord, StorageObjectRepository } from "./repository.js"
 import { createDefaultStorageObjectRepositoryEffect } from "./repository.js"
 
-export type StorageServiceEffect<T> = Effect.Effect<T, StorageBlobError | StorageObjectError>
+export type StorageServiceEffect<T, ProviderError = StorageProviderError> = Effect.Effect<
+  T,
+  ProviderError | StorageProviderError | StorageObjectError
+>
 
 const STORAGE_UPLOAD_OPERATION_TIMEOUT_MS = 14 * 60 * 1000
 export const STORAGE_UPLOAD_SETTLEMENT_LEASE_MS = 15 * 60 * 1000
@@ -51,13 +55,13 @@ export type ReserveStorageObjectInput = {
 export type UploadReservedStorageObjectInput = {
   readonly abortSignal?: AbortSignal
   readonly access?: StorageProviderAccess
-  readonly body: StorageBlobBody
+  readonly body: StorageProviderBody
   readonly cacheControlMaxAge?: number
   readonly checksumSha256?: string | null
   readonly multipart?: boolean
   readonly owner: StorageObjectOwner
   readonly storageObjectId: string
-  readonly token?: BlobReadWriteToken
+  readonly token?: string
 }
 
 export type UploadReservedStorageObjectResult = {
@@ -80,7 +84,7 @@ export type ReadStorageObjectTextInput = {
   readonly access?: StorageProviderAccess
   readonly owner: StorageObjectOwner
   readonly storageObjectId: string
-  readonly token?: BlobReadWriteToken
+  readonly token?: string
   readonly useCache?: boolean
 }
 
@@ -89,80 +93,122 @@ export type ReadStorageObjectTextResult = {
   readonly storageObject: StorageObjectRecord
 }
 
-export type StorageService = {
+export type StorageService<ProviderError = StorageProviderError> = {
   readonly deleteStorageObjectEffect: (input: {
     readonly abortSignal?: AbortSignal
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
-    readonly token?: BlobReadWriteToken
-  }) => StorageServiceEffect<StorageObjectRecord>
+    readonly token?: string
+  }) => StorageServiceEffect<StorageObjectRecord, ProviderError>
   readonly getStorageObjectEffect: (input: {
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
-  }) => StorageServiceEffect<StorageObjectRecord>
+  }) => StorageServiceEffect<StorageObjectRecord, ProviderError>
   readonly listStorageObjectsEffect: (input: {
     readonly owner: StorageObjectOwner
-  }) => StorageServiceEffect<StorageObjectRecord[]>
+  }) => StorageServiceEffect<StorageObjectRecord[], ProviderError>
   readonly markStorageObjectAvailableEffect: (input: {
     readonly checksumSha256?: string | null
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
-  }) => StorageServiceEffect<StorageObjectRecord>
+  }) => StorageServiceEffect<StorageObjectRecord, ProviderError>
   readonly markStorageObjectDeletedEffect: (input: {
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
-  }) => StorageServiceEffect<StorageObjectRecord>
+  }) => StorageServiceEffect<StorageObjectRecord, ProviderError>
   readonly markStorageObjectFailedEffect: (input: {
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
-  }) => StorageServiceEffect<StorageObjectRecord>
+  }) => StorageServiceEffect<StorageObjectRecord, ProviderError>
   readonly readStorageObjectTextEffect: (
     input: ReadStorageObjectTextInput
-  ) => StorageServiceEffect<ReadStorageObjectTextResult>
+  ) => StorageServiceEffect<ReadStorageObjectTextResult, ProviderError>
   readonly reserveStorageObjectEffect: (
     input: ReserveStorageObjectInput
-  ) => StorageServiceEffect<StorageObjectRecord>
+  ) => StorageServiceEffect<StorageObjectRecord, ProviderError>
   readonly uploadReservedStorageObjectEffect: (
     input: UploadReservedStorageObjectInput
-  ) => StorageServiceEffect<UploadReservedStorageObjectResult>
+  ) => StorageServiceEffect<UploadReservedStorageObjectResult, ProviderError>
 }
 
-export type StorageRepairService = StorageService & {
-  readonly repairStorageObjectEffect: (input: {
-    readonly abortSignal?: AbortSignal
-    readonly owner: StorageObjectOwner
-    readonly storageObjectId: string
-    readonly token?: BlobReadWriteToken
-  }) => StorageServiceEffect<RepairStorageObjectResult>
-}
+export type StorageRepairService<ProviderError = StorageProviderError> =
+  StorageService<ProviderError> & {
+    readonly repairStorageObjectEffect: (input: {
+      readonly abortSignal?: AbortSignal
+      readonly owner: StorageObjectOwner
+      readonly storageObjectId: string
+      readonly token?: string
+    }) => StorageServiceEffect<RepairStorageObjectResult, ProviderError>
+  }
 
-export type CreateStorageServiceOptions = {
+export type CreateStorageServiceOptions<ProviderError = StorageProviderError> = {
   readonly createId?: () => string
-  readonly getBlobService?: () => Promise<StorageBlobService> | StorageBlobService
+  readonly getBlobService?: (
+    provider: StorageObjectProvider
+  ) =>
+    | Promise<StorageLifecycleProviderService<ProviderError>>
+    | StorageLifecycleProviderService<ProviderError>
   readonly getRepository?: () => Promise<StorageObjectRepository> | StorageObjectRepository
   readonly now?: () => Date
 }
 
-export function createStorageService(
-  options: CreateStorageServiceOptions = {}
-): StorageRepairService {
+export function createStorageService<ProviderError = StorageProviderError>(
+  options: CreateStorageServiceOptions<ProviderError> = {}
+): StorageRepairService<ProviderError> {
+  type ResolvedProviderError = ProviderError | StorageProviderError
+
   const createId = options.createId ?? createStorageObjectId
   const getBlobService = options.getBlobService
   const getRepository = options.getRepository
   const now = options.now ?? (() => new Date())
-  const resolveBlobServiceEffect = Effect.fn("storage.service.resolveBlobService")(function* () {
+  const resolveStorageObjectProviderEffect = Effect.fn("storage.service.resolveObjectProvider")(
+    function* (storageObject: StorageObjectRecord, operation: string) {
+      const provider = STORAGE_OBJECT_PROVIDERS.find(
+        (candidate) => candidate === storageObject.provider
+      )
+
+      if (!provider || (!getBlobService && provider !== "vercel_blob")) {
+        return yield* Effect.fail(
+          new StorageObjectInputError({
+            field: "provider",
+            message: `Storage object ${storageObject.id} uses provider ${storageObject.provider}; ${operation} requires an explicitly injected provider service.`,
+          })
+        )
+      }
+
+      return provider
+    }
+  )
+  const resolveBlobServiceEffect = Effect.fn("storage.service.resolveBlobService")(function* (
+    provider: StorageObjectProvider
+  ) {
     if (!getBlobService) {
-      return createStorageBlobService()
+      return yield* Effect.tryPromise({
+        try: async () => {
+          const { createStorageBlobService } = await import("./providers/vercel/index.js")
+
+          return widenStorageLifecycleProviderServiceError<StorageProviderError, ProviderError>(
+            createStorageBlobService()
+          )
+        },
+        catch: (cause) =>
+          new StorageProviderConfigurationError({
+            cause,
+          }),
+      })
     }
 
-    return yield* Effect.tryPromise({
-      try: () => Promise.resolve(getBlobService()),
+    const providerService = yield* Effect.tryPromise({
+      try: () => Promise.resolve(getBlobService(provider)),
       catch: (cause) =>
-        new StorageObjectRepositoryError({
+        new StorageProviderResolutionError({
           cause,
-          operation: "resolveStorageBlobService",
         }),
     })
+
+    return widenStorageLifecycleProviderServiceError<ProviderError, StorageProviderError>(
+      providerService
+    )
   })
   const resolveRepositoryEffect = Effect.fn("storage.service.resolveRepository")(function* () {
     if (!getRepository) {
@@ -455,7 +501,7 @@ export function createStorageService(
   const settleFailedStorageObjectUploadEffect = Effect.fn("storage.service.settleFailedUpload")(
     function* (
       input: { readonly owner: StorageObjectOwner; readonly storageObjectId: string },
-      error: StorageBlobError
+      error: ResolvedProviderError
     ) {
       yield* markStorageObjectUploadSettledEffect(input).pipe(
         Effect.catchTag("StorageObjectRepositoryError", () =>
@@ -474,7 +520,10 @@ export function createStorageService(
   ) {
     const storageObject = yield* getStorageObjectEffect(input)
 
-    yield* assertVercelBlobStorageObjectEffect(storageObject, "uploadReservedStorageObject")
+    const provider = yield* resolveStorageObjectProviderEffect(
+      storageObject,
+      "uploadReservedStorageObject"
+    )
     yield* assertStorageObjectTransitionEffect({
       nextStatus: "available",
       storageObject,
@@ -485,14 +534,14 @@ export function createStorageService(
       expectedByteSize: storageObject.byteSize,
       expectedChecksumSha256: input.checksumSha256 ?? storageObject.checksumSha256,
     })
-    const blobService = yield* resolveBlobServiceEffect()
+    const blobService = yield* resolveBlobServiceEffect(provider)
     const attemptedStorageObject = yield* markStorageObjectUploadAttemptedEffect(input)
     const uploadAbortSignal = createUploadSettlementAbortSignal({
       abortSignal: input.abortSignal,
     })
 
     const upload = yield* blobService
-      .uploadStorageObjectBlobEffect({
+      .uploadStorageObjectEffect({
         abortSignal: uploadAbortSignal,
         access: input.access,
         body: input.body,
@@ -519,7 +568,7 @@ export function createStorageService(
       Effect.catchTags({
         StorageObjectInputError: (error) =>
           Effect.gen(function* () {
-            yield* blobService.deleteStorageObjectBlobEffect({
+            yield* blobService.deleteStorageObjectEffect({
               abortSignal: input.abortSignal,
               objectKey: attemptedStorageObject.objectKey,
               token: input.token,
@@ -530,7 +579,7 @@ export function createStorageService(
           }),
         StorageObjectNotFoundError: (error) =>
           Effect.gen(function* () {
-            yield* blobService.deleteStorageObjectBlobEffect({
+            yield* blobService.deleteStorageObjectEffect({
               abortSignal: input.abortSignal,
               objectKey: attemptedStorageObject.objectKey,
               token: input.token,
@@ -551,7 +600,10 @@ export function createStorageService(
   ) {
     const storageObject = yield* getStorageObjectEffect(input)
 
-    yield* assertVercelBlobStorageObjectEffect(storageObject, "readStorageObjectText")
+    const provider = yield* resolveStorageObjectProviderEffect(
+      storageObject,
+      "readStorageObjectText"
+    )
 
     if (storageObject.status !== "available") {
       return yield* Effect.fail(
@@ -562,8 +614,8 @@ export function createStorageService(
       )
     }
 
-    const blobService = yield* resolveBlobServiceEffect()
-    const result = yield* blobService.readStorageObjectBlobTextEffect({
+    const blobService = yield* resolveBlobServiceEffect(provider)
+    const result = yield* blobService.readStorageObjectTextEffect({
       abortSignal: input.abortSignal,
       access: input.access,
       objectKey: storageObject.objectKey,
@@ -581,12 +633,15 @@ export function createStorageService(
       readonly abortSignal?: AbortSignal
       readonly owner: StorageObjectOwner
       readonly storageObjectId: string
-      readonly token?: BlobReadWriteToken
+      readonly token?: string
     }) {
       let storageObject = yield* getStorageObjectEffect(input)
       let claimedUnsettledUpload = false
 
-      yield* assertVercelBlobStorageObjectEffect(storageObject, "deleteStorageObject")
+      const provider = yield* resolveStorageObjectProviderEffect(
+        storageObject,
+        "deleteStorageObject"
+      )
 
       if (storageObject.status === "deleted") {
         return {
@@ -679,9 +734,9 @@ export function createStorageService(
         } satisfies RepairStorageObjectResult
       }
 
-      const blobService = yield* resolveBlobServiceEffect()
+      const blobService = yield* resolveBlobServiceEffect(provider)
 
-      yield* blobService.deleteStorageObjectBlobEffect({
+      yield* blobService.deleteStorageObjectEffect({
         abortSignal: input.abortSignal,
         objectKey: storageObject.objectKey,
         token: input.token,
@@ -708,7 +763,7 @@ export function createStorageService(
     readonly abortSignal?: AbortSignal
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
-    readonly token?: BlobReadWriteToken
+    readonly token?: string
   }) {
     const result = yield* deleteStorageObjectWithEvidenceEffect(input)
 
@@ -718,7 +773,7 @@ export function createStorageService(
     readonly abortSignal?: AbortSignal
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
-    readonly token?: BlobReadWriteToken
+    readonly token?: string
   }) {
     return yield* deleteStorageObjectWithEvidenceEffect(input)
   })
@@ -735,6 +790,12 @@ export function createStorageService(
     reserveStorageObjectEffect,
     uploadReservedStorageObjectEffect,
   }
+}
+
+function widenStorageLifecycleProviderServiceError<ProviderError, AdditionalError>(
+  service: StorageLifecycleProviderService<ProviderError>
+): StorageLifecycleProviderService<ProviderError | AdditionalError> {
+  return service
 }
 
 export function createStorageObjectId(): string {
@@ -849,26 +910,13 @@ const assertStorageObjectStatusUpdateEffect = Effect.fn("storage.service.assertS
   }
 )
 
-const assertVercelBlobStorageObjectEffect = Effect.fn("storage.service.assertVercelBlobProvider")(
-  function* (storageObject: StorageObjectRecord, operation: string) {
-    if (storageObject.provider !== "vercel_blob") {
-      return yield* Effect.fail(
-        new StorageObjectInputError({
-          field: "provider",
-          message: `Storage object ${storageObject.id} uses provider ${storageObject.provider}; ${operation} supports vercel_blob objects only.`,
-        })
-      )
-    }
-  }
-)
-
 type StorageBlobBodySnapshot = {
   readonly byteSize: number
   readonly checksumSha256: string
 }
 
 const createStorageBlobBodySnapshotEffect = Effect.fn("storage.service.snapshotUploadBody")(
-  function* (body: StorageBlobBody) {
+  function* (body: StorageProviderBody) {
     if (typeof body === "string") {
       return createStorageBlobBodySnapshot(new TextEncoder().encode(body))
     }

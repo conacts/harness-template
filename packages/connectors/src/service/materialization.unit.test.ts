@@ -3,7 +3,7 @@ import { createAuditService } from "@repo/audit"
 import { createMemoryAuditEventRepository } from "@repo/audit/testing"
 import { createDocumentsService } from "@repo/documents"
 import { createMemoryDocumentsRepository } from "@repo/documents/testing"
-import { StorageObjectRepositoryError, type StorageService } from "@repo/storage"
+import { StorageObjectRepositoryError, type StorageService } from "@repo/storage/core"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 

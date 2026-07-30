@@ -22,7 +22,7 @@ import {
   buildOrganization,
   cleanupTestDatabaseResources,
 } from "@repo/db/testing"
-import { createStorageService, type StorageBlobService } from "@repo/storage"
+import { createStorageService, type StorageLifecycleProviderService } from "@repo/storage/core"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 
 import { connectorAuditActions } from "./audit/index.js"
@@ -638,32 +638,15 @@ function createAgentConnectorAuthorization(
   }
 }
 
-function createIntegrationStorageBlobService(): StorageBlobService {
+function createIntegrationStorageBlobService(): StorageLifecycleProviderService {
   return {
-    deleteStorageObjectBlobEffect: () => Effect.void,
     deleteStorageObjectEffect: () => Effect.void,
-    readStorageObjectBlobTextEffect: () =>
-      Effect.succeed({
-        byteSize: 0,
-        contentText: "",
-        contentType: "text/plain",
-        etag: "etag-connectors-int",
-      }),
     readStorageObjectTextEffect: () =>
       Effect.succeed({
         byteSize: 0,
         contentText: "",
         contentType: "text/plain",
         etag: "etag-connectors-int",
-      }),
-    uploadStorageObjectBlobEffect: (input) =>
-      Effect.succeed({
-        contentDisposition: "inline",
-        contentType: input.contentType ?? "application/octet-stream",
-        downloadUrl: `https://storage.example.test/${input.objectKey}`,
-        etag: `etag-${input.objectKey}`,
-        pathname: input.objectKey,
-        url: `https://storage.example.test/${input.objectKey}`,
       }),
     uploadStorageObjectEffect: (input) =>
       Effect.succeed({

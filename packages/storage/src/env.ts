@@ -49,9 +49,15 @@ export const createStorageEnv = (runtimeEnv: StorageRuntimeEnv = process.env) =>
 
 export type StorageEnv = ReturnType<typeof createStorageEnv>
 
-export const env = createStorageEnv()
+export const env: StorageEnv = {
+  get BLOB_READ_WRITE_TOKEN() {
+    return createStorageEnv().BLOB_READ_WRITE_TOKEN
+  },
+}
 
-export function getBlobReadWriteToken(storageEnv: StorageEnv = env): BlobReadWriteToken {
+export function getBlobReadWriteToken(
+  storageEnv: StorageEnv = createStorageEnv()
+): BlobReadWriteToken {
   if (
     storageEnv.BLOB_READ_WRITE_TOKEN === undefined ||
     storageEnv.BLOB_READ_WRITE_TOKEN.length === 0

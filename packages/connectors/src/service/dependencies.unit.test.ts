@@ -1,5 +1,5 @@
 import { createDocumentsService } from "@repo/documents"
-import { createStorageService } from "@repo/storage"
+import { createStorageService } from "@repo/storage/core"
 import { Effect } from "effect"
 import { describe, expect, it, vi } from "vitest"
 

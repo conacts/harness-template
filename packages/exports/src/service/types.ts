@@ -1,6 +1,6 @@
 import type { AuditService } from "@repo/audit"
 import type { AccessActorInput, AccessPermissionGrant } from "@repo/access"
-import type { StorageService } from "@repo/storage"
+import type { StorageProviderError, StorageService } from "@repo/storage/core"
 import type { Effect } from "effect"
 
 import type { ExportAuditContext } from "../audit/index.js"
@@ -106,13 +106,13 @@ export type ExportsPersistenceMode = "custom-transaction" | "database" | "direct
 
 export type ExportsRepositoryResolver = () => ExportsRepository | Promise<ExportsRepository>
 
-type CreateExportsServiceCommonOptions = {
+type CreateExportsServiceCommonOptions<ProviderError> = {
   readonly createId?: () => string
   readonly createStorageCleanupRequestId?: () => string
   readonly now?: () => Date
   readonly packageName?: string
   readonly sourceResources?: ExportSourceResourceValidator
-  readonly storage?: StorageService
+  readonly storage?: StorageService<ProviderError>
 }
 
 type CreateDatabaseExportsServiceOptions = {
@@ -136,9 +136,10 @@ type CreateCustomTransactionExportsServiceOptions = {
   readonly runLifecycleTransactionEffect: RunExportsLifecycleTransactionEffect
 }
 
-export type CreateExportsServiceOptions = CreateExportsServiceCommonOptions &
-  (
-    | CreateCustomTransactionExportsServiceOptions
-    | CreateDatabaseExportsServiceOptions
-    | CreateDirectExportsServiceOptions
-  )
+export type CreateExportsServiceOptions<ProviderError = StorageProviderError> =
+  CreateExportsServiceCommonOptions<ProviderError> &
+    (
+      | CreateCustomTransactionExportsServiceOptions
+      | CreateDatabaseExportsServiceOptions
+      | CreateDirectExportsServiceOptions
+    )

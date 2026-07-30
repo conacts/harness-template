@@ -1,8 +1,4 @@
-import {
-  StorageObjectNotFoundError,
-  type StorageError,
-  type StorageObjectRecord,
-} from "@repo/storage"
+import { StorageObjectNotFoundError, type StorageObjectRecord } from "@repo/storage/core"
 import { Effect } from "effect"
 
 import { DocumentsInputError, DocumentsStorageObjectError } from "../errors.js"
@@ -27,7 +23,7 @@ export const getAvailableOrganizationStorageObjectEffect = Effect.fn(
       storageObjectId: input.storageObjectId,
     })
     .pipe(
-      Effect.mapError((error: StorageError) =>
+      Effect.mapError((error: unknown) =>
         mapStorageObjectError({
           error,
           operation: input.operation,
@@ -60,7 +56,7 @@ export const readOrganizationStorageObjectTextEffect = Effect.fn(
       storageObjectId: input.storageObjectId,
     })
     .pipe(
-      Effect.mapError((error: StorageError) =>
+      Effect.mapError((error: unknown) =>
         mapStorageObjectError({
           error,
           operation: input.operation,
@@ -84,7 +80,7 @@ const assertStorageObjectAvailableEffect = Effect.fn(
 })
 
 function mapStorageObjectError(input: {
-  readonly error: StorageError
+  readonly error: unknown
   readonly operation: string
   readonly storageObjectId: string
 }) {

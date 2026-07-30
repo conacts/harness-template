@@ -1,5 +1,9 @@
 import { createAuditService } from "@repo/audit"
-import { createStorageService, type StorageService } from "@repo/storage"
+import {
+  createStorageService,
+  type StorageProviderError,
+  type StorageService,
+} from "@repo/storage/core"
 import { Effect } from "effect"
 
 import { DocumentsRepositoryError } from "../errors.js"
@@ -35,11 +39,11 @@ export type DocumentsServiceDependencies = {
     DocumentsRepositoryError
   >
   readonly runLifecycleTransactionEffect: RunDocumentsLifecycleTransactionEffect
-  readonly storageService: StorageService
+  readonly storageService: StorageService<unknown>
 }
 
-export function createDocumentsServiceDependencies(
-  options: CreateDocumentsServiceOptions = {}
+export function createDocumentsServiceDependencies<ProviderError = StorageProviderError>(
+  options: CreateDocumentsServiceOptions<ProviderError> = {}
 ): DocumentsServiceDependencies {
   validateDocumentsPersistenceOptions(options)
 

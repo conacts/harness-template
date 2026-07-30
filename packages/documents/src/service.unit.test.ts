@@ -14,7 +14,7 @@ import {
   StorageObjectInputError,
   type StorageObjectRecord,
   type StorageService,
-} from "@repo/storage"
+} from "@repo/storage/core"
 
 import { documentAuditActions } from "./audit/index.js"
 import {

@@ -5,7 +5,7 @@ import type {
   DocumentsAccessAuthorizationInput,
   DocumentsService,
 } from "@repo/documents"
-import type { StorageObjectRecord, StorageService } from "@repo/storage"
+import type { StorageObjectRecord, StorageProviderError, StorageService } from "@repo/storage/core"
 import type { Effect } from "effect"
 
 import type {
@@ -289,7 +289,7 @@ export type ConnectorsRepositoryResolver = () =>
   | ConnectorsRepository
   | Promise<ConnectorsRepository>
 
-type CreateConnectorsServiceCommonOptions = {
+type CreateConnectorsServiceCommonOptions<ProviderError> = {
   readonly createArtifactId?: () => string
   readonly createConnectionId?: () => string
   readonly createCursorId?: () => string
@@ -300,7 +300,7 @@ type CreateConnectorsServiceCommonOptions = {
   readonly now?: () => Date
   readonly packageName?: string
   readonly providers?: readonly ConnectorProviderDefinition[]
-  readonly storage?: StorageService
+  readonly storage?: StorageService<ProviderError>
 }
 
 type CreateDatabaseConnectorsServiceOptions = {
@@ -324,9 +324,10 @@ type CreateCustomTransactionConnectorsServiceOptions = {
   readonly runLifecycleTransactionEffect: RunConnectorLifecycleTransactionEffect
 }
 
-export type CreateConnectorsServiceOptions = CreateConnectorsServiceCommonOptions &
-  (
-    | CreateCustomTransactionConnectorsServiceOptions
-    | CreateDatabaseConnectorsServiceOptions
-    | CreateDirectConnectorsServiceOptions
-  )
+export type CreateConnectorsServiceOptions<ProviderError = StorageProviderError> =
+  CreateConnectorsServiceCommonOptions<ProviderError> &
+    (
+      | CreateCustomTransactionConnectorsServiceOptions
+      | CreateDatabaseConnectorsServiceOptions
+      | CreateDirectConnectorsServiceOptions
+    )

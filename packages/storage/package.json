@@ -10,9 +10,10 @@
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "repair": "tsx src/repair-cli.ts",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --passWithNoTests && pnpm test:imports",
+    "test:imports": "node scripts/check-import-boundary.mjs",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
-    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests && pnpm test:imports",
     "test:watch": "vitest --watch --passWithNoTests",
     "typecheck": "tsc --noEmit"
   },
@@ -24,6 +25,14 @@
       },
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./core": {
+      "production": {
+        "types": "./dist/core.d.ts",
+        "default": "./dist/core.js"
+      },
+      "types": "./src/core.ts",
+      "default": "./src/core.ts"
     },
     "./client": {
       "production": {
@@ -40,6 +49,22 @@
       },
       "types": "./src/env.ts",
       "default": "./src/env.ts"
+    },
+    "./providers/memory": {
+      "production": {
+        "types": "./dist/providers/memory/index.d.ts",
+        "default": "./dist/providers/memory/index.js"
+      },
+      "types": "./src/providers/memory/index.ts",
+      "default": "./src/providers/memory/index.ts"
+    },
+    "./providers/vercel": {
+      "production": {
+        "types": "./dist/providers/vercel/index.d.ts",
+        "default": "./dist/providers/vercel/index.js"
+      },
+      "types": "./src/providers/vercel/index.ts",
+      "default": "./src/providers/vercel/index.ts"
     },
     "./testing": {
       "production": {

@@ -266,6 +266,49 @@ Vercel Blob adapter lives under `packages/storage/src/providers/vercel`. Keep
 product-facing storage behavior at the package root; the provider directory is
 the adapter boundary to external SDKs.
 
+Use the declared package entrypoints to keep that boundary observable:
+
+- `@repo/storage/core` owns provider-neutral object vocabulary, typed errors,
+  repository/service contracts, and lifecycle construction. Importing it does
+  not validate `BLOB_READ_WRITE_TOKEN` or load Files SDK or Vercel modules.
+- `@repo/storage/providers/memory` is the explicit process-local byte adapter
+  for injected tests and supported local flows.
+- `@repo/storage/providers/vercel` owns Blob environment validation, Files SDK,
+  the Vercel client, and the default hosted byte adapter. Missing or invalid
+  provider configuration fails as `StorageProviderConfigurationError` when
+  this adapter is selected without an explicit operation token. Upload, read,
+  and delete inputs prefer their explicit token before consulting the
+  environment fallback; adapter resolution is never reported as a repository
+  failure.
+- `@repo/storage` remains the bounded pre-1.0 compatibility surface. It
+  re-exports provider-owned APIs and may therefore evaluate their runtime
+  requirements; new provider-neutral consumers should use `/core`.
+
+`createStorageService()` defers the default Vercel adapter import until a byte
+operation needs it. The adapter resolves `BLOB_READ_WRITE_TOKEN` lazily only
+when that operation does not supply its own token, so app-owned explicit
+credentials remain usable even when the fallback environment value is absent
+or malformed. Injecting `getBlobService` is the provider-neutral lifecycle
+path: the resolver receives the storage object's recorded provider and returns
+an explicitly selected `StorageLifecycleProviderService` with only the generic
+upload, read, and delete effects. This lets accurately tagged `s3` or
+`local_fake` records reach an injected adapter without auto-detection or an
+implicit memory fallback. Without that injection, high-level byte operations
+remain Vercel-only and reject another provider before loading the default
+adapter. Vercel-specific `*BlobEffect` aliases and branded token types remain at
+the provider and root compatibility boundaries. The generic provider and
+lifecycle service types parameterize their expected failure type, so another
+adapter can preserve its own typed errors without reporting them as Blob
+failures; the default type argument retains the current Vercel compatibility
+surface. A rejected asynchronous injected-provider resolver fails as the
+non-retryable `StorageProviderResolutionError`, never as a repository error;
+the original failure remains available as its cause.
+Documents, Connectors, and Exports consume `/core` so their injected service and
+testing entrypoints remain usable with unrelated Blob configuration. Their
+service-option contracts preserve the injected provider error parameter until
+each package deliberately maps Storage failures into its package-owned typed
+error with the original failure retained as the cause.
+
 Files SDK is the portability layer for provider byte operations. New byte
 providers should first implement the storage provider contract through a
 package-local Files SDK adapter or client factory, then wire provider dispatch
@@ -303,11 +346,11 @@ Blob writes must be boring and deterministic:
 
 Product packages should prefer `uploadReservedStorageObjectEffect` and
 `deleteStorageObjectEffect` over calling the lower-level Blob adapter directly.
-Those high-level byte operations currently support `vercel_blob` objects only.
-Rows reserved with future providers such as `s3` or `local_fake` may still use
-metadata-only lifecycle helpers when another documented adapter has handled the
-bytes, but storage-owned upload/read/delete helpers must reject unsupported
-providers until real provider dispatch exists. The lower-level adapter remains
+Those high-level byte operations support `vercel_blob` through the default
+adapter and support another recorded provider only through an explicitly
+injected provider resolver. Rows reserved with future providers such as `s3` or
+`local_fake` may still use metadata-only lifecycle helpers when another
+documented adapter has handled the bytes. The lower-level adapter remains
 useful for provider-specific tests or future flows that need a different
 metadata transaction boundary.
 

@@ -173,9 +173,13 @@
       "project": ["src/**/*.{ts,tsx}"]
     },
     "packages/storage": {
-      "entry": ["src/**/index.ts", "src/**/*.unit.test.ts", "src/**/*.int.test.ts"],
-      "ignoreDependencies": ["tsx"],
-      "project": ["src/**/*.ts"]
+      "entry": [
+        "scripts/*.mjs",
+        "src/**/index.ts",
+        "src/**/*.unit.test.ts",
+        "src/**/*.int.test.ts"
+      ],
+      "project": ["scripts/*.mjs", "src/**/*.ts"]
     },
     "packages/workflows": {
       "entry": ["src/**/index.ts", "src/**/*.unit.test.ts"],

@@ -63,6 +63,46 @@ export class StorageBlobNotFoundError extends Schema.TaggedErrorClass<StorageBlo
   }
 }
 
+export class StorageProviderConfigurationError extends Schema.TaggedErrorClass<StorageProviderConfigurationError>()(
+  "StorageProviderConfigurationError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+    operation: Schema.Literals(["resolveStorageBlobService"]),
+    provider: Schema.Literals(["vercel_blob"]),
+    retryable: Schema.Boolean,
+  }
+) {
+  constructor(args: { readonly cause: unknown }) {
+    super({
+      ...args,
+      message: "Storage provider configuration failed: vercel_blob.resolveStorageBlobService.",
+      operation: "resolveStorageBlobService",
+      provider: "vercel_blob",
+      retryable: false,
+    })
+  }
+}
+
+export class StorageProviderResolutionError extends Schema.TaggedErrorClass<StorageProviderResolutionError>()(
+  "StorageProviderResolutionError",
+  {
+    cause: Schema.Defect,
+    message: Schema.String,
+    operation: Schema.Literals(["resolveStorageProviderService"]),
+    retryable: Schema.Boolean,
+  }
+) {
+  constructor(args: { readonly cause: unknown }) {
+    super({
+      ...args,
+      message: "Storage provider resolution failed: resolveStorageProviderService.",
+      operation: "resolveStorageProviderService",
+      retryable: false,
+    })
+  }
+}
+
 export class StorageBlobProviderError extends Schema.TaggedErrorClass<StorageBlobProviderError>()(
   "StorageBlobProviderError",
   {
@@ -100,6 +140,8 @@ export type StorageBlobError =
   | StorageBlobKeyError
   | StorageBlobNotFoundError
   | StorageBlobProviderError
+  | StorageProviderConfigurationError
+  | StorageProviderResolutionError
 
 export type StorageProviderError = StorageBlobError
 

@@ -1,13 +1,15 @@
 import { Effect } from "effect"
 
 import { StorageBlobNotFoundError } from "../../errors.js"
+import type { StorageBlobService } from "../vercel/blob.js"
 import type {
-  ReadStorageObjectBlobTextInput,
-  StorageBlobBody,
-  StorageBlobService,
-  UploadStorageObjectBlobInput,
-} from "../vercel/blob.js"
-import type { StorageProviderTextResult, StorageProviderUploadResult } from "../types.js"
+  ReadStorageProviderObjectTextInput,
+  StorageLifecycleProviderService,
+  StorageProviderBody,
+  StorageProviderTextResult,
+  StorageProviderUploadResult,
+  UploadStorageProviderObjectInput,
+} from "../types.js"
 
 type StoredBlob = {
   readonly bytes: Uint8Array
@@ -17,7 +19,7 @@ type StoredBlob = {
 export function createInMemoryStorageBlobService(): StorageBlobService {
   const blobs = new Map<string, StoredBlob>()
 
-  const uploadStorageObjectBlobEffect: StorageBlobService["uploadStorageObjectBlobEffect"] = (
+  const uploadStorageObjectEffect: StorageLifecycleProviderService["uploadStorageObjectEffect"] = (
     input
   ) =>
     Effect.gen(function* () {
@@ -32,41 +34,49 @@ export function createInMemoryStorageBlobService(): StorageBlobService {
       return createStorageUploadResult(input, contentType)
     })
 
-  const readStorageObjectBlobTextEffect: StorageBlobService["readStorageObjectBlobTextEffect"] = (
-    input
-  ) =>
-    Effect.gen(function* () {
-      const blob = blobs.get(input.objectKey)
+  const readStorageObjectTextEffect: StorageLifecycleProviderService["readStorageObjectTextEffect"] =
+    (input) =>
+      Effect.gen(function* () {
+        const blob = blobs.get(input.objectKey)
 
-      if (!blob) {
-        return yield* Effect.fail(
-          new StorageBlobNotFoundError({
-            objectKey: input.objectKey,
-          })
-        )
-      }
+        if (!blob) {
+          return yield* Effect.fail(
+            new StorageBlobNotFoundError({
+              objectKey: input.objectKey,
+            })
+          )
+        }
 
-      return createStorageTextResult(input, blob)
-    })
+        return createStorageTextResult(input, blob)
+      })
 
-  const deleteStorageObjectBlobEffect: StorageBlobService["deleteStorageObjectBlobEffect"] = (
+  const deleteStorageObjectEffect: StorageLifecycleProviderService["deleteStorageObjectEffect"] = (
     input
   ) =>
     Effect.sync(() => {
       blobs.delete(input.objectKey)
     })
+  const uploadStorageObjectBlobEffect: StorageBlobService["uploadStorageObjectBlobEffect"] = (
+    input
+  ) => uploadStorageObjectEffect(input)
+  const readStorageObjectBlobTextEffect: StorageBlobService["readStorageObjectBlobTextEffect"] = (
+    input
+  ) => readStorageObjectTextEffect(input)
+  const deleteStorageObjectBlobEffect: StorageBlobService["deleteStorageObjectBlobEffect"] = (
+    input
+  ) => deleteStorageObjectEffect(input)
 
   return {
     deleteStorageObjectBlobEffect,
-    deleteStorageObjectEffect: deleteStorageObjectBlobEffect,
+    deleteStorageObjectEffect,
     readStorageObjectBlobTextEffect,
-    readStorageObjectTextEffect: readStorageObjectBlobTextEffect,
+    readStorageObjectTextEffect,
     uploadStorageObjectBlobEffect,
-    uploadStorageObjectEffect: uploadStorageObjectBlobEffect,
+    uploadStorageObjectEffect,
   }
 }
 
-function storageBlobBodyToBytesEffect(body: StorageBlobBody): Effect.Effect<Uint8Array> {
+function storageBlobBodyToBytesEffect(body: StorageProviderBody): Effect.Effect<Uint8Array> {
   if (typeof body === "string") {
     return Effect.succeed(new TextEncoder().encode(body))
   }
@@ -124,7 +134,7 @@ function readStreamBytesEffect(stream: ReadableStream<Uint8Array>): Effect.Effec
 }
 
 function createStorageTextResult(
-  input: ReadStorageObjectBlobTextInput,
+  input: ReadStorageProviderObjectTextInput,
   blob: StoredBlob
 ): StorageProviderTextResult {
   return {
@@ -136,7 +146,7 @@ function createStorageTextResult(
 }
 
 function createStorageUploadResult(
-  input: UploadStorageObjectBlobInput,
+  input: UploadStorageProviderObjectInput<StorageProviderBody>,
   contentType: string
 ): StorageProviderUploadResult {
   return {
