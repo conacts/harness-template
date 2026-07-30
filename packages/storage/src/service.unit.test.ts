@@ -11,21 +11,20 @@ import {
   StorageObjectNotFoundError,
   StorageObjectRepositoryError,
 } from "./errors.js"
-import type {
-  DeleteStorageObjectBlobInput,
-  ReadStorageObjectBlobTextInput,
-  StorageBlobService,
-  StorageProviderTextResult,
-  StorageProviderUploadResult,
-  UploadStorageObjectBlobInput,
-} from "./blob.js"
+import type { StorageProviderTextResult, StorageProviderUploadResult } from "./blob.js"
 import type {
   CreateStorageObjectRecordInput,
   StorageObjectRecord,
   StorageObjectRepository,
   UpdateStorageObjectStatusInput,
 } from "./repository.js"
-import type { StorageLifecycleProviderService } from "./providers/types.js"
+import type {
+  DeleteStorageProviderObjectInput,
+  ReadStorageProviderObjectTextInput,
+  StorageLifecycleProviderService,
+  StorageProviderBody,
+  UploadStorageProviderObjectInput,
+} from "./providers/types.js"
 import { createStorageService, STORAGE_UPLOAD_SETTLEMENT_LEASE_MS } from "./service.js"
 
 describe("createStorageService", () => {
@@ -155,8 +154,12 @@ describe("createStorageService", () => {
         uploadStorageObjectEffect: (input) =>
           Effect.sync(() => {
             assert.strictEqual(input.token, "generic-provider-token")
-            assert.strictEqual(input.body, "hello")
-            storedText.set(input.objectKey, String(input.body))
+
+            if (typeof input.body !== "string") {
+              throw new TypeError("Expected the focused provider contract test body to be text.")
+            }
+
+            storedText.set(input.objectKey, input.body)
 
             return createStorageUploadResult(input.objectKey, input.contentType)
           }),
@@ -2188,9 +2191,9 @@ function updateStorageObjectRecord(
   }
 }
 
-type UploadCall = UploadStorageObjectBlobInput
-type DeleteCall = DeleteStorageObjectBlobInput
-type ReadCall = ReadStorageObjectBlobTextInput
+type UploadCall = UploadStorageProviderObjectInput<StorageProviderBody>
+type DeleteCall = DeleteStorageProviderObjectInput
+type ReadCall = ReadStorageProviderObjectTextInput
 
 function createMemoryStorageBlobService(
   options: {
@@ -2202,13 +2205,13 @@ function createMemoryStorageBlobService(
 ): {
   readonly deleteCalls: DeleteCall[]
   readonly readCalls: ReadCall[]
-  readonly service: StorageBlobService
+  readonly service: StorageLifecycleProviderService
   readonly uploadCalls: UploadCall[]
 } {
   const deleteCalls: DeleteCall[] = []
   const readCalls: ReadCall[] = []
   const uploadCalls: UploadCall[] = []
-  const deleteEffect = (input: DeleteStorageObjectBlobInput) => {
+  const deleteEffect: StorageLifecycleProviderService["deleteStorageObjectEffect"] = (input) => {
     deleteCalls.push(input)
 
     if (options.deleteError !== undefined) {
@@ -2223,7 +2226,7 @@ function createMemoryStorageBlobService(
 
     return Effect.void
   }
-  const readEffect = (input: ReadStorageObjectBlobTextInput) => {
+  const readEffect: StorageLifecycleProviderService["readStorageObjectTextEffect"] = (input) => {
     if (options.readError !== undefined) {
       return Effect.fail(
         new StorageBlobProviderError({
@@ -2249,7 +2252,7 @@ function createMemoryStorageBlobService(
       return createStorageTextResult(input.objectKey, contentText)
     })
   }
-  const uploadEffect = (input: UploadStorageObjectBlobInput) => {
+  const uploadEffect: StorageLifecycleProviderService["uploadStorageObjectEffect"] = (input) => {
     if (options.uploadError !== undefined) {
       return Effect.fail(
         new StorageBlobProviderError({
@@ -2266,26 +2269,13 @@ function createMemoryStorageBlobService(
       return createStorageUploadResult(input.objectKey, input.contentType)
     })
   }
-  const providerDeleteEffect: StorageLifecycleProviderService["deleteStorageObjectEffect"] = (
-    input
-  ) => deleteEffect(input as DeleteStorageObjectBlobInput)
-  const providerReadEffect: StorageLifecycleProviderService["readStorageObjectTextEffect"] = (
-    input
-  ) => readEffect(input as ReadStorageObjectBlobTextInput)
-  const providerUploadEffect: StorageLifecycleProviderService["uploadStorageObjectEffect"] = (
-    input
-  ) => uploadEffect(input as UploadStorageObjectBlobInput)
-
   return {
     deleteCalls,
     readCalls,
     service: {
-      deleteStorageObjectBlobEffect: deleteEffect,
-      deleteStorageObjectEffect: providerDeleteEffect,
-      readStorageObjectBlobTextEffect: readEffect,
-      readStorageObjectTextEffect: providerReadEffect,
-      uploadStorageObjectBlobEffect: uploadEffect,
-      uploadStorageObjectEffect: providerUploadEffect,
+      deleteStorageObjectEffect: deleteEffect,
+      readStorageObjectTextEffect: readEffect,
+      uploadStorageObjectEffect: uploadEffect,
     },
     uploadCalls,
   }
@@ -2294,7 +2284,7 @@ function createMemoryStorageBlobService(
 function createInFlightUploadRepairBlobService(): {
   readonly deleteCalls: DeleteCall[]
   readonly releaseUpload: () => void
-  readonly service: StorageBlobService
+  readonly service: StorageLifecycleProviderService
   readonly uploadStarted: Promise<void>
 } {
   const deleteCalls: DeleteCall[] = []
@@ -2306,7 +2296,7 @@ function createInFlightUploadRepairBlobService(): {
   const uploadStarted = new Promise<void>((resolve) => {
     reportUploadStarted = resolve
   })
-  const deleteEffect = (input: DeleteStorageObjectBlobInput) => {
+  const deleteEffect: StorageLifecycleProviderService["deleteStorageObjectEffect"] = (input) => {
     deleteCalls.push(input)
 
     if (deleteCalls.length === 2) {
@@ -2321,30 +2311,20 @@ function createInFlightUploadRepairBlobService(): {
 
     return Effect.void
   }
-  const uploadEffect = (input: UploadStorageObjectBlobInput) =>
+  const uploadEffect: StorageLifecycleProviderService["uploadStorageObjectEffect"] = (input) =>
     Effect.promise(async () => {
       reportUploadStarted()
       await uploadReleased
 
       return createStorageUploadResult(input.objectKey, input.contentType)
     })
-  const providerDeleteEffect: StorageLifecycleProviderService["deleteStorageObjectEffect"] = (
-    input
-  ) => deleteEffect(input as DeleteStorageObjectBlobInput)
-  const providerUploadEffect: StorageLifecycleProviderService["uploadStorageObjectEffect"] = (
-    input
-  ) => uploadEffect(input as UploadStorageObjectBlobInput)
-
   return {
     deleteCalls,
     releaseUpload,
     service: {
-      deleteStorageObjectBlobEffect: deleteEffect,
-      deleteStorageObjectEffect: providerDeleteEffect,
-      readStorageObjectBlobTextEffect: () => Effect.die("read is not used in this test"),
+      deleteStorageObjectEffect: deleteEffect,
       readStorageObjectTextEffect: () => Effect.die("read is not used in this test"),
-      uploadStorageObjectBlobEffect: uploadEffect,
-      uploadStorageObjectEffect: providerUploadEffect,
+      uploadStorageObjectEffect: uploadEffect,
     },
     uploadStarted,
   }

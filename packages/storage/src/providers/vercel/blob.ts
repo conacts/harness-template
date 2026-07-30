@@ -24,7 +24,11 @@ import {
   StorageBlobProviderError,
   type StorageBlobError,
 } from "../../errors.js"
-import { getBlobReadWriteToken, type BlobReadWriteToken } from "../../env.js"
+import {
+  blobReadWriteTokenSchema,
+  getBlobReadWriteToken,
+  type BlobReadWriteToken,
+} from "../../env.js"
 import { assertStorageProviderObjectKeyEffect } from "../object-key.js"
 import type {
   DeleteStorageProviderObjectInput,
@@ -333,22 +337,46 @@ export function createVercelBlobProvider(
   const uploadStorageObjectEffect: StorageLifecycleProviderService["uploadStorageObjectEffect"] = (
     input
   ) =>
-    uploadStorageObjectBlobEffect({
-      ...input,
-      token: input.token as BlobReadWriteToken | undefined,
+    Effect.gen(function* () {
+      const token = yield* parseOptionalBlobReadWriteTokenEffect({
+        objectKey: input.objectKey,
+        operation: "uploadStorageObjectBlob",
+        token: input.token,
+      })
+
+      return yield* uploadStorageObjectBlobEffect({
+        ...input,
+        token,
+      })
     })
   const readStorageObjectTextEffect: StorageLifecycleProviderService["readStorageObjectTextEffect"] =
     (input) =>
-      readStorageObjectBlobTextEffect({
-        ...input,
-        token: input.token as BlobReadWriteToken | undefined,
+      Effect.gen(function* () {
+        const token = yield* parseOptionalBlobReadWriteTokenEffect({
+          objectKey: input.objectKey,
+          operation: "readStorageObjectBlobText",
+          token: input.token,
+        })
+
+        return yield* readStorageObjectBlobTextEffect({
+          ...input,
+          token,
+        })
       })
   const deleteStorageObjectEffect: StorageLifecycleProviderService["deleteStorageObjectEffect"] = (
     input
   ) =>
-    deleteStorageObjectBlobEffect({
-      ...input,
-      token: input.token as BlobReadWriteToken | undefined,
+    Effect.gen(function* () {
+      const token = yield* parseOptionalBlobReadWriteTokenEffect({
+        objectKey: input.objectKey,
+        operation: "deleteStorageObjectBlob",
+        token: input.token,
+      })
+
+      return yield* deleteStorageObjectBlobEffect({
+        ...input,
+        token,
+      })
     })
 
   return {
@@ -368,6 +396,26 @@ export function createStorageBlobService(
 }
 
 export const assertStorageObjectBlobKeyEffect = assertStorageProviderObjectKeyEffect
+
+function parseOptionalBlobReadWriteTokenEffect(input: {
+  readonly objectKey: string
+  readonly operation: StorageBlobOperation
+  readonly token?: string
+}): Effect.Effect<BlobReadWriteToken | undefined, StorageBlobProviderError> {
+  if (input.token === undefined) {
+    return Effect.succeed(undefined)
+  }
+
+  return Effect.try({
+    try: () => blobReadWriteTokenSchema.parse(input.token),
+    catch: (cause) =>
+      new StorageBlobProviderError({
+        cause,
+        objectKey: input.objectKey,
+        operation: input.operation,
+      }),
+  })
+}
 
 const assertStorageBlobMaximumSizeEffect = Effect.fn(
   "storage.provider.vercelBlob.assertMaximumSize"
