@@ -1,7 +1,7 @@
 import {
   sendOrganizationInvitationEmail,
   type OrganizationInvitationEmailInput,
-} from "@repo/email/delivery"
+} from "@repo/email/runtime"
 
 type BetterAuthInvitationEmailData = {
   readonly email: string

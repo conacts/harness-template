@@ -1,0 +1,140 @@
+import { execFileSync, spawnSync } from "node:child_process"
+import { fileURLToPath } from "node:url"
+
+const packageDirectory = fileURLToPath(new URL("..", import.meta.url))
+const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url))
+const denyImportsPath = fileURLToPath(new URL("./deny-imports.mjs", import.meta.url))
+const tsxCliPath = fileURLToPath(import.meta.resolve("tsx/cli"))
+
+execFileSync("pnpm", ["exec", "turbo", "build", "--filter=@repo/email"], {
+  cwd: repositoryRoot,
+  stdio: "inherit",
+})
+
+const providerFreeProbe = `
+  const core = await import("@repo/email/core")
+  const capture = await import("@repo/email/capture")
+  const transport = capture.createInMemoryEmailTransport({
+    from: "Harness Template <no-reply@harness.local>",
+  })
+  const service = core.createEmailService({ transport })
+
+  process.stdout.write(JSON.stringify({
+    createEmailService: typeof core.createEmailService,
+    createInMemoryEmailTransport: typeof capture.createInMemoryEmailTransport,
+    sendOrganizationInvitationEffect:
+      typeof service.sendOrganizationInvitationEffect,
+  }))
+`
+const probeEnvironment = {
+  EMAIL_DELIVERY_MODE: "capture",
+  EMAIL_IMPORT_DENY_LIST: [
+    "resend",
+    "@t3-oss/env-core",
+    "./default-service.js",
+    "./env.js",
+    "./providers/resend.js",
+  ].join(","),
+  RESEND_API_KEY: "malformed-unrelated-provider-key",
+  RESEND_FROM: "malformed-unrelated-provider-sender",
+}
+
+const sourceProbe = runSuccessfulProbe(
+  [tsxCliPath, "--import", denyImportsPath, "--eval", providerFreeProbe],
+  probeEnvironment
+)
+const productionProbe = runSuccessfulProbe(
+  [
+    "--conditions=production",
+    "--import",
+    denyImportsPath,
+    "--input-type=module",
+    "--eval",
+    providerFreeProbe,
+  ],
+  probeEnvironment
+)
+
+const sourceResendProbe = runProbe(
+  [tsxCliPath, "--import", denyImportsPath, "--eval", 'await import("@repo/email/resend")'],
+  {
+    EMAIL_IMPORT_DENY_LIST: "resend",
+  }
+)
+const productionResendProbe = runProbe(
+  [
+    "--conditions=production",
+    "--import",
+    denyImportsPath,
+    "--input-type=module",
+    "--eval",
+    'await import("@repo/email/resend")',
+  ],
+  {
+    EMAIL_IMPORT_DENY_LIST: "resend",
+  }
+)
+
+for (const [mode, probe] of [
+  ["source", sourceResendProbe],
+  ["production", productionResendProbe],
+]) {
+  if (probe.status === 0 || !probe.stderr.includes("Denied email import boundary: resend")) {
+    throw new Error(
+      [
+        `Expected the ${mode} Resend adapter entry point to resolve the Resend SDK.`,
+        probe.stderr,
+      ].join("\n")
+    )
+  }
+}
+
+process.stdout.write(
+  `${JSON.stringify({
+    modes: ["source", "production"],
+    ok: true,
+    probes: {
+      production: productionProbe,
+      source: sourceProbe,
+    },
+    providerBoundary: "explicit-resend-adapter",
+    providerEnvironment: "malformed-and-unrelated",
+  })}\n`
+)
+
+function runSuccessfulProbe(args, envOverrides) {
+  const probe = runProbe(args, envOverrides)
+
+  if (probe.status !== 0) {
+    throw new Error(probe.stderr)
+  }
+
+  const parsed = JSON.parse(probe.stdout)
+
+  if (
+    !isUnknownRecord(parsed) ||
+    parsed.createEmailService !== "function" ||
+    parsed.createInMemoryEmailTransport !== "function" ||
+    parsed.sendOrganizationInvitationEffect !== "function"
+  ) {
+    throw new Error("Expected the Email import-boundary probe to return the validated result.")
+  }
+
+  return parsed
+}
+
+function runProbe(args, envOverrides) {
+  return spawnSync(process.execPath, args, {
+    cwd: packageDirectory,
+    encoding: "utf8",
+    env: {
+      ...process.env,
+      ...envOverrides,
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  })
+}
+
+function isUnknownRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}

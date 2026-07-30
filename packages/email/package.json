@@ -9,9 +9,10 @@
     "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --passWithNoTests && pnpm test:imports",
+    "test:imports": "node scripts/check-import-boundary.mjs",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
-    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests && pnpm test:imports",
     "test:watch": "vitest --watch --passWithNoTests",
     "verify:templates": "tsx src/template-verification/cli.ts",
     "typecheck": "tsc --noEmit"
@@ -40,6 +41,38 @@
       },
       "types": "./src/delivery.ts",
       "default": "./src/delivery.ts"
+    },
+    "./core": {
+      "production": {
+        "types": "./dist/src/core.d.ts",
+        "default": "./dist/src/core.js"
+      },
+      "types": "./src/core.ts",
+      "default": "./src/core.ts"
+    },
+    "./capture": {
+      "production": {
+        "types": "./dist/src/capture.d.ts",
+        "default": "./dist/src/capture.js"
+      },
+      "types": "./src/capture.ts",
+      "default": "./src/capture.ts"
+    },
+    "./resend": {
+      "production": {
+        "types": "./dist/src/resend.d.ts",
+        "default": "./dist/src/resend.js"
+      },
+      "types": "./src/resend.ts",
+      "default": "./src/resend.ts"
+    },
+    "./runtime": {
+      "production": {
+        "types": "./dist/src/runtime.d.ts",
+        "default": "./dist/src/runtime.js"
+      },
+      "types": "./src/runtime.ts",
+      "default": "./src/runtime.ts"
     },
     "./templates": {
       "production": {

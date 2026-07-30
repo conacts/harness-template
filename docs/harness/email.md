@@ -48,9 +48,19 @@ verification nor preview sends provider email.
   place to store values.
 - `packages/email/src/template-verification`: the provider-free fixture
   registry, HTML/plain-text verifier, and operator command.
-- `packages/email/src/service.ts`: Effect-backed `EmailService` behavior.
-- `packages/email/src/providers`: deterministic capture and Resend transports.
-- `packages/email/src/index.ts`: compatibility delivery boundary and public exports.
+- `@repo/email/core`: provider- and environment-free `EmailService`, typed
+  errors and receipts, and structural transport port.
+- `@repo/email/capture`: explicit deterministic in-memory transport.
+- `@repo/email/resend`: explicit Resend transport and provider SDK boundary.
+- `@repo/email/runtime`: env-selected default delivery composition.
+- `@repo/email/delivery` and the package root: bounded compatibility surfaces;
+  new application code should use the narrowest explicit entry point above.
+- `packages/email/src/templates`: provider- and environment-free templates.
+
+The dependency direction is `runtime -> adapter -> core`. Core and capture
+imports must not resolve the Resend SDK, T3 Env, or the default singleton.
+Import-boundary checks exercise both source and built production export targets
+with malformed unrelated Resend configuration.
 
 The preview app should point at templates in `packages/email`; do not duplicate
 templates inside `apps/email`.
@@ -119,6 +129,7 @@ Run:
 ```bash
 pnpm --filter email verify
 pnpm --filter @repo/email test:unit
+pnpm --filter @repo/email test:imports
 pnpm --filter @repo/auth test:unit
 pnpm --filter @repo/auth test:int
 pnpm --filter email export
