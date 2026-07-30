@@ -139,9 +139,19 @@ describe("createStorageService", () => {
             storedText.delete(input.objectKey)
           }),
         readStorageObjectTextEffect: (input) =>
-          Effect.sync(() =>
-            createStorageTextResult(input.objectKey, storedText.get(input.objectKey)!)
-          ),
+          Effect.gen(function* () {
+            const contentText = storedText.get(input.objectKey)
+
+            if (contentText === undefined) {
+              return yield* Effect.fail(
+                new StorageBlobNotFoundError({
+                  objectKey: input.objectKey,
+                })
+              )
+            }
+
+            return createStorageTextResult(input.objectKey, contentText)
+          }),
         uploadStorageObjectEffect: (input) =>
           Effect.sync(() => {
             assert.strictEqual(input.token, "generic-provider-token")

@@ -1,10 +1,10 @@
 import type { Effect } from "effect"
-import type { Body } from "files-sdk"
+import type { Body as FilesBody } from "files-sdk"
 
 import type { StorageProviderError } from "../errors.js"
 
 export type StorageProviderAccess = "private" | "public"
-export type StorageProviderBody = Body
+export type StorageProviderBody = FilesBody
 
 export type StorageProviderUploadResult = {
   readonly contentDisposition: string
