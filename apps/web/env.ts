@@ -20,7 +20,7 @@ const portSchema = z.string().refine(
   }
 )
 
-const deploymentRuntime = getDeploymentRuntime(process.env)
+export const deploymentRuntime = getDeploymentRuntime(process.env)
 const localOnly = <Schema extends z.ZodType>(schema: Schema) =>
   deploymentRuntime.kind === "local" ? schema : schema.optional()
 const setupHint = getDeploymentRuntimeSetupHint(deploymentRuntime, "harness-template-web")

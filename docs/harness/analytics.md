@@ -13,8 +13,9 @@ keeps those contracts separate.
 - `@repo/analytics` exports the browser PostHog singleton as `analytics`.
 - `@repo/analytics/instrumentation-client` initializes PostHog from
   `apps/app/instrumentation-client.ts` and `apps/web/instrumentation-client.ts`.
-- `@repo/analytics/provider` wraps the app and web shells with Vercel Web
-  Analytics and optional Google Analytics.
+- `@repo/analytics/provider` accepts the consuming app's typed deployment
+  runtime, wraps Vercel deployments with Vercel Web Analytics, and keeps
+  optional Google Analytics configuration independent.
 - `@repo/analytics/server` exports the optional PostHog Node client for
   server-side event capture.
 - `@repo/analytics/next-config` exports PostHog rewrite helpers for app-local
@@ -29,6 +30,12 @@ keeps those contracts separate.
 PostHog and Google Analytics are optional. If
 `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN` is not set, client and server PostHog
 initialization are skipped.
+
+Vercel Web Analytics is enabled only when the consuming app resolves its
+deployment runtime to `vercel`. Local and self-hosted app composition omits the
+Vercel component and therefore does not advertise `/_vercel/insights`.
+Google Analytics and PostHog remain controlled by their existing independent
+configuration.
 
 The deployable app that captures browser events owns the runtime values. Put
 local values in `apps/app/.env.local` or `apps/web/.env.local`, using the

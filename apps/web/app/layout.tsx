@@ -8,7 +8,7 @@ import { Toolbar as FeatureFlagsToolbar } from "@repo/feature-flags/components/t
 import { JsonLd } from "@repo/seo/json-ld"
 import { cn } from "@repo/ui/lib/utils"
 
-import { env } from "../env"
+import { deploymentRuntime, env } from "../env"
 import { createWebPublicIdentity } from "./site-metadata"
 
 // The proxy supplies a fresh CSP nonce for every document response. Static
@@ -44,7 +44,7 @@ export default async function RootLayout({
     >
       <body>
         <JsonLd code={websiteJsonLd} />
-        <AnalyticsProvider>
+        <AnalyticsProvider runtime={deploymentRuntime.kind}>
           <ThemeProvider nonce={nonce ?? undefined}>{children}</ThemeProvider>
         </AnalyticsProvider>
         <FeatureFlagsToolbar nonce={nonce ?? undefined} />
