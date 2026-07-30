@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url"
 
 const packageDirectory = fileURLToPath(new URL("..", import.meta.url))
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url))
-const denyImportsPath = fileURLToPath(new URL("./deny-imports.mjs", import.meta.url))
 const tsxCliPath = fileURLToPath(import.meta.resolve("tsx/cli"))
 
 execFileSync("pnpm", ["exec", "turbo", "build", "--filter=@repo/email"], {
@@ -28,26 +27,27 @@ const providerFreeProbe = `
 `
 const probeEnvironment = {
   EMAIL_DELIVERY_MODE: "capture",
-  EMAIL_IMPORT_DENY_LIST: [
-    "resend",
-    "@t3-oss/env-core",
-    "./default-service.js",
-    "./env.js",
-    "./providers/resend.js",
-  ].join(","),
   RESEND_API_KEY: "malformed-unrelated-provider-key",
   RESEND_FROM: "malformed-unrelated-provider-sender",
 }
+const providerFreeDenyHook = createDenyImportsUrl([
+  "resend",
+  "@t3-oss/env-core",
+  "./default-service.js",
+  "./env.js",
+  "./providers/resend.js",
+])
+const resendDenyHook = createDenyImportsUrl(["resend"])
 
 const sourceProbe = runSuccessfulProbe(
-  [tsxCliPath, "--import", denyImportsPath, "--eval", providerFreeProbe],
+  [tsxCliPath, "--import", providerFreeDenyHook, "--eval", providerFreeProbe],
   probeEnvironment
 )
 const productionProbe = runSuccessfulProbe(
   [
     "--conditions=production",
     "--import",
-    denyImportsPath,
+    providerFreeDenyHook,
     "--input-type=module",
     "--eval",
     providerFreeProbe,
@@ -56,23 +56,19 @@ const productionProbe = runSuccessfulProbe(
 )
 
 const sourceResendProbe = runProbe(
-  [tsxCliPath, "--import", denyImportsPath, "--eval", 'await import("@repo/email/resend")'],
-  {
-    EMAIL_IMPORT_DENY_LIST: "resend",
-  }
+  [tsxCliPath, "--import", resendDenyHook, "--eval", 'await import("@repo/email/resend")'],
+  {}
 )
 const productionResendProbe = runProbe(
   [
     "--conditions=production",
     "--import",
-    denyImportsPath,
+    resendDenyHook,
     "--input-type=module",
     "--eval",
     'await import("@repo/email/resend")',
   ],
-  {
-    EMAIL_IMPORT_DENY_LIST: "resend",
-  }
+  {}
 )
 
 for (const [mode, probe] of [
@@ -102,6 +98,26 @@ process.stdout.write(
   })}\n`
 )
 
+function createDenyImportsUrl(specifiers) {
+  const source = `
+    import { registerHooks } from "node:module"
+
+    const deniedSpecifiers = new Set(${JSON.stringify(specifiers)})
+
+    registerHooks({
+      resolve(specifier, context, nextResolve) {
+        if (deniedSpecifiers.has(specifier)) {
+          throw new Error(\`Denied email import boundary: \${specifier}\`)
+        }
+
+        return nextResolve(specifier, context)
+      },
+    })
+  `
+
+  return `data:text/javascript,${encodeURIComponent(source)}`
+}
+
 function runSuccessfulProbe(args, envOverrides) {
   const probe = runProbe(args, envOverrides)
 
@@ -127,10 +143,7 @@ function runProbe(args, envOverrides) {
   return spawnSync(process.execPath, args, {
     cwd: packageDirectory,
     encoding: "utf8",
-    env: {
-      ...process.env,
-      ...envOverrides,
-    },
+    env: envOverrides,
     stdio: ["ignore", "pipe", "pipe"],
   })
 }
