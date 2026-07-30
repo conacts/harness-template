@@ -22,6 +22,7 @@ import { Effect } from "effect"
 import {
   StorageBlobNotFoundError,
   StorageBlobProviderError,
+  StorageProviderConfigurationError,
   type StorageBlobError,
 } from "../../errors.js"
 import {
@@ -184,12 +185,7 @@ export function createVercelBlobProvider(
 
       return yield* Effect.try({
         try: () => getToken(),
-        catch: (cause) =>
-          new StorageBlobProviderError({
-            cause,
-            objectKey: input.objectKey,
-            operation: input.operation,
-          }),
+        catch: (cause) => new StorageProviderConfigurationError({ cause }),
       })
     }
   )

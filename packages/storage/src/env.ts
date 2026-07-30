@@ -49,9 +49,13 @@ export const createStorageEnv = (runtimeEnv: StorageRuntimeEnv = process.env) =>
 
 export type StorageEnv = ReturnType<typeof createStorageEnv>
 
-export const env = createStorageEnv()
+export const env = new Proxy({} as StorageEnv, {
+  get: (_target, property) => Reflect.get(createStorageEnv(), property),
+})
 
-export function getBlobReadWriteToken(storageEnv: StorageEnv = env): BlobReadWriteToken {
+export function getBlobReadWriteToken(
+  storageEnv: StorageEnv = createStorageEnv()
+): BlobReadWriteToken {
   if (
     storageEnv.BLOB_READ_WRITE_TOKEN === undefined ||
     storageEnv.BLOB_READ_WRITE_TOKEN.length === 0

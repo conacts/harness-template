@@ -276,24 +276,29 @@ Use the declared package entrypoints to keep that boundary observable:
 - `@repo/storage/providers/vercel` owns Blob environment validation, Files SDK,
   the Vercel client, and the default hosted byte adapter. Missing or invalid
   provider configuration fails as `StorageProviderConfigurationError` when
-  this adapter is selected; adapter resolution is never reported as a
-  repository failure.
+  this adapter is selected without an explicit operation token. Upload, read,
+  and delete inputs prefer their explicit token before consulting the
+  environment fallback; adapter resolution is never reported as a repository
+  failure.
 - `@repo/storage` remains the bounded pre-1.0 compatibility surface. It
   re-exports provider-owned APIs and may therefore evaluate their runtime
   requirements; new provider-neutral consumers should use `/core`.
 
 `createStorageService()` defers the default Vercel adapter import until a byte
-operation needs it. Injecting `getBlobService` is the provider-neutral
-lifecycle path: the injected value implements `StorageLifecycleProviderService`
-with only the generic upload, read, and delete effects. Vercel-specific
-`*BlobEffect` aliases and branded token types remain at the provider and root
-compatibility boundaries. The generic provider and lifecycle service types
-parameterize their expected failure type, so another adapter can preserve its
-own typed errors without reporting them as Blob failures; the default type
-argument retains the current Vercel compatibility surface. Injection does not
-enable auto-detection or an implicit memory fallback. Documents, Connectors,
-and Exports consume `/core` so their injected service and testing entrypoints
-remain usable with unrelated Blob configuration.
+operation needs it. The adapter resolves `BLOB_READ_WRITE_TOKEN` lazily only
+when that operation does not supply its own token, so app-owned explicit
+credentials remain usable even when the fallback environment value is absent
+or malformed. Injecting `getBlobService` is the provider-neutral lifecycle
+path: the injected value implements `StorageLifecycleProviderService` with only
+the generic upload, read, and delete effects. Vercel-specific `*BlobEffect`
+aliases and branded token types remain at the provider and root compatibility
+boundaries. The generic provider and lifecycle service types parameterize their
+expected failure type, so another adapter can preserve its own typed errors
+without reporting them as Blob failures; the default type argument retains the
+current Vercel compatibility surface. Injection does not enable auto-detection
+or an implicit memory fallback. Documents, Connectors, and Exports consume
+`/core` so their injected service and testing entrypoints remain usable with
+unrelated Blob configuration.
 
 Files SDK is the portability layer for provider byte operations. New byte
 providers should first implement the storage provider contract through a

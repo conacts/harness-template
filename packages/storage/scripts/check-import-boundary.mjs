@@ -232,6 +232,51 @@ const defaultProviderFailureProbe = `(async () => {
 
   process.stdout.write(JSON.stringify(result))
 })()`
+const operationTokenPrecedenceProbe = `(async () => {
+  let fetchCalls = 0
+  globalThis.fetch = async () => {
+    fetchCalls += 1
+    throw new Error("Operation token precedence probe stopped before provider I/O.")
+  }
+
+  const core = await import("@repo/storage/core")
+  const { Effect } = await import("effect")
+
+  const storageObject = {
+    id: "obj_operation_token_precedence",
+    objectKey: "orgs/org_import_boundary/documents/obj_operation_token_precedence/proof.txt",
+    provider: "vercel_blob",
+    status: "available",
+  }
+  const repository = {
+    findStorageObjectByIdEffect: () => Effect.succeed(storageObject),
+  }
+  const service = core.createStorageService({
+    getRepository: () => repository,
+  })
+  const result = await Effect.runPromise(
+    service.readStorageObjectTextEffect({
+      owner: {
+        organizationId: "org_import_boundary",
+        type: "organization",
+      },
+      storageObjectId: storageObject.id,
+      token: "vercel_blob_rw_operation",
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.succeed({
+          operation: error.operation,
+          tag: error._tag,
+        })
+      )
+    )
+  )
+
+  process.stdout.write(JSON.stringify({
+    ...result,
+    fetchCalls,
+  }))
+})()`
 const probeEnvironment = {
   BLOB_READ_WRITE_TOKEN: "malformed-unrelated-provider-token",
 }
@@ -279,6 +324,28 @@ const missingDefaultProviderFailureProbes = {
     {}
   ),
 }
+const operationTokenPrecedenceProbes = {
+  malformedEnvironment: {
+    production: runSuccessfulOperationTokenPrecedenceProbe(
+      ["--conditions=production", "--input-type=module", "--eval", operationTokenPrecedenceProbe],
+      probeEnvironment
+    ),
+    source: runSuccessfulOperationTokenPrecedenceProbe(
+      [tsxCliPath, "--eval", operationTokenPrecedenceProbe],
+      probeEnvironment
+    ),
+  },
+  missingEnvironment: {
+    production: runSuccessfulOperationTokenPrecedenceProbe(
+      ["--conditions=production", "--input-type=module", "--eval", operationTokenPrecedenceProbe],
+      {}
+    ),
+    source: runSuccessfulOperationTokenPrecedenceProbe(
+      [tsxCliPath, "--eval", operationTokenPrecedenceProbe],
+      {}
+    ),
+  },
+}
 const downstreamProbes = consumerProbes.map((probe) => ({
   exportName: probe.exportName,
   production: runSuccessfulConsumerProbe(probe, "production"),
@@ -307,12 +374,9 @@ const vercelProbes = [
 ]
 
 for (const [mode, probe] of vercelProbes) {
-  if (probe.status === 0 || !probe.stderr.includes("Invalid storage environment.")) {
+  if (probe.status !== 0) {
     throw new Error(
-      [
-        `Expected the ${mode} Vercel adapter entry point to validate Blob configuration.`,
-        probe.stderr,
-      ].join("\n")
+      `Expected the ${mode} Vercel adapter entry point to load lazily.\n${probe.stderr}`
     )
   }
 }
@@ -323,13 +387,14 @@ process.stdout.write(
     ok: true,
     defaultProviderFailureProbes,
     missingDefaultProviderFailureProbes,
+    operationTokenPrecedenceProbes,
     downstreamProbes,
     probes: {
       production: productionProbe,
       source: sourceProbe,
     },
     providerBoundary: "explicit-vercel-adapter",
-    providerEnvironment: "malformed-and-unrelated",
+    providerEnvironment: "operation-token-before-environment-fallback",
   })}\n`
 )
 
@@ -410,6 +475,34 @@ function runSuccessfulDefaultProviderFailureProbe(args, envOverrides) {
   ) {
     throw new Error(
       "Expected the default Storage byte operation to report a non-retryable provider configuration error."
+    )
+  }
+
+  return parsed
+}
+
+/**
+ * @param {string[]} args
+ * @param {NodeJS.ProcessEnv} envOverrides
+ * @returns {Record<string, unknown>}
+ */
+function runSuccessfulOperationTokenPrecedenceProbe(args, envOverrides) {
+  const probe = runProbe(args, envOverrides)
+
+  if (probe.status !== 0) {
+    throw new Error(probe.stderr)
+  }
+
+  /** @type {unknown} */
+  const parsed = JSON.parse(probe.stdout)
+
+  if (
+    !isUnknownRecord(parsed) ||
+    parsed.tag !== "StorageBlobProviderError" ||
+    parsed.operation !== "readStorageObjectBlobText"
+  ) {
+    throw new Error(
+      `Expected the explicit operation token to reach the default provider before environment fallback validation: ${JSON.stringify(parsed)}`
     )
   }
 
