@@ -1,8 +1,10 @@
 import type { Effect } from "effect"
+import type { Body } from "files-sdk"
 
 import type { StorageProviderError } from "../errors.js"
 
 export type StorageProviderAccess = "private" | "public"
+export type StorageProviderBody = Body
 
 export type StorageProviderUploadResult = {
   readonly contentDisposition: string
@@ -62,3 +64,10 @@ export type StorageProviderService<UploadInput, DeleteInput, ReadInput, UploadRe
   ) => StorageProviderEffect<StorageProviderTextResult>
   readonly uploadStorageObjectEffect: (input: UploadInput) => StorageProviderEffect<UploadResult>
 }
+
+export type StorageLifecycleProviderService = StorageProviderService<
+  UploadStorageProviderObjectInput<StorageProviderBody>,
+  DeleteStorageProviderObjectInput,
+  ReadStorageProviderObjectTextInput,
+  StorageProviderUploadResult
+>

@@ -11,12 +11,11 @@ import {
   type StorageObjectError,
 } from "./errors.js"
 import type {
-  StorageBlobBody,
-  StorageBlobService,
+  StorageLifecycleProviderService,
   StorageProviderAccess,
+  StorageProviderBody,
   StorageProviderUploadResult,
-} from "./blob.js"
-import type { BlobReadWriteToken } from "./env.js"
+} from "./providers/types.js"
 import {
   createStorageObjectKey,
   normalizeStorageObjectOwner,
@@ -51,13 +50,13 @@ export type ReserveStorageObjectInput = {
 export type UploadReservedStorageObjectInput = {
   readonly abortSignal?: AbortSignal
   readonly access?: StorageProviderAccess
-  readonly body: StorageBlobBody
+  readonly body: StorageProviderBody
   readonly cacheControlMaxAge?: number
   readonly checksumSha256?: string | null
   readonly multipart?: boolean
   readonly owner: StorageObjectOwner
   readonly storageObjectId: string
-  readonly token?: BlobReadWriteToken
+  readonly token?: string
 }
 
 export type UploadReservedStorageObjectResult = {
@@ -80,7 +79,7 @@ export type ReadStorageObjectTextInput = {
   readonly access?: StorageProviderAccess
   readonly owner: StorageObjectOwner
   readonly storageObjectId: string
-  readonly token?: BlobReadWriteToken
+  readonly token?: string
   readonly useCache?: boolean
 }
 
@@ -94,7 +93,7 @@ export type StorageService = {
     readonly abortSignal?: AbortSignal
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
-    readonly token?: BlobReadWriteToken
+    readonly token?: string
   }) => StorageServiceEffect<StorageObjectRecord>
   readonly getStorageObjectEffect: (input: {
     readonly owner: StorageObjectOwner
@@ -132,13 +131,15 @@ export type StorageRepairService = StorageService & {
     readonly abortSignal?: AbortSignal
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
-    readonly token?: BlobReadWriteToken
+    readonly token?: string
   }) => StorageServiceEffect<RepairStorageObjectResult>
 }
 
 export type CreateStorageServiceOptions = {
   readonly createId?: () => string
-  readonly getBlobService?: () => Promise<StorageBlobService> | StorageBlobService
+  readonly getBlobService?: () =>
+    | Promise<StorageLifecycleProviderService>
+    | StorageLifecycleProviderService
   readonly getRepository?: () => Promise<StorageObjectRepository> | StorageObjectRepository
   readonly now?: () => Date
 }
@@ -502,7 +503,7 @@ export function createStorageService(
     })
 
     const upload = yield* blobService
-      .uploadStorageObjectBlobEffect({
+      .uploadStorageObjectEffect({
         abortSignal: uploadAbortSignal,
         access: input.access,
         body: input.body,
@@ -529,7 +530,7 @@ export function createStorageService(
       Effect.catchTags({
         StorageObjectInputError: (error) =>
           Effect.gen(function* () {
-            yield* blobService.deleteStorageObjectBlobEffect({
+            yield* blobService.deleteStorageObjectEffect({
               abortSignal: input.abortSignal,
               objectKey: attemptedStorageObject.objectKey,
               token: input.token,
@@ -540,7 +541,7 @@ export function createStorageService(
           }),
         StorageObjectNotFoundError: (error) =>
           Effect.gen(function* () {
-            yield* blobService.deleteStorageObjectBlobEffect({
+            yield* blobService.deleteStorageObjectEffect({
               abortSignal: input.abortSignal,
               objectKey: attemptedStorageObject.objectKey,
               token: input.token,
@@ -573,7 +574,7 @@ export function createStorageService(
     }
 
     const blobService = yield* resolveBlobServiceEffect()
-    const result = yield* blobService.readStorageObjectBlobTextEffect({
+    const result = yield* blobService.readStorageObjectTextEffect({
       abortSignal: input.abortSignal,
       access: input.access,
       objectKey: storageObject.objectKey,
@@ -591,7 +592,7 @@ export function createStorageService(
       readonly abortSignal?: AbortSignal
       readonly owner: StorageObjectOwner
       readonly storageObjectId: string
-      readonly token?: BlobReadWriteToken
+      readonly token?: string
     }) {
       let storageObject = yield* getStorageObjectEffect(input)
       let claimedUnsettledUpload = false
@@ -691,7 +692,7 @@ export function createStorageService(
 
       const blobService = yield* resolveBlobServiceEffect()
 
-      yield* blobService.deleteStorageObjectBlobEffect({
+      yield* blobService.deleteStorageObjectEffect({
         abortSignal: input.abortSignal,
         objectKey: storageObject.objectKey,
         token: input.token,
@@ -718,7 +719,7 @@ export function createStorageService(
     readonly abortSignal?: AbortSignal
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
-    readonly token?: BlobReadWriteToken
+    readonly token?: string
   }) {
     const result = yield* deleteStorageObjectWithEvidenceEffect(input)
 
@@ -728,7 +729,7 @@ export function createStorageService(
     readonly abortSignal?: AbortSignal
     readonly owner: StorageObjectOwner
     readonly storageObjectId: string
-    readonly token?: BlobReadWriteToken
+    readonly token?: string
   }) {
     return yield* deleteStorageObjectWithEvidenceEffect(input)
   })
@@ -878,7 +879,7 @@ type StorageBlobBodySnapshot = {
 }
 
 const createStorageBlobBodySnapshotEffect = Effect.fn("storage.service.snapshotUploadBody")(
-  function* (body: StorageBlobBody) {
+  function* (body: StorageProviderBody) {
     if (typeof body === "string") {
       return createStorageBlobBodySnapshot(new TextEncoder().encode(body))
     }

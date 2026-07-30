@@ -284,10 +284,13 @@ Use the declared package entrypoints to keep that boundary observable:
 
 `createStorageService()` defers the default Vercel adapter import until a byte
 operation needs it. Injecting `getBlobService` is the provider-neutral
-lifecycle path; it does not enable auto-detection or an implicit memory
-fallback. Documents, Connectors, and Exports consume `/core` so their injected
-service and testing entrypoints remain usable with unrelated Blob
-configuration.
+lifecycle path: the injected value implements `StorageLifecycleProviderService`
+with only the generic upload, read, and delete effects. Vercel-specific
+`*BlobEffect` aliases and branded token types remain at the provider and root
+compatibility boundaries. Injection does not enable auto-detection or an
+implicit memory fallback. Documents, Connectors, and Exports consume `/core` so
+their injected service and testing entrypoints remain usable with unrelated
+Blob configuration.
 
 Files SDK is the portability layer for provider byte operations. New byte
 providers should first implement the storage provider contract through a

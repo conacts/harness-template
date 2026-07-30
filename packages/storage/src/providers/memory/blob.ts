@@ -2,12 +2,17 @@ import { Effect } from "effect"
 
 import { StorageBlobNotFoundError } from "../../errors.js"
 import type {
+  DeleteStorageObjectBlobInput,
   ReadStorageObjectBlobTextInput,
   StorageBlobBody,
   StorageBlobService,
   UploadStorageObjectBlobInput,
 } from "../vercel/blob.js"
-import type { StorageProviderTextResult, StorageProviderUploadResult } from "../types.js"
+import type {
+  StorageLifecycleProviderService,
+  StorageProviderTextResult,
+  StorageProviderUploadResult,
+} from "../types.js"
 
 type StoredBlob = {
   readonly bytes: Uint8Array
@@ -55,14 +60,22 @@ export function createInMemoryStorageBlobService(): StorageBlobService {
     Effect.sync(() => {
       blobs.delete(input.objectKey)
     })
+  const uploadStorageObjectEffect: StorageLifecycleProviderService["uploadStorageObjectEffect"] = (
+    input
+  ) => uploadStorageObjectBlobEffect(input as UploadStorageObjectBlobInput)
+  const readStorageObjectTextEffect: StorageLifecycleProviderService["readStorageObjectTextEffect"] =
+    (input) => readStorageObjectBlobTextEffect(input as ReadStorageObjectBlobTextInput)
+  const deleteStorageObjectEffect: StorageLifecycleProviderService["deleteStorageObjectEffect"] = (
+    input
+  ) => deleteStorageObjectBlobEffect(input as DeleteStorageObjectBlobInput)
 
   return {
     deleteStorageObjectBlobEffect,
-    deleteStorageObjectEffect: deleteStorageObjectBlobEffect,
+    deleteStorageObjectEffect,
     readStorageObjectBlobTextEffect,
-    readStorageObjectTextEffect: readStorageObjectBlobTextEffect,
+    readStorageObjectTextEffect,
     uploadStorageObjectBlobEffect,
-    uploadStorageObjectEffect: uploadStorageObjectBlobEffect,
+    uploadStorageObjectEffect,
   }
 }
 

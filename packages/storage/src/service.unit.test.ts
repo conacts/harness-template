@@ -25,6 +25,7 @@ import type {
   StorageObjectRepository,
   UpdateStorageObjectStatusInput,
 } from "./repository.js"
+import type { StorageLifecycleProviderService } from "./providers/types.js"
 import { createStorageService, STORAGE_UPLOAD_SETTLEMENT_LEASE_MS } from "./service.js"
 
 describe("createStorageService", () => {
@@ -125,6 +126,65 @@ describe("createStorageService", () => {
         "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824"
       )
       assert.deepStrictEqual(result.storageObject.availableAt, stableDate)
+    })
+  )
+
+  it.effect("accepts a provider-neutral lifecycle service without Vercel alias methods", () =>
+    Effect.gen(function* () {
+      const repository = createMemoryStorageObjectRepository()
+      const storedText = new Map<string, string>()
+      const provider: StorageLifecycleProviderService = {
+        deleteStorageObjectEffect: (input) =>
+          Effect.sync(() => {
+            storedText.delete(input.objectKey)
+          }),
+        readStorageObjectTextEffect: (input) =>
+          Effect.sync(() =>
+            createStorageTextResult(input.objectKey, storedText.get(input.objectKey)!)
+          ),
+        uploadStorageObjectEffect: (input) =>
+          Effect.sync(() => {
+            assert.strictEqual(input.token, "generic-provider-token")
+            assert.strictEqual(input.body, "hello")
+            storedText.set(input.objectKey, String(input.body))
+
+            return createStorageUploadResult(input.objectKey, input.contentType)
+          }),
+      }
+      const service = createStorageService({
+        createId: () => "obj_1",
+        getBlobService: () => provider,
+        getRepository: () => repository,
+        now: () => stableDate,
+      })
+      const owner = {
+        organizationId: "org_1",
+        type: "organization" as const,
+      }
+
+      yield* service.reserveStorageObjectEffect({
+        byteSize: 5,
+        contentType: "text/plain",
+        originalFilename: "notes.txt",
+        owner,
+        purpose: "document",
+      })
+      yield* service.uploadReservedStorageObjectEffect({
+        body: "hello",
+        owner,
+        storageObjectId: "obj_1",
+        token: "generic-provider-token",
+      })
+      const read = yield* service.readStorageObjectTextEffect({
+        owner,
+        storageObjectId: "obj_1",
+        token: "generic-provider-token",
+      })
+
+      assert.strictEqual(read.contentText, "hello")
+      assert.notProperty(provider, "uploadStorageObjectBlobEffect")
+      assert.notProperty(provider, "readStorageObjectBlobTextEffect")
+      assert.notProperty(provider, "deleteStorageObjectBlobEffect")
     })
   )
 
@@ -2196,17 +2256,26 @@ function createMemoryStorageBlobService(
       return createStorageUploadResult(input.objectKey, input.contentType)
     })
   }
+  const providerDeleteEffect: StorageLifecycleProviderService["deleteStorageObjectEffect"] = (
+    input
+  ) => deleteEffect(input as DeleteStorageObjectBlobInput)
+  const providerReadEffect: StorageLifecycleProviderService["readStorageObjectTextEffect"] = (
+    input
+  ) => readEffect(input as ReadStorageObjectBlobTextInput)
+  const providerUploadEffect: StorageLifecycleProviderService["uploadStorageObjectEffect"] = (
+    input
+  ) => uploadEffect(input as UploadStorageObjectBlobInput)
 
   return {
     deleteCalls,
     readCalls,
     service: {
       deleteStorageObjectBlobEffect: deleteEffect,
-      deleteStorageObjectEffect: deleteEffect,
+      deleteStorageObjectEffect: providerDeleteEffect,
       readStorageObjectBlobTextEffect: readEffect,
-      readStorageObjectTextEffect: readEffect,
+      readStorageObjectTextEffect: providerReadEffect,
       uploadStorageObjectBlobEffect: uploadEffect,
-      uploadStorageObjectEffect: uploadEffect,
+      uploadStorageObjectEffect: providerUploadEffect,
     },
     uploadCalls,
   }
@@ -2249,17 +2318,23 @@ function createInFlightUploadRepairBlobService(): {
 
       return createStorageUploadResult(input.objectKey, input.contentType)
     })
+  const providerDeleteEffect: StorageLifecycleProviderService["deleteStorageObjectEffect"] = (
+    input
+  ) => deleteEffect(input as DeleteStorageObjectBlobInput)
+  const providerUploadEffect: StorageLifecycleProviderService["uploadStorageObjectEffect"] = (
+    input
+  ) => uploadEffect(input as UploadStorageObjectBlobInput)
 
   return {
     deleteCalls,
     releaseUpload,
     service: {
       deleteStorageObjectBlobEffect: deleteEffect,
-      deleteStorageObjectEffect: deleteEffect,
+      deleteStorageObjectEffect: providerDeleteEffect,
       readStorageObjectBlobTextEffect: () => Effect.die("read is not used in this test"),
       readStorageObjectTextEffect: () => Effect.die("read is not used in this test"),
       uploadStorageObjectBlobEffect: uploadEffect,
-      uploadStorageObjectEffect: uploadEffect,
+      uploadStorageObjectEffect: providerUploadEffect,
     },
     uploadStarted,
   }

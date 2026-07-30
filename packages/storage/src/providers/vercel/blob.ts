@@ -2,7 +2,6 @@ import {
   Files,
   FilesError,
   createStoredFile,
-  type Body,
   type DownloadOptions,
   type OperationOptions,
   type StoredFile,
@@ -30,14 +29,15 @@ import { assertStorageProviderObjectKeyEffect } from "../object-key.js"
 import type {
   DeleteStorageProviderObjectInput,
   ReadStorageProviderObjectTextInput,
+  StorageLifecycleProviderService,
   StorageProviderAccess,
-  StorageProviderService,
+  StorageProviderBody,
   StorageProviderTextResult,
   StorageProviderUploadResult,
   UploadStorageProviderObjectInput,
 } from "../types.js"
 
-export type StorageBlobBody = Body
+export type StorageBlobBody = StorageProviderBody
 
 export type UploadStorageObjectBlobInput = UploadStorageProviderObjectInput<
   StorageBlobBody,
@@ -73,12 +73,7 @@ export type StorageBlobClient = VercelBlobClient
 
 export type StorageBlobServiceEffect<T> = Effect.Effect<T, StorageBlobError>
 
-export type VercelBlobProvider = StorageProviderService<
-  UploadStorageObjectBlobInput,
-  DeleteStorageObjectBlobInput,
-  ReadStorageObjectBlobTextInput,
-  StorageProviderUploadResult
-> & {
+export type VercelBlobProvider = StorageLifecycleProviderService & {
   readonly deleteStorageObjectBlobEffect: (
     input: DeleteStorageObjectBlobInput
   ) => StorageBlobServiceEffect<void>
@@ -335,13 +330,33 @@ export function createVercelBlobProvider(
         }),
     })
   })
+  const uploadStorageObjectEffect: StorageLifecycleProviderService["uploadStorageObjectEffect"] = (
+    input
+  ) =>
+    uploadStorageObjectBlobEffect({
+      ...input,
+      token: input.token as BlobReadWriteToken | undefined,
+    })
+  const readStorageObjectTextEffect: StorageLifecycleProviderService["readStorageObjectTextEffect"] =
+    (input) =>
+      readStorageObjectBlobTextEffect({
+        ...input,
+        token: input.token as BlobReadWriteToken | undefined,
+      })
+  const deleteStorageObjectEffect: StorageLifecycleProviderService["deleteStorageObjectEffect"] = (
+    input
+  ) =>
+    deleteStorageObjectBlobEffect({
+      ...input,
+      token: input.token as BlobReadWriteToken | undefined,
+    })
 
   return {
-    deleteStorageObjectEffect: deleteStorageObjectBlobEffect,
+    deleteStorageObjectEffect,
     deleteStorageObjectBlobEffect,
     readStorageObjectBlobTextEffect,
-    readStorageObjectTextEffect: readStorageObjectBlobTextEffect,
-    uploadStorageObjectEffect: uploadStorageObjectBlobEffect,
+    readStorageObjectTextEffect,
+    uploadStorageObjectEffect,
     uploadStorageObjectBlobEffect,
   }
 }

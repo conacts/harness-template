@@ -38,7 +38,9 @@ export { assertStorageProviderObjectKeyEffect } from "./providers/object-key.js"
 export {
   type DeleteStorageProviderObjectInput,
   type ReadStorageProviderObjectTextInput,
+  type StorageLifecycleProviderService,
   type StorageProviderAccess,
+  type StorageProviderBody,
   type StorageProviderEffect,
   type StorageProviderService,
   type StorageProviderTextResult,

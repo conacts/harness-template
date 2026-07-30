@@ -20,7 +20,9 @@ export { createInMemoryStorageBlobService } from "./memory/blob.js"
 export type {
   DeleteStorageProviderObjectInput,
   ReadStorageProviderObjectTextInput,
+  StorageLifecycleProviderService,
   StorageProviderAccess,
+  StorageProviderBody,
   StorageProviderEffect,
   StorageProviderService,
   StorageProviderTextResult,

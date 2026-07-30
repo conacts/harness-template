@@ -3,8 +3,8 @@ import { Effect } from "effect"
 import {
   createStorageService,
   StorageBlobNotFoundError,
-  type StorageBlobBody,
-  type StorageBlobService,
+  type StorageLifecycleProviderService,
+  type StorageProviderBody,
   type StorageProviderTextResult,
   type StorageProviderUploadResult,
   type StorageService,
@@ -21,10 +21,10 @@ export function createArtifactWorkflowStorageService(runId: string): StorageServ
   })
 }
 
-export function createMemoryStorageBlobService(): StorageBlobService {
+export function createMemoryStorageBlobService(): StorageLifecycleProviderService {
   const objects = new Map<string, { readonly contentText: string; readonly contentType: string }>()
 
-  const uploadEffect: StorageBlobService["uploadStorageObjectBlobEffect"] = (input) =>
+  const uploadEffect: StorageLifecycleProviderService["uploadStorageObjectEffect"] = (input) =>
     Effect.gen(function* () {
       const contentText = yield* storageBlobBodyToTextEffect(input.body)
 
@@ -35,7 +35,7 @@ export function createMemoryStorageBlobService(): StorageBlobService {
 
       return createStorageUploadResult(input.objectKey, input.contentType)
     })
-  const readEffect: StorageBlobService["readStorageObjectBlobTextEffect"] = (input) =>
+  const readEffect: StorageLifecycleProviderService["readStorageObjectTextEffect"] = (input) =>
     Effect.gen(function* () {
       const object = objects.get(input.objectKey)
 
@@ -49,17 +49,14 @@ export function createMemoryStorageBlobService(): StorageBlobService {
 
       return createStorageTextResult(input.objectKey, object)
     })
-  const deleteEffect: StorageBlobService["deleteStorageObjectBlobEffect"] = (input) =>
+  const deleteEffect: StorageLifecycleProviderService["deleteStorageObjectEffect"] = (input) =>
     Effect.sync(() => {
       objects.delete(input.objectKey)
     })
 
   return {
-    deleteStorageObjectBlobEffect: deleteEffect,
     deleteStorageObjectEffect: deleteEffect,
-    readStorageObjectBlobTextEffect: readEffect,
     readStorageObjectTextEffect: readEffect,
-    uploadStorageObjectBlobEffect: uploadEffect,
     uploadStorageObjectEffect: uploadEffect,
   }
 }
@@ -102,7 +99,7 @@ export const reserveAndUploadTextEffect = Effect.fn(
   return uploaded.storageObject
 })
 
-function storageBlobBodyToTextEffect(body: StorageBlobBody): Effect.Effect<string> {
+function storageBlobBodyToTextEffect(body: StorageProviderBody): Effect.Effect<string> {
   if (typeof body === "string") {
     return Effect.succeed(body)
   }
