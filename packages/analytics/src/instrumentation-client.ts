@@ -9,13 +9,17 @@ export function initializeAnalytics(): void {
     return
   }
 
-  initialization ??= import("posthog-js").then(({ posthog }) => {
-    posthog.init(projectToken, {
-      api_host: env.NEXT_PUBLIC_POSTHOG_PROXY_PATH,
-      ui_host: env.NEXT_PUBLIC_POSTHOG_HOST,
-      defaults: "2026-01-30",
-    })
+  initialization ??= import("posthog-js")
+    .then(({ posthog }) => {
+      posthog.init(projectToken, {
+        api_host: env.NEXT_PUBLIC_POSTHOG_PROXY_PATH,
+        ui_host: env.NEXT_PUBLIC_POSTHOG_HOST,
+        defaults: "2026-01-30",
+      })
 
-    return undefined
-  })
+      return undefined
+    })
+    .catch(() => {
+      initialization = undefined
+    })
 }

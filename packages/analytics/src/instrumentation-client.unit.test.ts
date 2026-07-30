@@ -13,6 +13,7 @@ const testState = vi.hoisted(() => ({
   init: vi.fn<
     (projectToken: string, config: { api_host: string; defaults: string; ui_host: string }) => void
   >(),
+  moduleLoadFailuresRemaining: 0,
   moduleLoads: 0,
 }))
 
@@ -20,25 +21,31 @@ vi.mock("@repo/analytics/env", () => ({
   env: testState.env,
 }))
 
-vi.mock("posthog-js", () => {
-  testState.moduleLoads += 1
-
-  return {
-    posthog: {
-      init: testState.init,
-    },
-  }
-})
-
 describe("initializeAnalytics", () => {
   beforeEach(() => {
     vi.resetModules()
     testState.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN = undefined
     testState.init.mockReset()
+    testState.moduleLoadFailuresRemaining = 0
     testState.moduleLoads = 0
+    vi.doMock("posthog-js", () => {
+      testState.moduleLoads += 1
+
+      if (testState.moduleLoadFailuresRemaining > 0) {
+        testState.moduleLoadFailuresRemaining -= 1
+        throw new Error("PostHog chunk failed to load")
+      }
+
+      return {
+        posthog: {
+          init: testState.init,
+        },
+      }
+    })
   })
 
   afterEach(() => {
+    vi.doUnmock("posthog-js")
     vi.unstubAllEnvs()
   })
 
@@ -70,6 +77,26 @@ describe("initializeAnalytics", () => {
 
     initializeAnalytics()
     expect(testState.init).toHaveBeenCalledTimes(1)
+  })
+
+  it("retries initialization after a deferred PostHog load fails", async () => {
+    testState.env.NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN = "phc_test"
+    testState.moduleLoadFailuresRemaining = 1
+    const { initializeAnalytics } = await import("./instrumentation-client.js")
+
+    initializeAnalytics()
+
+    await vi.waitFor(() => {
+      expect(testState.moduleLoads).toBe(1)
+    })
+    await Promise.resolve()
+
+    initializeAnalytics()
+
+    await vi.waitFor(() => {
+      expect(testState.init).toHaveBeenCalledTimes(1)
+    })
+    expect(testState.moduleLoads).toBe(2)
   })
 })
 
