@@ -75,7 +75,7 @@ New findings:
 - distinguish confirmed behavior from a hypothesis; and
 - never promote themselves to `Todo`.
 
-The janitor/promoter or a human must revalidate the full Ready Contract before
+The queue promoter or a human must revalidate the full Ready Contract before
 implementation.
 
 If no actionable finding exists, record the target, why it was selected, and

@@ -1,8 +1,10 @@
-# Janitor And Queue Promoter Automation
+# Factory Maintenance Automations
 
-The janitor repairs abandoned automation state, probes systemic circuit
-breakers, and promotes newly unblocked work that still satisfies the Ready
-Contract. It does not implement issues, fix PRs, review code, or merge.
+The factory maintenance suite replaces the former all-purpose janitor with five
+timed workers. Together they repair abandoned automation state, reconcile
+external PR facts, recover explicit blockers, promote newly ready work, and
+steward daily cycle waves. No maintenance worker implements issues, fixes PRs,
+reviews code, or merges.
 
 Read this with
 [`autonomous-development.md`](./autonomous-development.md),
@@ -10,7 +12,33 @@ Read this with
 [`durable-handoffs.md`](./durable-handoffs.md), and
 [`../harness/linear.md`](../harness/linear.md).
 
-## Scope
+## Exclusive Authority
+
+Each worker selects and performs at most one transition from its own row per
+run. It must not fall through into another worker's responsibility merely
+because its own queue is empty.
+
+| Worker | Schedule | Exclusive mutation family |
+| --- | --- | --- |
+| Lease reaper | hourly `:00` | Orphan-branch observations and expired builder, responder, or reviewer leases. |
+| PR reconciler | hourly `:15` | Reflect an already-merged or closed GitHub PR into Linear and repair its routing labels. |
+| Recovery operator | hourly `:30` | Resolve one structured question, ticket blocker, published partial, or systemic circuit breaker. |
+| Queue promoter | hourly `:45` | Revalidate and perform one `Backlog -> Todo` promotion. |
+| Cycle steward | hourly `:55` | Form a daily wave, record an exit or carryover, or perform one verified rollover. |
+
+The transition family, not a shared “janitor” identity, determines authority.
+Workers may read adjacent state needed to prove safety, but only the named owner
+may mutate that state. Every state-changing run records its worker identity in
+the Linear Harness Automation Operations Ledger.
+
+Legacy systemic blockers with `scope: janitor` route to exactly one worker by
+their required recovery action; they do not authorize all five workers. A
+cycle-marker, assignment, formation, or rollover blocker belongs to the cycle
+steward, which may perform that exact repair and close the matching blocker.
+Lease, PR, question, partial, promotion, and provider blockers route to their
+corresponding owner above.
+
+## Shared Scope
 
 Inspect a bounded batch of:
 
@@ -26,22 +54,53 @@ Inspect a bounded batch of:
 - open `<!-- codex-systemic-blocker -->` records; and
 - `Backlog` issues in active projects whose blockers became `Done`.
 
-The janitor may update Linear state and comments, PR labels/comments, systemic
-blocker records, and the Linear Harness Automation Operations Ledger. GitHub
-issue #9 is the ledger fallback only while Linear is unavailable. The janitor
-may run read-only repository and preflight commands. It must not edit tracked
-files, commit, push code, open an implementation PR, resolve a review finding,
-or perform a merge.
+The owning worker may update only the Linear state and comments, PR
+labels/comments, blocker records, cycle fields, and ledger entries required by
+its mutation family. GitHub issue #9 is the ledger fallback only while Linear
+is unavailable. Maintenance workers may run read-only repository and preflight
+commands. They must not edit tracked files, commit, push code, open an
+implementation PR, resolve a review finding, or perform a merge.
 
 ## Orphan Branch Recovery
+
+This section belongs only to the lease reaper.
 
 Recover the non-atomic gap between the builder's remote branch push and its
 Linear lease, and make retained branches claimable after an abandoned builder
 lease. This path applies when the linked issue is `Todo`, when it is an
 `In Progress` claim with no active lease, or when it is a `Backlog` issue with
-an exact-head `codex-published-partial` whose blocker is objectively resolved.
-The deterministic branch must exist and no PR may exist. An expired parseable
-lease is inactive for this purpose.
+an exact-head `codex-published-partial` whose blocker is objectively resolved
+and a pending recovery-operator handoff names that same branch and head:
+
+```md
+<!-- codex-partial-orphan-handoff
+linear_issue: HAR-N
+branch: codex/har-N-short-slug
+published_head_sha: <sha>
+blocker_key: <stable-key>
+status: pending
+recorded_at: <timestamp>
+-->
+```
+
+It also applies to an `In Review` issue only after the PR reconciler records a
+closed-without-merge handoff naming the exact closed PR, deterministic branch,
+and current branch head:
+
+```md
+<!-- codex-closed-pr-orphan-handoff
+linear_issue: HAR-N
+pr: <url>
+branch: codex/har-N-short-slug
+branch_head_sha: <sha>
+status: pending
+recorded_at: <timestamp>
+-->
+```
+
+The deterministic branch must exist and no open PR may exist. A closed PR is
+eligible only through that exact-head handoff. An expired parseable lease is
+inactive for this purpose.
 
 On the first safe observation, append this parseable comment to the Linear
 issue:
@@ -57,39 +116,75 @@ observed_at: <timestamp>
 -->
 ```
 
-Do not make the branch adoptable on the same observation. On a later janitor
+Do not make the branch adoptable on the same observation. On a later lease-reaper
 run, require all of these facts before appending a new marker with
 `status: adoptable`:
 
 - the issue still satisfies the Ready Contract and has no blocker;
 - no open PR or active builder lease exists;
 - the deterministic branch still names the exact observed head;
-- the prior `observed` marker is at least one janitor interval old; and
+- the prior `observed` marker is at least one lease-reaper interval old; and
 - the branch has no implementation diff from its merge base with current
   `origin/main`, or an exact-head `codex-published-partial` marker satisfies the
   recovery rules below; empty recovery-claim commits are allowed.
 
 The adoptable marker repeats the issue, branch, observed head, merge base, and
 observation time so a builder can reject stale evidence. Keep a `Todo` issue in
-`Todo`. Move a legacy `In Progress` issue with no parseable lease, or a
-`Backlog` issue recovered from an exact-head partial, to `Todo` only together
-with this exact-head adoptable marker.
+`Todo`. Keep a closed-PR handoff in `In Review`; the PR reconciler consumes its
+exact-head adoptable marker and owns the later `In Review -> Todo` transition.
+Move a legacy `In Progress` issue with no parseable lease, or a `Backlog` issue
+recovered from an exact-head partial, to `Todo` only together with this
+exact-head adoptable marker. Append the matching partial-orphan handoff with
+`status: completed` in the same `Backlog -> Todo` transition.
 
 An implementation diff is adoptable only when a current
 `codex-published-partial` marker names the exact branch head, its blocker is
 resolved, the changed paths remain inside the issue scope, and its focused
 checks are credible. Record that partial marker as the adoption source. Without
 that evidence, an implementation diff, unexpected divergence, or invalid issue
-moves the issue to `Backlog` with recovery evidence instead.
+gets a `status: rejected` orphan marker with recovery evidence. For a
+closed-PR handoff, leave the issue `In Review` for the PR reconciler to consume
+that rejection and move it to `Backlog`; for every other orphan path, the lease
+reaper moves it to `Backlog` directly. Append a rejected partial-orphan handoff
+with `status: completed` and the rejection evidence so it cannot be selected
+again without a new recovery-operator handoff.
 
-The janitor never pushes, rewrites, or deletes the branch. The builder owns the
-atomic adoption attempt by fast-forwarding the observed head with a unique
-empty recovery-claim commit. A later lease makes older orphan markers terminal;
-a changed branch head without a lease starts a new two-observation cycle.
+The lease reaper never pushes, rewrites, or deletes the branch, and it never
+reconciles the closed PR or changes the state of its `In Review` handoff. The
+builder owns the atomic adoption attempt by fast-forwarding the observed head
+with a unique empty recovery-claim commit. A later lease makes older orphan
+markers terminal; a changed branch head without a lease starts a new
+two-observation cycle.
 
 ## Lease Recovery
 
+This section belongs only to the lease reaper.
+
 Use the latest parseable lease of each kind. Do nothing while it is unexpired.
+When an expired lease assessment leaves the issue `In Progress` or `In Review`,
+append this exact-state handoff after performing the recovery action:
+
+```md
+<!-- codex-expired-lease-handoff
+linear_issue: HAR-N
+lease_kind: builder|responder|reviewer
+expired_at: <timestamp>
+branch: <deterministic-branch-or-none>
+observed_head_sha: <sha-or-none>
+pr: <url-or-none>
+disposition: carry-recoverable
+next_owner: lease-reaper|builder|responder|reviewer|pr-reconciler
+status: completed
+recorded_at: <timestamp>
+-->
+```
+
+The handoff is valid only for the exact current branch head and PR fact observed
+after the lease expired. A changed head, changed PR state, newer lease, or
+different issue state invalidates it. The handoff does not make the old lease
+active and does not authorize another role's mutation; it proves only that the
+lease reaper evaluated the stale claim and that carrying the issue into a
+successor wave will not strand unexamined work on the closed wave.
 
 For an expired builder lease:
 
@@ -118,27 +213,53 @@ For an expired reviewer lease:
 
 - PR is open and unchanged: leave it available for the next reviewer;
 - PR head changed during review: record that the old decision cannot apply;
-- PR merged: reconcile completion instead of attempting review again.
+- PR merged: append this exact handoff, keep the issue `In Review`, and stop:
+
+  ```md
+  <!-- codex-merged-pr-reconciliation-handoff
+  linear_issue: HAR-N
+  pr: <url>
+  reviewed_head_sha: <sha>
+  merge_commit_sha: <sha>
+  status: pending
+  recorded_at: <timestamp>
+  -->
+  ```
+
+  Dedupe it by issue, PR, reviewed head, and merge commit. The PR reconciler
+  owns terminal readback, completion evidence, and the later
+  `In Review -> Done` transition.
 
 ## PR Reconciliation
+
+This section belongs only to the PR reconciler. It repairs Linear after a
+GitHub event that has already become terminal; it never performs the GitHub
+transition itself.
 
 For Linear issues in `In Review`:
 
 - open PR: keep `In Review` and reconcile labels with the latest review
   decision;
 - merged PR: record merge and exact-head evidence, move to `Done`, then inspect
-  successors;
-- closed without merge: move to `Todo` only when no deterministic branch
-  remains. When a code-empty branch remains, use Orphan Branch Recovery and
-  require its exact-head adoptable marker before publishing `Todo`; otherwise
-  move to `Backlog` with the branch and recovery evidence.
+  successors. If a matching `codex-merged-pr-reconciliation-handoff` exists,
+  append it with `status: completed` in the same transition;
+- closed without merge and no deterministic branch: move to `Todo` only when
+  the issue remains ready;
+- closed without merge and a deterministic branch remains: append the exact
+  `codex-closed-pr-orphan-handoff` marker and keep the issue `In Review`. Do not
+  perform orphan recovery. On a later run, consume the lease reaper's
+  exact-head `status: adoptable` marker by moving the issue to `Todo`, or
+  consume its `status: rejected` marker by moving the issue to `Backlog` with
+  the branch and recovery evidence. Append a handoff marker with
+  `status: completed` and the consumed orphan marker in the same transition.
 
-Moving an already-merged issue to `Done` is drift repair, not janitor merge
+Moving an already-merged issue to `Done` is drift repair, not reconciler merge
 authority.
 
 ## Published Partial Recovery
 
-The janitor may adopt an unsigned `codex-published-partial` only after objective
+This section belongs only to the recovery operator. The recovery operator may
+route an unsigned `codex-published-partial` toward adoption only after objective
 evidence proves its recorded blocker is resolved. First complete the matching
 Ticket Blocker Recovery or Circuit Breaker Recovery protocol and append that
 blocker's `status: resolved` marker. Require every `blockedBy` relation to be
@@ -170,19 +291,26 @@ to `In Review`, remove `status:needs-human`, add
 responder owns remaining verification, exact-head signoff, thread and label
 cleanup, and the ready handoff.
 
-For a branch-only partial, use Orphan Branch Recovery after the hands-on
-blocker is resolved even when the issue is in `Needs Human Assistance`. Its two
-observations and exact-head adoptable marker return the issue to `Todo`; the
-builder then owns the atomic recovery claim, remaining checks, signoff, and PR
-handoff.
+For a branch-only partial, after the blocker-resolution marker is durable,
+append the exact `codex-partial-orphan-handoff` marker, move the issue from
+`Needs Human Assistance` to `Backlog`, and remove `status:needs-human` if it is
+present. The recovery operator does not observe or classify the branch. The
+lease reaper selects only that exact pending handoff and applies Orphan Branch
+Recovery; its two observations and exact-head adoptable marker return the issue
+to `Todo`. This `Needs Human Assistance -> Backlog` handoff is recovery routing,
+not queue promotion. The builder then owns the atomic recovery claim, remaining
+checks, signoff, and PR handoff.
 
-Do not adopt a partial when the blocker remains open, the head or scope changed,
+Do not route a partial when the blocker remains open, the head or scope changed,
 focused checks are missing or failed, or ownership is ambiguous. Keep the issue
-in `Needs Human Assistance` and record the exact missing recovery fact.
-Adoption makes pushed work claimable; it does not publish `signoff/ci`, resolve
-review findings, or claim review readiness.
+in `Needs Human Assistance` and record the exact missing recovery fact. Recovery
+routing makes pushed work eligible for the next independent adoption step; it
+does not publish `signoff/ci`, resolve review findings, or claim review
+readiness.
 
 ## Ticket Blocker Recovery
+
+This section belongs only to the recovery operator.
 
 For `Has Questions`, require an open `<!-- codex-has-questions -->` marker that
 records every material question, inferred answers, prior state, recovery state,
@@ -196,11 +324,11 @@ as permission to skip revalidation, signoff, or independent review.
 For a `Needs Human Assistance` issue without an open PR, require a structured
 blocking comment that names the prior state, exact requested action, and
 objective recovery test. When later evidence proves the action complete, the
-janitor may move a decision-only issue to `Done`. An implementation issue
+recovery operator may move a decision-only issue to `Done`. An implementation issue
 returns to `Backlog` for Ready Contract revalidation and normal promotion; it
 does not jump directly to `Todo` merely because the human action finished.
 
-The janitor owns ticket-blocker marker recovery after a ticket-specific
+The recovery operator owns ticket-blocker marker recovery after a ticket-specific
 hands-on action, credential, permission, legal approval, or dependency is
 resolved. This applies to a retained signed PR or an exact-head unsigned
 published partial with or without an open PR. Select only
@@ -218,7 +346,8 @@ supersedes it. When the partial names a PR, also require that PR to remain open,
 target `main`, use the recorded branch, and have the same exact head. Do not
 change Linear state or labels in this step. After the marker is durable,
 continue through Published Partial Recovery, which routes an open PR to the
-responder and branch-only work through two-observation Orphan Branch Recovery.
+responder and moves branch-only work to `Backlog` with the exact pending
+partial-orphan handoff required by two-observation Orphan Branch Recovery.
 If any fact is ambiguous, leave the blocker open and record the exact missing
 evidence.
 
@@ -253,11 +382,11 @@ exact-head partial is not adoptable and remains in `Needs Human Assistance`.
 
 ## Circuit Breaker Recovery
 
-The janitor is the only role allowed to probe an open systemic breaker while
-other matching roles no-op. A matching breaker, including `scope: all`, does
-not block this recovery path. It does block the janitor's unrelated lease
-recovery, PR reconciliation, and queue promotion until the named recovery probe
-has resolved the breaker.
+The recovery operator owns general provider and cross-role systemic probes.
+The cycle steward owns cycle-specific systemic recovery as defined above.
+Other matching roles no-op. A matching breaker, including `scope: all`, does
+not block its exclusive owner's named recovery path. It does not grant that
+owner authority to perform unrelated work after the probe.
 
 For each open blocker in the bounded batch:
 
@@ -282,6 +411,8 @@ For `linear-rate-limit`, use the Linear response's `requestsResetAt` as
 that happens to succeed before the full-reset time does not prove recovery.
 
 ## Queue Promotion
+
+This section belongs only to the queue promoter.
 
 When program control is active, resolve every release page through the bounded
 program graph preflight in `autonomous-development.md` and validate the complete
@@ -308,22 +439,23 @@ Move an issue from `Backlog` to `Todo` only when:
 - relevant authorization, tenant, durability, audit, provider, and failure
   boundaries are named;
 - no unresolved decision remains; and
-- the issue is not an unrevalidated scout finding or systemic blocker record.
+- the issue is not an unrevalidated scout finding, systemic blocker record, or
+  `deferred:registry` or `delivery:discovery` work item.
 
-Promotion and cycle commitment are separate decisions. Ready issues normally
-remain cycle-free in `Todo`. Add an issue to the current cycle only while
-forming a new fixed cohort or making a documented one-for-one interruption
-replacement. Prefer work on the critical dependency path, then independent
-roots that unlock different downstream branches. Never top up a cohort because
-an issue completed, and never assign a `Backlog` issue to a future cycle;
-Linear treats that assignment as a promotion.
+Promotion and cycle commitment are separate decisions. Ready issues remain
+cycle-free in `Todo`; only the cycle steward assigns a current cycle. Prefer
+work on the critical dependency path, then independent roots that unlock
+different downstream branches. Never assign a `Backlog` issue to a future
+cycle; Linear treats that assignment as a promotion.
 
 Comment with the completed blockers and evidence that made the issue ready. If
 readiness is ambiguous, keep `Backlog` and record the missing fact. Promotion
-is a judgment task; the janitor may inspect source and tests, but must not edit
-them.
+is a judgment task; the queue promoter may inspect source and tests, but must
+not edit them.
 
-## Fixed Cohort And Cycle Rollover
+## Daily Wave Formation And Cycle Rollover
+
+This section belongs only to the cycle steward.
 
 The cycle description owns the machine-readable commitment:
 
@@ -332,17 +464,36 @@ The cycle description owns the machine-readable commitment:
 cycle_id: <uuid>
 status: forming|open|closing|closed
 opened_at: <timestamp>
-capacity: <1-6>
+turnover_after: <opened-at-plus-24-hours>
+capacity: <1-8>
 issues: HAR-1,HAR-2
+carried_in: <none-or-issue<-prior-cycle-with-state>
+exits: <none-or-issue@timestamp:reason:disposition>
 replacements: <none-or-old->new-with-reason>
+carried_out: <none-or-issue->next-cycle-with-state>
 -->
 ```
 
-To form a cohort, precompute one to six ready candidates, write the marker with
-`status: forming`, assign exactly those issues to the current cycle, reread the
-cycle and issue memberships, then change the marker to `status: open`. Builders
-must not claim work while formation is incomplete or inconsistent. A cohort of
-fewer than six is valid; capacity is a ceiling, not a quota.
+The marker is append-only history. `issues` names every original admission and
+is never rewritten to conceal a later interruption. Add exit, replacement, and
+carryover events without deleting earlier events. The active set is derived
+from original admissions plus replacements, less terminal issues and recorded
+exits.
+
+The cycle steward may repair a legacy rewritten marker only when durable
+evidence proves the original admission and later disposition. Restore the
+missing identifier to `issues`, append the historical exit with its timestamp,
+reason, and disposition, and leave the closed issue-to-cycle assignments
+unchanged. Record the evidence sources and exact before/after marker on the
+operations ledger. Ambiguous history remains a human blocker; objective repair
+does not.
+
+To form a wave, precompute eligible carryovers and enough ready candidates to
+fill the measured capacity. Write the marker with `status: forming`, assign
+exactly those issues to the current cycle, reread the cycle and issue
+memberships, then change the marker to `status: open`. Builders must not claim
+work while formation is incomplete or inconsistent. A wave below capacity is
+valid; capacity is a ceiling, not a quota.
 
 When program control is active, every candidate must belong to the active
 release and reach its terminal issue, and the complete release graph must
@@ -351,18 +502,53 @@ program only for comparison. Missing or invalid required active program control
 stops promotion and cohort formation but does not prevent reconciliation of
 existing branches, PRs, leases, or blockers.
 
-Open cohort membership is immutable except when an issue leaves delivery before
-useful work can be claimed because it enters `Has Questions`, `Needs Human
-Assistance`, or becomes dependency-blocked. Remove that issue from the cycle
-and record at most one ready replacement. Completion never creates a vacancy.
+When an issue enters `Has Questions`, `Needs Human Assistance`, gains an
+unresolved dependency, is shelved, or fails the delivery scope audit, append one
+exit event and remove its live cycle assignment. A pre-work exit may receive at
+most one ready replacement without increasing capacity; completion never
+creates a vacancy. Recovered interrupted work returns through normal readiness
+and future selection rather than automatically re-entering an open wave.
 
-When every named issue is `Done`, `Canceled`, or `Duplicate`, reconcile all
-associated PRs and require no live leases or handoffs. Write `status: closing`,
-use Linear's supported **Start cycle today** operation on the next cycle, and
-reread both cycles. Mark the prior cohort `closed`, then form the successor
-immediately. If the operation is unavailable or readback is inconsistent, stop
-and record one blocker on the operations ledger; do not approximate rollover by
-silently refilling the old cycle.
+Rollover is eligible as soon as either:
+
+- no active issue has a valid next builder, responder, reviewer, merger, or PR
+  reconciliation transition; or
+- `turnover_after` has passed.
+
+The first condition permits immediate early rollover. The second creates a soft
+daily scheduling boundary, not a delivery deadline. At daily turnover:
+
+- carry `In Progress` work only with a valid deterministic branch and either a
+  current builder lease or an exact current-head
+  `codex-expired-lease-handoff` naming the recovery owner;
+- carry `In Review` work only with a live linked PR and coherent current-head
+  routing evidence; if its latest role lease expired, require the same
+  post-expiry handoff for the current PR fact;
+- record each carry-out on the old marker and carry-in on the new marker;
+- count carryovers against the successor's capacity before selecting fresh
+  `Todo`; and
+- return unclaimed `Todo` to the cycle-free ready horizon for re-ranking.
+
+Do not carry `Has Questions`, `Needs Human Assistance`, dependency-blocked,
+`deferred:registry`, or `delivery:discovery` work. Do not cancel, downgrade, or
+mark an issue late because 24 hours passed.
+
+Before rollover, require every expired lease affecting an active issue to have
+a valid post-expiry `codex-expired-lease-handoff`, and require every
+already-terminal PR fact to have been reconciled by the PR reconciler. If an
+expired lease lacks exact current-state evidence, leave the wave open, record
+the lease reaper as next owner, and stop without changing cycle state. If a
+terminal PR is still awaiting reconciliation, do the same with the PR
+reconciler as next owner. The cycle steward never performs either
+reconciliation. Once both prerequisites are clear, compute the complete
+carryover plan, write `status: closing`, then call Linear's authenticated
+`cycleStartUpcomingCycleToday` mutation once. Read both cycles and every
+assignment back, using `cycleUpdate` only for the marker and exact supported
+cycle fields. Browser interaction is not a mutation path and its absence on
+`cs-box` is not a blocker. Mark the prior cohort `closed`, then form the
+successor immediately. If either mutation is unavailable or readback is
+inconsistent, stop and record one systemic blocker; never partially assign the
+successor or approximate rollover by editing dates.
 
 ## Ledger And Completion
 
@@ -372,6 +558,8 @@ result, and next owner. Use GitHub issue #9 only as an emergency fallback while
 Linear itself is unavailable. Collapse unchanged no-op summaries to at most one
 per day.
 
-The janitor is healthy when stale work becomes recoverable, already-merged PRs
-reach `Done`, systemic roles resume only after a proven recovery, and ready
-successors return to `Todo` without promoting speculative work.
+The maintenance suite is healthy when each transition has one observable owner,
+stale work becomes recoverable, already-merged PRs reach `Done`, systemic roles
+resume only after a proven recovery, ready successors return to `Todo` without
+promoting speculative work, and daily waves roll without browser dependence or
+historical cohort loss.
