@@ -530,14 +530,18 @@ and must rerun the complete merge gate for the exact current head.
 | `:35` hourly | Responder |
 | `:45` hourly | Queue promoter |
 | `:55` hourly | Cycle steward |
-| `08:00` daily | Scout |
+| `08:00` Monday, Wednesday, Friday | Scout |
 
-All unattended roles run only on the active `cs-box` host and use
-`gpt-5.6-sol` with high reasoning. Developer-machine automation overlays remain
-paused. Each role handles at most one owned transition per run. A role that
-misses its intended handoff because the prior run is still active simply no-ops
-or picks another eligible item; clock position never bypasses a lease, blocker,
-exact-head signoff, or review requirement.
+All unattended roles run only on the active `cs-box` host. Delivery and repair
+roles use `gpt-5.6-sol` with high reasoning. The backlog curator, scout, program
+auditor, sprint review/retro, and weekly planner preserve their deployed
+`gpt-5.6-terra` with xhigh reasoning profiles. Each role's rendered
+`automation.toml` is authoritative for its model profile; the runner must not
+override it. Developer-machine automation overlays remain paused. Each role
+handles at most one owned transition per run. A role that misses its intended
+handoff because the prior run is still active simply no-ops or picks another
+eligible item; clock position never bypasses a lease, blocker, exact-head
+signoff, or review requirement.
 
 ## Flow
 
