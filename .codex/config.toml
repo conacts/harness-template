@@ -50,6 +50,7 @@ required = false
 default_tools_approval_mode = "prompt"
 tool_timeout_sec = 60
 
-# Add GitHub and Linear MCP servers here once the exact MCP server/auth path is
-# selected for this organization. Keep them disabled and prompt-gated by
-# default.
+# Interactive GitHub and Linear connections remain operator/account concerns.
+# The cs-box-only Linear cycle mutation server is deployed by the private
+# automation control plane and injected only into the cycle steward; do not add
+# that write surface to project or global configuration.

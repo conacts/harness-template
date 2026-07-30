@@ -100,13 +100,30 @@ MCP server is read-only, but the harness still refuses remote database hosts.
 
 ## GitHub and Linear
 
-GitHub and Linear MCP servers belong in this standard once the organization
-chooses the exact server/auth path. Add them to `.codex/config.toml` disabled by
-default, prompt-gated, and without tokens in config.
-
+Interactive GitHub and Linear connections are operator or account concerns;
+they are not committed as enabled provider servers in `.codex/config.toml`.
 When Linear is connected, use team key `HAR` for this repository unless the
 issue explicitly belongs to another team. Read `docs/harness/linear.md` before
 creating or triaging issues.
+
+The official Linear connector supports ordinary issue and cycle reads but does
+not currently expose the two mutations required for browser-free daily-wave
+rollover. The private `.codex/automations` control plane therefore installs a
+dependency-free `linear_cycle` STDIO server on `cs-box` and injects it only into
+`harness-cycle-steward`. Its allowlist is deliberately smaller than raw
+GraphQL:
+
+- `linear_cycle_get` reads one cycle by UUID;
+- `linear_cycle_start_upcoming_today` performs
+  `cycleStartUpcomingCycleToday` for the explicitly named cycle and returns a
+  fresh readback; and
+- `linear_cycle_update_description` changes only the complete cycle
+  description and fails when exact readback differs.
+
+The runner inherits `LINEAR_API_KEY` from the host environment. The key is
+never rendered, deployed, passed as a command argument, or stored in either
+repository. Do not add this mutation server to global Codex configuration or
+expose it to builders, reviewers, responders, or other maintenance roles.
 
 ## Production Safety
 
@@ -124,7 +141,9 @@ documentation only.
 ## Adding Servers
 
 1. Prefer hosted OAuth MCP servers when the provider supports them.
-2. Keep mutating provider tools behind `default_tools_approval_mode = "prompt"`.
+2. Keep interactive mutating provider tools behind
+   `default_tools_approval_mode = "prompt"`; unattended tools require a
+   role-specific allowlist and independently verified state-machine contract.
 3. Keep provider secrets in ignored env files or OAuth sessions, never in
    `.codex/config.toml` or `.codex/.env.example`.
 4. Document the server purpose and auth flow in this file.

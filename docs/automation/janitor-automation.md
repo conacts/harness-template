@@ -542,13 +542,16 @@ terminal PR is still awaiting reconciliation, do the same with the PR
 reconciler as next owner. The cycle steward never performs either
 reconciliation. Once both prerequisites are clear, compute the complete
 carryover plan, write `status: closing`, then call Linear's authenticated
-`cycleStartUpcomingCycleToday` mutation once. Read both cycles and every
-assignment back, using `cycleUpdate` only for the marker and exact supported
-cycle fields. Browser interaction is not a mutation path and its absence on
-`cs-box` is not a blocker. Mark the prior cohort `closed`, then form the
-successor immediately. If either mutation is unavailable or readback is
-inconsistent, stop and record one systemic blocker; never partially assign the
-successor or approximate rollover by editing dates.
+`linear_cycle_start_upcoming_today` tool once for the explicitly selected
+upcoming cycle. Read both cycles and every assignment back, using
+`linear_cycle_update_description` only for the complete marker. These
+`cs-box`-only tools hardcode `cycleStartUpcomingCycleToday` and
+description-only `cycleUpdate`, perform their own post-write readback, and are
+not available to other roles. Browser interaction is not a mutation path and
+its absence on `cs-box` is not a blocker. Mark the prior cohort `closed`, then
+form the successor immediately. If either mutation is unavailable or readback
+is inconsistent, stop and record one systemic blocker; never partially assign
+the successor or approximate rollover by editing dates.
 
 ## Ledger And Completion
 

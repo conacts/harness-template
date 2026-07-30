@@ -85,13 +85,15 @@ hands-on blockers, and dependency-blocked issues remain in their visible
 interruption queues without a cycle assignment. Age alone never cancels,
 downgrades, or declares an issue late.
 
-Use Linear's authenticated API operation equivalent to **Start cycle today**,
-then read both cycles and every carried assignment back before forming the
-successor. `cs-box` has proven `cycleUpdate` and
-`cycleStartUpcomingCycleToday`; browser interaction is neither required nor an
-acceptable substitute for missing API evidence. When the mutation or readback
-is unavailable, stop with one systemic blocker instead of partially assigning
-the successor.
+Use the `cs-box`-only `linear_cycle_start_upcoming_today` tool for Linear's
+authenticated **Start cycle today** operation. Use
+`linear_cycle_update_description` only for the complete cohort marker. Each
+tool hardcodes its GraphQL mutation and performs a fresh readback; the runner
+injects them only into the cycle steward. Read both cycles and every carried
+assignment back before forming the successor. Browser interaction is neither
+required nor an acceptable substitute for missing API evidence. When the
+mutation or readback is unavailable, stop with one systemic blocker instead of
+partially assigning the successor.
 
 Form the next wave immediately from eligible carryovers and the highest-value
 ready issues, up to the measured capacity. Fewer is healthy when fewer are truly

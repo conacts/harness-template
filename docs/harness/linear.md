@@ -309,8 +309,11 @@ horizon for re-ranking. Questions, human-assistance work, and dependency
 blockers remain cycle-free until recovery.
 
 Only the cycle steward may form or roll a wave. It uses Linear's authenticated
-`cycleStartUpcomingCycleToday` operation and exact readback; browser interaction
-is not a supported mutation path. See
+`linear_cycle_start_upcoming_today` tool for
+`cycleStartUpcomingCycleToday`, and
+`linear_cycle_update_description` for the cohort marker. Both tools perform
+their own exact readback and are injected only into that role on `cs-box`;
+browser interaction is not a supported mutation path. See
 [`../automation/factory-cadence.md`](../automation/factory-cadence.md) and
 [`../automation/janitor-automation.md`](../automation/janitor-automation.md).
 
