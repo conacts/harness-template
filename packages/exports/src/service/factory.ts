@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-import type { StorageError } from "@repo/storage/core"
+import type { StorageProviderError } from "@repo/storage/core"
 
 import {
   recordExportCompletedAuditEffect,
@@ -45,7 +45,9 @@ import {
   requireExportArtifactStatusEffect,
 } from "./validation.js"
 
-export function createExportsService(options: CreateExportsServiceOptions = {}): ExportsService {
+export function createExportsService<ProviderError = StorageProviderError>(
+  options: CreateExportsServiceOptions<ProviderError> = {}
+): ExportsService {
   const dependencies = createExportsServiceDependencies(options)
 
   const createExportEffect = Effect.fn("exports.service.createExport")(function* (
@@ -484,7 +486,7 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
         })
         .pipe(
           Effect.mapError(
-            (cause: StorageError) =>
+            (cause: unknown) =>
               new ExportStorageError({
                 cause,
                 operation: "reserveExportStorageObject",
@@ -501,7 +503,7 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
         })
         .pipe(
           Effect.mapError(
-            (cause: StorageError) =>
+            (cause: unknown) =>
               new ExportStorageError({
                 cause,
                 operation: "uploadExportStorageObject",
@@ -602,7 +604,7 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
         })
         .pipe(
           Effect.matchEffect({
-            onFailure: (cause: StorageError) =>
+            onFailure: (cause: unknown) =>
               markStorageCleanupRequestRetryableEffect(input.repository, {
                 cause,
                 cleanupRequestId: cleanupRequest.id,
@@ -635,7 +637,7 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
   function markStorageCleanupRequestRetryableEffect(
     repository: ExportsRepository,
     input: {
-      readonly cause: StorageError
+      readonly cause: unknown
       readonly cleanupRequestId: string
     }
   ): Effect.Effect<void, ExportsServiceError> {
@@ -644,7 +646,7 @@ export function createExportsService(options: CreateExportsServiceOptions = {}):
     return repository
       .markExportStorageCleanupRequestRetryableEffect({
         cleanupRequestId: input.cleanupRequestId,
-        errorMessage: truncateExportFailureMessage(input.cause.message),
+        errorMessage: truncateExportFailureMessage(getUnknownErrorMessage(input.cause)),
         nextAttemptAt: new Date(now.getTime() + 60_000),
       })
       .pipe(Effect.asVoid)
@@ -672,6 +674,10 @@ function truncateExportFailureMessage(message: string): string {
   const normalized = message.trim()
 
   return normalized.length > 500 ? normalized.slice(0, 497) + "..." : normalized
+}
+
+function getUnknownErrorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error)
 }
 
 const classifyMissingCompleteTransitionEffect = Effect.fn(

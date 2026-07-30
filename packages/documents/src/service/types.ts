@@ -1,6 +1,6 @@
 import type { AccessActorInput, AccessPermissionGrant } from "@repo/access"
 import type { AuditService } from "@repo/audit"
-import type { StorageService } from "@repo/storage/core"
+import type { StorageProviderError, StorageService } from "@repo/storage/core"
 import type { Effect } from "effect"
 
 import type { DocumentsAuditContext } from "../audit/index.js"
@@ -242,7 +242,7 @@ export type DocumentsPersistenceMode = "custom-transaction" | "database" | "dire
 
 export type DocumentsRepositoryResolver = () => Promise<DocumentsRepository> | DocumentsRepository
 
-type CreateDocumentsServiceCommonOptions = {
+type CreateDocumentsServiceCommonOptions<ProviderError> = {
   readonly createChunkId?: () => string
   readonly createDocumentId?: () => string
   readonly createParseRunId?: () => string
@@ -250,7 +250,7 @@ type CreateDocumentsServiceCommonOptions = {
   readonly createVersionId?: () => string
   readonly now?: () => Date
   readonly packageName?: string
-  readonly storage?: StorageService
+  readonly storage?: StorageService<ProviderError>
 }
 
 type CreateDatabaseDocumentsServiceOptions = {
@@ -274,9 +274,10 @@ type CreateCustomTransactionDocumentsServiceOptions = {
   readonly runLifecycleTransactionEffect: RunDocumentsLifecycleTransactionEffect
 }
 
-export type CreateDocumentsServiceOptions = CreateDocumentsServiceCommonOptions &
-  (
-    | CreateCustomTransactionDocumentsServiceOptions
-    | CreateDatabaseDocumentsServiceOptions
-    | CreateDirectDocumentsServiceOptions
-  )
+export type CreateDocumentsServiceOptions<ProviderError = StorageProviderError> =
+  CreateDocumentsServiceCommonOptions<ProviderError> &
+    (
+      | CreateCustomTransactionDocumentsServiceOptions
+      | CreateDatabaseDocumentsServiceOptions
+      | CreateDirectDocumentsServiceOptions
+    )

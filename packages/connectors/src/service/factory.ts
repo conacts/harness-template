@@ -1,3 +1,5 @@
+import type { StorageProviderError } from "@repo/storage/core"
+
 import { createConnectorArtifactOperations } from "./artifacts.js"
 import { createConnectorConnectionOperations } from "./connections.js"
 import { createCheckHealthEffect, createConnectorsServiceDependencies } from "./dependencies.js"
@@ -6,8 +8,8 @@ import { createConnectorProviderWorkflowOperations } from "./provider-workflows.
 import { createConnectorSyncJobOperations } from "./sync-jobs.js"
 import type { ConnectorsService, CreateConnectorsServiceOptions } from "./types.js"
 
-export function createConnectorsService(
-  options: CreateConnectorsServiceOptions = {}
+export function createConnectorsService<ProviderError = StorageProviderError>(
+  options: CreateConnectorsServiceOptions<ProviderError> = {}
 ): ConnectorsService {
   const dependencies = createConnectorsServiceDependencies(options)
   const artifactOperations = createConnectorArtifactOperations(dependencies)

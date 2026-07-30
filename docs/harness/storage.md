@@ -300,7 +300,10 @@ resolver fails as the non-retryable `StorageProviderResolutionError`, never as a
 repository error; the original failure remains available as its cause.
 Injection does not enable auto-detection or an implicit memory fallback.
 Documents, Connectors, and Exports consume `/core` so their injected service and
-testing entrypoints remain usable with unrelated Blob configuration.
+testing entrypoints remain usable with unrelated Blob configuration. Their
+service-option contracts preserve the injected provider error parameter until
+each package deliberately maps Storage failures into its package-owned typed
+error with the original failure retained as the cause.
 
 Files SDK is the portability layer for provider byte operations. New byte
 providers should first implement the storage provider contract through a

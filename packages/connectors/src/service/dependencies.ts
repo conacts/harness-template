@@ -1,6 +1,6 @@
 import { createAuditService } from "@repo/audit"
 import type { DocumentsService } from "@repo/documents"
-import type { StorageService } from "@repo/storage/core"
+import type { StorageProviderError, StorageService } from "@repo/storage/core"
 import { Effect } from "effect"
 
 import type { ConnectorProviderId } from "../connectors.js"
@@ -55,7 +55,7 @@ export type ConnectorsServiceDependencies = {
     ConnectorsRepositoryError
   >
   readonly resolveStorageServiceEffect: () => Effect.Effect<
-    StorageService,
+    StorageService<unknown>,
     ConnectorsMaterializationError
   >
   readonly runLifecycleTransactionEffect: RunConnectorLifecycleTransactionEffect
@@ -63,8 +63,8 @@ export type ConnectorsServiceDependencies = {
 
 const defaultConnectorMaxArtifactBytes = 25 * 1024 * 1024
 
-export function createConnectorsServiceDependencies(
-  options: CreateConnectorsServiceOptions = {}
+export function createConnectorsServiceDependencies<ProviderError = StorageProviderError>(
+  options: CreateConnectorsServiceOptions<ProviderError> = {}
 ): ConnectorsServiceDependencies {
   validateConnectorsPersistenceOptions(options)
 

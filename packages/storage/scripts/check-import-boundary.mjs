@@ -1,4 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process"
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 
 /**
@@ -13,6 +15,7 @@ import { fileURLToPath } from "node:url"
 
 const packageDirectory = fileURLToPath(new URL("..", import.meta.url))
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url))
+const apiPackageDirectory = fileURLToPath(new URL("../../api", import.meta.url))
 const tsxCliPath = fileURLToPath(import.meta.resolve("tsx/cli"))
 /** @type {ConsumerProbe[]} */
 const consumerProbes = [
@@ -54,6 +57,8 @@ execFileSync(
     stdio: "inherit",
   }
 )
+
+const downstreamProviderComposition = runDownstreamProviderCompositionProbe()
 
 const providerFreeProbe = `
   const core = await import("@repo/storage/core")
@@ -386,6 +391,7 @@ process.stdout.write(
     modes: ["source", "production"],
     ok: true,
     defaultProviderFailureProbes,
+    downstreamProviderComposition,
     missingDefaultProviderFailureProbes,
     operationTokenPrecedenceProbes,
     downstreamProbes,
@@ -397,6 +403,84 @@ process.stdout.write(
     providerEnvironment: "operation-token-before-environment-fallback",
   })}\n`
 )
+
+function runDownstreamProviderCompositionProbe() {
+  const probeDirectory = mkdtempSync(join(apiPackageDirectory, ".storage-provider-types-"))
+  const probePath = join(probeDirectory, "provider-composition.ts")
+
+  try {
+    writeFileSync(
+      probePath,
+      `
+        import { createConnectorsService, type CreateConnectorsServiceOptions } from "@repo/connectors"
+        import { createDocumentsService, type CreateDocumentsServiceOptions } from "@repo/documents"
+        import { createExportsService, type CreateExportsServiceOptions } from "@repo/exports"
+        import {
+          createStorageService,
+          type StorageLifecycleProviderService,
+        } from "@repo/storage/core"
+        import { Effect } from "effect"
+
+        class CustomProviderError extends Error {
+          readonly _tag = "CustomProviderError"
+        }
+
+        const providerError = new CustomProviderError("custom provider unavailable")
+        const provider: StorageLifecycleProviderService<CustomProviderError> = {
+          deleteStorageObjectEffect: () => Effect.fail(providerError),
+          readStorageObjectTextEffect: () => Effect.fail(providerError),
+          uploadStorageObjectEffect: () => Effect.fail(providerError),
+        }
+        const storage = createStorageService({
+          getBlobService: () => provider,
+        })
+
+        const documentsOptions = {
+          storage,
+        } satisfies CreateDocumentsServiceOptions<CustomProviderError>
+        const connectorsOptions = {
+          storage,
+        } satisfies CreateConnectorsServiceOptions<CustomProviderError>
+        const exportsOptions = {
+          storage,
+        } satisfies CreateExportsServiceOptions<CustomProviderError>
+
+        createDocumentsService(documentsOptions)
+        createConnectorsService(connectorsOptions)
+        createExportsService(exportsOptions)
+      `
+    )
+    execFileSync(
+      "pnpm",
+      [
+        "exec",
+        "tsc",
+        "--module",
+        "NodeNext",
+        "--moduleResolution",
+        "NodeNext",
+        "--noEmit",
+        "--skipLibCheck",
+        "--strict",
+        "--target",
+        "ES2022",
+        probePath,
+      ],
+      {
+        cwd: apiPackageDirectory,
+        stdio: "inherit",
+      }
+    )
+
+    return {
+      consumers: ["@repo/documents", "@repo/connectors", "@repo/exports"],
+      ok: true,
+      providerError: "CustomProviderError",
+    }
+  } finally {
+    rmSync(probeDirectory, { force: true, recursive: true })
+  }
+}
 
 /**
  * @param {string[]} specifiers

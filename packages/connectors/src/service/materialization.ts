@@ -199,7 +199,7 @@ function createMaterializationError(
 }
 
 function deleteUploadedStorageObjectAfterDocumentFailureEffect(
-  storage: StorageService,
+  storage: StorageService<unknown>,
   input: {
     readonly error: ConnectorsMaterializationError
     readonly owner: StorageObjectOwner
