@@ -267,6 +267,154 @@ esac
     }
   })
 
+  it("bounds a connected app API request that never responds", () => {
+    const fakeBinDirectory = mkdtempSync(join(tmpdir(), "dokploy-verifier-"))
+    const fakeDockerPath = join(fakeBinDirectory, "docker")
+    const fakeGitPath = join(fakeBinDirectory, "git")
+    const commandLogPath = join(fakeBinDirectory, "docker-commands.log")
+    const appRequestLogPath = join(fakeBinDirectory, "app-requests.log")
+    const serverPidsPath = join(fakeBinDirectory, "server-pids")
+
+    try {
+      writeFileSync(
+        fakeDockerPath,
+        `#!/bin/sh
+set -eu
+
+printf "%s\\n" "$*" >> "$DOKPLOY_VERIFY_TEST_COMMAND_LOG"
+
+stop_servers() {
+  if [ -f "$DOKPLOY_VERIFY_TEST_SERVER_PIDS" ]; then
+    while IFS= read -r pid; do
+      kill "$pid" 2>/dev/null || true
+    done < "$DOKPLOY_VERIFY_TEST_SERVER_PIDS"
+    rm -f "$DOKPLOY_VERIFY_TEST_SERVER_PIDS"
+  fi
+}
+
+start_server() {
+  node -e 'const { appendFileSync } = require("node:fs"); require("node:http").createServer((request, response) => { const log = process.argv[2]; if (log) appendFileSync(log, request.url + "\\n"); if (request.url !== "/api/auth/get-session") response.end("ok") }).listen(Number(process.argv[1]), "127.0.0.1")' "$1" "\${2:-}" >/dev/null 2>&1 &
+  printf "%s\\n" "$!" >> "$DOKPLOY_VERIFY_TEST_SERVER_PIDS"
+}
+
+case "$*" in
+  *" down --remove-orphans --timeout 5")
+    stop_servers
+    exit 0
+    ;;
+  *" up --detach --wait --no-build")
+    if [ ! -f "$DOKPLOY_VERIFY_TEST_SERVER_PIDS" ]; then
+      start_server "$DOKPLOY_VERIFY_APP_PORT" "$DOKPLOY_VERIFY_TEST_APP_REQUEST_LOG"
+      start_server "$DOKPLOY_VERIFY_API_PORT"
+      start_server "$DOKPLOY_VERIFY_WEB_PORT"
+    fi
+    exit 0
+    ;;
+  *" port --protocol tcp app "*)
+    printf "127.0.0.1:%s\\n" "$DOKPLOY_VERIFY_APP_PORT"
+    exit 0
+    ;;
+  *" port --protocol tcp api "*)
+    printf "127.0.0.1:%s\\n" "$DOKPLOY_VERIFY_API_PORT"
+    exit 0
+    ;;
+  *" port --protocol tcp web "*)
+    printf "127.0.0.1:%s\\n" "$DOKPLOY_VERIFY_WEB_PORT"
+    exit 0
+    ;;
+  *" ps --all --quiet migration")
+    printf "migration-container\\n"
+    exit 0
+    ;;
+  "inspect --format {{.State.ExitCode}} migration-container")
+    printf "0\\n"
+    exit 0
+    ;;
+  *" logs --no-color migration")
+    printf "Database migrations are current.\\n"
+    exit 0
+    ;;
+  "image inspect "*)
+    printf "%s\\n" "$DOKPLOY_VERIFY_TEST_REVISION"
+    exit 0
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+`
+      )
+      chmodSync(fakeDockerPath, 0o755)
+
+      const revision = spawnSync("git", ["rev-parse", "HEAD"], {
+        cwd: repositoryRoot,
+        encoding: "utf8",
+      }).stdout.trim()
+      writeFileSync(
+        fakeGitPath,
+        '#!/bin/sh\ncase "$1 $2" in\n  "rev-parse HEAD") printf "%s\\n" "$DOKPLOY_VERIFY_TEST_REVISION" ;;\n  "status --porcelain=v1") printf "%s" "$DOKPLOY_VERIFY_TEST_GIT_STATUS" ;;\n  *) exit 97 ;;\nesac\n'
+      )
+      chmodSync(fakeGitPath, 0o755)
+
+      // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
+      const inheritedPath = process.env.PATH ?? ""
+      const result = spawnSync(
+        "pnpm",
+        ["--dir", "packages/harness", "exec", "tsx", "../../scripts/verify-dokploy-compose.ts"],
+        {
+          cwd: repositoryRoot,
+          encoding: "utf8",
+          env: {
+            // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
+            ...process.env,
+            DOKPLOY_VERIFY_TEST_APP_REQUEST_LOG: appRequestLogPath,
+            DOKPLOY_VERIFY_TEST_COMMAND_LOG: commandLogPath,
+            DOKPLOY_VERIFY_TEST_GIT_STATUS: "",
+            DOKPLOY_VERIFY_TEST_REVISION: revision,
+            DOKPLOY_VERIFY_TEST_SERVER_PIDS: serverPidsPath,
+            PATH: `${fakeBinDirectory}${delimiter}${inheritedPath}`,
+          },
+          timeout: 10_000,
+        }
+      )
+
+      expect(result.error).toBeUndefined()
+      expect(result.signal).toBeNull()
+      expect(result.status).toBe(1)
+      expect(result.stderr).not.toContain("TimeoutError")
+      expect(result.stderr).not.toContain("Error:")
+      expect(JSON.parse(result.stdout.trim())).toEqual({
+        error: {
+          code: "compose-verification-failed",
+          message: "Dokploy Compose verification failed.",
+        },
+        revision,
+        status: "failed",
+      })
+      expect(readFileSync(appRequestLogPath, "utf8").trim().split("\n")).toEqual([
+        "/",
+        "/api/auth/get-session",
+      ])
+
+      const commands = readFileSync(commandLogPath, "utf8").trim().split("\n")
+      expect(
+        commands.filter((command) => command.includes(" down --remove-orphans --timeout 5"))
+      ).toHaveLength(4)
+      expect(commands.some((command) => command.startsWith("image rm --force "))).toBe(true)
+    } finally {
+      if (existsSync(serverPidsPath)) {
+        for (const pid of readFileSync(serverPidsPath, "utf8").trim().split("\n")) {
+          try {
+            process.kill(Number(pid))
+          } catch {
+            // The verifier cleanup already stopped the fixture server.
+          }
+        }
+      }
+      rmSync(fakeBinDirectory, { force: true, recursive: true })
+    }
+  })
+
   it("rejects source drift before invoking Docker", () => {
     const fakeBinDirectory = mkdtempSync(join(tmpdir(), "dokploy-verifier-"))
     const fakeDockerPath = join(fakeBinDirectory, "docker")

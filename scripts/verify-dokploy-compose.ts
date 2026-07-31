@@ -39,6 +39,7 @@ const testComposeFile = "deploy/dokploy/compose.test.yml"
 const failureComposeFile = "deploy/dokploy/compose.migration-failure.test.yml"
 const envFile = "deploy/dokploy/.env.example"
 const commandOutputLimit = 64 * 1024 * 1024
+const httpRequestTimeoutMilliseconds = 2_000
 // oxlint-disable-next-line node/no-process-env -- this verification CLI is the process edge.
 const processEnvironment: NodeJS.ProcessEnv = process.env
 
@@ -207,7 +208,9 @@ const requireHealthyOrigins = async (context: VerificationContext): Promise<void
 
     for (let attempt = 1; attempt <= 20; attempt += 1) {
       try {
-        const response = await fetch(url)
+        const response = await fetch(url, {
+          signal: AbortSignal.timeout(httpRequestTimeoutMilliseconds),
+        })
 
         if (response.ok) {
           lastFailure = ""
@@ -233,7 +236,9 @@ const requireHealthyOrigins = async (context: VerificationContext): Promise<void
 const requireAppApiRoute = async (context: VerificationContext): Promise<void> => {
   const app = dokployVerificationServices[0]
   const url = new URL("/api/auth/get-session", dokployVerificationOrigin(app, context.ports))
-  const response = await fetch(url)
+  const response = await fetch(url, {
+    signal: AbortSignal.timeout(httpRequestTimeoutMilliseconds),
+  })
 
   if (!response.ok) {
     throw new Error(`The app API rewrite returned HTTP ${response.status}.`)
