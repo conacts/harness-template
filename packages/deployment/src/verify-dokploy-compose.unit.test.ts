@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -12,13 +12,14 @@ describe("Dokploy Compose verification CLI", () => {
   it("emits a redacted JSON receipt and exits nonzero when Docker fails", () => {
     const fakeBinDirectory = mkdtempSync(join(tmpdir(), "dokploy-verifier-"))
     const fakeDockerPath = join(fakeBinDirectory, "docker")
+    const commandLogPath = join(fakeBinDirectory, "docker-commands.log")
     const sensitiveDiagnostic =
       "postgresql://operator:do-not-print-this@postgres.example.test:5432/staging"
 
     try {
       writeFileSync(
         fakeDockerPath,
-        '#!/bin/sh\nprintf "%s\\n" "$DOKPLOY_VERIFY_TEST_DIAGNOSTIC" >&2\nexit 23\n'
+        '#!/bin/sh\nprintf "%s\\n" "$*" >> "$DOKPLOY_VERIFY_TEST_COMMAND_LOG"\nprintf "%s\\n" "$DOKPLOY_VERIFY_TEST_DIAGNOSTIC" >&2\nexit 23\n'
       )
       chmodSync(fakeDockerPath, 0o755)
 
@@ -37,6 +38,7 @@ describe("Dokploy Compose verification CLI", () => {
           env: {
             // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
             ...process.env,
+            DOKPLOY_VERIFY_TEST_COMMAND_LOG: commandLogPath,
             DOKPLOY_VERIFY_TEST_DIAGNOSTIC: sensitiveDiagnostic,
             PATH: `${fakeBinDirectory}${delimiter}${inheritedPath}`,
           },
@@ -55,6 +57,22 @@ describe("Dokploy Compose verification CLI", () => {
         revision,
         status: "failed",
       })
+
+      const commands = readFileSync(commandLogPath, "utf8").trim().split("\n")
+      const imageCleanupArguments = commands.at(-1)?.split(" ")
+
+      expect(commands.at(-3)).toContain(" down --remove-orphans --timeout 5")
+      expect(commands.at(-3)).not.toContain("-failure")
+      expect(commands.at(-2)).toContain("-failure")
+      expect(commands.at(-2)).toContain(" down --remove-orphans --timeout 5")
+      expect(imageCleanupArguments?.slice(0, 3)).toEqual(["image", "rm", "--force"])
+      expect(imageCleanupArguments?.slice(3)).toHaveLength(4)
+
+      for (const name of ["migration", "api", "app", "web"]) {
+        expect(imageCleanupArguments?.slice(3)).toEqual(
+          expect.arrayContaining([expect.stringMatching(`^harness-template-${name}:${revision}-`)])
+        )
+      }
     } finally {
       rmSync(fakeBinDirectory, { force: true, recursive: true })
     }

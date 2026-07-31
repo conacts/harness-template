@@ -81,6 +81,9 @@ if (!/^[0-9a-f]{40}$/.test(gitRevision)) {
 const projectSuffix = `${process.pid}-${Date.now()}`
 const successProject = `harness-template-dokploy-verify-${projectSuffix}`
 const failureProject = `${successProject}-failure`
+const verificationImages = ["migration", "api", "app", "web"].map(
+  (name) => `harness-template-${name}:${gitRevision}-${projectSuffix}`
+)
 
 const composeArguments = (
   project: string,
@@ -118,6 +121,14 @@ const cleanup = (
   compose(context, project, ["down", "--remove-orphans", "--timeout", "5"], {
     allowFailure: true,
     extraFiles,
+  })
+}
+
+const removeVerificationImages = (context: VerificationContext): void => {
+  run("docker", ["image", "rm", "--force", ...verificationImages], {
+    allowFailure: true,
+    capture: true,
+    env: context.environment,
   })
 }
 
@@ -197,8 +208,7 @@ const requireHealthyOrigins = async (context: VerificationContext): Promise<void
 }
 
 const requireOneRevision = (context: VerificationContext): void => {
-  for (const name of ["migration", "api", "app", "web"]) {
-    const image = `harness-template-${name}:${gitRevision}-${projectSuffix}`
+  for (const image of verificationImages) {
     const revision = run(
       "docker",
       [
@@ -343,6 +353,7 @@ const main = async (): Promise<void> => {
     await portReservation.release()
     cleanup(context, successProject)
     cleanup(context, failureProject, [failureComposeFile])
+    removeVerificationImages(context)
   }
 }
 

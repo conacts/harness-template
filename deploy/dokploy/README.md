@@ -51,8 +51,8 @@ pnpm deployment:compose:test
 That verification builds all four repository images, starts the stack twice,
 checks the second no-op migration, verifies all health endpoints and OCI
 revision labels, then forces a migration failure and proves the API does not
-start. It uses unique Compose project names and removes only those disposable
-projects when it finishes.
+start. It uses unique Compose project names and removes those disposable
+projects plus their four run-scoped application images when it finishes.
 
 The command ends with a JSON receipt on both success and failure. Failure
 receipts use the stable `compose-verification-failed` code, omit command

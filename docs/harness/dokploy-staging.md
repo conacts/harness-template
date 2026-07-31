@@ -231,6 +231,8 @@ names, loopback-only HTTP bindings, and disposable credentials. The command
 starts the stack twice to prove a no-op repeat migration, checks all four image
 revision labels, forces a terminal migration failure, proves the API stays
 stopped, and removes only the resources it created.
+That cleanup includes the four run-scoped application images built for the
+verification.
 
 Use a Dokploy **Docker Compose** application, not a Swarm Stack, because the
 repository topology uses `build` targets. Keep the Postgres external port
