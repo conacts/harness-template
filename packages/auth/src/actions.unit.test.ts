@@ -23,7 +23,7 @@ const apiKeyActionCases = [
 ] as const
 
 describe("auth action manifest", () => {
-  it.effect("registers self-serve organization creation with required audit proof", () =>
+  it.effect("registers self-serve organization creation with audit and browser journey proof", () =>
     Effect.gen(function* () {
       const registry = yield* defineActionRegistry({ actions: authActionManifest })
       const action = yield* registry.getActionEffect("organizations.create")
@@ -41,6 +41,9 @@ describe("auth action manifest", () => {
             tests: [{ kind: "unit", path: "packages/auth/src/organization/audit.unit.test.ts" }],
           },
         },
+      ])
+      assert.deepStrictEqual(action.journeyRequirements, [
+        { journeyId: "organizations.onboarding", mode: "api-live" },
       ])
     })
   )

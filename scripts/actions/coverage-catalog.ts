@@ -14,6 +14,10 @@ import { exportToolDescriptors } from "../../packages/exports/src/tools/index.js
 
 const repositoryJourneyCoverageByOwner = [
   {
+    journeyIds: ["organizations.onboarding"],
+    owner: "@repo/auth",
+  },
+  {
     journeyIds: ["dashboard.organization-overview"],
     owner: "@repo/api",
   },

@@ -19,6 +19,7 @@ export const authActionManifest = [
     description:
       "Create the signed-in account's organization and initial owner membership through Better Auth.",
     id: "organizations.create",
+    journeyRequirements: [{ journeyId: "organizations.onboarding", mode: "api-live" }],
     kind: "mutation",
     owner: "@repo/auth",
     requiredPermissions: [{ permissions: ["create"], resource: "organization" }],
