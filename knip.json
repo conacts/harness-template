@@ -17,6 +17,7 @@
         "scripts/report-action-audit-proof.ts",
         "scripts/report-repository-invariants.ts",
         "scripts/sync-registry-manifests.ts",
+        "scripts/verify-dokploy-compose.ts",
         "scripts/fixtures/**/*.{js,mjs,ts}",
         "turbo/generators/config.ts",
         "turbo/generators/check-snapshots.ts",

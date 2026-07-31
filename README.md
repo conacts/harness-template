@@ -72,8 +72,8 @@ before changing initiative, release, or terminal-path automation.
 - `packages/db`: Drizzle schema, migrations, and database client.
 - `packages/examples`: local/development example contracts, resolved-example
   output, and future example composition.
-- `packages/deployment`: local, self-hosted, and Vercel runtime classification
-  plus deployment URL resolution helpers.
+- `packages/deployment`: local, self-hosted, and Vercel runtime classification,
+  deployment URL resolution helpers, and Dokploy topology contract tests.
 - `packages/documents`: document, version, parse-run, chunk, and source-span
   records for artifact workflows.
 - `packages/email`: React Email templates plus typed local-capture and opt-in
@@ -126,10 +126,13 @@ before changing initiative, release, or terminal-path automation.
   whether the template is agent-ready.
 - `docs/production-checklist.md`: production launch checklist adapted from
   Vercel's guidance.
+- `deploy/dokploy`: Git-owned LAN/VPN staging Compose topology, non-secret
+  environment schema, and operator runbook. Postgres remains a separately
+  managed Dokploy database.
 - `Dockerfile.agent`: optional buildable machine baseline for agent shell
   tooling. It documents expected tools and is not the app runtime.
 - `Dockerfile`: root-context multi-stage application build with independent
-  `api`, `app`, and `web` runtime targets for self-hosted staging. The
+  `migration`, `api`, `app`, and `web` targets for self-hosted staging. The
   [cs-box deployment control-plane](docs/harness/cs-box-deployments.md)
   documents the current host state and intended `main` deployment trigger.
 - `.repos`: gitignored external repository checkouts used for local source

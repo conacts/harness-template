@@ -15,7 +15,7 @@ The first useful deployment consists of:
 - the product app from `apps/app`;
 - the API from `apps/api`;
 - the marketing/docs app from `apps/web`;
-- one persistent Postgres service; and
+- one separately managed, persistent Dokploy Postgres database; and
 - one migration step that must succeed before the new API revision becomes
   healthy.
 
@@ -127,23 +127,28 @@ does not create or alter deployment configuration.
 
 The root `Dockerfile` is the application runtime boundary. It uses the
 repository root as its build context, installs the pruned pnpm workspace with
-the frozen lockfile, and exposes three independent final stages:
+the frozen lockfile, and exposes four independent final stages:
 
-| Docker stage | Image purpose       | Default port | Runtime command              |
-| ------------ | ------------------- | ------------ | ---------------------------- |
-| `app`        | product application | `4100`       | Next.js standalone server    |
-| `api`        | Hono/Nitro API      | `4101`       | Nitro Node production server |
-| `web`        | marketing/docs      | `4102`       | Next.js standalone server    |
+| Docker stage | Image purpose          | Default port | Runtime command              |
+| ------------ | ---------------------- | ------------ | ---------------------------- |
+| `migration`  | one-shot DB migration  | none         | Drizzle migration runner     |
+| `app`        | product application    | `4100`       | Next.js standalone server    |
+| `api`        | Hono/Nitro API         | `4101`       | Nitro Node production server |
+| `web`        | marketing/docs         | `4102`       | Next.js standalone server    |
 
 Each final image:
 
 - runs as the unprivileged `node` user;
 - defaults to `DEPLOYMENT_RUNTIME=self-hosted` and `NODE_ENV=production`;
 - carries an OCI title plus source, revision, version, and creation labels;
-- exposes only its assigned container port;
-- contains a service-specific Docker health check (`/ready` for the API); and
 - excludes Git metadata, `.env` files, `.harness`, `.codex`, `.agents`,
   browser state, local logs, and build caches.
+
+The three long-lived images expose only their assigned container port and carry
+a service-specific Docker health check (`/ready` for the API). The migration
+image exposes no port. It includes the repository migration journal and
+the production Drizzle/Postgres runtime from the same pruned source revision,
+runs `node packages/db/scripts/migrate.mjs`, and exits.
 
 `Dockerfile.agent` remains the disposable agent-shell baseline. Do not select
 it for an application deployment.
@@ -184,33 +189,56 @@ export OCI_REVISION="$(git rev-parse HEAD)"
 pnpm container:build
 ```
 
-The service-specific forms are `pnpm container:build:api`,
-`pnpm container:build:app`, and `pnpm container:build:web`.
+The service-specific forms are `pnpm container:build:migration`,
+`pnpm container:build:api`, `pnpm container:build:app`, and
+`pnpm container:build:web`.
 
-### Pre-Compose Image Validation
+### Compose Topology And Validation
 
 The repository-owned Compose stack is the canonical staging bootstrap
 boundary. Do not create three long-lived Dokploy Applications as a substitute:
 independent Applications cannot enforce one migration, service ordering, or a
 same-revision rollout across the app, API, and web targets.
 
-Before that Compose stack exists, validate the three image targets with the
-local build commands above. This proof is intentionally build-only: do not
-start the API image without a database because its `/ready` health check
-requires a reachable, migrated Postgres service.
+The canonical files are
+[`deploy/dokploy/compose.yml`](../../deploy/dokploy/compose.yml),
+[`deploy/dokploy/.env.example`](../../deploy/dokploy/.env.example), and their
+local [operator guide](../../deploy/dokploy/README.md). The Compose application
+builds four Docker targets from one required `OCI_REVISION`. It does not embed
+Postgres: all jobs join the external `dokploy-network` and use the internal
+connection URL of a separately managed Dokploy database.
 
-Do not create temporary Dokploy Applications for this check. The first Dokploy
-resources should implement the repository-owned Compose topology with its
-persistent staging database and migration boundary.
+The `migration` service has no published port and does not restart. The API
+depends on its `service_completed_successfully` result, and the product app
+depends on API health. A failed migration therefore cannot start the candidate
+API or app. Running the same migration image again is safe: Drizzle checks its
+journal and applies only pending migrations.
 
-The repository intentionally does not include Compose orchestration yet.
-Database persistence, migrations, service ordering, rollback, and the final
-Dokploy stack belong to the next deployment slice after these images are
-accepted.
+Validate the non-secret manifest and its lifecycle invariants with:
+
+```bash
+pnpm deployment:compose:check
+```
+
+Run the disposable full-stack proof with:
+
+```bash
+pnpm deployment:compose:test
+```
+
+It uses a test-only Compose overlay with RAM-backed Postgres, unique project
+names, loopback-only HTTP bindings, and disposable credentials. The command
+starts the stack twice to prove a no-op repeat migration, checks all four image
+revision labels, forces a terminal migration failure, proves the API stays
+stopped, and removes only the resources it created.
+
+Use a Dokploy **Docker Compose** application, not a Swarm Stack, because the
+repository topology uses `build` targets. Keep the Postgres external port
+disabled; no database port is required for services on `dokploy-network`.
 
 ### Compose Runtime Environment
 
-Set these common values on all three application services:
+Set these common values on all three long-lived application services:
 
 ```txt
 DEPLOYMENT_RUNTIME=self-hosted
@@ -224,6 +252,7 @@ Add the server-only values by target:
 
 | Target | Additional required runtime values |
 | ------ | ---------------------------------- |
+| `migration` | `DATABASE_URL` |
 | `app`  | `INGRESS_RATE_LIMIT_IDENTITY_SECRET` |
 | `api`  | `DATABASE_URL`, `BETTER_AUTH_URL`, `BETTER_AUTH_SECRET`, `INGRESS_RATE_LIMIT_IDENTITY_SECRET` |
 | `web`  | none |
@@ -244,10 +273,11 @@ BETTER_AUTH_SECRET
 INGRESS_RATE_LIMIT_IDENTITY_SECRET
 ```
 
-Use one dedicated staging database and a persistent Dokploy volume. Generate
-the two secrets independently with at least 32 random characters. The app and
-API must share `INGRESS_RATE_LIMIT_IDENTITY_SECRET`; no browser-visible app
-receives it.
+Use one dedicated Dokploy-managed staging database with persistent storage.
+Pass its Internal Connection URL to the migration and API services. Do not
+publish its port or adopt an existing standalone container. Generate the two
+secrets independently with at least 32 random characters. The app and API must
+share `INGRESS_RATE_LIMIT_IDENTITY_SECRET`; no browser-visible app receives it.
 
 The API process edge owns the self-hosted client-IP boundary. It strips
 forwarding and internal identity headers, uses the direct transport peer, and
@@ -269,7 +299,7 @@ Self-hosting does not imply self-hosting every provider:
 
 | Capability        | Initial staging behavior                                      |
 | ----------------- | ------------------------------------------------------------- |
-| Postgres          | one persistent local container                                |
+| Postgres          | one persistent Dokploy-managed database, internal network only |
 | object storage    | no in-memory fallback; add S3-compatible storage when required |
 | queues            | Vercel Queues disabled                                         |
 | workflows         | disabled unless explicitly enabled and verified                |
@@ -286,7 +316,8 @@ metadata rather than preview-specific buckets.
 
 For each `main` deployment:
 
-1. Build immutable app, API, and web images from the same Git revision.
+1. Build immutable migration, app, API, and web images from the same Git
+   revision.
 2. Back up the staging database before a destructive or irreversible migration.
 3. Run the repository migrations once against the staging database.
 4. Start or replace the application services.
@@ -304,7 +335,7 @@ The accepted boundary is the trusted LAN plus the configured VPN. Public
 internet ingress, customer production traffic, automatic per-branch previews,
 dynamic DNS, multi-region failover, and Vercel feature parity are out of scope.
 
-Container images, compose/Dokploy definitions, proxy-forwarding trust, backup
-automation, and rollback automation are follow-on implementation work. Keep
-each addition justified by an observed staging need rather than treating
-self-hosting as a platform-reimplementation project.
+Proxy-forwarding trust, database bootstrap, backup automation, and rollback
+automation are follow-on implementation work. Keep each addition justified by
+an observed staging need rather than treating self-hosting as a
+platform-reimplementation project.
