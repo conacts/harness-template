@@ -11,7 +11,13 @@ if (databaseUrl === undefined || databaseUrl.length === 0) {
   throw new Error("DATABASE_URL is required to run database migrations.")
 }
 
-const parsedDatabaseUrl = new URL(databaseUrl)
+let parsedDatabaseUrl
+
+try {
+  parsedDatabaseUrl = new URL(databaseUrl)
+} catch {
+  throw new Error("DATABASE_URL must be a valid Postgres connection string.")
+}
 
 if (!["postgres:", "postgresql:"].includes(parsedDatabaseUrl.protocol)) {
   throw new Error("DATABASE_URL must be a Postgres connection string.")
