@@ -28,7 +28,9 @@ export function resolveVercelDatabaseMigration(
     return { kind: "skip" }
   }
 
-  if (!environment.DATABASE_URL?.trim()) {
+  const databaseUrl = environment.DATABASE_URL?.trim()
+
+  if (databaseUrl === undefined || databaseUrl.length === 0) {
     throw new Error(
       `Vercel ${environment.VERCEL_ENV} deployment requires DATABASE_URL before database migrations can run.`
     )
