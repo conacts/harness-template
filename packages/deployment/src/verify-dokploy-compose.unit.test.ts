@@ -64,7 +64,18 @@ describe("Dokploy Compose verification CLI", () => {
     }
   })
 
-  it("emits only a redacted failure receipt when project cleanup fails", () => {
+  it.each([
+    {
+      failedCleanup: "project cleanup",
+      failImageRemoval: "0",
+      projectCleanupFailureCount: "4",
+    },
+    {
+      failedCleanup: "image removal",
+      failImageRemoval: "1",
+      projectCleanupFailureCount: "0",
+    },
+  ])("emits only a redacted failure receipt when $failedCleanup fails", (failure) => {
     const fakeBinDirectory = mkdtempSync(join(tmpdir(), "dokploy-verifier-"))
     const fakeDockerPath = join(fakeBinDirectory, "docker")
     const fakeGitPath = join(fakeBinDirectory, "git")
@@ -110,7 +121,7 @@ case "$*" in
       stop_servers
     fi
 
-    if [ "$cleanup_count" -eq 4 ]; then
+    if [ "$cleanup_count" -eq "$DOKPLOY_VERIFY_TEST_PROJECT_CLEANUP_FAILURE_COUNT" ]; then
       printf "%s\\n" "$DOKPLOY_VERIFY_TEST_DIAGNOSTIC" >&2
       exit 41
     fi
@@ -172,6 +183,11 @@ case "$*" in
     exit 0
     ;;
   "image rm "*)
+    if [ "$DOKPLOY_VERIFY_TEST_FAIL_IMAGE_REMOVAL" = "1" ]; then
+      printf "%s\\n" "$DOKPLOY_VERIFY_TEST_DIAGNOSTIC" >&2
+      exit 41
+    fi
+
     exit 0
     ;;
   *)
@@ -206,7 +222,9 @@ esac
             DOKPLOY_VERIFY_TEST_COMMAND_LOG: commandLogPath,
             DOKPLOY_VERIFY_TEST_CLEANUP_COUNT: cleanupCountPath,
             DOKPLOY_VERIFY_TEST_DIAGNOSTIC: sensitiveDiagnostic,
+            DOKPLOY_VERIFY_TEST_FAIL_IMAGE_REMOVAL: failure.failImageRemoval,
             DOKPLOY_VERIFY_TEST_GIT_STATUS: "",
+            DOKPLOY_VERIFY_TEST_PROJECT_CLEANUP_FAILURE_COUNT: failure.projectCleanupFailureCount,
             DOKPLOY_VERIFY_TEST_REVISION: revision,
             DOKPLOY_VERIFY_TEST_SERVER_PIDS: serverPidsPath,
             PATH: `${fakeBinDirectory}${delimiter}${inheritedPath}`,

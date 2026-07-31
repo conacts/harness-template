@@ -260,13 +260,12 @@ const requireSuccessfulCleanup = (results: ReadonlyArray<RunResult>): void => {
   }
 }
 
-const removeVerificationImages = async (context: VerificationContext): Promise<void> => {
-  await run("docker", ["image", "rm", "--force", ...context.images], {
+const removeVerificationImages = (context: VerificationContext): Promise<RunResult> =>
+  run("docker", ["image", "rm", "--force", ...context.images], {
     allowFailure: true,
     capture: true,
     env: context.environment,
   })
-}
 
 const requireCleanSourceTree = async (): Promise<void> => {
   const sourceStatus = (
@@ -430,6 +429,7 @@ const main = async (): Promise<void> => {
   const verificationImages = ["migration", "api", "app", "web"].map(
     (name) => `harness-template-${name}:${gitRevision}-${projectSuffix}`
   )
+  let imagesBuilt = false
   let repeatedDeploymentServiceCount = 0
   const context: VerificationContext = {
     environment: {
@@ -496,8 +496,12 @@ const main = async (): Promise<void> => {
           await cleanup(context, successProject),
           await cleanup(context, failureProject, [failureComposeFile]),
         ]
-        await removeVerificationImages(context)
+        const imageCleanupResult = await removeVerificationImages(context)
         requireSuccessfulCleanup(cleanupResults)
+
+        if (imagesBuilt && imageCleanupResult.status !== 0) {
+          throw new Error("Dokploy Compose image cleanup failed.")
+        }
       }
       await portReservation.release()
     })()
@@ -513,6 +517,7 @@ const main = async (): Promise<void> => {
     ])
 
     await compose(context, successProject, ["build", "migration", "api", "app", "web"])
+    imagesBuilt = true
 
     await portReservation.release()
     throwIfTerminationRequested()

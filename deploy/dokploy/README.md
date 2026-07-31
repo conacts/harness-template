@@ -61,8 +61,9 @@ and receipt identifies the exact committed revision it exercised.
 The command ends with a JSON receipt on both success and failure. Failure
 receipts use the stable `compose-verification-failed` code, omit command
 diagnostics that may contain credentials, and retain a nonzero exit status.
-A success receipt is emitted only after both disposable projects are removed;
-failed project cleanup uses the same redacted nonzero failure contract.
+A success receipt is emitted only after both disposable projects and every
+successfully built run-scoped image are removed; failed cleanup uses the same
+redacted nonzero failure contract.
 
 Build just the migration image:
 
