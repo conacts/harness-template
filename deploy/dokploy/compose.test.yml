@@ -17,6 +17,7 @@ services:
       - /var/lib/postgresql/data:size=512m
 
   migration:
+    image: "harness-template-migration:${OCI_REVISION:?Set OCI_REVISION to the full Git SHA}-${DOKPLOY_VERIFY_RUN_ID:?Set DOKPLOY_VERIFY_RUN_ID}"
     depends_on:
       postgres-test:
         condition: service_healthy
@@ -24,16 +25,19 @@ services:
       DATABASE_URL: postgresql://postgres:disposable-test-password@postgres-test:5432/harness_test
 
   api:
+    image: "harness-template-api:${OCI_REVISION:?Set OCI_REVISION to the full Git SHA}-${DOKPLOY_VERIFY_RUN_ID:?Set DOKPLOY_VERIFY_RUN_ID}"
     environment:
       DATABASE_URL: postgresql://postgres:disposable-test-password@postgres-test:5432/harness_test
     ports: !override
       - "127.0.0.1:${DOKPLOY_VERIFY_API_PORT:?Set DOKPLOY_VERIFY_API_PORT}:4101"
 
   app:
+    image: "harness-template-app:${OCI_REVISION:?Set OCI_REVISION to the full Git SHA}-${DOKPLOY_VERIFY_RUN_ID:?Set DOKPLOY_VERIFY_RUN_ID}"
     ports: !override
       - "127.0.0.1:${DOKPLOY_VERIFY_APP_PORT:?Set DOKPLOY_VERIFY_APP_PORT}:4100"
 
   web:
+    image: "harness-template-web:${OCI_REVISION:?Set OCI_REVISION to the full Git SHA}-${DOKPLOY_VERIFY_RUN_ID:?Set DOKPLOY_VERIFY_RUN_ID}"
     ports: !override
       - "127.0.0.1:${DOKPLOY_VERIFY_WEB_PORT:?Set DOKPLOY_VERIFY_WEB_PORT}:4102"
 

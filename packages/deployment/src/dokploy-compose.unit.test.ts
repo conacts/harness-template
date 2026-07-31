@@ -183,6 +183,14 @@ describe("Dokploy Compose topology", () => {
 })
 
 describe("Dokploy deployment fixtures", () => {
+  it("scopes verifier images to the run-specific origins compiled into them", () => {
+    for (const name of ["migration", "api", "app", "web"]) {
+      expect(composeTestSource).toContain(
+        `image: "harness-template-${name}:\${OCI_REVISION:?Set OCI_REVISION to the full Git SHA}-\${DOKPLOY_VERIFY_RUN_ID:?Set DOKPLOY_VERIFY_RUN_ID}"`
+      )
+    }
+  })
+
   it("replaces stable staging ports with verifier-owned loopback bindings", () => {
     expect(composeTestSource.match(/ports: !override/g)).toHaveLength(3)
     expect(composeTestSource).toContain(

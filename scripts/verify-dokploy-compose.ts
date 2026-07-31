@@ -37,7 +37,6 @@ const failureComposeFile = "deploy/dokploy/compose.migration-failure.test.yml"
 const envFile = "deploy/dokploy/.env.example"
 // oxlint-disable-next-line node/no-process-env -- this verification CLI is the process edge.
 const processEnvironment: NodeJS.ProcessEnv = process.env
-const skipBuild = process.argv.slice(2).includes("--no-build")
 
 const run = (
   command: string,
@@ -197,7 +196,7 @@ const requireHealthyOrigins = async (context: VerificationContext): Promise<void
 
 const requireOneRevision = (context: VerificationContext): void => {
   for (const name of ["migration", "api", "app", "web"]) {
-    const image = `harness-template-${name}:${gitRevision}`
+    const image = `harness-template-${name}:${gitRevision}-${projectSuffix}`
     const revision = run(
       "docker",
       [
@@ -235,6 +234,7 @@ const main = async (): Promise<void> => {
       DATABASE_URL: "postgresql://unused:unused@postgres.invalid:5432/unused",
       DOKPLOY_VERIFY_API_PORT: String(portReservation.ports.api),
       DOKPLOY_VERIFY_APP_PORT: String(portReservation.ports.app),
+      DOKPLOY_VERIFY_RUN_ID: projectSuffix,
       DOKPLOY_VERIFY_WEB_PORT: String(portReservation.ports.web),
       EMAIL_DELIVERY_MODE: "capture",
       INGRESS_RATE_LIMIT_IDENTITY_SECRET: "disposable-ingress-secret-at-least-32-characters",
@@ -263,9 +263,7 @@ const main = async (): Promise<void> => {
     cleanup(context, successProject)
     cleanup(context, failureProject, [failureComposeFile])
 
-    if (!skipBuild) {
-      compose(context, successProject, ["build", "migration", "api", "app", "web"])
-    }
+    compose(context, successProject, ["build", "migration", "api", "app", "web"])
 
     await portReservation.release()
 
@@ -333,7 +331,7 @@ const main = async (): Promise<void> => {
     console.log(
       JSON.stringify({
         forcedMigrationFailureBlockedApi: true,
-        imagesBuilt: !skipBuild,
+        imagesBuilt: true,
         repeatedDeploymentServiceCount: services.length,
         revision: gitRevision,
         status: "ok",
