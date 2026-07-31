@@ -48,7 +48,7 @@ sequencing; do not copy its ticket queue into this document.
 
 ## Implementation Snapshot
 
-This snapshot was verified read-only on **2026-07-25**. Revalidate it before
+This snapshot was verified read-only on **2026-07-30**. Revalidate it before
 performing host operations.
 
 ### Implemented
@@ -64,8 +64,12 @@ performing host operations.
 - A repository-scoped GitHub Actions runner named `cs-box-dokploy` is online.
   Its labels include `cs-box` and `dokploy-deploy`, and its unprivileged
   systemd user service is enabled and active.
-- The Codex automation submodule is installed at its repository-pinned
-  revision, and its systemd timers are enabled.
+- The installed Codex automation runner accepts all 13 source-managed role ids,
+  including the stable `harness-weekly-sprint-planner` id used by the
+  twice-daily next-wave planner.
+- All 13 Codex systemd timers are enabled. The installed next-wave planner
+  timer still uses its previous Monday `07:30` schedule until the pinned
+  automation revision is deployed through the guarded apply workflow.
 
 ### Not Implemented
 
@@ -188,13 +192,18 @@ Do not edit `~/.codex/automations`, the installed runner, or installed systemd
 units directly. Change the private submodule, validate it there, deploy it
 through the guarded script, and update this repository's gitlink.
 
-At the snapshot date, eight timers are enabled, but the installed runner's
-execution allowlist contains only the five delivery roles. The backlog curator,
-weekly planner, and sprint review/retro timers are installed but their role ids
-are rejected by that runner. Treat those three governance schedules as
-unavailable until the automation source and installed runner are reconciled.
-This discrepancy does not enable or block application deployment, but it does
-affect claims that the full Codex control plane is active.
+The read-only 2026-07-30 refresh confirmed that the installed runner's
+allowlist accepts every source-managed role, so the next-wave planner has no
+runner-allowlist blocker. The repository-pinned automation revision renders the
+legacy `harness-weekly-sprint-planner` role at `07:30` and `19:30` with the
+next-wave handoff contract, and its source checks and render smoke tests pass.
+The installed timer still showed the previous Monday-only schedule at the
+snapshot boundary. Treat the twice-daily schedule as source-prepared, not live,
+until a guarded `deploy cs-box --apply` completes after running automations
+quiesce and `systemctl --user list-timers --all "harness-*"` reads back both
+daily elapses. This distinction does not enable or block application
+deployment, but it controls claims that the twice-daily planning loop is
+active.
 
 ## Safe Inspection
 
