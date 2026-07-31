@@ -26,6 +26,16 @@ services:
   api:
     environment:
       DATABASE_URL: postgresql://postgres:disposable-test-password@postgres-test:5432/harness_test
+    ports: !override
+      - "127.0.0.1:${DOKPLOY_VERIFY_API_PORT:?Set DOKPLOY_VERIFY_API_PORT}:4101"
+
+  app:
+    ports: !override
+      - "127.0.0.1:${DOKPLOY_VERIFY_APP_PORT:?Set DOKPLOY_VERIFY_APP_PORT}:4100"
+
+  web:
+    ports: !override
+      - "127.0.0.1:${DOKPLOY_VERIFY_WEB_PORT:?Set DOKPLOY_VERIFY_WEB_PORT}:4102"
 
 networks:
   dokploy-network:

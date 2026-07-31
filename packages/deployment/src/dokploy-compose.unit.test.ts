@@ -5,6 +5,9 @@ import { parse } from "yaml"
 import { describe, expect, it } from "vitest"
 
 const composePath = fileURLToPath(new URL("../../../deploy/dokploy/compose.yml", import.meta.url))
+const composeTestPath = fileURLToPath(
+  new URL("../../../deploy/dokploy/compose.test.yml", import.meta.url)
+)
 const envExamplePath = fileURLToPath(
   new URL("../../../deploy/dokploy/.env.example", import.meta.url)
 )
@@ -12,6 +15,7 @@ const dockerfilePath = fileURLToPath(new URL("../../../Dockerfile", import.meta.
 const packagePath = fileURLToPath(new URL("../../../package.json", import.meta.url))
 
 const composeSource = readFileSync(composePath, "utf8")
+const composeTestSource = readFileSync(composeTestPath, "utf8")
 const composeDocument: unknown = parse(composeSource, { merge: true })
 const compose = requireRecord(composeDocument, "Compose document")
 const services = requireRecord(compose.services, "Compose services")
@@ -179,6 +183,19 @@ describe("Dokploy Compose topology", () => {
 })
 
 describe("Dokploy deployment fixtures", () => {
+  it("replaces stable staging ports with verifier-owned loopback bindings", () => {
+    expect(composeTestSource.match(/ports: !override/g)).toHaveLength(3)
+    expect(composeTestSource).toContain(
+      '"127.0.0.1:${DOKPLOY_VERIFY_APP_PORT:?Set DOKPLOY_VERIFY_APP_PORT}:4100"'
+    )
+    expect(composeTestSource).toContain(
+      '"127.0.0.1:${DOKPLOY_VERIFY_API_PORT:?Set DOKPLOY_VERIFY_API_PORT}:4101"'
+    )
+    expect(composeTestSource).toContain(
+      '"127.0.0.1:${DOKPLOY_VERIFY_WEB_PORT:?Set DOKPLOY_VERIFY_WEB_PORT}:4102"'
+    )
+  })
+
   it("documents every required environment value without live credentials", () => {
     const example = parseEnvExample(readFileSync(envExamplePath, "utf8"))
 

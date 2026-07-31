@@ -1,6 +1,14 @@
 import { spawnSync } from "node:child_process"
 import { fileURLToPath } from "node:url"
 
+import {
+  dokployVerificationHealthUrl,
+  dokployVerificationOrigin,
+  dokployVerificationServices,
+  reserveDokployVerificationPorts,
+  type DokployVerificationPorts,
+} from "../packages/deployment/src/dokploy-compose-verification.js"
+
 type RunOptions = {
   readonly allowFailure?: boolean
   readonly capture?: boolean
@@ -15,6 +23,11 @@ type RunResult = {
 
 type ComposeOptions = Omit<RunOptions, "env"> & {
   readonly extraFiles?: ReadonlyArray<string>
+}
+
+type VerificationContext = {
+  readonly environment: NodeJS.ProcessEnv
+  readonly ports: DokployVerificationPorts
 }
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url))
@@ -67,23 +80,6 @@ if (!/^[0-9a-f]{40}$/.test(gitRevision)) {
 const projectSuffix = `${process.pid}-${Date.now()}`
 const successProject = `harness-template-dokploy-verify-${projectSuffix}`
 const failureProject = `${successProject}-failure`
-const verificationEnvironment: NodeJS.ProcessEnv = {
-  ...processEnvironment,
-  AI_MODE: "fake",
-  BETTER_AUTH_SECRET: "disposable-auth-secret-at-least-32-characters",
-  BETTER_AUTH_URL: "http://127.0.0.1:4101",
-  DATABASE_URL: "postgresql://unused:unused@postgres.invalid:5432/unused",
-  EMAIL_DELIVERY_MODE: "capture",
-  INGRESS_RATE_LIMIT_IDENTITY_SECRET: "disposable-ingress-secret-at-least-32-characters",
-  NEXT_PUBLIC_API_URL: "http://127.0.0.1:4101",
-  NEXT_PUBLIC_APP_URL: "http://127.0.0.1:4100",
-  NEXT_PUBLIC_WEB_URL: "http://127.0.0.1:4102",
-  OCI_CREATED: new Date().toISOString(),
-  OCI_REVISION: gitRevision,
-  OCI_SOURCE: "https://github.com/conacts/harness-template",
-  OCI_VERSION: "compose-verification",
-  STAGING_BIND_ADDRESS: "127.0.0.1",
-}
 
 const composeArguments = (
   project: string,
@@ -102,6 +98,7 @@ const composeArguments = (
 ]
 
 const compose = (
+  context: VerificationContext,
   project: string,
   arguments_: ReadonlyArray<string>,
   options: ComposeOptions = {}
@@ -109,18 +106,22 @@ const compose = (
   run("docker", [...composeArguments(project, options.extraFiles), ...arguments_], {
     allowFailure: options.allowFailure,
     capture: options.capture,
-    env: verificationEnvironment,
+    env: context.environment,
   })
 
-const cleanup = (project: string, extraFiles: ReadonlyArray<string> = []): void => {
-  compose(project, ["down", "--remove-orphans", "--timeout", "5"], {
+const cleanup = (
+  context: VerificationContext,
+  project: string,
+  extraFiles: ReadonlyArray<string> = []
+): void => {
+  compose(context, project, ["down", "--remove-orphans", "--timeout", "5"], {
     allowFailure: true,
     extraFiles,
   })
 }
 
-const requireMigrationSuccess = (project: string): void => {
-  const containerId = compose(project, ["ps", "--all", "--quiet", "migration"], {
+const requireMigrationSuccess = (context: VerificationContext, project: string): void => {
+  const containerId = compose(context, project, ["ps", "--all", "--quiet", "migration"], {
     capture: true,
   }).stdout.trim()
 
@@ -130,14 +131,14 @@ const requireMigrationSuccess = (project: string): void => {
 
   const exitCode = run("docker", ["inspect", "--format", "{{.State.ExitCode}}", containerId], {
     capture: true,
-    env: verificationEnvironment,
+    env: context.environment,
   }).stdout.trim()
 
   if (exitCode !== "0") {
     throw new Error(`The migration container exited with status ${exitCode}.`)
   }
 
-  const logs = compose(project, ["logs", "--no-color", "migration"], {
+  const logs = compose(context, project, ["logs", "--no-color", "migration"], {
     capture: true,
   }).stdout
 
@@ -146,14 +147,27 @@ const requireMigrationSuccess = (project: string): void => {
   }
 }
 
-const requireHealthyOrigins = async (): Promise<void> => {
-  const origins: ReadonlyArray<readonly [string, string]> = [
-    ["app", "http://127.0.0.1:4100/"],
-    ["api", "http://127.0.0.1:4101/ready"],
-    ["web", "http://127.0.0.1:4102/"],
-  ]
+const requirePublishedPorts = (context: VerificationContext, project: string): void => {
+  for (const service of dokployVerificationServices) {
+    const publishedAddress = compose(
+      context,
+      project,
+      ["port", "--protocol", "tcp", service.name, String(service.targetPort)],
+      { capture: true }
+    ).stdout.trim()
+    const expectedAddress = `127.0.0.1:${context.ports[service.name]}`
 
-  for (const [name, url] of origins) {
+    if (publishedAddress !== expectedAddress) {
+      throw new Error(
+        `${service.name} published ${publishedAddress || "<empty>"} instead of ${expectedAddress}.`
+      )
+    }
+  }
+}
+
+const requireHealthyOrigins = async (context: VerificationContext): Promise<void> => {
+  for (const service of dokployVerificationServices) {
+    const url = dokployVerificationHealthUrl(service, context.ports)
     let lastFailure = "no response"
 
     for (let attempt = 1; attempt <= 20; attempt += 1) {
@@ -176,12 +190,12 @@ const requireHealthyOrigins = async (): Promise<void> => {
     }
 
     if (lastFailure) {
-      throw new Error(`${name} did not become reachable: ${lastFailure}.`)
+      throw new Error(`${service.name} did not become reachable: ${lastFailure}.`)
     }
   }
 }
 
-const requireOneRevision = (): void => {
+const requireOneRevision = (context: VerificationContext): void => {
   for (const name of ["migration", "api", "app", "web"]) {
     const image = `harness-template-${name}:${gitRevision}`
     const revision = run(
@@ -195,7 +209,7 @@ const requireOneRevision = (): void => {
       ],
       {
         capture: true,
-        env: verificationEnvironment,
+        env: context.environment,
       }
     ).stdout.trim()
 
@@ -208,25 +222,66 @@ const requireOneRevision = (): void => {
 }
 
 const main = async (): Promise<void> => {
-  cleanup(successProject)
-  cleanup(failureProject, [failureComposeFile])
+  const portReservation = await reserveDokployVerificationPorts()
+  const context: VerificationContext = {
+    environment: {
+      ...processEnvironment,
+      AI_MODE: "fake",
+      BETTER_AUTH_SECRET: "disposable-auth-secret-at-least-32-characters",
+      BETTER_AUTH_URL: dokployVerificationOrigin(
+        dokployVerificationServices[1],
+        portReservation.ports
+      ),
+      DATABASE_URL: "postgresql://unused:unused@postgres.invalid:5432/unused",
+      DOKPLOY_VERIFY_API_PORT: String(portReservation.ports.api),
+      DOKPLOY_VERIFY_APP_PORT: String(portReservation.ports.app),
+      DOKPLOY_VERIFY_WEB_PORT: String(portReservation.ports.web),
+      EMAIL_DELIVERY_MODE: "capture",
+      INGRESS_RATE_LIMIT_IDENTITY_SECRET: "disposable-ingress-secret-at-least-32-characters",
+      NEXT_PUBLIC_API_URL: dokployVerificationOrigin(
+        dokployVerificationServices[1],
+        portReservation.ports
+      ),
+      NEXT_PUBLIC_APP_URL: dokployVerificationOrigin(
+        dokployVerificationServices[0],
+        portReservation.ports
+      ),
+      NEXT_PUBLIC_WEB_URL: dokployVerificationOrigin(
+        dokployVerificationServices[2],
+        portReservation.ports
+      ),
+      OCI_CREATED: new Date().toISOString(),
+      OCI_REVISION: gitRevision,
+      OCI_SOURCE: "https://github.com/conacts/harness-template",
+      OCI_VERSION: "compose-verification",
+      STAGING_BIND_ADDRESS: "127.0.0.1",
+    },
+    ports: portReservation.ports,
+  }
 
   try {
+    cleanup(context, successProject)
+    cleanup(context, failureProject, [failureComposeFile])
+
     if (!skipBuild) {
-      compose(successProject, ["build", "migration", "api", "app", "web"])
+      compose(context, successProject, ["build", "migration", "api", "app", "web"])
     }
 
-    compose(successProject, ["up", "--detach", "--wait", "--no-build"])
-    requireMigrationSuccess(successProject)
-    await requireHealthyOrigins()
-    requireOneRevision()
+    await portReservation.release()
 
-    compose(successProject, ["rm", "--force", "migration"])
-    compose(successProject, ["up", "--detach", "--wait", "--no-build"])
-    requireMigrationSuccess(successProject)
-    await requireHealthyOrigins()
+    compose(context, successProject, ["up", "--detach", "--wait", "--no-build"])
+    requirePublishedPorts(context, successProject)
+    requireMigrationSuccess(context, successProject)
+    await requireHealthyOrigins(context)
+    requireOneRevision(context)
 
-    const services = compose(successProject, ["ps", "--all", "--services"], {
+    compose(context, successProject, ["rm", "--force", "migration"])
+    compose(context, successProject, ["up", "--detach", "--wait", "--no-build"])
+    requirePublishedPorts(context, successProject)
+    requireMigrationSuccess(context, successProject)
+    await requireHealthyOrigins(context)
+
+    const services = compose(context, successProject, ["ps", "--all", "--services"], {
       capture: true,
     })
       .stdout.trim()
@@ -238,9 +293,10 @@ const main = async (): Promise<void> => {
       throw new Error(`Unexpected services after repeated deployment: ${services.join(",")}`)
     }
 
-    cleanup(successProject)
+    cleanup(context, successProject)
 
     const failedMigration = compose(
+      context,
       failureProject,
       ["up", "--abort-on-container-failure", "--exit-code-from", "migration", "api"],
       {
@@ -254,7 +310,7 @@ const main = async (): Promise<void> => {
       throw new Error("The forced migration failure unexpectedly succeeded.")
     }
 
-    const apiContainerId = compose(failureProject, ["ps", "--all", "--quiet", "api"], {
+    const apiContainerId = compose(context, failureProject, ["ps", "--all", "--quiet", "api"], {
       capture: true,
       extraFiles: [failureComposeFile],
     }).stdout.trim()
@@ -265,7 +321,7 @@ const main = async (): Promise<void> => {
         ["inspect", "--format", "{{.State.Running}}", apiContainerId],
         {
           capture: true,
-          env: verificationEnvironment,
+          env: context.environment,
         }
       ).stdout.trim()
 
@@ -284,8 +340,9 @@ const main = async (): Promise<void> => {
       })
     )
   } finally {
-    cleanup(successProject)
-    cleanup(failureProject, [failureComposeFile])
+    await portReservation.release()
+    cleanup(context, successProject)
+    cleanup(context, failureProject, [failureComposeFile])
   }
 }
 
