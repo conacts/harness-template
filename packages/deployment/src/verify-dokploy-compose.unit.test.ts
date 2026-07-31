@@ -9,18 +9,120 @@ import { describe, expect, it } from "vitest"
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url))
 
 describe("Dokploy Compose verification CLI", () => {
-  it("emits a redacted JSON receipt and exits nonzero when Docker fails", () => {
+  it("emits only a redacted failure receipt when project cleanup fails", () => {
     const fakeBinDirectory = mkdtempSync(join(tmpdir(), "dokploy-verifier-"))
     const fakeDockerPath = join(fakeBinDirectory, "docker")
     const fakeGitPath = join(fakeBinDirectory, "git")
+    const cleanupCountPath = join(fakeBinDirectory, "cleanup-count")
     const commandLogPath = join(fakeBinDirectory, "docker-commands.log")
+    const serverPidsPath = join(fakeBinDirectory, "server-pids")
     const sensitiveDiagnostic =
       "postgresql://operator:do-not-print-this@postgres.example.test:5432/staging"
 
     try {
       writeFileSync(
         fakeDockerPath,
-        '#!/bin/sh\nprintf "%s\\n" "$*" >> "$DOKPLOY_VERIFY_TEST_COMMAND_LOG"\nprintf "%s\\n" "$DOKPLOY_VERIFY_TEST_DIAGNOSTIC" >&2\nexit 23\n'
+        `#!/bin/sh
+set -eu
+
+printf "%s\\n" "$*" >> "$DOKPLOY_VERIFY_TEST_COMMAND_LOG"
+
+stop_servers() {
+  if [ -f "$DOKPLOY_VERIFY_TEST_SERVER_PIDS" ]; then
+    while IFS= read -r pid; do
+      kill "$pid" 2>/dev/null || true
+    done < "$DOKPLOY_VERIFY_TEST_SERVER_PIDS"
+    rm -f "$DOKPLOY_VERIFY_TEST_SERVER_PIDS"
+  fi
+}
+
+start_server() {
+  node -e 'require("node:http").createServer((_request, response) => response.end("ok")).listen(Number(process.argv[1]), "127.0.0.1")' "$1" >/dev/null 2>&1 &
+  printf "%s\\n" "$!" >> "$DOKPLOY_VERIFY_TEST_SERVER_PIDS"
+}
+
+case "$*" in
+  *" down --remove-orphans --timeout 5")
+    cleanup_count=0
+    if [ -f "$DOKPLOY_VERIFY_TEST_CLEANUP_COUNT" ]; then
+      cleanup_count="$(cat "$DOKPLOY_VERIFY_TEST_CLEANUP_COUNT")"
+    fi
+    cleanup_count="$((cleanup_count + 1))"
+    printf "%s" "$cleanup_count" > "$DOKPLOY_VERIFY_TEST_CLEANUP_COUNT"
+
+    if [ "$cleanup_count" -eq 3 ]; then
+      stop_servers
+    fi
+
+    if [ "$cleanup_count" -eq 4 ]; then
+      printf "%s\\n" "$DOKPLOY_VERIFY_TEST_DIAGNOSTIC" >&2
+      exit 41
+    fi
+
+    exit 0
+    ;;
+  *" up --detach --wait --no-build")
+    if [ ! -f "$DOKPLOY_VERIFY_TEST_SERVER_PIDS" ]; then
+      start_server "$DOKPLOY_VERIFY_APP_PORT"
+      start_server "$DOKPLOY_VERIFY_API_PORT"
+      start_server "$DOKPLOY_VERIFY_WEB_PORT"
+    fi
+    exit 0
+    ;;
+  *"-failure"*" up --abort-on-container-failure "*)
+    exit 23
+    ;;
+  *" port --protocol tcp app "*)
+    printf "127.0.0.1:%s\\n" "$DOKPLOY_VERIFY_APP_PORT"
+    exit 0
+    ;;
+  *" port --protocol tcp api "*)
+    printf "127.0.0.1:%s\\n" "$DOKPLOY_VERIFY_API_PORT"
+    exit 0
+    ;;
+  *" port --protocol tcp web "*)
+    printf "127.0.0.1:%s\\n" "$DOKPLOY_VERIFY_WEB_PORT"
+    exit 0
+    ;;
+  *"-failure"*" ps --all --quiet migration")
+    printf "forced-migration-container\\n"
+    exit 0
+    ;;
+  *" ps --all --quiet migration")
+    printf "migration-container\\n"
+    exit 0
+    ;;
+  "inspect --format {{.State.ExitCode}} forced-migration-container")
+    printf "23\\n"
+    exit 0
+    ;;
+  "inspect --format {{.State.ExitCode}} migration-container")
+    printf "0\\n"
+    exit 0
+    ;;
+  *" logs --no-color migration")
+    printf "Database migrations are current.\\n"
+    exit 0
+    ;;
+  *" ps --all --services")
+    printf "api\\napp\\nmigration\\npostgres-test\\nweb\\n"
+    exit 0
+    ;;
+  *"-failure"*" ps --all --quiet api")
+    exit 0
+    ;;
+  "image inspect "*)
+    printf "%s\\n" "$DOKPLOY_VERIFY_TEST_REVISION"
+    exit 0
+    ;;
+  "image rm "*)
+    exit 0
+    ;;
+  *)
+    exit 0
+    ;;
+esac
+`
       )
       chmodSync(fakeDockerPath, 0o755)
 
@@ -45,9 +147,11 @@ describe("Dokploy Compose verification CLI", () => {
             // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
             ...process.env,
             DOKPLOY_VERIFY_TEST_COMMAND_LOG: commandLogPath,
+            DOKPLOY_VERIFY_TEST_CLEANUP_COUNT: cleanupCountPath,
             DOKPLOY_VERIFY_TEST_DIAGNOSTIC: sensitiveDiagnostic,
             DOKPLOY_VERIFY_TEST_GIT_STATUS: "",
             DOKPLOY_VERIFY_TEST_REVISION: revision,
+            DOKPLOY_VERIFY_TEST_SERVER_PIDS: serverPidsPath,
             PATH: `${fakeBinDirectory}${delimiter}${inheritedPath}`,
           },
         }
@@ -67,8 +171,16 @@ describe("Dokploy Compose verification CLI", () => {
       })
 
       const commands = readFileSync(commandLogPath, "utf8").trim().split("\n")
+      const cleanupCommands = commands.filter((command) =>
+        command.includes(" down --remove-orphans --timeout 5")
+      )
       const imageCleanupArguments = commands.at(-1)?.split(" ")
 
+      expect(cleanupCommands).toHaveLength(5)
+      expect(readFileSync(cleanupCountPath, "utf8")).toBe("5")
+      expect(commands.some((command) => command.includes(" build migration api app web"))).toBe(
+        true
+      )
       expect(commands.at(-3)).toContain(" down --remove-orphans --timeout 5")
       expect(commands.at(-3)).not.toContain("-failure")
       expect(commands.at(-2)).toContain("-failure")
@@ -82,6 +194,15 @@ describe("Dokploy Compose verification CLI", () => {
         )
       }
     } finally {
+      if (existsSync(serverPidsPath)) {
+        for (const pid of readFileSync(serverPidsPath, "utf8").trim().split("\n")) {
+          try {
+            process.kill(Number(pid))
+          } catch {
+            // The verifier cleanup already stopped the fixture server.
+          }
+        }
+      }
       rmSync(fakeBinDirectory, { force: true, recursive: true })
     }
   })

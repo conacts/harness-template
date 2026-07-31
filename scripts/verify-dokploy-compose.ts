@@ -118,11 +118,16 @@ const cleanup = (
   context: VerificationContext,
   project: string,
   extraFiles: ReadonlyArray<string> = []
-): void => {
+): RunResult =>
   compose(context, project, ["down", "--remove-orphans", "--timeout", "5"], {
     allowFailure: true,
     extraFiles,
   })
+
+const requireSuccessfulCleanup = (results: ReadonlyArray<RunResult>): void => {
+  if (results.some((result) => result.status !== 0)) {
+    throw new Error("Dokploy Compose project cleanup failed.")
+  }
 }
 
 const removeVerificationImages = (context: VerificationContext): void => {
@@ -248,6 +253,7 @@ const main = async (): Promise<void> => {
   requireCleanSourceTree()
 
   const portReservation = await reserveDokployVerificationPorts()
+  let repeatedDeploymentServiceCount = 0
   const context: VerificationContext = {
     environment: {
       ...processEnvironment,
@@ -286,8 +292,10 @@ const main = async (): Promise<void> => {
   }
 
   try {
-    cleanup(context, successProject)
-    cleanup(context, failureProject, [failureComposeFile])
+    requireSuccessfulCleanup([
+      cleanup(context, successProject),
+      cleanup(context, failureProject, [failureComposeFile]),
+    ])
 
     compose(context, successProject, ["build", "migration", "api", "app", "web"])
 
@@ -317,7 +325,7 @@ const main = async (): Promise<void> => {
       throw new Error(`Unexpected services after repeated deployment: ${services.join(",")}`)
     }
 
-    cleanup(context, successProject)
+    requireSuccessfulCleanup([cleanup(context, successProject)])
 
     const failedMigration = compose(
       context,
@@ -372,22 +380,26 @@ const main = async (): Promise<void> => {
         throw new Error("The API started after a forced migration failure.")
       }
     }
-
-    console.log(
-      JSON.stringify({
-        forcedMigrationFailureBlockedApi: true,
-        imagesBuilt: true,
-        repeatedDeploymentServiceCount: services.length,
-        revision: gitRevision,
-        status: "ok",
-      })
-    )
+    repeatedDeploymentServiceCount = services.length
   } finally {
     await portReservation.release()
-    cleanup(context, successProject)
-    cleanup(context, failureProject, [failureComposeFile])
+    const cleanupResults = [
+      cleanup(context, successProject),
+      cleanup(context, failureProject, [failureComposeFile]),
+    ]
     removeVerificationImages(context)
+    requireSuccessfulCleanup(cleanupResults)
   }
+
+  console.log(
+    JSON.stringify({
+      forcedMigrationFailureBlockedApi: true,
+      imagesBuilt: true,
+      repeatedDeploymentServiceCount,
+      revision: gitRevision,
+      status: "ok",
+    })
+  )
 }
 
 void main().catch(() => {

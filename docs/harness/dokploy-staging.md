@@ -232,9 +232,11 @@ starts the stack twice to prove a no-op repeat migration, checks all four image
 revision labels, forces a terminal migration failure, proves the API stays
 stopped, and removes only the resources it created.
 That cleanup includes the four run-scoped application images built for the
-verification. The command rejects tracked or untracked source changes before
-building so the image labels and JSON receipt always identify the exact
-committed revision under test.
+verification. The success receipt is deferred until both project teardown
+commands succeed; a teardown failure returns the same redacted nonzero failure
+receipt as another verification failure. The command rejects tracked or
+untracked source changes before building so the image labels and JSON receipt
+always identify the exact committed revision under test.
 
 Use a Dokploy **Docker Compose** application, not a Swarm Stack, because the
 repository topology uses `build` targets. Keep the Postgres external port
