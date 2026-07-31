@@ -100,17 +100,16 @@ describe("organization onboarding", () => {
       `select "id", "name" from "organization" where "slug" = $1`,
       [organizationSlug]
     )
-    expect(organizations.rows).toEqual([
-      {
-        id: expect.any(String),
-        name: organizationName,
-      },
-    ])
-    const organizationId = organizations.rows[0]?.id
+    expect(organizations.rows).toHaveLength(1)
+    const organization = organizations.rows[0]
 
-    if (organizationId === undefined) {
+    if (organization === undefined) {
       throw new Error("Organization onboarding did not persist an organization.")
     }
+
+    expect(organization.name).toBe(organizationName)
+    expect(organization.id.length).toBeGreaterThan(0)
+    const organizationId = organization.id
 
     organizationIds.push(organizationId)
     await expect(
