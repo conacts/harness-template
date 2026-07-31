@@ -489,41 +489,44 @@ complete release graph. Drop invalid entries and fill remaining capacity from
 the live cycle-free ready horizon. A missing, stale, blocked, or partially
 invalid marker must not delay a safe formation.
 
-The cycle description owns the machine-readable commitment:
+The cycle description owns a compact machine-readable commitment:
 
 ```text
 <!-- codex-cycle-cohort
-cycle_id: <uuid>
-status: forming|open|closing|closed
-opened_at: <timestamp>
-turnover_after: <opened-at-plus-24-hours>
-capacity: <1-8>
+id: <uuid>
+state: forming|open|closing|closed
+opened: <timestamp>
+cap: <1-8>
 issues: HAR-1,HAR-2
-carried_in: <none-or-issue<-prior-cycle-with-state>
-exits: <none-or-issue@timestamp:reason:disposition>
-replacements: <none-or-old->new-with-reason>
-carried_out: <none-or-issue->next-cycle-with-state>
+event: <sequence>:<none-or-operations-ledger-comment-uuid>
 -->
 ```
 
-The marker is append-only history. `issues` names every original admission and
-is never rewritten to conceal a later interruption. Add exit, replacement, and
-carryover events without deleting earlier events. The active set is derived
-from original admissions plus replacements, less terminal issues and recorded
-exits.
+Linear limits a cycle description to 255 characters. The complete rendered
+marker, not only its values, must remain within that bound. `issues` names every
+original admission and is never rewritten to conceal a later interruption.
+`event` is `0:none` at formation. Each exit, replacement, carry-in, carry-out,
+or state transition gets a full append-only `codex-cycle-event` comment on the
+Linear operations ledger; then the marker advances to that event's monotonic
+sequence and comment UUID. The ledger comment records the cycle UUID,
+timestamp, issue, event kind, reason, disposition, and previous event pointer.
+The compact marker is the current pointer, while the ledger comments are the
+append-only history. Derive the active set from original admissions, committed
+events, terminal issue state, and exact live membership.
 
 The cycle steward may repair a legacy rewritten marker only when durable
 evidence proves the original admission and later disposition. Restore the
-missing identifier to `issues`, append the historical exit with its timestamp,
-reason, and disposition, and leave the closed issue-to-cycle assignments
-unchanged. Record the evidence sources and exact before/after marker on the
-operations ledger. Ambiguous history remains a human blocker; objective repair
-does not.
+missing identifier to `issues`, append the historical event to the operations
+ledger, advance `event`, and leave the closed issue-to-cycle assignments
+unchanged. A legacy long-key marker may be compacted without changing its
+meaning before the next event. Record the evidence sources and exact
+before/after marker on the operations ledger. Ambiguous history remains a human
+blocker; objective repair does not.
 
 To form a wave, precompute eligible carryovers and enough revalidated handoff
 or live-horizon candidates to fill the measured capacity. Write the marker with
-`status: forming`, assign exactly those issues to the current cycle, reread the
-cycle and issue memberships, then change the marker to `status: open`.
+`state: forming`, assign exactly those issues to the current cycle, reread the
+cycle and issue memberships, then change the marker to `state: open`.
 Builders must not claim work while formation is incomplete or inconsistent. A
 wave below capacity is valid; capacity is a ceiling, not a quota.
 
@@ -536,7 +539,8 @@ existing branches, PRs, leases, or blockers.
 
 When an issue enters `Has Questions`, `Needs Human Assistance`, gains an
 unresolved dependency, is shelved, or fails the delivery scope audit, append one
-exit event and remove its live cycle assignment. A pre-work exit may receive at
+exit event to the operations ledger, advance the compact marker's `event`
+pointer, and remove its live cycle assignment. A pre-work exit may receive at
 most one ready replacement without increasing capacity; completion never
 creates a vacancy. Recovered interrupted work returns through normal readiness
 and future selection rather than automatically re-entering an open wave.
@@ -545,7 +549,7 @@ Rollover is eligible as soon as either:
 
 - no active issue has a valid next builder, responder, reviewer, merger, or PR
   reconciliation transition; or
-- `turnover_after` has passed.
+- 24 hours have passed since `opened`.
 
 The first condition permits immediate early rollover. The second creates a soft
 daily scheduling boundary, not a delivery deadline. At daily turnover:
@@ -556,7 +560,8 @@ daily scheduling boundary, not a delivery deadline. At daily turnover:
 - carry `In Review` work only with a live linked PR and coherent current-head
   routing evidence; if its latest role lease expired, require the same
   post-expiry handoff for the current PR fact;
-- record each carry-out on the old marker and carry-in on the new marker;
+- record each carry-out and carry-in as ledger events and advance each affected
+  marker's `event` pointer;
 - count carryovers against the successor's capacity before selecting fresh
   `Todo`; and
 - return unclaimed `Todo` to the cycle-free ready horizon for re-ranking.

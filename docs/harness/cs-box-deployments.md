@@ -67,9 +67,10 @@ performing host operations.
 - The installed Codex automation runner accepts all 13 source-managed role ids,
   including the stable `harness-weekly-sprint-planner` id used by the
   twice-daily next-wave planner.
-- All 13 Codex systemd timers are enabled. The installed next-wave planner
-  timer still uses its previous Monday `07:30` schedule until the pinned
-  automation revision is deployed through the guarded apply workflow.
+- All 13 Codex systemd timers are enabled. The installed next-wave planner runs
+  every day at `07:30` and `19:30`; the guarded apply completed on 2026-07-30
+  and an immediate activation run published an ordered six-issue advisory
+  handoff without assigning a future cycle.
 
 ### Not Implemented
 
@@ -192,18 +193,15 @@ Do not edit `~/.codex/automations`, the installed runner, or installed systemd
 units directly. Change the private submodule, validate it there, deploy it
 through the guarded script, and update this repository's gitlink.
 
-The read-only 2026-07-30 refresh confirmed that the installed runner's
-allowlist accepts every source-managed role, so the next-wave planner has no
-runner-allowlist blocker. The repository-pinned automation revision renders the
-legacy `harness-weekly-sprint-planner` role at `07:30` and `19:30` with the
-next-wave handoff contract, and its source checks and render smoke tests pass.
-The installed timer still showed the previous Monday-only schedule at the
-snapshot boundary. Treat the twice-daily schedule as source-prepared, not live,
-until a guarded `deploy cs-box --apply` completes after running automations
-quiesce and `systemctl --user list-timers --all "harness-*"` reads back both
-daily elapses. This distinction does not enable or block application
-deployment, but it controls claims that the twice-daily planning loop is
-active.
+The 2026-07-30 guarded apply reconciled the installed runner and planner with
+the repository-pinned automation revision. Source checks and render smoke tests
+passed, host drift readback was clean, and
+`systemctl --user list-timers --all "harness-*"` showed both daily planner
+elapses. The immediate planner run published an ordered advisory horizon in the
+Customer Software Factory project status and left every future cycle empty.
+The cycle steward also completed an authenticated exact Cycle 9 read through
+its private, browser-free mutation surface. Revalidate these host facts before
+using them as later operational evidence.
 
 ## Safe Inspection
 

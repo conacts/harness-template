@@ -47,7 +47,9 @@ signoff.
 ## Selection
 
 Select at most one issue from Linear team `HAR` in `Todo` that is named in the
-active cycle's `codex-cycle-cohort` marker while that marker has `status: open`.
+active cycle's `codex-cycle-cohort` marker while that marker has `state: open`.
+Until the cycle steward performs the documented legacy compaction, accept an
+otherwise valid long-key marker's `status: open` as the same state.
 When release-scoped program control is active, the issue must also belong to
 the marker's exact release and reach its terminal issue:
 

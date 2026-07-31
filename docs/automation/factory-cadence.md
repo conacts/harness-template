@@ -62,8 +62,11 @@ penalty.
 Before a builder can claim work, the cycle description records every admitted
 issue in a `codex-cycle-cohort` marker. That original admission list is
 append-only history. Completing or interrupting an issue shrinks the derived
-active set; never rewrite the original list to hide an admission. Record exits,
-replacements, and carryovers as append-only events in the marker.
+active set; never rewrite the original list to hide an admission. Linear caps
+cycle descriptions at 255 characters, so the compact marker points to the
+latest append-only cycle event in the Linear operations ledger. Record full
+exit, replacement, and carryover detail there and advance the marker's event
+sequence and comment UUID.
 
 An issue in `Has Questions`, `Needs Human Assistance`, or with a newly
 unresolved dependency exits active delivery immediately. A pre-work exit may
@@ -88,7 +91,8 @@ downgrades, or declares an issue late.
 Use the `cs-box`-only `linear_cycle_start_upcoming_today` tool for Linear's
 authenticated **Start cycle today** operation. Use
 `linear_cycle_update_description` only for the complete cohort marker. Each
-tool hardcodes its GraphQL mutation and performs a fresh readback; the runner
+tool hardcodes its GraphQL mutation and performs a fresh readback; description
+writes reject more than 255 characters before network access. The runner
 injects them only into the cycle steward. Read both cycles and every carried
 assignment back before forming the successor. Browser interaction is neither
 required nor an acceptable substitute for missing API evidence. When the

@@ -294,12 +294,15 @@ no valid delivery or reconciliation transition remains. At 24 hours it may
 carry valid active branch or PR work forward without treating carryover as
 failure.
 
-The active cycle description contains an append-only `codex-cycle-cohort`
-marker naming every original admission, later exit, replacement, and carryover.
-Never rewrite the original issue list to conceal historical membership. Keep
-`Backlog` and cycle-free ready `Todo` outside cycles, and do not populate future
-cycles. Use projects, releases, priority, and blocker relations for future
-dependency waves.
+The active cycle description contains a compact `codex-cycle-cohort` marker
+naming every original admission and pointing to the latest append-only cycle
+event on the Linear operations ledger. Never rewrite the original issue list to
+conceal historical membership. Linear limits the complete description to 255
+characters; full exit, replacement, and carryover details therefore live in
+ledger comments rather than expanding the marker. Keep `Backlog` and
+cycle-free ready `Todo` outside cycles, and do not populate future cycles. Use
+projects, releases, priority, and blocker relations for future dependency
+waves.
 
 At `07:30` and `19:30` in the operator's local team timezone, the planning
 automation publishes an ordered `codex-next-wave-handoff` in the latest
@@ -321,8 +324,9 @@ Only the cycle steward may form or roll a wave. It uses Linear's authenticated
 `linear_cycle_start_upcoming_today` tool for
 `cycleStartUpcomingCycleToday`, and
 `linear_cycle_update_description` for the cohort marker. Both tools perform
-their own exact readback and are injected only into that role on `cs-box`;
-browser interaction is not a supported mutation path. See
+their own exact readback, description writes enforce Linear's 255-character
+limit before network access, and the tools are injected only into that role on
+`cs-box`; browser interaction is not a supported mutation path. See
 [`../automation/factory-cadence.md`](../automation/factory-cadence.md) and
 [`../automation/janitor-automation.md`](../automation/janitor-automation.md).
 
