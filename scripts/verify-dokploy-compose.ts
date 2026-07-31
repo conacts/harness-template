@@ -47,9 +47,30 @@ const terminationExitCodes = {
 type TerminationSignal = keyof typeof terminationExitCodes
 // oxlint-disable-next-line node/no-process-env -- this verification CLI is the process edge.
 const processEnvironment: NodeJS.ProcessEnv = process.env
+const unknownGitRevision = "unknown"
 let activeChild: ChildProcess | undefined
 let activeTerminationCleanup: (() => void) | undefined
+let failureReceiptEmitted = false
+let reportedGitRevision = unknownGitRevision
 let terminationSignal: TerminationSignal | undefined
+
+const emitFailureReceipt = (): void => {
+  if (failureReceiptEmitted) {
+    return
+  }
+
+  failureReceiptEmitted = true
+  console.log(
+    JSON.stringify({
+      error: {
+        code: "compose-verification-failed",
+        message: "Dokploy Compose verification failed.",
+      },
+      revision: reportedGitRevision,
+      status: "failed",
+    })
+  )
+}
 
 const throwIfTerminationRequested = (): void => {
   if (terminationSignal !== undefined) {
@@ -65,6 +86,7 @@ const requestTermination = (signal: TerminationSignal): void => {
   terminationSignal = signal
   activeChild?.kill(signal)
   activeTerminationCleanup?.()
+  emitFailureReceipt()
   process.exitCode = terminationExitCodes[signal]
 }
 
@@ -159,9 +181,6 @@ const run = (
       })
     })
   })
-
-const unknownGitRevision = "unknown"
-let reportedGitRevision = unknownGitRevision
 
 const readGitRevision = async (): Promise<string> => {
   const revision = (
@@ -613,20 +632,6 @@ const main = async (): Promise<void> => {
 }
 
 void main().catch(() => {
-  if (terminationSignal !== undefined) {
-    process.exitCode = terminationExitCodes[terminationSignal]
-    return
-  }
-
-  console.log(
-    JSON.stringify({
-      error: {
-        code: "compose-verification-failed",
-        message: "Dokploy Compose verification failed.",
-      },
-      revision: reportedGitRevision,
-      status: "failed",
-    })
-  )
-  process.exitCode = 1
+  emitFailureReceipt()
+  process.exitCode = terminationSignal === undefined ? 1 : terminationExitCodes[terminationSignal]
 })

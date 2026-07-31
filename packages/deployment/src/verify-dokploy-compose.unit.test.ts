@@ -383,7 +383,14 @@ esac
       })
 
       expect(result).toEqual({ code: 143, signal: null })
-      expect(stdout).toBe("")
+      expect(JSON.parse(stdout.trim())).toEqual({
+        error: {
+          code: "compose-verification-failed",
+          message: "Dokploy Compose verification failed.",
+        },
+        revision,
+        status: "failed",
+      })
       expect(stderr).not.toContain("Error:")
 
       const commands = readFileSync(commandLogPath, "utf8").trim().split("\n")
