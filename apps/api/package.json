@@ -10,6 +10,7 @@
     "dev:server": "sh -c 'exec nitro dev --port \"${PORT:-${HARNESS_API_PORT:-3000}}\" --host \"${HOST:-127.0.0.1}\"'",
     "dev:services": "pnpm --dir ../.. harness portless service api -- pnpm --filter api dev:server",
     "build": "pnpm --dir ../.. exec turbo build --filter=api^... && pnpm typecheck && nitro build && tsx scripts/build-vercel-queue-consumers.ts",
+    "db:migrate:vercel": "tsx scripts/migrate-vercel-database.ts",
     "start": "pnpm --dir ../.. harness exec sh -c 'exec pnpm --filter api start:node'",
     "start:node": "sh -c 'exec env NODE_ENV=production PORT=\"${PORT:-${HARNESS_API_PORT:-3000}}\" HOST=\"${HOST:-127.0.0.1}\" node --conditions=production .output/server/index.mjs'",
     "format": "oxfmt .",

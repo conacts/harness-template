@@ -1,15 +1,10 @@
 import Link from "next/link"
-import { Building2, LogIn, RefreshCw, ShieldAlert, UserRoundX } from "lucide-react"
+import { LogIn, RefreshCw, ShieldAlert, UserRoundX } from "lucide-react"
 
 import { Button } from "@repo/ui/components/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@repo/ui/components/card"
 
-type ApplicationStatus =
-  | "dashboard-failure"
-  | "empty"
-  | "failure"
-  | "unauthenticated"
-  | "unauthorized"
+type ApplicationStatus = "dashboard-failure" | "failure" | "unauthenticated" | "unauthorized"
 
 const statusContent = {
   "dashboard-failure": {
@@ -20,14 +15,6 @@ const statusContent = {
     icon: ShieldAlert,
     actionIcon: RefreshCw,
     title: "Dashboard unavailable",
-  },
-  empty: {
-    actionHref: "/",
-    actionLabel: "Reload",
-    description: "Ask an organization owner to invite this account, then reload the application.",
-    icon: Building2,
-    actionIcon: RefreshCw,
-    title: "No organizations yet",
   },
   failure: {
     actionHref: "/",

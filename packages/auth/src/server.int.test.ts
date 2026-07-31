@@ -647,6 +647,66 @@ describe("Better Auth organization invitation email", () => {
 })
 
 describe("Better Auth browser session actors", () => {
+  it("creates and activates an owner organization with required audit history", async () => {
+    const suffix = crypto.randomUUID()
+    const testUser = await userBuilder()
+      .id(`user_organization_create_${suffix}`)
+      .email(`organization-create-${suffix}@example.test`)
+      .name("Organization Creator")
+      .insert(dbClient.db)
+    createdUserIds.push(testUser.id)
+
+    const context = await testAuth.$context
+    const login = await context.test.login({ userId: testUser.id })
+    const slug = `created-organization-${suffix}`
+    const response = await requestOrganizationMutation(
+      "/api/auth/organization/create",
+      {
+        keepCurrentActiveOrganization: false,
+        name: "Created Organization",
+        slug,
+      },
+      login.headers
+    )
+
+    expect(response.status).toBe(200)
+    const organizationId = await readResponseOrganizationId(response)
+    createdOrganizationIds.push(organizationId)
+
+    const applicationContext = await authServer.resolveApplicationSessionContext({
+      cookie: login.headers.get("cookie"),
+    })
+
+    expect(applicationContext.activeOrganization).toMatchObject({
+      id: organizationId,
+      name: "Created Organization",
+      slug,
+    })
+    expect(applicationContext.actor).toMatchObject({
+      membership: {
+        role: "owner",
+      },
+      organizationId,
+      userId: testUser.id,
+    })
+    await expect(
+      dbClient.pool.query<{ action: string; actor_id: string; resource_id: string }>(
+        `select "action", "actor_id", "resource_id"
+           from "audit_event"
+           where "organization_id" = $1 and "action" = $2`,
+        [organizationId, "organization.created"]
+      )
+    ).resolves.toMatchObject({
+      rows: [
+        {
+          action: "organization.created",
+          actor_id: testUser.id,
+          resource_id: organizationId,
+        },
+      ],
+    })
+  })
+
   it("resolves an active organization member through a signed Better Auth cookie", async () => {
     const { testOrganization, testUser } = await createAdminOrganizationFixture({
       emailPrefix: "session-actor",
@@ -1142,6 +1202,22 @@ async function readResponseUserId(response: Response): Promise<string> {
   }
 
   return body.user.id
+}
+
+async function readResponseOrganizationId(response: Response): Promise<string> {
+  const body: unknown = await response.json()
+
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !("id" in body) ||
+    typeof body.id !== "string" ||
+    body.id.length === 0
+  ) {
+    throw new Error("Expected the organization response to contain an organization id.")
+  }
+
+  return body.id
 }
 
 async function readInvitationResponse(

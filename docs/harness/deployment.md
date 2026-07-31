@@ -44,11 +44,24 @@ Include source files outside Root Directory -> enabled
 
 All deployable app projects must keep source files outside the root directory
 available so workspace packages can build. Vercel can infer the Turborepo
-filter from each project root, so the project build command can stay:
+filter from each project root, so the app and web project build command can
+stay:
 
 ```bash
 turbo build
 ```
+
+The API project deliberately overrides that default in `apps/api/vercel.json`:
+
+```bash
+pnpm build && pnpm db:migrate:vercel
+```
+
+The package build creates and validates the complete Nitro/Vercel artifact
+first. The second command is an explicit deployment step outside Turbo's
+cacheable `build` task, so a cache hit cannot skip a required Preview or
+Production migration. A failed artifact build never advances the hosted
+database.
 
 Create and connect each Vercel project from the Git monorepo, not by uploading
 an app subdirectory as a standalone project. A deployment upload that only
@@ -187,6 +200,14 @@ POSTHOG_LOGS_HOST
 
 `DATABASE_URL` should come from Neon for Preview and Production. Keep Neon out
 of Development unless doing an explicit cloud-parity check.
+
+After the API artifact builds successfully, the Vercel build command applies
+the checked-in Drizzle migrations when Vercel identifies the deployment as
+Preview or Production. A missing `DATABASE_URL` or failed migration fails that
+deployment before it can receive traffic. The migration command is outside
+Turbo's cached build graph and is not part of the ordinary package build.
+Ordinary local builds, including the `VERCEL=1` output inspection below,
+remain database-free; use `pnpm db:setup` for the local worktree database.
 
 Preview and Production may share the `apps/api` Vercel project, but they must
 not share provider resources or credentials. Production Marketplace resources

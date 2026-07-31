@@ -118,7 +118,9 @@ protected context.
 the product app. The app forwards only its request cookie and does not render
 protected shell content until the response includes a validated active actor.
 Unauthenticated, stale-membership, empty-organization, and unexpected failure
-outcomes have separate UI states.
+outcomes have separate UI states. A signed-in account with no organizations
+receives the self-serve organization form instead of a protected application
+shell.
 
 The product app proxies `/api/auth/*` to the canonical API origin so Better
 Auth session cookies remain first-party to the app in local worktrees and
@@ -133,6 +135,29 @@ database. The app then refreshes its server context. A stale persisted choice
 returns to this same selection state with only the current authorized list. Do
 not persist a second active-organization cookie or client-only organization
 list.
+
+The no-organization form submits the organization name and user-selected slug
+through the same first-party `/api/auth/*` proxy to Better Auth's
+`/organization/create` endpoint. Better Auth authenticates the session, rejects
+duplicate slugs, assigns the creator its `owner` role, and makes the new
+organization active before the app refreshes its server context. The app does
+not create a second organization endpoint or optimistically invent membership
+state. A network error or server failure leaves the client unable to know
+whether Better Auth committed the organization, so the app treats that outcome
+as indeterminate, refreshes the server-owned context, and tells the user to
+confirm the refreshed state before retrying. Validation and authorization
+failures remain local to the form.
+
+Organization creation emits the required `organization.created` audit event
+from the Better Auth organization hook after the organization and owner
+membership are persisted. The audit event uses only the stable user and
+organization ids. Better Auth then persists the new organization as active on
+the session before the app refreshes into the protected shell. This boundary is
+intentionally fail-loud but non-atomic: if required audit persistence fails,
+the creation request fails and does not advance the active-organization session
+state, although the preceding Better Auth organization and membership writes
+may already exist. The user's refreshed organization selection can reconcile
+that persisted state. Do not make creation audit best-effort.
 
 Better Auth's global request limiter is explicitly enabled in every environment
 and stores counters in the worktree-local Postgres `rate_limit` table. This
@@ -186,9 +211,10 @@ static `NEXT_PUBLIC_API_URL` and product-app HSTS follows the static
 `NEXT_PUBLIC_APP_URL`: configured HTTPS origins emit it, configured HTTP
 origins do not, and forwarded protocol metadata cannot change either decision.
 Credentials never enter a URL, client
-storage, application props, or error messages. Open account creation is intentional for the
-product-neutral template; new accounts enter the existing no-organization
-state until an owner invites them. Organization invitations support both
+storage, application props, or error messages. Open account creation is
+intentional for the product-neutral template; new accounts enter the
+no-organization state and can create their first organization from there.
+Organization invitations support both
 existing and new accounts: signed-out recipients may sign in or create an
 account with the invited email address, and both paths preserve the validated
 same-origin invitation return path through successful authentication and

@@ -2,6 +2,7 @@ import { headers } from "next/headers"
 
 import { ApplicationStatusCard } from "@/components/application-status-card"
 import { AppFrame } from "@/components/app-frame"
+import { OrganizationCreationCard } from "@/components/organization-creation-card"
 import { OrganizationDashboard } from "@/components/organization-dashboard"
 import { OrganizationSelection } from "@/components/organization-selection"
 import { deploymentRuntime, env } from "@/env"
@@ -31,7 +32,7 @@ export default async function Page(): Promise<React.JSX.Element> {
   const { context } = contextState
 
   if (context.organizations.length === 0) {
-    return <ApplicationStatusCard status="empty" />
+    return <OrganizationCreationCard />
   }
 
   if (!context.actor || !context.activeOrganization) {

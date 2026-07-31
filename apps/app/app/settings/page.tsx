@@ -4,6 +4,7 @@ import { AppFrame } from "@/components/app-frame"
 import { ApiKeySettings } from "@/components/api-key-settings"
 import { ApplicationStatusCard } from "@/components/application-status-card"
 import { BillingSettings } from "@/components/billing-settings"
+import { OrganizationCreationCard } from "@/components/organization-creation-card"
 import { OrganizationSelection } from "@/components/organization-selection"
 import { OrganizationAccessSettings } from "@/components/organization-access-settings"
 import { SettingsForms } from "@/components/settings-forms"
@@ -36,7 +37,7 @@ export default async function SettingsPage(): Promise<React.JSX.Element> {
   const { context } = contextState
 
   if (context.organizations.length === 0) {
-    return <ApplicationStatusCard status="empty" />
+    return <OrganizationCreationCard />
   }
 
   if (!context.actor || !context.activeOrganization) {

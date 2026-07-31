@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "pnpm build && pnpm db:migrate:vercel",
   "crons": [],
   "functions": {
     "src/queues/workspace-events.ts": {

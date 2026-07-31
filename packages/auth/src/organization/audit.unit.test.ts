@@ -7,12 +7,80 @@ import {
   createOrganizationAuditHooks,
   createOrganizationInvitationReference,
   type OrganizationAuditBoundaryError,
+  organizationCreatedAuditAction,
   organizationInvitationSentAuditAction,
   organizationProfileUpdatedAuditAction,
   recordOrganizationInvitationDeliveryFailure,
 } from "./audit.js"
 
 describe("organization audit hooks", () => {
+  it("records the acting user and newly created organization", async () => {
+    const repository = createMemoryAuditEventRepository()
+    const audit = createAuditService({
+      createId: () => "audit_organization_create",
+      getRepository: () => repository,
+      now: () => new Date("2030-01-01T12:00:00.000Z"),
+    })
+    const hook = requireAfterCreateOrganizationHook(createOrganizationAuditHooks({ audit }))
+
+    await hook(createCreateHookInput())
+
+    await expect(
+      Effect.runPromise(
+        audit.listAuditEventsEffect({
+          organizationId: "org_123",
+        })
+      )
+    ).resolves.toEqual([
+      expect.objectContaining({
+        action: organizationCreatedAuditAction,
+        actorId: "user_123",
+        actorType: "user",
+        organizationId: "org_123",
+        outcome: "success",
+        resourceId: "org_123",
+        resourceType: "organization",
+      }),
+    ])
+  })
+
+  it("fails organization creation loudly when required audit persistence fails", async () => {
+    const auditFailure = new AuditRepositoryError({
+      cause: new Error("audit unavailable"),
+      operation: "createAuditEvent",
+    })
+    const audit = createAuditService({
+      getRepository: () => ({
+        createAuditEventEffect: () => Effect.fail(auditFailure),
+        listAuditEventsEffect: () => Effect.succeed([]),
+      }),
+    })
+    const hook = requireAfterCreateOrganizationHook(createOrganizationAuditHooks({ audit }))
+
+    await expect(hook(createCreateHookInput())).rejects.toMatchObject({
+      cause: auditFailure,
+      code: "AUTH_ORGANIZATION_AUDIT_FAILED",
+      name: "OrganizationAuditBoundaryError",
+    } satisfies Partial<OrganizationAuditBoundaryError>)
+  })
+
+  it("rejects a created organization that does not match its owner membership", async () => {
+    const hook = requireAfterCreateOrganizationHook(createOrganizationAuditHooks())
+    const input = createCreateHookInput()
+
+    await expect(
+      hook({
+        ...input,
+        member: {
+          ...input.member,
+          organizationId: "org_other",
+        },
+      })
+    ).rejects.toMatchObject({
+      code: "AUTH_ORGANIZATION_AUDIT_FAILED",
+    })
+  })
+
   it("records the acting user and updated organization", async () => {
     const repository = createMemoryAuditEventRepository()
     const audit = createAuditService({
@@ -125,6 +193,18 @@ describe("organization audit hooks", () => {
   })
 })
 
+function requireAfterCreateOrganizationHook(
+  hooks: ReturnType<typeof createOrganizationAuditHooks>
+): NonNullable<ReturnType<typeof createOrganizationAuditHooks>["afterCreateOrganization"]> {
+  const hook = hooks.afterCreateOrganization
+
+  if (!hook) {
+    throw new Error("Expected organization audit hooks to include afterCreateOrganization.")
+  }
+
+  return hook
+}
+
 function requireAfterUpdateOrganizationHook(
   hooks: ReturnType<typeof createOrganizationAuditHooks>
 ): NonNullable<ReturnType<typeof createOrganizationAuditHooks>["afterUpdateOrganization"]> {
@@ -135,6 +215,16 @@ function requireAfterUpdateOrganizationHook(
   }
 
   return hook
+}
+
+function createCreateHookInput() {
+  const input = createUpdateHookInput()
+
+  return {
+    member: input.member,
+    organization: input.organization,
+    user: input.user,
+  }
 }
 
 function createUpdateHookInput() {
