@@ -11,7 +11,6 @@ describe("runtime database migration", () => {
     const result = spawnSync(process.execPath, [migrationScriptPath], {
       encoding: "utf8",
       env: {
-        ...process.env,
         DATABASE_URL: databaseUrl,
       },
     })
