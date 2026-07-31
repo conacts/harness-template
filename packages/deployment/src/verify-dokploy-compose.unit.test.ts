@@ -301,35 +301,19 @@ esac
         `#!/bin/sh
 set -eu
 
+case "$*" in
+  *" up --detach --wait --no-build")
+    trap 'sleep 1; printf "active-child-closed\\n" >> "$DOKPLOY_VERIFY_TEST_COMMAND_LOG"; exit 143' TERM
+    ;;
+esac
+
 printf "%s\\n" "$*" >> "$DOKPLOY_VERIFY_TEST_COMMAND_LOG"
 
 case "$*" in
   *" up --detach --wait --no-build")
-    trap 'exit 143' TERM
     while :; do
       sleep 1
     done
-    ;;
-  *" port --protocol tcp app "*)
-    printf "127.0.0.1:%s\\n" "$DOKPLOY_VERIFY_APP_PORT"
-    ;;
-  *" port --protocol tcp api "*)
-    printf "127.0.0.1:%s\\n" "$DOKPLOY_VERIFY_API_PORT"
-    ;;
-  *" port --protocol tcp web "*)
-    printf "127.0.0.1:%s\\n" "$DOKPLOY_VERIFY_WEB_PORT"
-    ;;
-  *" ps --all --quiet migration")
-    printf "migration-container\\n"
-    ;;
-  "inspect --format {{.State.ExitCode}} migration-container")
-    printf "0\\n"
-    ;;
-  *" logs --no-color migration")
-    printf "Database migrations are current.\\n"
-    ;;
-  "image inspect "*)
-    printf "%s\\n" "$DOKPLOY_VERIFY_TEST_REVISION"
     ;;
 esac
 `
@@ -344,8 +328,12 @@ esac
       // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
       const inheritedPath = process.env.PATH ?? ""
       const child = spawn(
-        join(repositoryRoot, "packages/harness/node_modules/.bin/tsx"),
-        [join(repositoryRoot, "scripts/verify-dokploy-compose.ts")],
+        process.execPath,
+        [
+          "--import",
+          join(repositoryRoot, "packages/harness/node_modules/tsx/dist/loader.mjs"),
+          join(repositoryRoot, "scripts/verify-dokploy-compose.ts"),
+        ],
         {
           cwd: repositoryRoot,
           env: {
@@ -383,6 +371,9 @@ esac
 
       expect(existsSync(commandLogPath)).toBe(true)
       expect(readFileSync(commandLogPath, "utf8")).toContain(" up --detach --wait --no-build")
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, 100)
+      })
       expect(child.kill("SIGTERM")).toBe(true)
 
       const result = await new Promise<{
@@ -415,9 +406,16 @@ esac
       const cleanupCommands = commands.filter((command) =>
         command.includes(" down --remove-orphans --timeout 5")
       )
+      const activeChildClosedIndex = commands.indexOf("active-child-closed")
+      const terminationCleanupIndex = commands.findIndex(
+        (command, index) =>
+          index > activeChildClosedIndex && command.includes(" down --remove-orphans --timeout 5")
+      )
       const finalCommands = commands.slice(-3)
 
       expect(cleanupCommands).toHaveLength(4)
+      expect(activeChildClosedIndex).toBeGreaterThan(-1)
+      expect(terminationCleanupIndex).toBeGreaterThan(activeChildClosedIndex)
       expect(finalCommands[0]).toContain(" down --remove-orphans --timeout 5")
       expect(finalCommands[0]).not.toContain("-failure")
       expect(finalCommands[1]).toContain("-failure")
@@ -427,7 +425,7 @@ esac
     } finally {
       rmSync(fakeBinDirectory, { force: true, recursive: true })
     }
-  })
+  }, 15_000)
 
   it("bounds a connected app API request that never responds", () => {
     const fakeBinDirectory = mkdtempSync(join(tmpdir(), "dokploy-verifier-"))

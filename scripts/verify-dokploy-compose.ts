@@ -40,6 +40,7 @@ const failureComposeFile = "deploy/dokploy/compose.migration-failure.test.yml"
 const envFile = "deploy/dokploy/.env.example"
 const commandOutputLimit = 64 * 1024 * 1024
 const httpRequestTimeoutMilliseconds = 2_000
+const terminationChildTimeoutMilliseconds = 10_000
 const terminationExitCodes = {
   SIGINT: 130,
   SIGTERM: 143,
@@ -84,8 +85,24 @@ const requestTermination = (signal: TerminationSignal): void => {
   }
 
   terminationSignal = signal
-  activeChild?.kill(signal)
-  activeTerminationCleanup?.()
+  const terminatingChild = activeChild
+  if (terminatingChild === undefined) {
+    activeTerminationCleanup?.()
+  } else {
+    const cleanupAfterChildClose = activeTerminationCleanup
+    const forceKillTimeout = setTimeout(() => {
+      terminatingChild.kill("SIGKILL")
+    }, terminationChildTimeoutMilliseconds)
+    terminatingChild.once("close", () => {
+      clearTimeout(forceKillTimeout)
+      cleanupAfterChildClose?.()
+    })
+
+    if (!terminatingChild.kill(signal)) {
+      clearTimeout(forceKillTimeout)
+      cleanupAfterChildClose?.()
+    }
+  }
   emitFailureReceipt()
   process.exitCode = terminationExitCodes[signal]
 }
@@ -472,6 +489,11 @@ const main = async (): Promise<void> => {
   let cleanupPromise: Promise<void> | undefined
   let terminationCleanupCompleted = false
   const cleanupAfterTermination = (): void => {
+    if (terminationCleanupCompleted) {
+      return
+    }
+
+    terminationCleanupCompleted = true
     runBoundedTerminationCommand(
       [...composeArguments(successProject), "down", "--remove-orphans", "--timeout", "5"],
       context.environment
@@ -487,7 +509,6 @@ const main = async (): Promise<void> => {
       context.environment
     )
     runBoundedTerminationCommand(["image", "rm", "--force", ...context.images], context.environment)
-    terminationCleanupCompleted = true
   }
   const cleanupVerification = (): Promise<void> => {
     cleanupPromise ??= (async () => {
