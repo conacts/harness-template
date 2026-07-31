@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation"
 import {
   createOrganization,
   createOrganizationSlug,
+  shouldReconcileOrganizationCreation,
   type OrganizationCreationResult,
 } from "../lib/organization-creation"
 import { Alert, AlertDescription } from "@repo/ui/components/alert"
@@ -31,7 +32,7 @@ export function OrganizationCreationCard(): React.JSX.Element {
       const nextResult = await createOrganization({ name, slug })
 
       setResult(nextResult)
-      if (nextResult.status === "success") {
+      if (shouldReconcileOrganizationCreation(nextResult)) {
         router.refresh()
       }
     })

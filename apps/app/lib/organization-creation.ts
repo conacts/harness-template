@@ -23,6 +23,7 @@ export type OrganizationCreationResult =
   | { readonly status: "authorization"; readonly message: string }
   | { readonly status: "failure"; readonly message: string }
   | { readonly status: "success" }
+  | { readonly status: "uncertain"; readonly message: string }
   | { readonly status: "validation"; readonly message: string }
 
 export function createOrganizationSlug(name: string): string {
@@ -65,7 +66,7 @@ export async function createOrganization(
       method: "POST",
     })
   } catch {
-    return providerFailure()
+    return uncertainCreationResult()
   }
 
   if (response.ok) {
@@ -99,7 +100,15 @@ export async function createOrganization(
     }
   }
 
+  if (response.status >= 500) {
+    return uncertainCreationResult()
+  }
+
   return providerFailure()
+}
+
+export function shouldReconcileOrganizationCreation(result: OrganizationCreationResult): boolean {
+  return result.status === "success" || result.status === "uncertain"
 }
 
 async function readBetterAuthError(response: Response) {
@@ -114,5 +123,13 @@ function providerFailure(): OrganizationCreationResult {
   return {
     message: "Organization creation is temporarily unavailable. Try again.",
     status: "failure",
+  }
+}
+
+function uncertainCreationResult(): OrganizationCreationResult {
+  return {
+    message:
+      "We could not confirm whether the organization was created. Check the refreshed page before trying again.",
+    status: "uncertain",
   }
 }

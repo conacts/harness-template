@@ -8,6 +8,7 @@ export {
   createOrganizationAuditHooks,
   createOrganizationInvitationReference,
   createOrganizationLifecycleAuditHook,
+  organizationCreatedAuditAction,
   OrganizationAuditBoundaryError,
   recordOrganizationInvitationDeliveryFailure,
 } from "./audit.js"

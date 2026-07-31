@@ -23,6 +23,28 @@ const apiKeyActionCases = [
 ] as const
 
 describe("auth action manifest", () => {
+  it.effect("registers self-serve organization creation with required audit proof", () =>
+    Effect.gen(function* () {
+      const registry = yield* defineActionRegistry({ actions: authActionManifest })
+      const action = yield* registry.getActionEffect("organizations.create")
+
+      assert.deepStrictEqual(action.requiredPermissions, [
+        { permissions: ["create"], resource: "organization" },
+      ])
+      assert.deepStrictEqual(action.auditExpectations, [
+        {
+          action: "organization.created",
+          outcomes: ["success"],
+          proof: {
+            auditRecorderPaths: ["packages/auth/src/organization/audit.ts"],
+            servicePaths: ["packages/auth/src/better-auth.ts"],
+            tests: [{ kind: "unit", path: "packages/auth/src/organization/audit.unit.test.ts" }],
+          },
+        },
+      ])
+    })
+  )
+
   it.effect("authorizes canonical API key grants and denies omitted grants", () =>
     Effect.gen(function* () {
       const registry = yield* defineActionRegistry({ actions: authActionManifest })

@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest"
 
-import { createOrganization, createOrganizationSlug } from "./organization-creation"
+import {
+  createOrganization,
+  createOrganizationSlug,
+  shouldReconcileOrganizationCreation,
+} from "./organization-creation"
 
 describe("organization creation", () => {
   it.each([
@@ -85,6 +89,14 @@ describe("organization creation", () => {
     [
       500,
       {
+        message:
+          "We could not confirm whether the organization was created. Check the refreshed page before trying again.",
+        status: "uncertain",
+      },
+    ],
+    [
+      429,
+      {
         message: "Organization creation is temporarily unavailable. Try again.",
         status: "failure",
       },
@@ -107,8 +119,30 @@ describe("organization creation", () => {
     )
 
     expect(result).toEqual({
-      message: "Organization creation is temporarily unavailable. Try again.",
-      status: "failure",
+      message:
+        "We could not confirm whether the organization was created. Check the refreshed page before trying again.",
+      status: "uncertain",
     })
+  })
+
+  it.each([
+    [{ status: "success" }, true],
+    [
+      {
+        message:
+          "We could not confirm whether the organization was created. Check the refreshed page before trying again.",
+        status: "uncertain",
+      },
+      true,
+    ],
+    [
+      {
+        message: "Check the organization details and try again.",
+        status: "validation",
+      },
+      false,
+    ],
+  ] as const)("reconciles the application context for %s results", (result, expected) => {
+    expect(shouldReconcileOrganizationCreation(result)).toBe(expected)
   })
 })

@@ -8,6 +8,7 @@ import { createOrganizationInvitationReference } from "../invitation-reference.j
 
 export { createOrganizationInvitationReference } from "../invitation-reference.js"
 
+export const organizationCreatedAuditAction = "organization.created"
 export const organizationProfileUpdatedAuditAction = "organization.profile.updated"
 export const organizationInvitationSentAuditAction = "organization.invitation.sent"
 const organizationInvitationCanceledAuditAction = "organization.invitation.canceled"
@@ -68,6 +69,31 @@ export function createOrganizationAuditHooks(
   const audit = options.audit ?? createAuditService()
 
   return {
+    afterCreateOrganization: async ({ member, organization, user }) => {
+      if (
+        organization.id.length === 0 ||
+        member.organizationId !== organization.id ||
+        member.userId !== user.id
+      ) {
+        throw new OrganizationAuditBoundaryError({
+          cause: new Error("Created organization did not match its owner membership."),
+        })
+      }
+
+      // architecture-allow required-audit-outside-transaction -- Better Auth owns the
+      // preceding organization and owner-member writes; this hook fails loudly when
+      // its required audit write fails.
+      await recordOrganizationLifecycleAuditEvent(audit, {
+        action: organizationCreatedAuditAction,
+        actorId: user.id,
+        organizationId: organization.id,
+        outcome: "success",
+        resource: {
+          id: organization.id,
+          type: "organization",
+        },
+      })
+    },
     afterUpdateOrganization: async ({ member, organization, user }) => {
       const organizationId = organization?.id ?? member.organizationId
 

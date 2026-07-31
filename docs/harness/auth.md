@@ -142,7 +142,22 @@ through the same first-party `/api/auth/*` proxy to Better Auth's
 duplicate slugs, assigns the creator its `owner` role, and makes the new
 organization active before the app refreshes its server context. The app does
 not create a second organization endpoint or optimistically invent membership
-state.
+state. A network error or server failure leaves the client unable to know
+whether Better Auth committed the organization, so the app treats that outcome
+as indeterminate, refreshes the server-owned context, and tells the user to
+confirm the refreshed state before retrying. Validation and authorization
+failures remain local to the form.
+
+Organization creation emits the required `organization.created` audit event
+from the Better Auth organization hook after the organization and owner
+membership are persisted. The audit event uses only the stable user and
+organization ids. Better Auth then persists the new organization as active on
+the session before the app refreshes into the protected shell. This boundary is
+intentionally fail-loud but non-atomic: if required audit persistence fails,
+the creation request fails and does not advance the active-organization session
+state, although the preceding Better Auth organization and membership writes
+may already exist. The user's refreshed organization selection can reconcile
+that persisted state. Do not make creation audit best-effort.
 
 Better Auth's global request limiter is explicitly enabled in every environment
 and stores counters in the worktree-local Postgres `rate_limit` table. This
