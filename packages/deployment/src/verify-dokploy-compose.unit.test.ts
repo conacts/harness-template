@@ -9,6 +9,61 @@ import { describe, expect, it } from "vitest"
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url))
 
 describe("Dokploy Compose verification CLI", () => {
+  it("keeps Git revision failures inside the redacted JSON boundary", () => {
+    const fakeBinDirectory = mkdtempSync(join(tmpdir(), "dokploy-verifier-"))
+    const fakeDockerPath = join(fakeBinDirectory, "docker")
+    const fakeGitPath = join(fakeBinDirectory, "git")
+    const commandLogPath = join(fakeBinDirectory, "docker-commands.log")
+    const sensitiveDiagnostic = "fatal: unsafe repository at /private/operator-checkout"
+
+    try {
+      writeFileSync(
+        fakeDockerPath,
+        '#!/bin/sh\nprintf "%s\\n" "$*" >> "$DOKPLOY_VERIFY_TEST_COMMAND_LOG"\nexit 23\n'
+      )
+      chmodSync(fakeDockerPath, 0o755)
+      writeFileSync(
+        fakeGitPath,
+        '#!/bin/sh\nprintf "%s\\n" "$DOKPLOY_VERIFY_TEST_DIAGNOSTIC" >&2\nexit 97\n'
+      )
+      chmodSync(fakeGitPath, 0o755)
+
+      // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
+      const inheritedPath = process.env.PATH ?? ""
+      const result = spawnSync(
+        "pnpm",
+        ["--dir", "packages/harness", "exec", "tsx", "../../scripts/verify-dokploy-compose.ts"],
+        {
+          cwd: repositoryRoot,
+          encoding: "utf8",
+          env: {
+            // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
+            ...process.env,
+            DOKPLOY_VERIFY_TEST_COMMAND_LOG: commandLogPath,
+            DOKPLOY_VERIFY_TEST_DIAGNOSTIC: sensitiveDiagnostic,
+            PATH: `${fakeBinDirectory}${delimiter}${inheritedPath}`,
+          },
+        }
+      )
+
+      expect(result.error).toBeUndefined()
+      expect(result.status).toBe(1)
+      expect(result.stderr).not.toContain(sensitiveDiagnostic)
+      expect(result.stderr).not.toContain("Error:")
+      expect(JSON.parse(result.stdout.trim())).toEqual({
+        error: {
+          code: "compose-verification-failed",
+          message: "Dokploy Compose verification failed.",
+        },
+        revision: "unknown",
+        status: "failed",
+      })
+      expect(existsSync(commandLogPath)).toBe(false)
+    } finally {
+      rmSync(fakeBinDirectory, { force: true, recursive: true })
+    }
+  })
+
   it("emits only a redacted failure receipt when project cleanup fails", () => {
     const fakeBinDirectory = mkdtempSync(join(tmpdir(), "dokploy-verifier-"))
     const fakeDockerPath = join(fakeBinDirectory, "docker")

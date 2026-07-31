@@ -28,7 +28,9 @@ type ComposeOptions = Omit<RunOptions, "env"> & {
 
 type VerificationContext = {
   readonly environment: NodeJS.ProcessEnv
+  readonly images: ReadonlyArray<string>
   readonly ports: DokployVerificationPorts
+  readonly revision: string
 }
 
 const repositoryRoot = fileURLToPath(new URL("..", import.meta.url))
@@ -70,21 +72,25 @@ const run = (
   }
 }
 
-const gitRevision = run("git", ["rev-parse", "HEAD"], {
-  capture: true,
-  env: processEnvironment,
-}).stdout.trim()
+const unknownGitRevision = "unknown"
+let reportedGitRevision = unknownGitRevision
 
-if (!/^[0-9a-f]{40}$/.test(gitRevision)) {
-  throw new Error("Expected git rev-parse HEAD to return a full Git SHA.")
+const readGitRevision = (): string => {
+  const revision = run("git", ["rev-parse", "HEAD"], {
+    capture: true,
+    env: processEnvironment,
+  }).stdout.trim()
+
+  if (!/^[0-9a-f]{40}$/.test(revision)) {
+    throw new Error("Expected git rev-parse HEAD to return a full Git SHA.")
+  }
+
+  return revision
 }
 
 const projectSuffix = `${process.pid}-${Date.now()}`
 const successProject = `harness-template-dokploy-verify-${projectSuffix}`
 const failureProject = `${successProject}-failure`
-const verificationImages = ["migration", "api", "app", "web"].map(
-  (name) => `harness-template-${name}:${gitRevision}-${projectSuffix}`
-)
 
 const composeArguments = (
   project: string,
@@ -131,7 +137,7 @@ const requireSuccessfulCleanup = (results: ReadonlyArray<RunResult>): void => {
 }
 
 const removeVerificationImages = (context: VerificationContext): void => {
-  run("docker", ["image", "rm", "--force", ...verificationImages], {
+  run("docker", ["image", "rm", "--force", ...context.images], {
     allowFailure: true,
     capture: true,
     env: context.environment,
@@ -235,7 +241,7 @@ const requireAppApiRoute = async (context: VerificationContext): Promise<void> =
 }
 
 const requireOneRevision = (context: VerificationContext): void => {
-  for (const image of verificationImages) {
+  for (const image of context.images) {
     const revision = run(
       "docker",
       [
@@ -251,7 +257,7 @@ const requireOneRevision = (context: VerificationContext): void => {
       }
     ).stdout.trim()
 
-    if (revision !== gitRevision) {
+    if (revision !== context.revision) {
       const identifiedRevision = revision.length > 0 ? revision : "<empty>"
 
       throw new Error(`${image} identifies revision ${identifiedRevision}.`)
@@ -260,9 +266,14 @@ const requireOneRevision = (context: VerificationContext): void => {
 }
 
 const main = async (): Promise<void> => {
+  const gitRevision = readGitRevision()
+  reportedGitRevision = gitRevision
   requireCleanSourceTree()
 
   const portReservation = await reserveDokployVerificationPorts()
+  const verificationImages = ["migration", "api", "app", "web"].map(
+    (name) => `harness-template-${name}:${gitRevision}-${projectSuffix}`
+  )
   let repeatedDeploymentServiceCount = 0
   const context: VerificationContext = {
     environment: {
@@ -298,7 +309,9 @@ const main = async (): Promise<void> => {
       OCI_VERSION: "compose-verification",
       STAGING_BIND_ADDRESS: "127.0.0.1",
     },
+    images: verificationImages,
     ports: portReservation.ports,
+    revision: gitRevision,
   }
 
   try {
@@ -408,7 +421,7 @@ const main = async (): Promise<void> => {
       forcedMigrationFailureBlockedApi: true,
       imagesBuilt: true,
       repeatedDeploymentServiceCount,
-      revision: gitRevision,
+      revision: context.revision,
       status: "ok",
     })
   )
@@ -421,7 +434,7 @@ void main().catch(() => {
         code: "compose-verification-failed",
         message: "Dokploy Compose verification failed.",
       },
-      revision: gitRevision,
+      revision: reportedGitRevision,
       status: "failed",
     })
   )
