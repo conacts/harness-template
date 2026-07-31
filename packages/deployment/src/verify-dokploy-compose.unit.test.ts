@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { chmodSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
@@ -263,6 +263,137 @@ esac
           }
         }
       }
+      rmSync(fakeBinDirectory, { force: true, recursive: true })
+    }
+  })
+
+  it("cleans the active projects and images before exiting on SIGTERM", async () => {
+    const fakeBinDirectory = mkdtempSync(join(tmpdir(), "dokploy-verifier-"))
+    const fakeDockerPath = join(fakeBinDirectory, "docker")
+    const fakeGitPath = join(fakeBinDirectory, "git")
+    const commandLogPath = join(fakeBinDirectory, "docker-commands.log")
+    const revision = spawnSync("git", ["rev-parse", "HEAD"], {
+      cwd: repositoryRoot,
+      encoding: "utf8",
+    }).stdout.trim()
+
+    try {
+      writeFileSync(
+        fakeDockerPath,
+        `#!/bin/sh
+set -eu
+
+printf "%s\\n" "$*" >> "$DOKPLOY_VERIFY_TEST_COMMAND_LOG"
+
+case "$*" in
+  *" port --protocol tcp app "*)
+    printf "127.0.0.1:%s\\n" "$DOKPLOY_VERIFY_APP_PORT"
+    ;;
+  *" port --protocol tcp api "*)
+    printf "127.0.0.1:%s\\n" "$DOKPLOY_VERIFY_API_PORT"
+    ;;
+  *" port --protocol tcp web "*)
+    printf "127.0.0.1:%s\\n" "$DOKPLOY_VERIFY_WEB_PORT"
+    ;;
+  *" ps --all --quiet migration")
+    printf "migration-container\\n"
+    ;;
+  "inspect --format {{.State.ExitCode}} migration-container")
+    printf "0\\n"
+    ;;
+  *" logs --no-color migration")
+    printf "Database migrations are current.\\n"
+    ;;
+  "image inspect "*)
+    printf "%s\\n" "$DOKPLOY_VERIFY_TEST_REVISION"
+    ;;
+esac
+`
+      )
+      chmodSync(fakeDockerPath, 0o755)
+      writeFileSync(
+        fakeGitPath,
+        '#!/bin/sh\ncase "$1 $2" in\n  "rev-parse HEAD") printf "%s\\n" "$DOKPLOY_VERIFY_TEST_REVISION" ;;\n  "status --porcelain=v1") printf "%s" "$DOKPLOY_VERIFY_TEST_GIT_STATUS" ;;\n  *) exit 97 ;;\nesac\n'
+      )
+      chmodSync(fakeGitPath, 0o755)
+
+      // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
+      const inheritedPath = process.env.PATH ?? ""
+      const child = spawn(
+        join(repositoryRoot, "packages/harness/node_modules/.bin/tsx"),
+        [join(repositoryRoot, "scripts/verify-dokploy-compose.ts")],
+        {
+          cwd: repositoryRoot,
+          env: {
+            // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
+            ...process.env,
+            DOKPLOY_VERIFY_TEST_COMMAND_LOG: commandLogPath,
+            DOKPLOY_VERIFY_TEST_GIT_STATUS: "",
+            DOKPLOY_VERIFY_TEST_REVISION: revision,
+            PATH: `${fakeBinDirectory}${delimiter}${inheritedPath}`,
+          },
+        }
+      )
+      let stderr = ""
+      let stdout = ""
+      child.stderr.setEncoding("utf8")
+      child.stderr.on("data", (chunk: string) => {
+        stderr += chunk
+      })
+      child.stdout.setEncoding("utf8")
+      child.stdout.on("data", (chunk: string) => {
+        stdout += chunk
+      })
+
+      const startupDeadline = Date.now() + 5_000
+
+      while (
+        (!existsSync(commandLogPath) ||
+          !readFileSync(commandLogPath, "utf8").includes(" up --detach --wait --no-build")) &&
+        Date.now() < startupDeadline
+      ) {
+        await new Promise<void>((resolve) => {
+          setTimeout(resolve, 20)
+        })
+      }
+
+      expect(existsSync(commandLogPath)).toBe(true)
+      expect(readFileSync(commandLogPath, "utf8")).toContain(" up --detach --wait --no-build")
+      expect(child.kill("SIGTERM")).toBe(true)
+
+      const result = await new Promise<{
+        readonly code: number | null
+        readonly signal: NodeJS.Signals | null
+      }>((resolve, reject) => {
+        const forceKill = setTimeout(() => {
+          child.kill("SIGKILL")
+          reject(new Error("Timed out waiting for the terminated verifier to clean up."))
+        }, 5_000)
+
+        child.once("close", (code, signal) => {
+          clearTimeout(forceKill)
+          resolve({ code, signal })
+        })
+      })
+
+      expect(result).toEqual({ code: 143, signal: null })
+      expect(stdout).toBe("")
+      expect(stderr).not.toContain("Error:")
+
+      const commands = readFileSync(commandLogPath, "utf8").trim().split("\n")
+      const cleanupCommands = commands.filter((command) =>
+        command.includes(" down --remove-orphans --timeout 5")
+      )
+      const finalCommands = commands.slice(-3)
+
+      expect(cleanupCommands).toHaveLength(4)
+      expect(finalCommands[0]).toContain(" down --remove-orphans --timeout 5")
+      expect(finalCommands[0]).not.toContain("-failure")
+      expect(finalCommands[1]).toContain("-failure")
+      expect(finalCommands[1]).toContain(" down --remove-orphans --timeout 5")
+      expect(finalCommands[2]).toMatch(/^image rm --force /)
+      expect(finalCommands[2]?.split(" ").slice(3)).toHaveLength(4)
+    } finally {
       rmSync(fakeBinDirectory, { force: true, recursive: true })
     }
   })

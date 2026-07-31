@@ -40,8 +40,41 @@ const failureComposeFile = "deploy/dokploy/compose.migration-failure.test.yml"
 const envFile = "deploy/dokploy/.env.example"
 const commandOutputLimit = 64 * 1024 * 1024
 const httpRequestTimeoutMilliseconds = 2_000
+const terminationExitCodes = {
+  SIGINT: 130,
+  SIGTERM: 143,
+} as const
+type TerminationSignal = keyof typeof terminationExitCodes
 // oxlint-disable-next-line node/no-process-env -- this verification CLI is the process edge.
 const processEnvironment: NodeJS.ProcessEnv = process.env
+let activeTerminationCleanup: (() => Promise<void>) | undefined
+let terminationSignal: TerminationSignal | undefined
+
+const throwIfTerminationRequested = (): void => {
+  if (terminationSignal !== undefined) {
+    throw new Error(`Dokploy Compose verification received ${terminationSignal}.`)
+  }
+}
+
+const requestTermination = (signal: TerminationSignal): void => {
+  if (terminationSignal !== undefined) {
+    return
+  }
+
+  terminationSignal = signal
+  process.exitCode = terminationExitCodes[signal]
+  void activeTerminationCleanup?.().catch(() => {
+    // The ordinary main/finally path observes the same cleanup result. A termination
+    // signal must retain its conventional exit status even when cleanup also fails.
+  })
+}
+
+process.once("SIGINT", () => {
+  requestTermination("SIGINT")
+})
+process.once("SIGTERM", () => {
+  requestTermination("SIGTERM")
+})
 
 const run = (
   command: string,
@@ -207,6 +240,8 @@ const requireHealthyOrigins = async (context: VerificationContext): Promise<void
     let lastFailure = "no response"
 
     for (let attempt = 1; attempt <= 20; attempt += 1) {
+      throwIfTerminationRequested()
+
       try {
         const response = await fetch(url, {
           signal: AbortSignal.timeout(httpRequestTimeoutMilliseconds),
@@ -225,6 +260,7 @@ const requireHealthyOrigins = async (context: VerificationContext): Promise<void
       await new Promise<void>((resolve) => {
         setTimeout(resolve, 500)
       })
+      throwIfTerminationRequested()
     }
 
     if (lastFailure) {
@@ -274,8 +310,15 @@ const main = async (): Promise<void> => {
   const gitRevision = readGitRevision()
   reportedGitRevision = gitRevision
   requireCleanSourceTree()
+  throwIfTerminationRequested()
 
   const portReservation = await reserveDokployVerificationPorts()
+
+  if (terminationSignal !== undefined) {
+    await portReservation.release()
+    throwIfTerminationRequested()
+  }
+
   const verificationImages = ["migration", "api", "app", "web"].map(
     (name) => `harness-template-${name}:${gitRevision}-${projectSuffix}`
   )
@@ -318,6 +361,21 @@ const main = async (): Promise<void> => {
     ports: portReservation.ports,
     revision: gitRevision,
   }
+  let cleanupPromise: Promise<void> | undefined
+  const cleanupVerification = (): Promise<void> => {
+    cleanupPromise ??= (async () => {
+      const cleanupResults = [
+        cleanup(context, successProject),
+        cleanup(context, failureProject, [failureComposeFile]),
+      ]
+      removeVerificationImages(context)
+      await portReservation.release()
+      requireSuccessfulCleanup(cleanupResults)
+    })()
+
+    return cleanupPromise
+  }
+  activeTerminationCleanup = cleanupVerification
 
   try {
     requireSuccessfulCleanup([
@@ -328,12 +386,15 @@ const main = async (): Promise<void> => {
     compose(context, successProject, ["build", "migration", "api", "app", "web"])
 
     await portReservation.release()
+    throwIfTerminationRequested()
 
     compose(context, successProject, ["up", "--detach", "--wait", "--no-build"])
     requirePublishedPorts(context, successProject)
     requireMigrationSuccess(context, successProject)
     await requireHealthyOrigins(context)
+    throwIfTerminationRequested()
     await requireAppApiRoute(context)
+    throwIfTerminationRequested()
     requireOneRevision(context)
 
     compose(context, successProject, ["rm", "--force", "migration"])
@@ -341,7 +402,9 @@ const main = async (): Promise<void> => {
     requirePublishedPorts(context, successProject)
     requireMigrationSuccess(context, successProject)
     await requireHealthyOrigins(context)
+    throwIfTerminationRequested()
     await requireAppApiRoute(context)
+    throwIfTerminationRequested()
 
     const services = compose(context, successProject, ["ps", "--all", "--services"], {
       capture: true,
@@ -412,14 +475,16 @@ const main = async (): Promise<void> => {
     }
     repeatedDeploymentServiceCount = services.length
   } finally {
-    await portReservation.release()
-    const cleanupResults = [
-      cleanup(context, successProject),
-      cleanup(context, failureProject, [failureComposeFile]),
-    ]
-    removeVerificationImages(context)
-    requireSuccessfulCleanup(cleanupResults)
+    try {
+      await cleanupVerification()
+    } finally {
+      if (activeTerminationCleanup === cleanupVerification) {
+        activeTerminationCleanup = undefined
+      }
+    }
   }
+
+  throwIfTerminationRequested()
 
   console.log(
     JSON.stringify({
@@ -433,6 +498,11 @@ const main = async (): Promise<void> => {
 }
 
 void main().catch(() => {
+  if (terminationSignal !== undefined) {
+    process.exitCode = terminationExitCodes[terminationSignal]
+    return
+  }
+
   console.log(
     JSON.stringify({
       error: {
