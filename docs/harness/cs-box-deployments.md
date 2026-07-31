@@ -34,7 +34,7 @@ normal merge boundary.
 | Concern | Source of truth |
 | --- | --- |
 | Self-hosted runtime and image behavior | `packages/deployment`, the root `Dockerfile`, and [`dokploy-staging.md`](./dokploy-staging.md) |
-| Application topology and non-secret environment schema | The planned repository-owned `deploy/dokploy` files; these do not exist yet |
+| Application topology and non-secret environment schema | [`deploy/dokploy`](../../deploy/dokploy/README.md) |
 | Live delivery scope and issue status | Linear's LAN Staging Deployment project |
 | Deploy-trigger implementation | A repository-owned GitHub Actions workflow; this does not exist yet |
 | Dokploy project, database, deployment history, and runtime state | Dokploy on `cs-box` |
@@ -48,18 +48,24 @@ sequencing; do not copy its ticket queue into this document.
 
 ## Implementation Snapshot
 
-This snapshot was verified read-only on **2026-07-25**. Revalidate it before
+This snapshot was verified read-only on **2026-07-30**. Revalidate it before
 performing host operations.
 
 ### Implemented
 
 - `DEPLOYMENT_RUNTIME=self-hosted` is a typed runtime with explicit deployed
   environment validation and conservative provider behavior.
-- The root `Dockerfile` has independent `api`, `app`, and `web` targets with
-  non-root processes and health checks.
+- The root `Dockerfile` has independent `migration`, `api`, `app`, and `web`
+  targets. The migration target checks and applies the Drizzle migration
+  journal; long-lived targets have non-root processes and health checks.
+- `deploy/dokploy/compose.yml` owns one-revision builds, the non-secret
+  environment schema, fixed LAN/VPN HTTP bindings, migration-gated API startup,
+  and API-health-gated app startup.
 - `pnpm deployment:smoke:self-hosted` exercises the production wrappers
   locally without consuming worktree-only runtime variables.
-- Dokploy `v0.29.5` and its internal Postgres, Redis, and Traefik services are
+- `pnpm deployment:compose:check` validates the Compose manifest and its static
+  migration, network, revision, port, and secret-placement invariants.
+- Dokploy `v0.29.13` and its internal Postgres, Redis, and Traefik services are
   healthy on `cs-box`.
 - A repository-scoped GitHub Actions runner named `cs-box-dokploy` is online.
   Its labels include `cs-box` and `dokploy-deploy`, and its unprivileged
@@ -69,16 +75,14 @@ performing host operations.
 
 ### Not Implemented
 
-- No repository-owned Dokploy Compose topology or staging environment schema
-  exists.
 - No Dokploy-managed Harness staging project, application services, migration
-  job, or staging database has been bootstrapped.
+  job, or staging database has been bootstrapped from the repository topology.
 - The repository has no push-triggered deployment workflow. Its only GitHub
   Actions workflow is the manually dispatched cloud-parity check.
 - No Dokploy Compose id, deploy API token, or application secret has been
   installed for a GitHub deploy trigger.
-- No automatic migration, pre-migration backup, health-gated promotion,
-  failed-deploy recovery, or rollback automation has been proven.
+- The static migration and health gates exist, but no live migration,
+  pre-migration backup, failed-deploy recovery, or rollback has been proven.
 - No end-to-end staging journey has correlated a pushed Git SHA with the
   running SHA and verified browser auth plus durable state across a redeploy.
 

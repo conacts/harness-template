@@ -1,0 +1,3 @@
+services:
+  migration:
+    command: ["node", "-e", "process.exit(23)"]

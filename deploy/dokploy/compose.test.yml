@@ -1,0 +1,52 @@
+services:
+  postgres-test:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_DB: harness_test
+      POSTGRES_PASSWORD: disposable-test-password
+      POSTGRES_USER: postgres
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready --username postgres --dbname harness_test"]
+      interval: 1s
+      timeout: 3s
+      retries: 30
+    networks:
+      - dokploy-network
+    restart: "no"
+    tmpfs:
+      - /var/lib/postgresql/data:size=512m
+
+  migration:
+    image: "harness-template-migration:${OCI_REVISION:?Set OCI_REVISION to the full Git SHA}-${DOKPLOY_VERIFY_RUN_ID:?Set DOKPLOY_VERIFY_RUN_ID}"
+    depends_on:
+      postgres-test:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://postgres:disposable-test-password@postgres-test:5432/harness_test
+
+  api:
+    image: "harness-template-api:${OCI_REVISION:?Set OCI_REVISION to the full Git SHA}-${DOKPLOY_VERIFY_RUN_ID:?Set DOKPLOY_VERIFY_RUN_ID}"
+    environment:
+      DATABASE_URL: postgresql://postgres:disposable-test-password@postgres-test:5432/harness_test
+    ports: !override
+      - "127.0.0.1:${DOKPLOY_VERIFY_API_PORT:?Set DOKPLOY_VERIFY_API_PORT}:4101"
+
+  app:
+    build:
+      args:
+        NEXT_PUBLIC_API_URL: http://api:4101
+    environment:
+      NEXT_PUBLIC_API_URL: http://api:4101
+    image: "harness-template-app:${OCI_REVISION:?Set OCI_REVISION to the full Git SHA}-${DOKPLOY_VERIFY_RUN_ID:?Set DOKPLOY_VERIFY_RUN_ID}"
+    ports: !override
+      - "127.0.0.1:${DOKPLOY_VERIFY_APP_PORT:?Set DOKPLOY_VERIFY_APP_PORT}:4100"
+
+  web:
+    image: "harness-template-web:${OCI_REVISION:?Set OCI_REVISION to the full Git SHA}-${DOKPLOY_VERIFY_RUN_ID:?Set DOKPLOY_VERIFY_RUN_ID}"
+    ports: !override
+      - "127.0.0.1:${DOKPLOY_VERIFY_WEB_PORT:?Set DOKPLOY_VERIFY_WEB_PORT}:4102"
+
+networks:
+  dokploy-network:
+    external: false
+    name: ${COMPOSE_PROJECT_NAME}-dokploy-network

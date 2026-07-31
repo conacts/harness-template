@@ -1,0 +1,142 @@
+name: harness-template-staging
+
+x-image-metadata: &image-metadata
+  OCI_CREATED: ${OCI_CREATED:-unknown}
+  OCI_REVISION: ${OCI_REVISION:?Set OCI_REVISION to the full Git SHA}
+  OCI_SOURCE: ${OCI_SOURCE:-unknown}
+  OCI_VERSION: ${OCI_VERSION:-staging}
+
+x-application-build: &application-build
+  context: ../..
+  dockerfile: Dockerfile
+  args:
+    <<: *image-metadata
+    NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Set NEXT_PUBLIC_API_URL}
+    NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?Set NEXT_PUBLIC_APP_URL}
+    NEXT_PUBLIC_WEB_URL: ${NEXT_PUBLIC_WEB_URL:?Set NEXT_PUBLIC_WEB_URL}
+
+x-runtime-environment: &runtime-environment
+  DEPLOYMENT_RUNTIME: self-hosted
+  NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:?Set NEXT_PUBLIC_API_URL}
+  NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_APP_URL:?Set NEXT_PUBLIC_APP_URL}
+  NEXT_PUBLIC_WEB_URL: ${NEXT_PUBLIC_WEB_URL:?Set NEXT_PUBLIC_WEB_URL}
+  NODE_ENV: production
+
+services:
+  migration:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: migration
+      args:
+        <<: *image-metadata
+    image: "harness-template-migration:${OCI_REVISION:?Set OCI_REVISION to the full Git SHA}"
+    command: ["node", "packages/db/scripts/migrate.mjs"]
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to the Dokploy database internal connection URL}
+      DEPLOYMENT_RUNTIME: self-hosted
+      NODE_ENV: production
+    networks:
+      - dokploy-network
+    restart: "no"
+
+  api:
+    build:
+      <<: *application-build
+      target: api
+    image: "harness-template-api:${OCI_REVISION:?Set OCI_REVISION to the full Git SHA}"
+    init: true
+    depends_on:
+      migration:
+        condition: service_completed_successfully
+    environment:
+      <<: *runtime-environment
+      AI_MODE: ${AI_MODE:-fake}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:?Set BETTER_AUTH_URL}
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to the Dokploy database internal connection URL}
+      EMAIL_DELIVERY_MODE: ${EMAIL_DELIVERY_MODE:-capture}
+      HOST: 0.0.0.0
+      INGRESS_RATE_LIMIT_IDENTITY_SECRET: ${INGRESS_RATE_LIMIT_IDENTITY_SECRET:?Set INGRESS_RATE_LIMIT_IDENTITY_SECRET}
+      PORT: "4101"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4101/ready').then((response) => { if (!response.ok) process.exit(1) }).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      start_period: 15s
+      retries: 5
+    networks:
+      - dokploy-network
+    ports:
+      - "${STAGING_BIND_ADDRESS:?Set STAGING_BIND_ADDRESS to the LAN or VPN interface}:4101:4101"
+    restart: unless-stopped
+
+  app:
+    build:
+      <<: *application-build
+      target: app
+    image: "harness-template-app:${OCI_REVISION:?Set OCI_REVISION to the full Git SHA}"
+    init: true
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      <<: *runtime-environment
+      HOSTNAME: 0.0.0.0
+      INGRESS_RATE_LIMIT_IDENTITY_SECRET: ${INGRESS_RATE_LIMIT_IDENTITY_SECRET:?Set INGRESS_RATE_LIMIT_IDENTITY_SECRET}
+      PORT: "4100"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4100/').then((response) => { if (!response.ok) process.exit(1) }).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      start_period: 15s
+      retries: 5
+    networks:
+      - dokploy-network
+    ports:
+      - "${STAGING_BIND_ADDRESS:?Set STAGING_BIND_ADDRESS to the LAN or VPN interface}:4100:4100"
+    restart: unless-stopped
+
+  web:
+    build:
+      <<: *application-build
+      target: web
+    image: "harness-template-web:${OCI_REVISION:?Set OCI_REVISION to the full Git SHA}"
+    init: true
+    environment:
+      <<: *runtime-environment
+      HOSTNAME: 0.0.0.0
+      PORT: "4102"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:4102/').then((response) => { if (!response.ok) process.exit(1) }).catch(() => process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 3s
+      start_period: 15s
+      retries: 5
+    networks:
+      - dokploy-network
+    ports:
+      - "${STAGING_BIND_ADDRESS:?Set STAGING_BIND_ADDRESS to the LAN or VPN interface}:4102:4102"
+    restart: unless-stopped
+
+networks:
+  dokploy-network:
+    external: true

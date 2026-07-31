@@ -38,6 +38,42 @@ RUN --mount=type=cache,id=harness-template-pnpm,target=/pnpm/store \
 
 COPY --from=pruner /workspace/out/full/ .
 
+FROM pruner AS migration-pruner
+
+RUN turbo prune @repo/db --docker --out-dir out-migration
+
+FROM node-base AS migration-dependencies
+
+COPY --from=migration-pruner /workspace/out-migration/json/ .
+COPY --from=migration-pruner /workspace/out-migration/pnpm-lock.yaml ./pnpm-lock.yaml
+COPY --from=migration-pruner /workspace/scripts/install-lefthook.mjs ./scripts/install-lefthook.mjs
+
+RUN --mount=type=cache,id=harness-template-pnpm,target=/pnpm/store \
+  pnpm install --frozen-lockfile --prod
+
+COPY --from=migration-pruner /workspace/out-migration/full/ .
+
+FROM migration-dependencies AS migration
+
+ARG OCI_CREATED=unknown
+ARG OCI_REVISION=unknown
+ARG OCI_SOURCE=unknown
+ARG OCI_VERSION=unknown
+
+LABEL org.opencontainers.image.created=$OCI_CREATED \
+  org.opencontainers.image.description="Harness Template database migration job" \
+  org.opencontainers.image.revision=$OCI_REVISION \
+  org.opencontainers.image.source=$OCI_SOURCE \
+  org.opencontainers.image.title="harness-template-migration" \
+  org.opencontainers.image.version=$OCI_VERSION
+
+ENV DEPLOYMENT_RUNTIME=self-hosted
+ENV NODE_ENV=production
+
+USER node
+
+CMD ["node", "packages/db/scripts/migrate.mjs"]
+
 FROM dependencies AS build-workspace
 
 ARG NEXT_PUBLIC_API_URL
