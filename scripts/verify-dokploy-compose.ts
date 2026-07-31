@@ -224,6 +224,16 @@ const requireHealthyOrigins = async (context: VerificationContext): Promise<void
   }
 }
 
+const requireAppApiRoute = async (context: VerificationContext): Promise<void> => {
+  const app = dokployVerificationServices[0]
+  const url = new URL("/api/auth/get-session", dokployVerificationOrigin(app, context.ports))
+  const response = await fetch(url)
+
+  if (!response.ok) {
+    throw new Error(`The app API rewrite returned HTTP ${response.status}.`)
+  }
+}
+
 const requireOneRevision = (context: VerificationContext): void => {
   for (const image of verificationImages) {
     const revision = run(
@@ -305,6 +315,7 @@ const main = async (): Promise<void> => {
     requirePublishedPorts(context, successProject)
     requireMigrationSuccess(context, successProject)
     await requireHealthyOrigins(context)
+    await requireAppApiRoute(context)
     requireOneRevision(context)
 
     compose(context, successProject, ["rm", "--force", "migration"])
@@ -312,6 +323,7 @@ const main = async (): Promise<void> => {
     requirePublishedPorts(context, successProject)
     requireMigrationSuccess(context, successProject)
     await requireHealthyOrigins(context)
+    await requireAppApiRoute(context)
 
     const services = compose(context, successProject, ["ps", "--all", "--services"], {
       capture: true,

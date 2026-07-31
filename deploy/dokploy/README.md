@@ -50,8 +50,10 @@ pnpm deployment:compose:test
 
 That verification builds all four repository images, starts the stack twice,
 checks the second no-op migration, verifies all health endpoints and OCI
-revision labels, then forces a migration failure and proves the API does not
-start. It uses unique Compose project names and removes those disposable
+revision labels, reaches the API through the app container's auth rewrite, then
+forces a migration failure and proves the API does not start. The app keeps a
+Compose-network API origin while host probes retain verifier-owned loopback
+ports. It uses unique Compose project names and removes those disposable
 projects plus their four run-scoped application images when it finishes.
 It refuses tracked or untracked source changes before building so every image
 and receipt identifies the exact committed revision it exercised.

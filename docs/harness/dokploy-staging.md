@@ -229,8 +229,11 @@ pnpm deployment:compose:test
 It uses a test-only Compose overlay with RAM-backed Postgres, unique project
 names, loopback-only HTTP bindings, and disposable credentials. The command
 starts the stack twice to prove a no-op repeat migration, checks all four image
-revision labels, forces a terminal migration failure, proves the API stays
-stopped, and removes only the resources it created.
+revision labels, reaches the API through the app container's auth rewrite,
+forces a terminal migration failure, proves the API stays stopped, and removes
+only the resources it created. The test app uses the Compose-network API origin
+`http://api:4101`; host health and cross-service probes keep their isolated
+loopback bindings.
 That cleanup includes the four run-scoped application images built for the
 verification. The success receipt is deferred until both project teardown
 commands succeed; a teardown failure returns the same redacted nonzero failure

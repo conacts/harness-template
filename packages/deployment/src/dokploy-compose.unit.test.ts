@@ -204,6 +204,10 @@ describe("Dokploy deployment fixtures", () => {
     )
   })
 
+  it("gives the verifier app a container-reachable API origin", () => {
+    expect(composeTestSource.match(/NEXT_PUBLIC_API_URL: http:\/\/api:4101/g)).toHaveLength(2)
+  })
+
   it("documents every required environment value without live credentials", () => {
     const example = parseEnvExample(readFileSync(envExamplePath, "utf8"))
 

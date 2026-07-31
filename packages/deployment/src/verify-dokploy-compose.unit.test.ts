@@ -15,6 +15,7 @@ describe("Dokploy Compose verification CLI", () => {
     const fakeGitPath = join(fakeBinDirectory, "git")
     const cleanupCountPath = join(fakeBinDirectory, "cleanup-count")
     const commandLogPath = join(fakeBinDirectory, "docker-commands.log")
+    const appRequestLogPath = join(fakeBinDirectory, "app-requests.log")
     const serverPidsPath = join(fakeBinDirectory, "server-pids")
     const sensitiveDiagnostic =
       "postgresql://operator:do-not-print-this@postgres.example.test:5432/staging"
@@ -37,7 +38,7 @@ stop_servers() {
 }
 
 start_server() {
-  node -e 'require("node:http").createServer((_request, response) => response.end("ok")).listen(Number(process.argv[1]), "127.0.0.1")' "$1" >/dev/null 2>&1 &
+  node -e 'const { appendFileSync } = require("node:fs"); require("node:http").createServer((request, response) => { const log = process.argv[2]; if (log) appendFileSync(log, request.url + "\\n"); response.end("ok") }).listen(Number(process.argv[1]), "127.0.0.1")' "$1" "\${2:-}" >/dev/null 2>&1 &
   printf "%s\\n" "$!" >> "$DOKPLOY_VERIFY_TEST_SERVER_PIDS"
 }
 
@@ -63,7 +64,7 @@ case "$*" in
     ;;
   *" up --detach --wait --no-build")
     if [ ! -f "$DOKPLOY_VERIFY_TEST_SERVER_PIDS" ]; then
-      start_server "$DOKPLOY_VERIFY_APP_PORT"
+      start_server "$DOKPLOY_VERIFY_APP_PORT" "$DOKPLOY_VERIFY_TEST_APP_REQUEST_LOG"
       start_server "$DOKPLOY_VERIFY_API_PORT"
       start_server "$DOKPLOY_VERIFY_WEB_PORT"
     fi
@@ -146,6 +147,7 @@ esac
           env: {
             // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
             ...process.env,
+            DOKPLOY_VERIFY_TEST_APP_REQUEST_LOG: appRequestLogPath,
             DOKPLOY_VERIFY_TEST_COMMAND_LOG: commandLogPath,
             DOKPLOY_VERIFY_TEST_CLEANUP_COUNT: cleanupCountPath,
             DOKPLOY_VERIFY_TEST_DIAGNOSTIC: sensitiveDiagnostic,
@@ -187,6 +189,9 @@ esac
       expect(commands.at(-2)).toContain(" down --remove-orphans --timeout 5")
       expect(imageCleanupArguments?.slice(0, 3)).toEqual(["image", "rm", "--force"])
       expect(imageCleanupArguments?.slice(3)).toHaveLength(4)
+      expect(readFileSync(appRequestLogPath, "utf8").trim().split("\n")).toEqual(
+        expect.arrayContaining(["/", "/api/auth/get-session"])
+      )
 
       for (const name of ["migration", "api", "app", "web"]) {
         expect(imageCleanupArguments?.slice(3)).toEqual(
