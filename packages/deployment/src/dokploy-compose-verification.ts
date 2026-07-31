@@ -15,9 +15,35 @@ export type DokployVerificationPortReservation = {
   readonly release: () => Promise<void>
 }
 
+type DokployForcedMigrationResult = {
+  readonly composeStatus: number
+  readonly containerExitCode: string
+  readonly containerId: string
+}
+
 type ReservedPort = {
   readonly port: number
   readonly server: Server
+}
+
+export const requireDokployForcedMigrationExit = ({
+  composeStatus,
+  containerExitCode,
+  containerId,
+}: DokployForcedMigrationResult): void => {
+  if (composeStatus !== 23) {
+    throw new Error(
+      `The forced migration project exited with status ${composeStatus} instead of 23.`
+    )
+  }
+
+  if (!containerId) {
+    throw new Error("The forced migration container was not created.")
+  }
+
+  if (containerExitCode !== "23") {
+    throw new Error(`The forced migration container exited with status ${containerExitCode}.`)
+  }
 }
 
 const closeServer = (server: Server): Promise<void> =>

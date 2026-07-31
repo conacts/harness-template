@@ -4,6 +4,7 @@ import {
   dokployVerificationHealthUrl,
   dokployVerificationOrigin,
   dokployVerificationServices,
+  requireDokployForcedMigrationExit,
   reserveDokployVerificationPorts,
 } from "./dokploy-compose-verification.js"
 
@@ -45,5 +46,39 @@ describe("Dokploy Compose verification ports", () => {
 
     await reservation.release()
     await expect(reservation.release()).resolves.toBeUndefined()
+  })
+
+  it("requires the forced migration container to exit with the fixture status", () => {
+    expect(() =>
+      requireDokployForcedMigrationExit({
+        composeStatus: 23,
+        containerExitCode: "23",
+        containerId: "migration-container",
+      })
+    ).not.toThrow()
+
+    expect(() =>
+      requireDokployForcedMigrationExit({
+        composeStatus: 17,
+        containerExitCode: "",
+        containerId: "",
+      })
+    ).toThrow("The forced migration project exited with status 17 instead of 23.")
+
+    expect(() =>
+      requireDokployForcedMigrationExit({
+        composeStatus: 23,
+        containerExitCode: "",
+        containerId: "",
+      })
+    ).toThrow("The forced migration container was not created.")
+
+    expect(() =>
+      requireDokployForcedMigrationExit({
+        composeStatus: 23,
+        containerExitCode: "1",
+        containerId: "migration-container",
+      })
+    ).toThrow("The forced migration container exited with status 1.")
   })
 })

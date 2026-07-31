@@ -5,6 +5,7 @@ import {
   dokployVerificationHealthUrl,
   dokployVerificationOrigin,
   dokployVerificationServices,
+  requireDokployForcedMigrationExit,
   reserveDokployVerificationPorts,
   type DokployVerificationPorts,
 } from "../packages/deployment/src/dokploy-compose-verification.js"
@@ -329,9 +330,28 @@ const main = async (): Promise<void> => {
       }
     )
 
-    if (failedMigration.status === 0) {
-      throw new Error("The forced migration failure unexpectedly succeeded.")
-    }
+    const migrationContainerId = compose(
+      context,
+      failureProject,
+      ["ps", "--all", "--quiet", "migration"],
+      {
+        capture: true,
+        extraFiles: [failureComposeFile],
+      }
+    ).stdout.trim()
+    const migrationExitCode =
+      migrationContainerId.length > 0
+        ? run("docker", ["inspect", "--format", "{{.State.ExitCode}}", migrationContainerId], {
+            capture: true,
+            env: context.environment,
+          }).stdout.trim()
+        : ""
+
+    requireDokployForcedMigrationExit({
+      composeStatus: failedMigration.status,
+      containerExitCode: migrationExitCode,
+      containerId: migrationContainerId,
+    })
 
     const apiContainerId = compose(context, failureProject, ["ps", "--all", "--quiet", "api"], {
       capture: true,
