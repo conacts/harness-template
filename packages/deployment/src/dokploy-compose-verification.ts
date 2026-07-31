@@ -66,17 +66,22 @@ export const reserveDokployVerificationPorts =
       throw error
     }
 
-    const ports = Object.fromEntries(
-      dokployVerificationServices.map((service, index) => {
-        const reservedPort = reservedPorts.at(index)
+    const [appReservation, apiReservation, webReservation] = reservedPorts
 
-        if (reservedPort === undefined) {
-          throw new Error(`No isolated loopback port was reserved for ${service.name}.`)
-        }
+    if (
+      appReservation === undefined ||
+      apiReservation === undefined ||
+      webReservation === undefined
+    ) {
+      await Promise.all(reservedPorts.map(({ server }) => closeServer(server)))
+      throw new Error("Failed to reserve all Dokploy verification ports.")
+    }
 
-        return [service.name, reservedPort.port]
-      })
-    ) as Record<DokployVerificationServiceName, number>
+    const ports: DokployVerificationPorts = {
+      api: apiReservation.port,
+      app: appReservation.port,
+      web: webReservation.port,
+    }
     let released = false
 
     return {
