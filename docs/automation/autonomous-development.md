@@ -515,11 +515,12 @@ implementation and review discussion belongs on the Linear issue or PR.
 
 ## Schedule
 
-Use one predictable handoff window in local time. The reviewer runs twice in
-each builder window: the first pulse can review a newly signed builder handoff,
-and the second can merge a head returned by the responder. This is schedule
-affinity, not shared execution authority; every reviewer remains independent
-and must rerun the complete merge gate for the exact current head.
+Use predictable hourly and twice-daily handoff windows in local time. The
+reviewer runs twice in each builder window: the first pulse can review a newly
+signed builder handoff, and the second can merge a head returned by the
+responder. This is schedule affinity, not shared execution authority; every
+reviewer remains independent and must rerun the complete merge gate for the
+exact current head.
 
 | Minute | Role |
 | --- | --- |
@@ -531,11 +532,12 @@ and must rerun the complete merge gate for the exact current head.
 | `:35` hourly | Responder |
 | `:45` hourly | Queue promoter |
 | `:55` hourly | Cycle steward |
+| `07:30` and `19:30` daily | Next-wave planner |
 | `08:00` Monday, Wednesday, Friday | Scout |
 
 All unattended roles run only on the active `cs-box` host. Delivery and repair
 roles use `gpt-5.6-sol` with high reasoning. The backlog curator, scout, program
-auditor, sprint review/retro, and weekly planner preserve their deployed
+auditor, sprint review/retro, and next-wave planner preserve their deployed
 `gpt-5.6-terra` with xhigh reasoning profiles. Each role's rendered
 `automation.toml` is authoritative for its model profile; the runner must not
 override it. Developer-machine automation overlays remain paused. Each role
