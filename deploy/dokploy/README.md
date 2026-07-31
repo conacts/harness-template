@@ -54,6 +54,10 @@ revision labels, then forces a migration failure and proves the API does not
 start. It uses unique Compose project names and removes only those disposable
 projects when it finishes.
 
+The command ends with a JSON receipt on both success and failure. Failure
+receipts use the stable `compose-verification-failed` code, omit command
+diagnostics that may contain credentials, and retain a nonzero exit status.
+
 Build just the migration image:
 
 ```bash

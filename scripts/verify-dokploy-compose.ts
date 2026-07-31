@@ -35,6 +35,7 @@ const composeFile = "deploy/dokploy/compose.yml"
 const testComposeFile = "deploy/dokploy/compose.test.yml"
 const failureComposeFile = "deploy/dokploy/compose.migration-failure.test.yml"
 const envFile = "deploy/dokploy/.env.example"
+const commandOutputLimit = 64 * 1024 * 1024
 // oxlint-disable-next-line node/no-process-env -- this verification CLI is the process edge.
 const processEnvironment: NodeJS.ProcessEnv = process.env
 
@@ -47,6 +48,7 @@ const run = (
     cwd: repositoryRoot,
     encoding: "utf8",
     env: options.env,
+    maxBuffer: commandOutputLimit,
     stdio: options.capture === true ? "pipe" : "inherit",
   })
 
@@ -104,7 +106,7 @@ const compose = (
 ): RunResult =>
   run("docker", [...composeArguments(project, options.extraFiles), ...arguments_], {
     allowFailure: options.allowFailure,
-    capture: options.capture,
+    capture: options.capture ?? true,
     env: context.environment,
   })
 
@@ -344,4 +346,16 @@ const main = async (): Promise<void> => {
   }
 }
 
-void main()
+void main().catch(() => {
+  console.log(
+    JSON.stringify({
+      error: {
+        code: "compose-verification-failed",
+        message: "Dokploy Compose verification failed.",
+      },
+      revision: gitRevision,
+      status: "failed",
+    })
+  )
+  process.exitCode = 1
+})
