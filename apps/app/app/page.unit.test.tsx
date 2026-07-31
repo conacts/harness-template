@@ -18,6 +18,9 @@ vi.mock(
   async () => import("../components/application-status-card")
 )
 vi.mock("@/components/app-frame", () => ({ AppFrame: () => null }))
+vi.mock("@/components/organization-creation-card", () => ({
+  OrganizationCreationCard: () => <div>Create your organization</div>,
+}))
 vi.mock("@/components/organization-dashboard", () => ({ OrganizationDashboard: () => null }))
 vi.mock("@/components/organization-selection", () => ({ OrganizationSelection: () => null }))
 vi.mock("@/env", () => ({
@@ -61,6 +64,23 @@ beforeEach(() => {
 })
 
 describe("dashboard page failure states", () => {
+  it("offers self-serve organization creation without loading protected dashboard data", async () => {
+    loadApplicationContext.mockResolvedValue({
+      context: {
+        ...context,
+        actor: null,
+        activeOrganization: null,
+        organizations: [],
+      },
+      status: "authenticated",
+    })
+
+    const markup = renderToStaticMarkup(await Page())
+
+    expect(markup).toContain("Create your organization")
+    expect(loadDashboard).not.toHaveBeenCalled()
+  })
+
   it("reports dashboard data failure after application context succeeds", async () => {
     loadApplicationContext.mockResolvedValue({ context, status: "authenticated" })
     loadDashboard.mockResolvedValue({ status: "failure" })

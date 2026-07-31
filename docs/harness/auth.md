@@ -118,7 +118,9 @@ protected context.
 the product app. The app forwards only its request cookie and does not render
 protected shell content until the response includes a validated active actor.
 Unauthenticated, stale-membership, empty-organization, and unexpected failure
-outcomes have separate UI states.
+outcomes have separate UI states. A signed-in account with no organizations
+receives the self-serve organization form instead of a protected application
+shell.
 
 The product app proxies `/api/auth/*` to the canonical API origin so Better
 Auth session cookies remain first-party to the app in local worktrees and
@@ -133,6 +135,14 @@ database. The app then refreshes its server context. A stale persisted choice
 returns to this same selection state with only the current authorized list. Do
 not persist a second active-organization cookie or client-only organization
 list.
+
+The no-organization form submits the organization name and user-selected slug
+through the same first-party `/api/auth/*` proxy to Better Auth's
+`/organization/create` endpoint. Better Auth authenticates the session, rejects
+duplicate slugs, assigns the creator its `owner` role, and makes the new
+organization active before the app refreshes its server context. The app does
+not create a second organization endpoint or optimistically invent membership
+state.
 
 Better Auth's global request limiter is explicitly enabled in every environment
 and stores counters in the worktree-local Postgres `rate_limit` table. This
@@ -186,9 +196,10 @@ static `NEXT_PUBLIC_API_URL` and product-app HSTS follows the static
 `NEXT_PUBLIC_APP_URL`: configured HTTPS origins emit it, configured HTTP
 origins do not, and forwarded protocol metadata cannot change either decision.
 Credentials never enter a URL, client
-storage, application props, or error messages. Open account creation is intentional for the
-product-neutral template; new accounts enter the existing no-organization
-state until an owner invites them. Organization invitations support both
+storage, application props, or error messages. Open account creation is
+intentional for the product-neutral template; new accounts enter the
+no-organization state and can create their first organization from there.
+Organization invitations support both
 existing and new accounts: signed-out recipients may sign in or create an
 account with the invited email address, and both paths preserve the validated
 same-origin invitation return path through successful authentication and

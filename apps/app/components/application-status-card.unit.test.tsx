@@ -9,7 +9,6 @@ describe("application shell protected states", () => {
     ["unauthenticated", "Sign in required"],
     ["unauthorized", "Organization access unavailable"],
     ["failure", "Application context unavailable"],
-    ["empty", "No organizations yet"],
   ] as const)("renders the %s state without protected dashboard content", (status, title) => {
     const markup = renderToStaticMarkup(createElement(ApplicationStatusCard, { status }))
 

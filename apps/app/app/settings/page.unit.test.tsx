@@ -27,6 +27,9 @@ vi.mock("@/components/app-frame", () => ({ AppFrame: () => null }))
 vi.mock("@/components/api-key-settings", () => ({ ApiKeySettings: () => null }))
 vi.mock("@/components/application-status-card", () => ({ ApplicationStatusCard: () => null }))
 vi.mock("@/components/billing-settings", () => ({ BillingSettings: () => null }))
+vi.mock("@/components/organization-creation-card", () => ({
+  OrganizationCreationCard: () => null,
+}))
 vi.mock("@/components/organization-access-settings", () => ({
   OrganizationAccessSettings: () => null,
 }))
@@ -63,6 +66,29 @@ beforeEach(() => {
 })
 
 describe("settings page organization state", () => {
+  it("does not load protected settings data before an organization exists", async () => {
+    loadApplicationContext.mockResolvedValue({
+      context: {
+        actor: null,
+        activeOrganization: null,
+        organizations: [],
+        user: {
+          email: "owner@example.test",
+          id: "user_123",
+          image: null,
+          name: "Owner",
+        },
+      },
+      status: "authenticated",
+    })
+
+    await Page()
+
+    expect(loadBillingSettings).not.toHaveBeenCalled()
+    expect(loadOrganizationAccessSettings).not.toHaveBeenCalled()
+    expect(loadOrganizationApiKeys).not.toHaveBeenCalled()
+  })
+
   it("changes the API-key client identity when the active organization changes", async () => {
     loadApplicationContext
       .mockResolvedValueOnce(authenticatedContext(organizations[0]))
