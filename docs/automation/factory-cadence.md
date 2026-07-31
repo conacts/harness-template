@@ -100,8 +100,28 @@ ready issues, up to the measured capacity. Fewer is healthy when fewer are truly
 ready. Keep future cycles empty, and never delay early rollover merely to reach
 a nominal date.
 
+## Twice-Daily Next-Wave Handoff
+
+At `07:30` and `19:30`, the planning role refreshes one ordered advisory
+handoff in the latest Customer Software Factory project status. It ranks the
+cycle-free ready horizon, records measured capacity and dependency order, and
+publishes the `codex-next-wave-handoff` marker defined in
+[`janitor-automation.md`](./janitor-automation.md). Its 13-hour validity bridges
+the next scheduled refresh without turning the status into a durable ticket
+queue.
+
+The planner never assigns a cycle. During formation, the hourly cycle steward
+uses the newest unexpired ready handoff as ordered input, revalidates every
+candidate against current Linear state and the complete release graph, and
+fills remaining capacity from the live ready horizon. A missing, stale,
+blocked, or partially invalid handoff never delays a safe formation. This keeps
+the next selection simple and visible while preserving immediate early
+rollover and empty future cycles.
+
 ## Working Day
 
+- `07:30` and `19:30`: refresh the ordered next-wave handoff without changing
+  cycle assignments.
 - `07:45`: daily operations and program review checks automation health, the
   shadow or active release graph, stale leases, question and assistance queues,
   current-cycle capacity, and systemic breakers.
@@ -116,13 +136,6 @@ management controls, not gates that idle an otherwise healthy pipeline.
 
 ## Working Week
 
-- Monday `07:30`, planning review: audit the active wave and prepare the
-  cycle-free ready horizon. Planning may refine priority, dependency order, and
-  capacity evidence, but only the hourly cycle steward forms or changes a
-  cohort. When program control is active, candidates must reach the terminal
-  issue and must not carry `deferred:registry` or `delivery:discovery`. Prefer
-  the critical dependency path, then independent roots that unlock separate
-  areas.
 - Wednesday `12:00`, mid-cycle risk review: rebalance priority only when
   evidence changes; do not churn scope to make charts look healthy.
 - Friday `16:00`, sprint review and retrospective: summarize merged outcomes,
@@ -130,14 +143,15 @@ management controls, not gates that idle an otherwise healthy pipeline.
   failures, and one bounded process improvement.
 - Sunday `16:00`, backlog curation: revalidate the oldest bounded batch, close
   obsolete or duplicate issues with evidence, repair relations, and prepare
-  candidates for Monday without assigning backlog work to a cycle.
+  candidates for the next handoff refresh without assigning backlog work to a
+  cycle.
 
 During the first four daily waves, use the fixed six-item WIP ceiling. After
-four completed waves, planning may recommend the next ceiling from the median
-number of issues completed per 24 hours, rounded down and bounded between three
-and eight. Carryovers consume that ceiling. A larger ready horizon does not
-justify a larger active cohort; increasing actual delivery throughput requires
-measured builder and review capacity.
+four completed waves, either twice-daily planning refresh may recommend the
+next ceiling from the median number of issues completed per 24 hours, rounded
+down and bounded between three and eight. Carryovers consume that ceiling. A
+larger ready horizon does not justify a larger active cohort; increasing actual
+delivery throughput requires measured builder and review capacity.
 
 ## Review Metrics
 

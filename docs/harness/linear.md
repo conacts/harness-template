@@ -301,6 +301,15 @@ Never rewrite the original issue list to conceal historical membership. Keep
 cycles. Use projects, releases, priority, and blocker relations for future
 dependency waves.
 
+At `07:30` and `19:30` in the operator's local team timezone, the planning
+automation publishes an ordered `codex-next-wave-handoff` in the latest
+Customer Software Factory project status. The handoff expires after 13 hours
+and names only cycle-free `Todo` issues that satisfy the Ready Contract at
+publication time. It is planning evidence, not cycle membership: the cycle
+steward revalidates it against live Linear and release state before formation,
+fills any invalid or missing capacity from the current ready horizon, and does
+not wait for a stale or blocked handoff.
+
 At early rollover, interrupted work exits and the steward starts the next wave
 as soon as the derived active set has no valid next transition. At daily
 turnover, valid `In Progress` branches and live `In Review` PRs may carry into

@@ -457,6 +457,34 @@ not edit them.
 
 This section belongs only to the cycle steward.
 
+The twice-daily planning role publishes ordered advisory input in the latest
+Customer Software Factory project status:
+
+```text
+<!-- codex-next-wave-handoff
+status: ready|blocked
+planned_at: <timestamp>
+valid_until: <planned-at-plus-13-hours>
+source_cycle_id: <uuid-or-none>
+capacity: <1-8>
+issues: <none-or-ordered-comma-separated-identifiers>
+-->
+```
+
+The newest marker whose `valid_until` is still in the future is authoritative
+planning evidence. A `ready` marker lists at most `capacity` cycle-free `Todo`
+issues that each satisfy the Ready Contract and active release graph at
+`planned_at`; the surrounding project status explains an under-capacity list.
+A `blocked` marker uses `issues: none` and names the missing planning fact or
+systemic blocker in the status. The planner never assigns those issues to a
+cycle, and older or expired markers are history rather than a live queue.
+
+During formation, preserve the listed order only after revalidating each issue
+against current Linear state, blocker relations, deferment labels, and the
+complete release graph. Drop invalid entries and fill remaining capacity from
+the live cycle-free ready horizon. A missing, stale, blocked, or partially
+invalid marker must not delay a safe formation.
+
 The cycle description owns the machine-readable commitment:
 
 ```text
@@ -488,12 +516,12 @@ unchanged. Record the evidence sources and exact before/after marker on the
 operations ledger. Ambiguous history remains a human blocker; objective repair
 does not.
 
-To form a wave, precompute eligible carryovers and enough ready candidates to
-fill the measured capacity. Write the marker with `status: forming`, assign
-exactly those issues to the current cycle, reread the cycle and issue
-memberships, then change the marker to `status: open`. Builders must not claim
-work while formation is incomplete or inconsistent. A wave below capacity is
-valid; capacity is a ceiling, not a quota.
+To form a wave, precompute eligible carryovers and enough revalidated handoff
+or live-horizon candidates to fill the measured capacity. Write the marker with
+`status: forming`, assign exactly those issues to the current cycle, reread the
+cycle and issue memberships, then change the marker to `status: open`.
+Builders must not claim work while formation is incomplete or inconsistent. A
+wave below capacity is valid; capacity is a ceiling, not a quota.
 
 When program control is active, every candidate must belong to the active
 release and reach its terminal issue, and the complete release graph must
