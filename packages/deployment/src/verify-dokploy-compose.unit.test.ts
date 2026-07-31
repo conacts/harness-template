@@ -267,7 +267,7 @@ esac
     }
   })
 
-  it("cleans the active projects and images before exiting on SIGTERM", async () => {
+  it("interrupts a blocked Docker child before cleaning and exiting on SIGTERM", async () => {
     const fakeBinDirectory = mkdtempSync(join(tmpdir(), "dokploy-verifier-"))
     const fakeDockerPath = join(fakeBinDirectory, "docker")
     const fakeGitPath = join(fakeBinDirectory, "git")
@@ -286,6 +286,12 @@ set -eu
 printf "%s\\n" "$*" >> "$DOKPLOY_VERIFY_TEST_COMMAND_LOG"
 
 case "$*" in
+  *" up --detach --wait --no-build")
+    trap 'exit 143' TERM
+    while :; do
+      sleep 1
+    done
+    ;;
   *" port --protocol tcp app "*)
     printf "127.0.0.1:%s\\n" "$DOKPLOY_VERIFY_APP_PORT"
     ;;

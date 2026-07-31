@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process"
+import { spawn, spawnSync, type ChildProcess } from "node:child_process"
 import { fileURLToPath } from "node:url"
 
 import {
@@ -47,7 +47,8 @@ const terminationExitCodes = {
 type TerminationSignal = keyof typeof terminationExitCodes
 // oxlint-disable-next-line node/no-process-env -- this verification CLI is the process edge.
 const processEnvironment: NodeJS.ProcessEnv = process.env
-let activeTerminationCleanup: (() => Promise<void>) | undefined
+let activeChild: ChildProcess | undefined
+let activeTerminationCleanup: (() => void) | undefined
 let terminationSignal: TerminationSignal | undefined
 
 const throwIfTerminationRequested = (): void => {
@@ -62,11 +63,9 @@ const requestTermination = (signal: TerminationSignal): void => {
   }
 
   terminationSignal = signal
+  activeChild?.kill(signal)
+  activeTerminationCleanup?.()
   process.exitCode = terminationExitCodes[signal]
-  void activeTerminationCleanup?.().catch(() => {
-    // The ordinary main/finally path observes the same cleanup result. A termination
-    // signal must retain its conventional exit status even when cleanup also fails.
-  })
 }
 
 process.once("SIGINT", () => {
@@ -80,40 +79,97 @@ const run = (
   command: string,
   arguments_: ReadonlyArray<string>,
   options: RunOptions
-): RunResult => {
-  const result = spawnSync(command, arguments_, {
-    cwd: repositoryRoot,
-    encoding: "utf8",
-    env: options.env,
-    maxBuffer: commandOutputLimit,
-    stdio: options.capture === true ? "pipe" : "inherit",
+): Promise<RunResult> =>
+  new Promise((resolve, reject) => {
+    const capture = options.capture === true
+    const child = spawn(command, [...arguments_], {
+      cwd: repositoryRoot,
+      env: options.env,
+      stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit",
+    })
+    let outputLength = 0
+    let outputLimitExceeded = false
+    let settled = false
+    let stderr = ""
+    let stdout = ""
+    activeChild = child
+
+    const clearActiveChild = (): void => {
+      if (activeChild === child) {
+        activeChild = undefined
+      }
+    }
+    const rejectOnce = (error: Error): void => {
+      if (settled) {
+        return
+      }
+
+      settled = true
+      clearActiveChild()
+      reject(error)
+    }
+    const captureOutput = (stream: "stderr" | "stdout", chunk: Buffer): void => {
+      outputLength += chunk.length
+
+      if (outputLength > commandOutputLimit) {
+        outputLimitExceeded = true
+        child.kill("SIGKILL")
+        return
+      }
+
+      if (stream === "stderr") {
+        stderr += chunk.toString("utf8")
+      } else {
+        stdout += chunk.toString("utf8")
+      }
+    }
+
+    child.stdout?.on("data", (chunk: Buffer) => {
+      captureOutput("stdout", chunk)
+    })
+    child.stderr?.on("data", (chunk: Buffer) => {
+      captureOutput("stderr", chunk)
+    })
+    child.once("error", rejectOnce)
+    child.once("close", (status) => {
+      if (settled) {
+        return
+      }
+
+      if (outputLimitExceeded) {
+        rejectOnce(new Error(`${command} exceeded the verifier command output limit.`))
+        return
+      }
+
+      const resolvedStatus = status ?? 1
+
+      if (options.allowFailure !== true && resolvedStatus !== 0) {
+        rejectOnce(
+          new Error(`${command} ${arguments_.join(" ")} exited with status ${resolvedStatus}.`)
+        )
+        return
+      }
+
+      settled = true
+      clearActiveChild()
+      resolve({
+        status: resolvedStatus,
+        stderr: capture ? stderr : "",
+        stdout: capture ? stdout : "",
+      })
+    })
   })
-
-  if (result.error) {
-    throw result.error
-  }
-
-  const status = result.status ?? 1
-
-  if (options.allowFailure !== true && status !== 0) {
-    throw new Error(`${command} ${arguments_.join(" ")} exited with status ${status}.`)
-  }
-
-  return {
-    status,
-    stderr: options.capture === true ? result.stderr : "",
-    stdout: options.capture === true ? result.stdout : "",
-  }
-}
 
 const unknownGitRevision = "unknown"
 let reportedGitRevision = unknownGitRevision
 
-const readGitRevision = (): string => {
-  const revision = run("git", ["rev-parse", "HEAD"], {
-    capture: true,
-    env: processEnvironment,
-  }).stdout.trim()
+const readGitRevision = async (): Promise<string> => {
+  const revision = (
+    await run("git", ["rev-parse", "HEAD"], {
+      capture: true,
+      env: processEnvironment,
+    })
+  ).stdout.trim()
 
   if (!/^[0-9a-f]{40}$/.test(revision)) {
     throw new Error("Expected git rev-parse HEAD to return a full Git SHA.")
@@ -142,12 +198,27 @@ const composeArguments = (
   ...extraFiles.flatMap((file) => ["--file", file]),
 ]
 
+const runBoundedTerminationCommand = (
+  arguments_: ReadonlyArray<string>,
+  environment: NodeJS.ProcessEnv
+): void => {
+  spawnSync("docker", [...arguments_], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+    env: environment,
+    killSignal: "SIGKILL",
+    maxBuffer: commandOutputLimit,
+    stdio: "pipe",
+    timeout: 10_000,
+  })
+}
+
 const compose = (
   context: VerificationContext,
   project: string,
   arguments_: ReadonlyArray<string>,
   options: ComposeOptions = {}
-): RunResult =>
+): Promise<RunResult> =>
   run("docker", [...composeArguments(project, options.extraFiles), ...arguments_], {
     allowFailure: options.allowFailure,
     capture: options.capture ?? true,
@@ -158,7 +229,7 @@ const cleanup = (
   context: VerificationContext,
   project: string,
   extraFiles: ReadonlyArray<string> = []
-): RunResult =>
+): Promise<RunResult> =>
   compose(context, project, ["down", "--remove-orphans", "--timeout", "5"], {
     allowFailure: true,
     extraFiles,
@@ -170,59 +241,75 @@ const requireSuccessfulCleanup = (results: ReadonlyArray<RunResult>): void => {
   }
 }
 
-const removeVerificationImages = (context: VerificationContext): void => {
-  run("docker", ["image", "rm", "--force", ...context.images], {
+const removeVerificationImages = async (context: VerificationContext): Promise<void> => {
+  await run("docker", ["image", "rm", "--force", ...context.images], {
     allowFailure: true,
     capture: true,
     env: context.environment,
   })
 }
 
-const requireCleanSourceTree = (): void => {
-  const sourceStatus = run("git", ["status", "--porcelain=v1", "--untracked-files=all"], {
-    capture: true,
-    env: processEnvironment,
-  }).stdout.trim()
+const requireCleanSourceTree = async (): Promise<void> => {
+  const sourceStatus = (
+    await run("git", ["status", "--porcelain=v1", "--untracked-files=all"], {
+      capture: true,
+      env: processEnvironment,
+    })
+  ).stdout.trim()
 
   if (sourceStatus.length > 0) {
     throw new Error("The repository source tree differs from the identified Git revision.")
   }
 }
 
-const requireMigrationSuccess = (context: VerificationContext, project: string): void => {
-  const containerId = compose(context, project, ["ps", "--all", "--quiet", "migration"], {
-    capture: true,
-  }).stdout.trim()
+const requireMigrationSuccess = async (
+  context: VerificationContext,
+  project: string
+): Promise<void> => {
+  const containerId = (
+    await compose(context, project, ["ps", "--all", "--quiet", "migration"], {
+      capture: true,
+    })
+  ).stdout.trim()
 
   if (!containerId) {
     throw new Error("The migration container was not created.")
   }
 
-  const exitCode = run("docker", ["inspect", "--format", "{{.State.ExitCode}}", containerId], {
-    capture: true,
-    env: context.environment,
-  }).stdout.trim()
+  const exitCode = (
+    await run("docker", ["inspect", "--format", "{{.State.ExitCode}}", containerId], {
+      capture: true,
+      env: context.environment,
+    })
+  ).stdout.trim()
 
   if (exitCode !== "0") {
     throw new Error(`The migration container exited with status ${exitCode}.`)
   }
 
-  const logs = compose(context, project, ["logs", "--no-color", "migration"], {
-    capture: true,
-  }).stdout
+  const logs = (
+    await compose(context, project, ["logs", "--no-color", "migration"], {
+      capture: true,
+    })
+  ).stdout
 
   if (!logs.includes("Database migrations are current.")) {
     throw new Error("The migration container did not report a current migration journal.")
   }
 }
 
-const requirePublishedPorts = (context: VerificationContext, project: string): void => {
+const requirePublishedPorts = async (
+  context: VerificationContext,
+  project: string
+): Promise<void> => {
   for (const service of dokployVerificationServices) {
-    const publishedAddress = compose(
-      context,
-      project,
-      ["port", "--protocol", "tcp", service.name, String(service.targetPort)],
-      { capture: true }
+    const publishedAddress = (
+      await compose(
+        context,
+        project,
+        ["port", "--protocol", "tcp", service.name, String(service.targetPort)],
+        { capture: true }
+      )
     ).stdout.trim()
     const expectedAddress = `127.0.0.1:${context.ports[service.name]}`
 
@@ -281,21 +368,23 @@ const requireAppApiRoute = async (context: VerificationContext): Promise<void> =
   }
 }
 
-const requireOneRevision = (context: VerificationContext): void => {
+const requireOneRevision = async (context: VerificationContext): Promise<void> => {
   for (const image of context.images) {
-    const revision = run(
-      "docker",
-      [
-        "image",
-        "inspect",
-        "--format",
-        '{{index .Config.Labels "org.opencontainers.image.revision"}}',
-        image,
-      ],
-      {
-        capture: true,
-        env: context.environment,
-      }
+    const revision = (
+      await run(
+        "docker",
+        [
+          "image",
+          "inspect",
+          "--format",
+          '{{index .Config.Labels "org.opencontainers.image.revision"}}',
+          image,
+        ],
+        {
+          capture: true,
+          env: context.environment,
+        }
+      )
     ).stdout.trim()
 
     if (revision !== context.revision) {
@@ -307,9 +396,9 @@ const requireOneRevision = (context: VerificationContext): void => {
 }
 
 const main = async (): Promise<void> => {
-  const gitRevision = readGitRevision()
+  const gitRevision = await readGitRevision()
   reportedGitRevision = gitRevision
-  requireCleanSourceTree()
+  await requireCleanSourceTree()
   throwIfTerminationRequested()
 
   const portReservation = await reserveDokployVerificationPorts()
@@ -362,54 +451,77 @@ const main = async (): Promise<void> => {
     revision: gitRevision,
   }
   let cleanupPromise: Promise<void> | undefined
+  let terminationCleanupCompleted = false
+  const cleanupAfterTermination = (): void => {
+    runBoundedTerminationCommand(
+      [...composeArguments(successProject), "down", "--remove-orphans", "--timeout", "5"],
+      context.environment
+    )
+    runBoundedTerminationCommand(
+      [
+        ...composeArguments(failureProject, [failureComposeFile]),
+        "down",
+        "--remove-orphans",
+        "--timeout",
+        "5",
+      ],
+      context.environment
+    )
+    runBoundedTerminationCommand(["image", "rm", "--force", ...context.images], context.environment)
+    terminationCleanupCompleted = true
+  }
   const cleanupVerification = (): Promise<void> => {
     cleanupPromise ??= (async () => {
-      const cleanupResults = [
-        cleanup(context, successProject),
-        cleanup(context, failureProject, [failureComposeFile]),
-      ]
-      removeVerificationImages(context)
+      if (!terminationCleanupCompleted) {
+        const cleanupResults = [
+          await cleanup(context, successProject),
+          await cleanup(context, failureProject, [failureComposeFile]),
+        ]
+        await removeVerificationImages(context)
+        requireSuccessfulCleanup(cleanupResults)
+      }
       await portReservation.release()
-      requireSuccessfulCleanup(cleanupResults)
     })()
 
     return cleanupPromise
   }
-  activeTerminationCleanup = cleanupVerification
+  activeTerminationCleanup = cleanupAfterTermination
 
   try {
     requireSuccessfulCleanup([
-      cleanup(context, successProject),
-      cleanup(context, failureProject, [failureComposeFile]),
+      await cleanup(context, successProject),
+      await cleanup(context, failureProject, [failureComposeFile]),
     ])
 
-    compose(context, successProject, ["build", "migration", "api", "app", "web"])
+    await compose(context, successProject, ["build", "migration", "api", "app", "web"])
 
     await portReservation.release()
     throwIfTerminationRequested()
 
-    compose(context, successProject, ["up", "--detach", "--wait", "--no-build"])
-    requirePublishedPorts(context, successProject)
-    requireMigrationSuccess(context, successProject)
+    await compose(context, successProject, ["up", "--detach", "--wait", "--no-build"])
+    await requirePublishedPorts(context, successProject)
+    await requireMigrationSuccess(context, successProject)
     await requireHealthyOrigins(context)
     throwIfTerminationRequested()
     await requireAppApiRoute(context)
     throwIfTerminationRequested()
-    requireOneRevision(context)
+    await requireOneRevision(context)
 
-    compose(context, successProject, ["rm", "--force", "migration"])
-    compose(context, successProject, ["up", "--detach", "--wait", "--no-build"])
-    requirePublishedPorts(context, successProject)
-    requireMigrationSuccess(context, successProject)
+    await compose(context, successProject, ["rm", "--force", "migration"])
+    await compose(context, successProject, ["up", "--detach", "--wait", "--no-build"])
+    await requirePublishedPorts(context, successProject)
+    await requireMigrationSuccess(context, successProject)
     await requireHealthyOrigins(context)
     throwIfTerminationRequested()
     await requireAppApiRoute(context)
     throwIfTerminationRequested()
 
-    const services = compose(context, successProject, ["ps", "--all", "--services"], {
-      capture: true,
-    })
-      .stdout.trim()
+    const services = (
+      await compose(context, successProject, ["ps", "--all", "--services"], {
+        capture: true,
+      })
+    ).stdout
+      .trim()
       .split("\n")
       .filter((serviceName) => serviceName.length > 0)
       .sort()
@@ -418,9 +530,9 @@ const main = async (): Promise<void> => {
       throw new Error(`Unexpected services after repeated deployment: ${services.join(",")}`)
     }
 
-    requireSuccessfulCleanup([cleanup(context, successProject)])
+    requireSuccessfulCleanup([await cleanup(context, successProject)])
 
-    const failedMigration = compose(
+    const failedMigration = await compose(
       context,
       failureProject,
       ["up", "--abort-on-container-failure", "--exit-code-from", "migration", "api"],
@@ -431,21 +543,24 @@ const main = async (): Promise<void> => {
       }
     )
 
-    const migrationContainerId = compose(
-      context,
-      failureProject,
-      ["ps", "--all", "--quiet", "migration"],
-      {
+    const migrationContainerId = (
+      await compose(context, failureProject, ["ps", "--all", "--quiet", "migration"], {
         capture: true,
         extraFiles: [failureComposeFile],
-      }
+      })
     ).stdout.trim()
     const migrationExitCode =
       migrationContainerId.length > 0
-        ? run("docker", ["inspect", "--format", "{{.State.ExitCode}}", migrationContainerId], {
-            capture: true,
-            env: context.environment,
-          }).stdout.trim()
+        ? (
+            await run(
+              "docker",
+              ["inspect", "--format", "{{.State.ExitCode}}", migrationContainerId],
+              {
+                capture: true,
+                env: context.environment,
+              }
+            )
+          ).stdout.trim()
         : ""
 
     requireDokployForcedMigrationExit({
@@ -454,19 +569,19 @@ const main = async (): Promise<void> => {
       containerId: migrationContainerId,
     })
 
-    const apiContainerId = compose(context, failureProject, ["ps", "--all", "--quiet", "api"], {
-      capture: true,
-      extraFiles: [failureComposeFile],
-    }).stdout.trim()
+    const apiContainerId = (
+      await compose(context, failureProject, ["ps", "--all", "--quiet", "api"], {
+        capture: true,
+        extraFiles: [failureComposeFile],
+      })
+    ).stdout.trim()
 
     if (apiContainerId.length > 0) {
-      const apiRunning = run(
-        "docker",
-        ["inspect", "--format", "{{.State.Running}}", apiContainerId],
-        {
+      const apiRunning = (
+        await run("docker", ["inspect", "--format", "{{.State.Running}}", apiContainerId], {
           capture: true,
           env: context.environment,
-        }
+        })
       ).stdout.trim()
 
       if (apiRunning === "true") {
@@ -478,7 +593,7 @@ const main = async (): Promise<void> => {
     try {
       await cleanupVerification()
     } finally {
-      if (activeTerminationCleanup === cleanupVerification) {
+      if (activeTerminationCleanup === cleanupAfterTermination) {
         activeTerminationCleanup = undefined
       }
     }
