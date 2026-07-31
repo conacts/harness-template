@@ -132,6 +132,17 @@ const removeVerificationImages = (context: VerificationContext): void => {
   })
 }
 
+const requireCleanSourceTree = (): void => {
+  const sourceStatus = run("git", ["status", "--porcelain=v1", "--untracked-files=all"], {
+    capture: true,
+    env: processEnvironment,
+  }).stdout.trim()
+
+  if (sourceStatus.length > 0) {
+    throw new Error("The repository source tree differs from the identified Git revision.")
+  }
+}
+
 const requireMigrationSuccess = (context: VerificationContext, project: string): void => {
   const containerId = compose(context, project, ["ps", "--all", "--quiet", "migration"], {
     capture: true,
@@ -233,6 +244,8 @@ const requireOneRevision = (context: VerificationContext): void => {
 }
 
 const main = async (): Promise<void> => {
+  requireCleanSourceTree()
+
   const portReservation = await reserveDokployVerificationPorts()
   const context: VerificationContext = {
     environment: {
