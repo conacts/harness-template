@@ -188,6 +188,13 @@ POSTHOG_LOGS_HOST
 `DATABASE_URL` should come from Neon for Preview and Production. Keep Neon out
 of Development unless doing an explicit cloud-parity check.
 
+The API build applies the checked-in Drizzle migrations before compiling when
+Vercel identifies the deployment as Preview or Production. A missing
+`DATABASE_URL` or failed migration fails that deployment before it can receive
+traffic. Ordinary local builds, including the `VERCEL=1` output inspection
+below, remain database-free; use `pnpm db:setup` for the local worktree
+database.
+
 Preview and Production may share the `apps/api` Vercel project, but they must
 not share provider resources or credentials. Production Marketplace resources
 must be connected to Production only. A Preview provider capability must use a
