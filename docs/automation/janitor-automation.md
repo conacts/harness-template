@@ -453,9 +453,9 @@ readiness is ambiguous, keep `Backlog` and record the missing fact. Promotion
 is a judgment task; the queue promoter may inspect source and tests, but must
 not edit them.
 
-## Daily Wave Formation And Cycle Rollover
+## Twice-Daily Next-Wave Planning
 
-This section belongs only to the cycle steward.
+This section belongs only to the planning role.
 
 The twice-daily planning role publishes ordered advisory input in the latest
 Customer Software Factory project status:
@@ -478,6 +478,10 @@ issues that each satisfy the Ready Contract and active release graph at
 A `blocked` marker uses `issues: none` and names the missing planning fact or
 systemic blocker in the status. The planner never assigns those issues to a
 cycle, and older or expired markers are history rather than a live queue.
+
+## Daily Wave Formation And Cycle Rollover
+
+This section belongs only to the cycle steward.
 
 During formation, preserve the listed order only after revalidating each issue
 against current Linear state, blocker relations, deferment labels, and the
