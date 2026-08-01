@@ -295,10 +295,13 @@ routes when the use case exists.
 
 ## Document Consumer
 
-`packages/documents` is the first consumer of the AI package. Its
-`createAiExtractionDocumentParser` calls an injected `AiService`, records an
+`packages/documents` is the first consumer of the AI package. Its explicit
+`@repo/documents/parsers/ai-extraction` entry point publishes
+`createAiExtractionDocumentParser`. The parser calls an injected `AiService`
+or lazily resolves the default AI service when parsing begins, records an
 `ai_generations` row, and returns document parser chunks for the normal
-document parse-run lifecycle to persist.
+document parse-run lifecycle to persist. Importing the provider-free
+`@repo/documents/core` lifecycle does not evaluate AI environment.
 
 That parser is a seam, not a finished OCR product. It uses the generic prompt id
 `documents.ai_extraction`, remains fake-first for development and tests, and

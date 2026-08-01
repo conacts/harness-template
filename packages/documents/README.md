@@ -23,6 +23,22 @@ This package owns:
 This package does not own raw Blob writes, product-specific prompt logic,
 provider SDK imports, evidence decisions, or export formats.
 
+## Entry Points
+
+Use `@repo/documents/core` for provider-free lifecycle composition. It exposes
+document/version/parse-run contracts, service and error types, repositories,
+and deterministic plain-text, Markdown, CSV, and uploaded-text parser behavior.
+It consumes `@repo/storage/core` and does not load Blob or AI environment.
+
+Use `@repo/documents/parsers/ai-extraction` only when the generic AI extraction
+adapter is selected. The adapter accepts an injected `AiService`; without one,
+it loads the default `@repo/ai` runtime when parsing begins and fails loudly on
+invalid AI configuration. The root `@repo/documents` entry point preserves its
+pre-1.0 exports while sharing the provider-free core and lazy AI boundary.
+
+`@repo/documents/citation-source` remains the narrow relationship-key reader
+for Evidence. Do not replace it with the broader core or root entry point.
+
 ## Service Surface
 
 Use `createDocumentsService` for lifecycle behavior:
@@ -170,8 +186,9 @@ Use `DocumentParser` for document parsing boundaries:
 - `createMarkdownDocumentParser` normalizes Markdown blocks into deterministic
   chunks.
 - `createCsvDocumentParser` normalizes CSV rows into header-labelled chunks.
-- `createAiExtractionDocumentParser` calls `@repo/ai` through an injected
-  service and returns a normalized extracted-text chunk.
+- `createAiExtractionDocumentParser` from
+  `@repo/documents/parsers/ai-extraction` calls `@repo/ai` through an injected
+  or lazily resolved service and returns a normalized extracted-text chunk.
 - `validateDocumentParseResultEffect` validates parser output before
   persistence.
 - `createDeterministicFakeDocumentParser` from `@repo/documents/testing`
