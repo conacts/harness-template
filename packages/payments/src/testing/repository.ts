@@ -60,10 +60,12 @@ export function createMemoryPaymentsRepository(
         const conflictingCheckoutSession = checkoutSessions.find(
           (checkoutSession) =>
             checkoutSession.id === input.id ||
-            (input.providerCheckoutSessionId != null &&
+            (input.providerCheckoutSessionId !== null &&
+              input.providerCheckoutSessionId !== undefined &&
               checkoutSession.provider === input.provider &&
               checkoutSession.providerCheckoutSessionId === input.providerCheckoutSessionId) ||
-            (input.idempotencyKey != null &&
+            (input.idempotencyKey !== null &&
+              input.idempotencyKey !== undefined &&
               checkoutSession.provider === input.provider &&
               checkoutSession.idempotencyKey === input.idempotencyKey)
         )
