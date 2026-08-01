@@ -2,7 +2,11 @@ import { createAuditTestHarness } from "@repo/audit/testing"
 import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 
-import { PaymentsProviderError, PaymentsWebhookVerificationError } from "../errors.js"
+import {
+  PaymentsProviderError,
+  PaymentsRepositoryError,
+  PaymentsWebhookVerificationError,
+} from "../errors.js"
 import { createPaymentsService } from "../service/factory.js"
 import {
   buildBillingCheckoutSessionRecord,
@@ -47,10 +51,53 @@ describe("Payments public testing harness", () => {
     expect(nowCalls).toBe(1)
     await expect(Effect.runPromise(findCustomer)).resolves.toEqual(first)
 
-    const second = await Effect.runPromise(createCustomer)
+    const secondError = await Effect.runPromise(Effect.flip(createCustomer))
 
-    expect(nowCalls).toBe(2)
-    expect(second.createdAt.getTime()).toBe(first.createdAt.getTime() + 1)
+    expect(secondError).toBeInstanceOf(PaymentsRepositoryError)
+    expect(nowCalls).toBe(1)
+  })
+
+  it("matches durable active-customer uniqueness constraints", async () => {
+    const repository = createMemoryPaymentsRepository()
+
+    await Effect.runPromise(
+      repository.createBillingCustomerRecordEffect({
+        id: "billing_customer_unique",
+        organizationId,
+        provider: "stripe",
+        providerCustomerId: "cus_payments_unique",
+      })
+    )
+
+    const organizationProviderError = await Effect.runPromise(
+      Effect.flip(
+        repository.createBillingCustomerRecordEffect({
+          id: "billing_customer_duplicate_organization",
+          organizationId,
+          provider: "stripe",
+          providerCustomerId: "cus_payments_other",
+        })
+      )
+    )
+    const providerCustomerError = await Effect.runPromise(
+      Effect.flip(
+        repository.createBillingCustomerRecordEffect({
+          id: "billing_customer_duplicate_provider",
+          organizationId: "org_payments_other",
+          provider: "stripe",
+          providerCustomerId: "cus_payments_unique",
+        })
+      )
+    )
+
+    expect(organizationProviderError).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "createBillingCustomerRecord",
+    })
+    expect(providerCustomerError).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "createBillingCustomerRecord",
+    })
   })
 
   it("matches durable pending-checkout selection order for preserved rows", async () => {

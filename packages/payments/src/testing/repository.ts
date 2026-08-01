@@ -1,5 +1,6 @@
 import { Effect } from "effect"
 
+import { PaymentsRepositoryError } from "../errors.js"
 import type {
   BillingCheckoutSessionRecord,
   BillingCustomerRecord,
@@ -30,7 +31,27 @@ export function createMemoryPaymentsRepository(
 
   return {
     createBillingCustomerRecordEffect: (input) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
+        const status = input.status ?? "active"
+        const conflictingCustomer = customers.find(
+          (customer) =>
+            (customer.provider === input.provider &&
+              customer.providerCustomerId === input.providerCustomerId) ||
+            (status === "active" &&
+              customer.status === "active" &&
+              customer.organizationId === input.organizationId &&
+              customer.provider === input.provider)
+        )
+
+        if (conflictingCustomer) {
+          return yield* Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("Conflicting billing customer record."),
+              operation: "createBillingCustomerRecord",
+            })
+          )
+        }
+
         const record = createBillingCustomerRecord(input, now())
 
         customers.push(record)
