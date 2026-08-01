@@ -7,7 +7,7 @@ import type {
   ListAuditEventRecordsInput,
 } from "../repository.js"
 import { AuditRepositoryError } from "../errors.js"
-import { compareRepositoryIds } from "../repository-ordering.js"
+import { compareRepositoryIds } from "../repository-id-ordering.js"
 import { auditTestDate } from "./types.js"
 
 export type CreateMemoryAuditEventRepositoryOptions = {

@@ -9,6 +9,7 @@ const tsxCliPath = fileURLToPath(import.meta.resolve("tsx/cli"))
  * @typedef {import("node:child_process").SpawnSyncReturns<string>} ProbeResult
  * @typedef {{
  *   actions: string[]
+ *   auditHarness: "function"
  *   checkoutStatus: "completed"
  *   coreService: "function"
  *   memoryRepository: "function"
@@ -26,55 +27,15 @@ execFileSync("pnpm", ["exec", "turbo", "build", "--filter=@repo/payments"], {
 const providerFreeProbe = String.raw`
   void (async () => {
     const { Effect } = await import("effect")
+    const auditTesting = await import("@repo/audit/testing")
     const payments = await import("@repo/payments/core")
     const testing = await import("@repo/payments/testing")
 
     const now = new Date("2026-01-01T00:00:00.000Z")
     const organizationId = "org_payments_import_boundary"
-    const auditEvents = []
-    const audit = {
-      checkHealthEffect: () => Effect.succeed({ ok: true, packageName: "audit-probe" }),
-      getResourceTimelineEffect: () => Effect.succeed([]),
-      listAuditEventsEffect: (input) =>
-        Effect.succeed(
-          auditEvents.filter(
-            (event) =>
-              event.organizationId === input.organizationId &&
-              (input.action === undefined || event.action === input.action) &&
-              (input.idempotencyKey === undefined ||
-                event.idempotencyKey === input.idempotencyKey) &&
-              (input.resource === undefined ||
-                (event.resourceId === input.resource.id &&
-                  event.resourceType === input.resource.type))
-          )
-        ),
-      recordAuditEventEffect: (input) => {
-        const record = {
-          action: input.action,
-          actorId: input.actor.id ?? null,
-          actorType: input.actor.type,
-          correlationId: input.context?.correlationId ?? null,
-          createdAt: now,
-          id: "audit_import_boundary_" + String(auditEvents.length + 1),
-          idempotencyKey: input.context?.idempotencyKey ?? null,
-          message: input.message ?? null,
-          metadataJson: input.metadata ?? null,
-          occurredAt: input.occurredAt ?? now,
-          organizationId: input.organizationId,
-          outcome: input.outcome,
-          requestId: input.context?.requestId ?? null,
-          resourceId: input.resource.id,
-          resourceType: input.resource.type,
-          targetId: input.target?.id ?? null,
-          targetType: input.target?.type ?? null,
-          workflowRunId: input.context?.workflowRunId ?? null,
-        }
-
-        auditEvents.push(record)
-
-        return Effect.succeed(record)
-      },
-    }
+    const { auditRepository, auditService } = auditTesting.createAuditTestHarness({
+      now: () => now,
+    })
     const repository = testing.createMemoryPaymentsRepository({ now: () => now })
     const stripe = testing.createFakeStripeBillingProvider({
       constructWebhookEventEffect: () =>
@@ -105,7 +66,7 @@ const providerFreeProbe = String.raw`
         Effect.succeed({ providerCustomerId: "cus_import_boundary" }),
     })
     const service = payments.createPaymentsService({
-      audit,
+      audit: auditService,
       createCheckoutSessionId: () => "billing_checkout_import_boundary",
       createCustomerId: () => "billing_customer_import_boundary",
       getRepository: () => repository,
@@ -145,9 +106,16 @@ const providerFreeProbe = String.raw`
         organizationId,
       })
     )
+    const auditEvents = await Effect.runPromise(
+      auditRepository.listAuditEventsEffect({
+        limit: 10,
+        organizationId,
+      })
+    )
 
     process.stdout.write(JSON.stringify({
-      actions: auditEvents.map((event) => event.action),
+      actions: auditEvents.map((event) => event.action).reverse(),
+      auditHarness: typeof auditTesting.createAuditTestHarness,
       checkoutStatus: checkout?.status,
       coreService: typeof payments.createPaymentsService,
       memoryRepository: typeof testing.createMemoryPaymentsRepository,
@@ -245,7 +213,9 @@ function createDenyImportsUrl(specifiers) {
     registerHooks({
       resolve(specifier, context, nextResolve) {
         if (deniedSpecifiers.has(specifier)) {
-          throw new Error(\`Denied Payments core import boundary: \${specifier}\`)
+          throw new Error(
+            \`Denied Payments core import boundary: \${specifier} from \${context.parentURL ?? "unknown"}\`
+          )
         }
 
         const result = nextResolve(specifier, context)
@@ -367,6 +337,7 @@ function runSuccessfulProbe(args) {
   if (
     !isUnknownRecord(parsed) ||
     !isStringArray(parsed.actions) ||
+    parsed.auditHarness !== "function" ||
     parsed.checkoutStatus !== "completed" ||
     parsed.coreService !== "function" ||
     parsed.memoryRepository !== "function" ||

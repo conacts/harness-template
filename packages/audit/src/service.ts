@@ -12,7 +12,6 @@ import type {
   AuditEventRepository,
   CreateAuditEventRecordInput,
 } from "./repository.js"
-import { createDefaultAuditEventRepositoryEffect } from "./repository.js"
 
 export type AuditHealth = {
   readonly ok: true
@@ -51,6 +50,15 @@ export function createAuditService(options: CreateAuditServiceOptions = {}): Aud
   const packageName = options.packageName ?? "@repo/audit"
   const resolveRepositoryEffect = Effect.fn("audit.service.resolveRepository")(function* () {
     if (!getRepository) {
+      const { createDefaultAuditEventRepositoryEffect } = yield* Effect.tryPromise({
+        try: () => import("./repository.js"),
+        catch: (cause) =>
+          new AuditRepositoryError({
+            cause,
+            operation: "resolveAuditEventRepository",
+          }),
+      })
+
       return yield* createDefaultAuditEventRepositoryEffect()
     }
 
