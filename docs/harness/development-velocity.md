@@ -197,6 +197,25 @@ Recent history identified these frequently changed fan-in files:
 - API application and wire-error registries; and
 - other root manifests that aggregate package-owned declarations.
 
+### Agent-Map Locality Baseline
+
+Before the progressive-disclosure split, root `AGENTS.md` contained 379 lines
+at `2cae5820988137545dba8b407dedfefab76cd57f` and appeared in 14 of the latest
+100 first-parent commits. The split reduces the root map to 53 lines and moves
+the detailed change routing and operating contract to
+[`agent-guidance.md`](./agent-guidance.md). The historical 14% touch rate cannot
+change retroactively; retain it as the comparison baseline and remeasure after
+future feature work has had time to use the detailed document instead of the
+root fan-in file.
+
+Use the same commands for a comparable measurement:
+
+```bash
+wc -l AGENTS.md
+git log --first-parent --format= --name-only -n 100 |
+  awk '$0 == "AGENTS.md" { count++ } END { print count + 0 }'
+```
+
 Keep most behavior and tests inside the owning package. Make the narrow
 aggregation edit last, avoid unrelated formatting, and do not casually reorder
 central lists. When several pull requests need the same fan-in file, agree on
