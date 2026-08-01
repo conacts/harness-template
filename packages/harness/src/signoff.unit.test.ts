@@ -11,6 +11,7 @@ import {
   type SignoffCommandRunner,
   type SignoffCommandSpec,
 } from "./signoff.js"
+import type { SignoffTimingRecord } from "./signoff-timing.js"
 
 const HEAD = "1234567890abcdef1234567890abcdef12345678"
 
@@ -88,7 +89,10 @@ describe("runSignoffCiEffect", () => {
   it.effect("runs checks before publishing signoff for the exact pushed head", () =>
     Effect.gen(function* () {
       const fake = createFakeRunner()
-      const report = yield* runSignoffCiEffect({ cwd: "/repo", env: {} }, fake.runner)
+      const report = yield* runSignoffCiEffect(
+        { cwd: "/repo", env: {}, timing: fake.timing },
+        fake.runner
+      )
 
       assert.isTrue(report.ok)
       assert.strictEqual(report.checkedHead, HEAD)
@@ -99,25 +103,51 @@ describe("runSignoffCiEffect", () => {
         fake.calls.indexOf("inherit gh signoff ci")
       )
       assert.strictEqual(fake.calls.at(-1)?.startsWith("capture gh api "), true)
+      assert.deepStrictEqual(fake.timingRecords, [
+        {
+          schemaVersion: 1,
+          kind: "signoff-timing",
+          recordedAt: "2026-08-01T00:00:00.000Z",
+          commit: HEAD,
+          status: "success",
+          totalMs: 50,
+          phases: [
+            { name: "preflight", status: "success", durationMs: 10 },
+            { name: "checks", status: "success", durationMs: 10 },
+            { name: "repository-readback", status: "success", durationMs: 10 },
+            { name: "publish", status: "success", durationMs: 10 },
+            { name: "status-readback", status: "success", durationMs: 10 },
+          ],
+        },
+      ])
     })
   )
 
   it.effect("refuses a dirty tree before checks or publication", () =>
     Effect.gen(function* () {
       const fake = createFakeRunner({ dirty: true })
-      const report = yield* runSignoffCiEffect({ cwd: "/repo", env: {} }, fake.runner)
+      const report = yield* runSignoffCiEffect(
+        { cwd: "/repo", env: {}, timing: fake.timing },
+        fake.runner
+      )
 
       assert.isFalse(report.ok)
       assert.strictEqual(report.failure?.code, "dirty-worktree")
       assert.notInclude(fake.calls, "inherit pnpm ci:pr")
       assert.notInclude(fake.calls, "inherit gh signoff ci")
+      assert.deepStrictEqual(fake.timingRecords[0]?.phases, [
+        { name: "preflight", status: "failure", durationMs: 10 },
+      ])
     })
   )
 
   it.effect("never publishes a success status when the canonical gate fails", () =>
     Effect.gen(function* () {
       const fake = createFakeRunner({ checksExitCode: 1 })
-      const report = yield* runSignoffCiEffect({ cwd: "/repo", env: {} }, fake.runner)
+      const report = yield* runSignoffCiEffect(
+        { cwd: "/repo", env: {}, timing: fake.timing },
+        fake.runner
+      )
 
       assert.isFalse(report.ok)
       assert.strictEqual(report.failure?.code, "checks-failed")
@@ -131,7 +161,10 @@ describe("runSignoffCiEffect", () => {
       const fake = createFakeRunner({
         pushedHead: "abcdefabcdefabcdefabcdefabcdefabcdefabcd",
       })
-      const report = yield* runSignoffCiEffect({ cwd: "/repo", env: {} }, fake.runner)
+      const report = yield* runSignoffCiEffect(
+        { cwd: "/repo", env: {}, timing: fake.timing },
+        fake.runner
+      )
 
       assert.isFalse(report.ok)
       assert.strictEqual(report.failure?.code, "head-not-pushed")
@@ -143,7 +176,10 @@ describe("runSignoffCiEffect", () => {
   it.effect("refuses the repository default branch", () =>
     Effect.gen(function* () {
       const fake = createFakeRunner({ branch: "main" })
-      const report = yield* runSignoffCiEffect({ cwd: "/repo", env: {} }, fake.runner)
+      const report = yield* runSignoffCiEffect(
+        { cwd: "/repo", env: {}, timing: fake.timing },
+        fake.runner
+      )
 
       assert.isFalse(report.ok)
       assert.strictEqual(report.failure?.code, "default-branch-refused")
@@ -164,7 +200,9 @@ type FakeRunnerOptions = {
 
 function createFakeRunner(options: FakeRunnerOptions = {}) {
   const calls: string[] = []
+  const timingRecords: SignoffTimingRecord[] = []
   const branch = options.branch ?? "codex/signoff"
+  let clockMs = 0
   let extensionInstalled = options.extensionInstalled ?? true
   let extensionRepository = options.extensionRepository ?? SIGNOFF_EXTENSION_REPOSITORY
   let extensionRevision = options.extensionRevision ?? SIGNOFF_EXTENSION_REVISION.slice(0, 8)
@@ -247,7 +285,20 @@ function createFakeRunner(options: FakeRunnerOptions = {}) {
       }),
   }
 
-  return { calls, runner }
+  return {
+    calls,
+    runner,
+    timing: {
+      now: () => {
+        const current = clockMs
+        clockMs += 10
+        return current
+      },
+      recordedAt: () => "2026-08-01T00:00:00.000Z",
+      write: (record: SignoffTimingRecord) => timingRecords.push(record),
+    },
+    timingRecords,
+  }
 }
 
 function formatCall(mode: "capture" | "inherit", spec: SignoffCommandSpec): string {

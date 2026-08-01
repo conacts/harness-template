@@ -35,6 +35,14 @@ claiming an improvement. Do not make a check faster by dropping proof, hiding
 failures, sharing mutable resources, or moving required work outside the
 exact-head gate.
 
+The rendered-workspace generator process proof remains part of every
+`generators:check`, `ci:pr`, and exact-head signoff. It is isolated as a cached
+root Turbo task whose default inputs conservatively cover the complete
+unignored repository and whose outputs are empty. A cold or invalidated hash
+executes the full proof; an identical warm hash may reuse it. Local signoff
+timings under `.harness/logs/` and `pnpm repo:health` distinguish that reuse
+from removed or skipped verification.
+
 ## Two Verification Loops
 
 Use a fast affected loop while editing and the complete exact-head loop when

@@ -15,9 +15,12 @@ import process from "node:process"
 const command = process.argv[2] ?? "report"
 const options = parseOptions(process.argv.slice(3))
 const repositoryRoot = resolveRepositoryRoot()
-const healthLogDirectory = path.join(repositoryRoot, ".harness", "logs")
+const healthLogDirectory = options.has("logs-directory")
+  ? path.resolve(options.get("logs-directory"))
+  : path.join(repositoryRoot, ".harness", "logs")
 const setupLogPath = path.join(healthLogDirectory, "worktree-setup.jsonl")
 const benchmarkLogPath = path.join(healthLogDirectory, "worktree-benchmark.jsonl")
+const signoffTimingLogPath = path.join(healthLogDirectory, "signoff-timing.jsonl")
 
 switch (command) {
   case "benchmark":
@@ -112,8 +115,11 @@ function appendRecord(logPath, record) {
   appendFileSync(logPath, `${JSON.stringify(record)}\n`, "utf8")
 }
 
-/** @param {string} logPath */
-function readLatestRecord(logPath) {
+/**
+ * @param {string} logPath
+ * @param {(record: Record<string, unknown>) => boolean} [accept]
+ */
+function readLatestRecord(logPath, accept = () => true) {
   try {
     const lines = readFileSync(logPath, "utf8").trim().split("\n")
     for (let index = lines.length - 1; index >= 0; index -= 1) {
@@ -124,7 +130,7 @@ function readLatestRecord(logPath) {
       try {
         /** @type {unknown} */
         const document = JSON.parse(lines[index])
-        if (isUnknownRecord(document)) {
+        if (isUnknownRecord(document) && accept(document)) {
           return document
         }
       } catch {
@@ -291,6 +297,7 @@ function printRepositoryHealth() {
   const surface = collectRepositorySurface()
   const latestBenchmark = readLatestRecord(benchmarkLogPath)
   const latestSetup = readLatestRecord(setupLogPath)
+  const latestSignoff = readLatestRecord(signoffTimingLogPath, isSignoffTimingRecord)
   const context = options.get("context") === "push" ? " (push summary)" : ""
 
   process.stdout.write(`Repository health${context}\n`)
@@ -314,6 +321,12 @@ function printRepositoryHealth() {
     process.stdout.write(`  ${formatSetupSummary(latestSetup)}\n`)
   } else {
     process.stdout.write("  Worktree setup: no recorded Codex setup run in this worktree yet.\n")
+  }
+
+  if (latestSignoff) {
+    process.stdout.write(`  ${formatSignoffSummary(latestSignoff)}\n`)
+  } else {
+    process.stdout.write("  Signoff: no recorded local signoff run in this worktree yet.\n")
   }
 
   process.stdout.write(`  Local logs: ${relativeLogPath(healthLogDirectory)}/\n`)
@@ -343,6 +356,26 @@ function formatSetupSummary(record) {
       : ""
 
   return `Worktree setup: ${formatDuration(record.totalMs)}${status}${age}${phases ? ` · ${phases}` : ""}`
+}
+
+/** @param {Readonly<Record<string, unknown>>} record */
+function formatSignoffSummary(record) {
+  const phases = Array.isArray(record.phases)
+    ? record.phases
+        .filter(isUnknownRecord)
+        .map((phase) => {
+          const name = typeof phase.name === "string" ? phase.name : "unknown"
+          return `${name} ${formatDuration(phase.durationMs)}`
+        })
+        .join(" · ")
+    : ""
+  const status = record.status === "success" ? "succeeded" : "failed"
+  const age = formatRecordAge(record.recordedAt)
+
+  return (
+    `Signoff: ${formatDuration(record.totalMs)} ${status} (${age}, ${shortCommit(record.commit)})` +
+    (phases ? ` · ${phases}` : "")
+  )
 }
 
 /** @param {unknown} milliseconds */
@@ -412,4 +445,27 @@ function formatError(error) {
  */
 function isUnknownRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+/** @param {Record<string, unknown>} record */
+function isSignoffTimingRecord(record) {
+  if (
+    record.schemaVersion !== 1 ||
+    record.kind !== "signoff-timing" ||
+    typeof record.recordedAt !== "string" ||
+    typeof record.commit !== "string" ||
+    (record.status !== "success" && record.status !== "failure") ||
+    !Number.isFinite(record.totalMs) ||
+    !Array.isArray(record.phases)
+  ) {
+    return false
+  }
+
+  return record.phases.every(
+    (phase) =>
+      isUnknownRecord(phase) &&
+      typeof phase.name === "string" &&
+      (phase.status === "success" || phase.status === "failure") &&
+      Number.isFinite(phase.durationMs)
+  )
 }

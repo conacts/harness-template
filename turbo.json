@@ -67,6 +67,10 @@
   ],
   "ui": "tui",
   "tasks": {
+    "//#generators:process-check": {
+      "inputs": ["$TURBO_DEFAULT$"],
+      "outputs": []
+    },
     "//#lint": {
       "inputs": ["$TURBO_DEFAULT$", "!.agents/**", "!docs/**", "!.repos/**", "!**/*.md"]
     },
