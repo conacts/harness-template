@@ -36,6 +36,26 @@ metadata and byte-provider operations. A document version may reference a
 package. That module should stay thin and must not reimplement document
 repositories or parser behavior.
 
+### Public Entry Points
+
+`@repo/documents/core` is the provider-free lifecycle entry point. It owns the
+document, version, parse-run, chunk, and source-span contracts; lifecycle
+service and errors; repository surface; and deterministic plain-text,
+Markdown, CSV, and storage-backed text parser behavior. Its Storage dependency
+is `@repo/storage/core`, so importing or composing it does not evaluate Blob or
+AI environment.
+
+`@repo/documents/parsers/ai-extraction` is the explicit optional AI adapter.
+An injected `AiService` keeps tests and specialized runtimes deterministic.
+Without injection, the adapter resolves the default `@repo/ai` service only
+when parsing begins; invalid AI configuration remains fail-loud at that
+selection boundary. The root `@repo/documents` barrel preserves its pre-1.0
+exports without eagerly loading the AI runtime.
+
+`@repo/documents/citation-source` remains the narrow relationship-key reader
+for Evidence. Provider-free lifecycle consumers must not broaden that citation
+contract or route Evidence through the root barrel.
+
 ## Data Model
 
 The foundational tables are:
@@ -135,8 +155,9 @@ The CSV parser is also deliberately small:
 - support quoted commas and escaped quotes;
 - fail loudly for unsupported unterminated quoted fields.
 
-The AI extraction parser is the first AI-backed parser seam. It is intentionally
-generic and fake-first:
+The AI extraction parser is the first AI-backed parser seam. It is published
+through `@repo/documents/parsers/ai-extraction` and is intentionally generic
+and fake-first:
 
 - it calls `packages/ai` through an injected `AiService`;
 - it records an `ai_generations` row through the AI service before returning
@@ -157,6 +178,12 @@ document parsers write directly to document tables or import provider SDKs.
 
 Tests that need deterministic parsing should use the fake parser from
 `@repo/documents/testing`, not a product-specific parser stub.
+
+The Documents import-boundary check runs source and built production-condition
+subprocesses. It denies AI, Blob, and Storage root/provider imports while a
+public `@repo/documents/core` service parses storage-backed Markdown through an
+injected `@repo/storage/core` service. A separate explicit-adapter probe proves
+malformed AI configuration is first evaluated when the AI parser is invoked.
 
 If parser execution fails after a parse run has started, the orchestrating
 adapter should call `failParseRunEffect`. Leaving a parse run in `running` after

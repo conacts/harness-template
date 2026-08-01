@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 
 import type { AuditActor, AuditContext } from "@repo/audit"
-import { createAiService, type AiAccessAuthorizationInput, type AiService } from "@repo/ai"
+import type { AiAccessAuthorizationInput, AiService } from "@repo/ai"
 import { Effect } from "effect"
 
 import { DocumentsParseResultError, DocumentsParserError } from "../errors.js"
@@ -28,8 +28,8 @@ export type CreateAiExtractionDocumentParserOptions = {
 export function createAiExtractionDocumentParser(
   options: CreateAiExtractionDocumentParserOptions
 ): DocumentParser {
-  const ai = options.ai ?? createAiService()
   const parserType = options.parserType ?? aiExtractionParserType
+  const resolveAiServiceEffect = createAiServiceResolver(options.ai, parserType)
 
   return {
     parserType,
@@ -39,6 +39,7 @@ export function createAiExtractionDocumentParser(
         maxSourceCharacters: options.maxSourceCharacters ?? defaultAiExtractionMaxSourceCharacters,
         parserType,
       })
+      const ai = yield* resolveAiServiceEffect()
       const generation = yield* ai
         .generateTextEffect({
           actor: options.actor ?? {
@@ -83,6 +84,31 @@ export function createAiExtractionDocumentParser(
       })
     }),
   }
+}
+
+function createAiServiceResolver(
+  injectedAi: AiService | undefined,
+  parserType: string
+): () => Effect.Effect<AiService, DocumentsParserError> {
+  if (injectedAi) {
+    return () => Effect.succeed(injectedAi)
+  }
+
+  let servicePromise: Promise<AiService> | undefined
+
+  return () =>
+    Effect.tryPromise({
+      try: () => {
+        servicePromise ??= import("@repo/ai").then(({ createAiService }) => createAiService())
+
+        return servicePromise
+      },
+      catch: (cause) =>
+        new DocumentsParserError({
+          cause,
+          parserType,
+        }),
+    })
 }
 
 function createSystemAiAuthorization(
