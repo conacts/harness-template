@@ -15,6 +15,11 @@ helpers, and durable billing record services.
   idempotent, and documented in `docs/harness/payments.md`.
 - Keep Stripe SDK calls and Stripe mutation helpers under
   `src/providers/stripe/`.
+- Keep `@repo/payments/core` free of database, Drizzle, Stripe SDK, and payment
+  environment runtime imports. Compose those defaults only in the live server
+  entry point.
+- Keep public Payments test doubles under `src/testing/`; they must return
+  Effects and let the caller choose where to run them.
 - Keep durable billing customer, checkout-session, and subscription writes
   behind the package repository/service boundary.
 - Emit only product-visible billing lifecycle audit events from `src/audit/`.
@@ -29,3 +34,5 @@ helpers, and durable billing record services.
   this package.
 - Do not log card data, raw webhook bodies, Stripe secrets, or full provider
   request payloads.
+- Do not call `Effect.runPromise` or another Effect runner inside core or
+  public testing helpers.

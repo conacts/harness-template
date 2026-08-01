@@ -5,7 +5,7 @@ import type {
   CreateBillingCustomerRecordInput,
   CreateCheckoutSessionRecordInput,
   UpsertSubscriptionSnapshotRecordInput,
-} from "../../repository/index.js"
+} from "../../repository/types.js"
 import { paymentsTestDate } from "../types.js"
 
 export function buildCreateBillingCustomerRecordInput(

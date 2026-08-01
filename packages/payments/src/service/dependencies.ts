@@ -1,24 +1,20 @@
-import { createAuditService } from "@repo/audit"
+import type { AuditService } from "@repo/audit"
 import { Effect } from "effect"
 
-import { PaymentsRepositoryError } from "../errors.js"
+import {
+  PaymentsProviderError,
+  PaymentsRepositoryError,
+  PaymentsWebhookVerificationError,
+} from "../errors.js"
 import {
   createBillingCheckoutSessionId,
   createBillingCustomerId,
   createBillingSubscriptionId,
 } from "../ids.js"
-import {
-  createStripeBillingProvider,
-  type StripeBillingProvider,
-} from "../providers/stripe/billing.js"
-import {
-  createDefaultPaymentsRepositoryEffect,
-  type PaymentsRepository,
-} from "../repository/index.js"
-import {
-  createPaymentsLifecycleTransactionRunner,
-  type RunPaymentsLifecycleTransactionEffect,
-} from "./transactions/index.js"
+import type { StripeBillingProvider } from "../provider.js"
+import type { PaymentsRepository } from "../repository/types.js"
+import { createDirectPaymentsLifecycleTransactionRunner } from "./transactions/direct.js"
+import type { RunPaymentsLifecycleTransactionEffect } from "./transactions/types.js"
 import type { CreatePaymentsServiceOptions } from "./types.js"
 
 export type PaymentsServiceDependencies = {
@@ -32,8 +28,19 @@ export type PaymentsServiceDependencies = {
   readonly stripe: StripeBillingProvider
 }
 
+export type PaymentsRuntimeAdapters = {
+  readonly createAuditService: () => AuditService
+  readonly createDatabaseLifecycleTransactionRunner: () => RunPaymentsLifecycleTransactionEffect
+  readonly createDefaultRepositoryEffect: () => Effect.Effect<
+    PaymentsRepository,
+    PaymentsRepositoryError
+  >
+  readonly createStripeBillingProvider: () => StripeBillingProvider
+}
+
 export function createPaymentsServiceDependencies(
-  options: CreatePaymentsServiceOptions = {}
+  options: CreatePaymentsServiceOptions = {},
+  runtimeAdapters?: PaymentsRuntimeAdapters
 ): PaymentsServiceDependencies {
   validatePaymentsPersistenceOptions(options)
 
@@ -41,7 +48,11 @@ export function createPaymentsServiceDependencies(
   const getRepository = persistenceMode === "database" ? undefined : options.getRepository
   const resolveRepositoryEffect = Effect.fn("payments.service.resolveRepository")(function* () {
     if (!getRepository) {
-      return yield* createDefaultPaymentsRepositoryEffect()
+      if (!runtimeAdapters) {
+        return yield* unavailableRepositoryEffect("resolvePaymentsRepository")
+      }
+
+      return yield* runtimeAdapters.createDefaultRepositoryEffect()
     }
 
     return yield* Effect.tryPromise({
@@ -57,20 +68,21 @@ export function createPaymentsServiceDependencies(
     switch (options.persistenceMode) {
       case undefined:
       case "database":
-        return createPaymentsLifecycleTransactionRunner({
-          mode: "database",
-        })
+        return (
+          runtimeAdapters?.createDatabaseLifecycleTransactionRunner() ??
+          createUnavailableLifecycleTransactionRunner()
+        )
       case "direct":
-        return createPaymentsLifecycleTransactionRunner({
-          auditService: options.audit ?? createAuditService(),
+        return createDirectPaymentsLifecycleTransactionRunner({
+          auditService:
+            options.audit ??
+            runtimeAdapters?.createAuditService() ??
+            createUnavailableAuditService(),
           mode: "direct",
           resolveRepositoryEffect,
         })
       case "custom-transaction":
-        return createPaymentsLifecycleTransactionRunner({
-          mode: "custom-transaction",
-          runLifecycleTransactionEffect: options.runLifecycleTransactionEffect,
-        })
+        return options.runLifecycleTransactionEffect
     }
   })()
 
@@ -82,7 +94,10 @@ export function createPaymentsServiceDependencies(
     packageName: options.packageName ?? "@repo/payments",
     resolveRepositoryEffect,
     runLifecycleTransactionEffect,
-    stripe: options.stripe ?? createStripeBillingProvider(),
+    stripe:
+      options.stripe ??
+      runtimeAdapters?.createStripeBillingProvider() ??
+      createUnavailableProvider(),
   }
 }
 
@@ -142,5 +157,58 @@ function validatePaymentsPersistenceOptions(
       return
     default:
       throw new TypeError(`Unsupported Payments persistence mode: ${String(persistenceMode)}.`)
+  }
+}
+
+function unavailableRepositoryEffect(
+  operation: string
+): Effect.Effect<never, PaymentsRepositoryError> {
+  return Effect.fail(
+    new PaymentsRepositoryError({
+      cause: new Error("Payments runtime adapter is unavailable."),
+      operation,
+    })
+  )
+}
+
+function createUnavailableLifecycleTransactionRunner(): RunPaymentsLifecycleTransactionEffect {
+  return () => unavailableRepositoryEffect("runPaymentsLifecycleTransaction")
+}
+
+function createUnavailableAuditService(): AuditService {
+  const unavailable = () => Effect.die("Payments audit adapter is unavailable.")
+
+  return {
+    checkHealthEffect: unavailable,
+    getResourceTimelineEffect: unavailable,
+    listAuditEventsEffect: unavailable,
+    recordAuditEventEffect: unavailable,
+  }
+}
+
+function createUnavailableProvider(): StripeBillingProvider {
+  const providerFailure = (operation: string) =>
+    Effect.fail(
+      new PaymentsProviderError({
+        cause: new Error("Payments provider adapter is unavailable."),
+        operation,
+      })
+    )
+
+  return {
+    constructWebhookEventEffect: () =>
+      Effect.fail(
+        new PaymentsWebhookVerificationError({
+          cause: new Error("Payments provider adapter is unavailable."),
+        })
+      ),
+    createCheckoutSessionEffect: () => providerFailure("stripe.checkout.sessions.create"),
+    createCustomerEffect: () => providerFailure("stripe.customers.create"),
+    getFixedMonthlyPriceId: () => {
+      throw new TypeError(
+        "Payments provider adapter is unavailable. Import the server runtime or inject a provider."
+      )
+    },
+    retrieveSubscriptionEffect: () => providerFailure("stripe.subscriptions.retrieve"),
   }
 }

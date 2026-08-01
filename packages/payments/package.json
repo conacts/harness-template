@@ -10,10 +10,11 @@
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "stripe:setup": "node scripts/setup-fixed-subscription.mjs",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --passWithNoTests && pnpm test:imports",
     "test:consumer": "pnpm build && node scripts/check-consumer.mjs",
+    "test:imports": "node scripts/check-import-boundary.mjs",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
-    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:unit": "pnpm typecheck && vitest run --config vitest.unit.config.ts --passWithNoTests && pnpm test:imports",
     "test:watch": "vitest --watch --passWithNoTests",
     "typecheck": "tsc --noEmit"
   },
@@ -25,6 +26,14 @@
       },
       "types": "./src/index.ts",
       "default": "./src/index.ts"
+    },
+    "./core": {
+      "production": {
+        "types": "./dist/core.d.ts",
+        "default": "./dist/core.js"
+      },
+      "types": "./src/core.ts",
+      "default": "./src/core.ts"
     },
     "./env": {
       "production": {
@@ -65,6 +74,7 @@
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^24.13.3",
+    "tsx": "^4.23.1",
     "typescript": "^5.9.3",
     "vitest": "^4.1.10"
   },

@@ -1,4 +1,4 @@
-export { createPaymentsService } from "./factory.js"
+export { createPaymentsService } from "./runtime.js"
 export { paymentsServiceAccessClassifications } from "./access-classification.js"
 export type {
   BillingAccessStatus,

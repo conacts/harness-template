@@ -1,0 +1,132 @@
+import { createAuditTestHarness } from "@repo/audit/testing"
+import { Effect } from "effect"
+import { describe, expect, it } from "vitest"
+
+import { PaymentsProviderError, PaymentsWebhookVerificationError } from "../errors.js"
+import { createPaymentsService } from "../service/factory.js"
+import { createFakeStripeBillingProvider } from "./provider.js"
+import { createMemoryPaymentsRepository } from "./repository.js"
+import { paymentsTestDate } from "./types.js"
+
+const organizationId = "org_payments_harness"
+const authorization = {
+  actor: {
+    apiKeyId: "key_payments_harness",
+    configId: organizationId,
+    environment: "test",
+    organizationId,
+    type: "api_key",
+  },
+  permissionGrants: [{ permissions: ["create"], resource: "billing_checkout_session" }],
+} as const
+
+describe("Payments public testing harness", () => {
+  it("releases a failed provider claim and retries the same audited intent idempotently", async () => {
+    const repository = createMemoryPaymentsRepository({ now: () => paymentsTestDate })
+    const { auditRepository, auditService } = createAuditTestHarness({
+      now: () => paymentsTestDate,
+    })
+    let providerAttempts = 0
+    const stripe = createFakeStripeBillingProvider({
+      createCheckoutSessionEffect: () => {
+        providerAttempts += 1
+
+        if (providerAttempts === 1) {
+          return Effect.fail(
+            new PaymentsProviderError({
+              cause: new Error("provider unavailable"),
+              operation: "stripe.checkout.sessions.create",
+            })
+          )
+        }
+
+        return Effect.succeed({
+          expiresAt: new Date("2026-01-01T23:00:00.000Z"),
+          providerCheckoutSessionId: "cs_payments_retry",
+          providerSubscriptionId: null,
+          url: "https://checkout.stripe.test/cs_payments_retry",
+        })
+      },
+      createCustomerEffect: () => Effect.succeed({ providerCustomerId: "cus_payments_retry" }),
+    })
+    const service = createPaymentsService({
+      audit: auditService,
+      createCheckoutSessionId: () => "billing_checkout_payments_retry",
+      createCustomerId: () => "billing_customer_payments_retry",
+      getRepository: () => repository,
+      now: () => paymentsTestDate,
+      persistenceMode: "direct",
+      stripe,
+    })
+    const input = {
+      authorization,
+      cancelUrl: "https://example.test/cancel",
+      organizationId,
+      successUrl: "https://example.test/success",
+    } as const
+
+    const firstError = await Effect.runPromise(
+      Effect.flip(service.createHostedCheckoutSessionEffect(input))
+    )
+    const released = await Effect.runPromise(
+      repository.findCheckoutSessionByIdEffect({
+        checkoutSessionId: "billing_checkout_payments_retry",
+        organizationId,
+      })
+    )
+    const retried = await Effect.runPromise(service.createHostedCheckoutSessionEffect(input))
+    const auditEvents = await Effect.runPromise(
+      auditRepository.listAuditEventsEffect({ limit: 10, organizationId })
+    )
+
+    expect(firstError).toBeInstanceOf(PaymentsProviderError)
+    expect(released).toMatchObject({
+      errorSummary: "Hosted Checkout provider attempt requires idempotent retry.",
+      id: "billing_checkout_payments_retry",
+      providerAttemptStartedAt: null,
+      providerCheckoutSessionId: null,
+      status: "pending",
+    })
+    expect(retried).toMatchObject({
+      checkoutSession: {
+        id: "billing_checkout_payments_retry",
+        providerCheckoutSessionId: "cs_payments_retry",
+      },
+      provider: { providerCheckoutSessionId: "cs_payments_retry" },
+    })
+    expect(providerAttempts).toBe(2)
+    expect(auditEvents.map((event) => event.action).sort()).toEqual([
+      "billing.checkout.started",
+      "billing.customer.created",
+    ])
+  })
+
+  it("keeps webhook verification inside the configurable fake provider", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const { auditService } = createAuditTestHarness()
+    const service = createPaymentsService({
+      audit: auditService,
+      getRepository: () => repository,
+      persistenceMode: "direct",
+      stripe: createFakeStripeBillingProvider({
+        constructWebhookEventEffect: () =>
+          Effect.fail(
+            new PaymentsWebhookVerificationError({
+              cause: new Error("invalid fake signature"),
+            })
+          ),
+      }),
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.syncStripeWebhookEventEffect({
+          payload: "{}",
+          signature: "invalid",
+        })
+      )
+    )
+
+    expect(error).toBeInstanceOf(PaymentsWebhookVerificationError)
+  })
+})
