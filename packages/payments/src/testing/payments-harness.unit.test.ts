@@ -241,9 +241,10 @@ describe("Payments public testing harness", () => {
     expect(latestAfterCreationTieBreak?.id).toBe("billing_subscription_created_first")
   })
 
-  it("matches durable checkout completion updates for explicit null and omitted fields", async () => {
+  it("matches durable checkout completion fields and write timestamp", async () => {
     const completedAt = new Date("2026-01-02T00:00:00.000Z")
     const staleMetadata = { stale: true }
+    const writeAt = new Date("2026-01-03T00:00:00.000Z")
     const repository = createMemoryPaymentsRepository({
       checkoutSessions: [
         buildBillingCheckoutSessionRecord({
@@ -259,6 +260,7 @@ describe("Payments public testing harness", () => {
           providerCheckoutSessionId: "cs_stale_preserve",
         }),
       ],
+      now: () => writeAt,
     })
 
     const cleared = await Effect.runPromise(
@@ -279,14 +281,18 @@ describe("Payments public testing harness", () => {
     )
 
     expect(cleared).toMatchObject({
+      completedAt,
       metadataJson: null,
       providerCheckoutSessionId: null,
       status: "completed",
+      updatedAt: writeAt,
     })
     expect(preserved).toMatchObject({
+      completedAt,
       metadataJson: staleMetadata,
       providerCheckoutSessionId: "cs_stale_preserve",
       status: "completed",
+      updatedAt: writeAt,
     })
   })
 

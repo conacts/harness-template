@@ -237,7 +237,7 @@ export function createMemoryPaymentsRepository(
               ? existing.providerCheckoutSessionId
               : input.providerCheckoutSessionId,
           status: "completed",
-          updatedAt: input.completedAt,
+          updatedAt: now(),
         } satisfies BillingCheckoutSessionRecord
 
         checkoutSessions[index] = updated
