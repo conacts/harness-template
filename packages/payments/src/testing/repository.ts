@@ -47,7 +47,6 @@ export function createMemoryPaymentsRepository(
       const existing = checkoutSessions.find(
         (checkoutSession) =>
           checkoutSession.organizationId === input.organizationId &&
-          checkoutSession.provider === input.provider &&
           checkoutSession.status === "pending" &&
           checkoutSession.pendingHostedClaimAuthoritative &&
           checkoutSession.metadataJson?.checkoutUrlRequested === true
@@ -123,7 +122,6 @@ export function createMemoryPaymentsRepository(
         customers.find(
           (record) =>
             record.organizationId === input.organizationId &&
-            record.provider === input.provider &&
             record.status === (input.status ?? "active")
         ) ?? null
       ),
@@ -131,26 +129,19 @@ export function createMemoryPaymentsRepository(
       Effect.succeed(
         customers.find(
           (record) =>
-            record.provider === input.provider &&
             record.providerCustomerId === input.providerCustomerId &&
             record.status === (input.status ?? "active")
         ) ?? null
       ),
     findBillingSubscriptionByOrganizationEffect: (input) =>
       Effect.succeed(
-        subscriptions
-          .filter(
-            (record) =>
-              record.organizationId === input.organizationId && record.provider === input.provider
-          )
-          .at(-1) ?? null
+        subscriptions.filter((record) => record.organizationId === input.organizationId).at(-1) ??
+          null
       ),
     findBillingSubscriptionByProviderEffect: (input) =>
       Effect.succeed(
         subscriptions.find(
-          (record) =>
-            record.provider === input.provider &&
-            record.providerSubscriptionId === input.providerSubscriptionId
+          (record) => record.providerSubscriptionId === input.providerSubscriptionId
         ) ?? null
       ),
     findCheckoutSessionByIdEffect: (input) =>
@@ -165,9 +156,7 @@ export function createMemoryPaymentsRepository(
         checkoutSessions
           .filter(
             (record) =>
-              record.organizationId === input.organizationId &&
-              record.provider === input.provider &&
-              record.status === "pending"
+              record.organizationId === input.organizationId && record.status === "pending"
           )
           .at(-1) ?? null
       ),

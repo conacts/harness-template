@@ -5,6 +5,19 @@ const packageDirectory = fileURLToPath(new URL("..", import.meta.url))
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url))
 const tsxCliPath = fileURLToPath(import.meta.resolve("tsx/cli"))
 
+/**
+ * @typedef {import("node:child_process").SpawnSyncReturns<string>} ProbeResult
+ * @typedef {{
+ *   actions: string[]
+ *   checkoutStatus: "completed"
+ *   coreService: "function"
+ *   memoryRepository: "function"
+ *   providerSessionId: "cs_import_boundary"
+ *   testingProvider: "function"
+ *   webhookHandled: true
+ * }} PaymentsImportProbe
+ */
+
 execFileSync("pnpm", ["exec", "turbo", "build", "--filter=@repo/payments"], {
   cwd: repositoryRoot,
   stdio: "inherit",
@@ -174,6 +187,10 @@ process.stdout.write(
   })}\n`
 )
 
+/**
+ * @param {string[]} specifiers
+ * @returns {string}
+ */
 function createDenyImportsUrl(specifiers) {
   const hookSource = `
     import { registerHooks } from "node:module"
@@ -194,6 +211,10 @@ function createDenyImportsUrl(specifiers) {
   return `data:text/javascript,${encodeURIComponent(hookSource)}`
 }
 
+/**
+ * @param {string[]} args
+ * @returns {PaymentsImportProbe}
+ */
 function runSuccessfulProbe(args) {
   const probe = spawnSync(process.execPath, args, {
     cwd: packageDirectory,
@@ -209,6 +230,7 @@ function runSuccessfulProbe(args) {
     throw new Error(probe.stderr)
   }
 
+  /** @type {unknown} */
   const parsed = JSON.parse(probe.stdout)
   const expectedActions = [
     "billing.customer.created",
@@ -217,6 +239,8 @@ function runSuccessfulProbe(args) {
   ]
 
   if (
+    !isUnknownRecord(parsed) ||
+    !isStringArray(parsed.actions) ||
     parsed.checkoutStatus !== "completed" ||
     parsed.coreService !== "function" ||
     parsed.memoryRepository !== "function" ||
@@ -229,4 +253,20 @@ function runSuccessfulProbe(args) {
   }
 
   return parsed
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
+function isUnknownRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+/**
+ * @param {unknown} value
+ * @returns {value is string[]}
+ */
+function isStringArray(value) {
+  return Array.isArray(value) && value.every((item) => typeof item === "string")
 }
