@@ -146,6 +146,53 @@ describe("Payments public testing harness", () => {
     }
   })
 
+  it("rejects checkout-session unique-key conflicts in pending claims", async () => {
+    const existing = buildBillingCheckoutSessionRecord({
+      id: "billing_checkout_claim_existing",
+      idempotencyKey: "checkout-claim-existing",
+      organizationId: "org_payments_existing",
+      providerCheckoutSessionId: "cs_claim_existing",
+    })
+    const repository = createMemoryPaymentsRepository({ checkoutSessions: [existing] })
+    const claim = {
+      billingCustomerId: "billing_customer_claim_unique",
+      cancelUrl: "https://example.test/cancel",
+      id: "billing_checkout_claim_unique",
+      idempotencyKey: "checkout-claim-unique",
+      metadataJson: { checkoutUrlRequested: true },
+      mode: "subscription",
+      organizationId,
+      provider: "stripe",
+      providerCheckoutSessionId: "cs_claim_unique",
+      successUrl: "https://example.test/success",
+    } as const
+    const conflictingClaims = [
+      { ...claim, id: existing.id },
+      { ...claim, providerCheckoutSessionId: existing.providerCheckoutSessionId },
+      { ...claim, idempotencyKey: existing.idempotencyKey },
+    ]
+
+    for (const conflictingClaim of conflictingClaims) {
+      const error = await Effect.runPromise(
+        Effect.flip(repository.claimPendingCheckoutSessionRecordEffect(conflictingClaim))
+      )
+
+      expect(error).toMatchObject({
+        _tag: "PaymentsRepositoryError",
+        operation: "claimPendingCheckoutSessionRecord",
+      })
+    }
+
+    await expect(
+      Effect.runPromise(
+        repository.findPendingCheckoutSessionByOrganizationEffect({
+          organizationId,
+          provider: "stripe",
+        })
+      )
+    ).resolves.toBeNull()
+  })
+
   it("rejects duplicate provider checkout-session attachments", async () => {
     const firstCheckout = buildBillingCheckoutSessionRecord({
       id: "billing_checkout_attach_first",

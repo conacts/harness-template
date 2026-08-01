@@ -84,7 +84,7 @@ export function createMemoryPaymentsRepository(
         return record
       }),
     claimPendingCheckoutSessionRecordEffect: (input) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
         const existing = checkoutSessions.find(
           (checkoutSession) =>
             checkoutSession.organizationId === input.organizationId &&
@@ -95,6 +95,26 @@ export function createMemoryPaymentsRepository(
 
         if (existing) {
           return { checkoutSession: existing, created: false }
+        }
+
+        const conflictingCheckoutSession = checkoutSessions.find(
+          (checkoutSession) =>
+            checkoutSession.id === input.id ||
+            (input.providerCheckoutSessionId !== null &&
+              input.providerCheckoutSessionId !== undefined &&
+              checkoutSession.providerCheckoutSessionId === input.providerCheckoutSessionId) ||
+            (input.idempotencyKey !== null &&
+              input.idempotencyKey !== undefined &&
+              checkoutSession.idempotencyKey === input.idempotencyKey)
+        )
+
+        if (conflictingCheckoutSession) {
+          return yield* Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("Conflicting billing checkout session claim."),
+              operation: "claimPendingCheckoutSessionRecord",
+            })
+          )
         }
 
         const checkoutSession = createCheckoutSessionRecord(input, now())
