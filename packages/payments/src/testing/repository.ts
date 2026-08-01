@@ -272,11 +272,21 @@ export function createMemoryPaymentsRepository(
         return updated
       }),
     upsertSubscriptionSnapshotEffect: (input) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
         const index = subscriptions.findIndex(
           (record) => record.providerSubscriptionId === input.providerSubscriptionId
         )
         const existing = subscriptions[index]
+
+        if (existing && existing.organizationId !== input.organizationId) {
+          return yield* Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("Conflicting billing subscription organization."),
+              operation: "upsertSubscriptionSnapshot",
+            })
+          )
+        }
+
         const record = createBillingSubscriptionRecord(input, existing, now())
 
         if (existing) {

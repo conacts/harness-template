@@ -241,6 +241,39 @@ describe("Payments public testing harness", () => {
     expect(latestAfterCreationTieBreak?.id).toBe("billing_subscription_created_first")
   })
 
+  it("rejects cross-organization subscription upserts", async () => {
+    const existing = buildBillingSubscriptionRecord({
+      id: "billing_subscription_tenant_owner",
+      organizationId,
+      providerSubscriptionId: "sub_tenant_owner",
+    })
+    const repository = createMemoryPaymentsRepository({ subscriptions: [existing] })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        repository.upsertSubscriptionSnapshotEffect({
+          id: "billing_subscription_cross_tenant",
+          organizationId: "org_payments_other",
+          provider: "stripe",
+          providerSubscriptionId: existing.providerSubscriptionId,
+          status: "active",
+        })
+      )
+    )
+    const preserved = await Effect.runPromise(
+      repository.findBillingSubscriptionByProviderEffect({
+        provider: "stripe",
+        providerSubscriptionId: existing.providerSubscriptionId,
+      })
+    )
+
+    expect(error).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "upsertSubscriptionSnapshot",
+    })
+    expect(preserved).toEqual(existing)
+  })
+
   it("matches durable checkout completion fields and write timestamp", async () => {
     const completedAt = new Date("2026-01-02T00:00:00.000Z")
     const staleMetadata = { stale: true }
