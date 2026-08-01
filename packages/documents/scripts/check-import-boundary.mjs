@@ -5,6 +5,23 @@ const packageDirectory = fileURLToPath(new URL("..", import.meta.url))
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url))
 const tsxCliPath = fileURLToPath(import.meta.resolve("tsx/cli"))
 
+/**
+ * @typedef {import("node:child_process").SpawnSyncReturns<string>} ProbeResult
+ * @typedef {{
+ *   aiParserInRoot: "function"
+ *   citationSource: "function"
+ *   chunks: string[]
+ *   createDocumentsService: "function"
+ *   parserType: "markdown"
+ *   rootCompatibility: true
+ * }} ProviderFreeImportProbe
+ * @typedef {{
+ *   causeMessage: string
+ *   parserType: "ai_extraction"
+ *   tag: "DocumentsParserError"
+ * }} AiAdapterProbe
+ */
+
 execFileSync("pnpm", ["exec", "turbo", "build", "--filter=@repo/documents"], {
   cwd: repositoryRoot,
   stdio: "inherit",
@@ -202,6 +219,10 @@ process.stdout.write(
   })}\n`
 )
 
+/**
+ * @param {string[]} specifiers
+ * @returns {string}
+ */
 function createDenyImportsUrl(specifiers) {
   const source = `
     import { registerHooks } from "node:module"
@@ -222,6 +243,10 @@ function createDenyImportsUrl(specifiers) {
   return `data:text/javascript,${encodeURIComponent(source)}`
 }
 
+/**
+ * @param {string[]} args
+ * @returns {ProviderFreeImportProbe}
+ */
 function runSuccessfulProviderFreeProbe(args) {
   const probe = runProbe(args)
 
@@ -229,6 +254,7 @@ function runSuccessfulProviderFreeProbe(args) {
     throw new Error(probe.stderr)
   }
 
+  /** @type {unknown} */
   const parsed = JSON.parse(probe.stdout)
 
   if (
@@ -244,9 +270,20 @@ function runSuccessfulProviderFreeProbe(args) {
     throw new Error("Expected the Documents provider-free probe to return the validated result.")
   }
 
-  return parsed
+  return {
+    aiParserInRoot: parsed.aiParserInRoot,
+    citationSource: parsed.citationSource,
+    chunks: ["Access Reviews", "Owners review access quarterly."],
+    createDocumentsService: parsed.createDocumentsService,
+    parserType: parsed.parserType,
+    rootCompatibility: parsed.rootCompatibility,
+  }
 }
 
+/**
+ * @param {string[]} args
+ * @returns {AiAdapterProbe}
+ */
 function runSuccessfulAiAdapterProbe(args) {
   const probe = runProbe(args)
 
@@ -254,6 +291,7 @@ function runSuccessfulAiAdapterProbe(args) {
     throw new Error(probe.stderr)
   }
 
+  /** @type {unknown} */
   const parsed = JSON.parse(probe.stdout)
 
   if (
@@ -266,9 +304,17 @@ function runSuccessfulAiAdapterProbe(args) {
     throw new Error("Expected the explicit AI parser probe to fail on malformed AI configuration.")
   }
 
-  return parsed
+  return {
+    causeMessage: parsed.causeMessage,
+    parserType: parsed.parserType,
+    tag: parsed.tag,
+  }
 }
 
+/**
+ * @param {string[]} args
+ * @returns {ProbeResult}
+ */
 function runProbe(args) {
   return spawnSync(process.execPath, args, {
     cwd: packageDirectory,
@@ -278,6 +324,10 @@ function runProbe(args) {
   })
 }
 
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
 function isUnknownRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
