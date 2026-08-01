@@ -4,7 +4,10 @@ import { describe, expect, it } from "vitest"
 
 import { PaymentsProviderError, PaymentsWebhookVerificationError } from "../errors.js"
 import { createPaymentsService } from "../service/factory.js"
-import { buildBillingCheckoutSessionRecord } from "./factories/payments.js"
+import {
+  buildBillingCheckoutSessionRecord,
+  buildBillingSubscriptionRecord,
+} from "./factories/payments.js"
 import { createFakeStripeBillingProvider } from "./provider.js"
 import { createMemoryPaymentsRepository } from "./repository.js"
 import { paymentsTestDate } from "./types.js"
@@ -89,6 +92,60 @@ describe("Payments public testing harness", () => {
     )
 
     expect(pendingCheckout?.id).toBe("billing_checkout_preserved_z")
+  })
+
+  it("matches durable subscription selection order by update and creation timestamps", async () => {
+    const updatedFirst = buildBillingSubscriptionRecord({
+      createdAt: new Date("2026-01-01T00:00:00.000Z"),
+      id: "billing_subscription_updated_first",
+      organizationId,
+      providerSubscriptionId: "sub_updated_first",
+      updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+    })
+    const createdFirst = buildBillingSubscriptionRecord({
+      createdAt: new Date("2026-01-02T00:00:00.000Z"),
+      id: "billing_subscription_created_first",
+      organizationId,
+      providerSubscriptionId: "sub_created_first",
+      updatedAt: new Date("2026-01-02T00:00:00.000Z"),
+    })
+    const repository = createMemoryPaymentsRepository({
+      now: () => new Date("2026-01-04T00:00:00.000Z"),
+      subscriptions: [updatedFirst, createdFirst],
+    })
+
+    const updatedSubscription = await Effect.runPromise(
+      repository.upsertSubscriptionSnapshotEffect({
+        id: updatedFirst.id,
+        organizationId,
+        provider: "stripe",
+        providerSubscriptionId: updatedFirst.providerSubscriptionId,
+        status: "active",
+      })
+    )
+    const latestAfterUpdate = await Effect.runPromise(
+      repository.findBillingSubscriptionByOrganizationEffect({
+        organizationId,
+        provider: "stripe",
+      })
+    )
+
+    expect(latestAfterUpdate).toEqual(updatedSubscription)
+
+    const equalUpdateRepository = createMemoryPaymentsRepository({
+      subscriptions: [
+        { ...createdFirst, updatedAt: updatedSubscription.updatedAt },
+        { ...updatedFirst, updatedAt: updatedSubscription.updatedAt },
+      ],
+    })
+    const latestAfterCreationTieBreak = await Effect.runPromise(
+      equalUpdateRepository.findBillingSubscriptionByOrganizationEffect({
+        organizationId,
+        provider: "stripe",
+      })
+    )
+
+    expect(latestAfterCreationTieBreak?.id).toBe("billing_subscription_created_first")
   })
 
   it("releases a failed provider claim and retries the same audited intent idempotently", async () => {

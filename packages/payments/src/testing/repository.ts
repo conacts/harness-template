@@ -143,8 +143,9 @@ export function createMemoryPaymentsRepository(
     findBillingSubscriptionByOrganizationEffect: (input) =>
       Effect.sync(
         () =>
-          subscriptions.filter((record) => record.organizationId === input.organizationId).at(-1) ??
-          null
+          subscriptions
+            .filter((record) => record.organizationId === input.organizationId)
+            .sort(compareBillingSubscriptions)[0] ?? null
       ),
     findBillingSubscriptionByProviderEffect: (input) =>
       Effect.sync(
@@ -246,6 +247,17 @@ export function createMemoryPaymentsRepository(
         return record
       }),
   }
+}
+
+function compareBillingSubscriptions(
+  left: BillingSubscriptionRecord,
+  right: BillingSubscriptionRecord
+): number {
+  const updatedAtOrder = right.updatedAt.getTime() - left.updatedAt.getTime()
+
+  return updatedAtOrder !== 0
+    ? updatedAtOrder
+    : right.createdAt.getTime() - left.createdAt.getTime()
 }
 
 function comparePendingCheckoutSessions(
