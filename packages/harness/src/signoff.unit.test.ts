@@ -1,5 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs"
+import os from "node:os"
+import path from "node:path"
 
 import {
   runSignoffCiEffect,
@@ -123,6 +126,46 @@ describe("runSignoffCiEffect", () => {
     })
   )
 
+  it.effect("writes default timing evidence at the resolved repository root", () =>
+    Effect.gen(function* () {
+      const temporaryRoot = mkdtempSync(path.join(os.tmpdir(), "harness-signoff-timing-test-"))
+      const repositoryRoot = path.join(temporaryRoot, "repository")
+      const packageDirectory = path.join(repositoryRoot, "packages", "harness")
+      mkdirSync(packageDirectory, { recursive: true })
+
+      try {
+        const fake = createFakeRunner({ repoRoot: repositoryRoot })
+        const report = yield* runSignoffCiEffect(
+          {
+            cwd: packageDirectory,
+            env: {},
+            timing: {
+              now: fake.timing.now,
+              recordedAt: fake.timing.recordedAt,
+            },
+          },
+          fake.runner
+        )
+
+        assert.isTrue(report.ok)
+        assert.isFalse(existsSync(path.join(packageDirectory, ".harness")))
+        const record: unknown = JSON.parse(
+          readFileSync(
+            path.join(repositoryRoot, ".harness", "logs", "signoff-timing.jsonl"),
+            "utf8"
+          )
+        )
+        if (!isUnknownRecord(record)) {
+          throw new Error("expected signoff timing record")
+        }
+        assert.strictEqual(record.commit, HEAD)
+        assert.strictEqual(record.status, "success")
+      } finally {
+        rmSync(temporaryRoot, { force: true, recursive: true })
+      }
+    })
+  )
+
   it.effect("refuses a dirty tree before checks or publication", () =>
     Effect.gen(function* () {
       const fake = createFakeRunner({ dirty: true })
@@ -196,6 +239,7 @@ type FakeRunnerOptions = {
   readonly extensionRepository?: string
   readonly extensionRevision?: string
   readonly pushedHead?: string
+  readonly repoRoot?: string
 }
 
 function createFakeRunner(options: FakeRunnerOptions = {}) {
@@ -213,7 +257,7 @@ function createFakeRunner(options: FakeRunnerOptions = {}) {
         calls.push(formatCall("capture", spec))
 
         if (matches(spec, "git", ["rev-parse", "--show-toplevel"])) {
-          return outcome("/repo\n")
+          return outcome(`${options.repoRoot ?? "/repo"}\n`)
         }
 
         if (matches(spec, "gh", ["extension", "list"])) {
@@ -318,4 +362,8 @@ function matches(
 
 function outcome(stdout: string, exitCode = 0): SignoffCommandOutcome {
   return { exitCode, stderr: "", stdout }
+}
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }

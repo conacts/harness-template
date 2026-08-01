@@ -227,14 +227,14 @@ export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")(function* (
   options: SignoffOptions,
   runner: SignoffCommandRunner = createLiveSignoffCommandRunner()
 ) {
-  const timing = createSignoffTimingSession(options.cwd, options.timing)
+  const repoRootResult = yield* capture(runner, options, "git", ["rev-parse", "--show-toplevel"])
+  const repoRoot = repoRootResult.stdout.trim()
+  const timing = createSignoffTimingSession(repoRoot || options.cwd, options.timing)
   let timingCommit: string | null = null
   const finish = (report: SignoffCiReport): SignoffCiReport => {
     timing.finish({ commit: report.checkedHead ?? timingCommit, ok: report.ok })
     return report
   }
-  const repoRootResult = yield* capture(runner, options, "git", ["rev-parse", "--show-toplevel"])
-  const repoRoot = repoRootResult.stdout.trim()
 
   if (repoRootResult.exitCode !== 0 || repoRoot.length === 0) {
     return finish(
