@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 
 import { PaymentsProviderError, PaymentsWebhookVerificationError } from "../errors.js"
 import { createPaymentsService } from "../service/factory.js"
+import { buildBillingCheckoutSessionRecord } from "./factories/payments.js"
 import { createFakeStripeBillingProvider } from "./provider.js"
 import { createMemoryPaymentsRepository } from "./repository.js"
 import { paymentsTestDate } from "./types.js"
@@ -47,6 +48,47 @@ describe("Payments public testing harness", () => {
 
     expect(nowCalls).toBe(2)
     expect(second.createdAt.getTime()).toBe(first.createdAt.getTime() + 1)
+  })
+
+  it("matches durable pending-checkout selection order for preserved rows", async () => {
+    const newestCreatedAt = new Date("2026-01-02T00:00:00.000Z")
+    const repository = createMemoryPaymentsRepository({
+      checkoutSessions: [
+        buildBillingCheckoutSessionRecord({
+          createdAt: new Date("2026-01-03T00:00:00.000Z"),
+          id: "billing_checkout_authoritative",
+          organizationId,
+          pendingHostedClaimAuthoritative: true,
+        }),
+        buildBillingCheckoutSessionRecord({
+          createdAt: paymentsTestDate,
+          id: "billing_checkout_preserved_old",
+          organizationId,
+          pendingHostedClaimAuthoritative: false,
+        }),
+        buildBillingCheckoutSessionRecord({
+          createdAt: newestCreatedAt,
+          id: "billing_checkout_preserved_a",
+          organizationId,
+          pendingHostedClaimAuthoritative: false,
+        }),
+        buildBillingCheckoutSessionRecord({
+          createdAt: newestCreatedAt,
+          id: "billing_checkout_preserved_z",
+          organizationId,
+          pendingHostedClaimAuthoritative: false,
+        }),
+      ],
+    })
+
+    const pendingCheckout = await Effect.runPromise(
+      repository.findPendingCheckoutSessionByOrganizationEffect({
+        organizationId,
+        provider: "stripe",
+      })
+    )
+
+    expect(pendingCheckout?.id).toBe("billing_checkout_preserved_z")
   })
 
   it("releases a failed provider claim and retries the same audited intent idempotently", async () => {

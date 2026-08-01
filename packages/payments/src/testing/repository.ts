@@ -170,7 +170,7 @@ export function createMemoryPaymentsRepository(
               (record) =>
                 record.organizationId === input.organizationId && record.status === "pending"
             )
-            .at(-1) ?? null
+            .sort(comparePendingCheckoutSessions)[0] ?? null
       ),
     markCheckoutSessionCompletedEffect: (input) =>
       Effect.sync(() => {
@@ -246,6 +246,22 @@ export function createMemoryPaymentsRepository(
         return record
       }),
   }
+}
+
+function comparePendingCheckoutSessions(
+  left: BillingCheckoutSessionRecord,
+  right: BillingCheckoutSessionRecord
+): number {
+  const authorityOrder =
+    Number(left.pendingHostedClaimAuthoritative) - Number(right.pendingHostedClaimAuthoritative)
+
+  if (authorityOrder !== 0) {
+    return authorityOrder
+  }
+
+  const createdAtOrder = right.createdAt.getTime() - left.createdAt.getTime()
+
+  return createdAtOrder !== 0 ? createdAtOrder : right.id.localeCompare(left.id)
 }
 
 function createBillingCustomerRecord(
