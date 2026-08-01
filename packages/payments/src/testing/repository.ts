@@ -32,15 +32,12 @@ export function createMemoryPaymentsRepository(
   return {
     createBillingCustomerRecordEffect: (input) =>
       Effect.gen(function* () {
-        const status = input.status ?? "active"
         const conflictingCustomer = customers.find(
           (customer) =>
-            (customer.provider === input.provider &&
-              customer.providerCustomerId === input.providerCustomerId) ||
-            (status === "active" &&
+            customer.providerCustomerId === input.providerCustomerId ||
+            ((input.status ?? "active") === "active" &&
               customer.status === "active" &&
-              customer.organizationId === input.organizationId &&
-              customer.provider === input.provider)
+              customer.organizationId === input.organizationId)
         )
 
         if (conflictingCustomer) {
