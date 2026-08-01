@@ -100,6 +100,52 @@ describe("Payments public testing harness", () => {
     })
   })
 
+  it("matches durable checkout-session uniqueness constraints", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const checkoutSession = {
+      billingCustomerId: "billing_customer_checkout_unique",
+      cancelUrl: "https://example.test/cancel",
+      id: "billing_checkout_unique",
+      idempotencyKey: "checkout-idempotency-unique",
+      mode: "subscription",
+      organizationId,
+      provider: "stripe",
+      providerCheckoutSessionId: "cs_checkout_unique",
+      successUrl: "https://example.test/success",
+    } as const
+
+    await Effect.runPromise(repository.createCheckoutSessionRecordEffect(checkoutSession))
+
+    const duplicateInputs = [
+      {
+        ...checkoutSession,
+        idempotencyKey: "checkout-idempotency-other-id",
+        providerCheckoutSessionId: "cs_checkout_other_id",
+      },
+      {
+        ...checkoutSession,
+        id: "billing_checkout_duplicate_provider_session",
+        idempotencyKey: "checkout-idempotency-other-provider-session",
+      },
+      {
+        ...checkoutSession,
+        id: "billing_checkout_duplicate_idempotency",
+        providerCheckoutSessionId: "cs_checkout_other_idempotency",
+      },
+    ]
+
+    for (const duplicateInput of duplicateInputs) {
+      const error = await Effect.runPromise(
+        Effect.flip(repository.createCheckoutSessionRecordEffect(duplicateInput))
+      )
+
+      expect(error).toMatchObject({
+        _tag: "PaymentsRepositoryError",
+        operation: "createCheckoutSessionRecord",
+      })
+    }
+  })
+
   it("matches durable pending-checkout selection order for preserved rows", async () => {
     const newestCreatedAt = new Date("2026-01-02T00:00:00.000Z")
     const repository = createMemoryPaymentsRepository({
