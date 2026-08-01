@@ -67,6 +67,11 @@ Use T3 Env for typed environment variable contracts.
   headers.
 - `apps/web/env.ts` validates the marketing/docs web runtime env and is imported
   by `apps/web/next.config.ts`.
+- `apps/cli/src/env.ts` validates the API client and local example-materializer
+  contracts. `HARNESS_REFERENCE_ORGANIZATION_PASSWORD` is an optional,
+  local-only secret consumed only when the operator also passes
+  `--allow-local-password`; it must never be generated into shared runtime
+  files or returned in command output.
 
 ## Example Files
 

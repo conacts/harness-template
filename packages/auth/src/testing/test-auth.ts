@@ -37,6 +37,24 @@ export async function createSignedBrowserSessionForTesting(input: {
   return createBrowserSessionCookieForTesting(input)
 }
 
+export async function setPasswordForTesting(input: {
+  readonly password: string
+  readonly userId: string
+}): Promise<void> {
+  const testAuth = await getTestAuthForTesting()
+  const context = await testAuth.$context
+  const login = await context.test.login({ userId: input.userId })
+
+  try {
+    await testAuth.api.setPassword({
+      body: { newPassword: input.password },
+      headers: login.headers,
+    })
+  } finally {
+    await testAuth.api.signOut({ headers: login.headers })
+  }
+}
+
 export async function getOrganizationTestHelpersForTesting() {
   const testAuth = await getTestAuthForTesting()
   const context = await testAuth.$context

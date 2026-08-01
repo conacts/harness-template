@@ -81,12 +81,18 @@ export function createCliMaterializerEnv(runtimeEnv: NodeJS.ProcessEnv = process
   return createEnv({
     server: {
       DATABASE_URL: z.string().min(1),
+      HARNESS_APP_URL: z.url(),
+      HARNESS_DATABASE_NAME: z.string().min(1),
+      HARNESS_REFERENCE_ORGANIZATION_PASSWORD: z.string().min(8).max(128).optional(),
       HARNESS_WORKSPACE: z.string().min(1),
       NODE_ENV: z.enum(["development", "production", "test"]).optional(),
       VERCEL_ENV: z.enum(["development", "preview", "production"]).optional(),
     },
     runtimeEnvStrict: {
       DATABASE_URL: runtimeEnv.DATABASE_URL,
+      HARNESS_APP_URL: runtimeEnv.HARNESS_APP_URL,
+      HARNESS_DATABASE_NAME: runtimeEnv.HARNESS_DATABASE_NAME,
+      HARNESS_REFERENCE_ORGANIZATION_PASSWORD: runtimeEnv.HARNESS_REFERENCE_ORGANIZATION_PASSWORD,
       HARNESS_WORKSPACE: runtimeEnv.HARNESS_WORKSPACE,
       NODE_ENV: runtimeEnv.NODE_ENV,
       VERCEL_ENV: runtimeEnv.VERCEL_ENV,

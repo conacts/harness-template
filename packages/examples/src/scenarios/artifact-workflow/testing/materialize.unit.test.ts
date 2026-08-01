@@ -22,6 +22,7 @@ describe("artifact workflow materializer target safety", () => {
       const error = yield* Effect.flip(
         createArtifactWorkflowMaterializerTargetEffect({
           databaseUrl: "postgres://local:test@127.0.0.1:5432/harness_examples_test",
+          harnessDatabaseName: "harness_examples_test",
           harnessWorkspace: "examples-test-workspace",
           nodeEnv: "test",
           vercelEnv: "preview",
@@ -30,6 +31,40 @@ describe("artifact workflow materializer target safety", () => {
 
       assert.strictEqual(error._tag, "ExampleMaterializerTargetError")
       assert.strictEqual(error.code, "EXAMPLES_MATERIALIZER_TARGET_UNSAFE")
+    })
+  )
+
+  it.effect("rejects malformed, remote, missing-name, and wrong-database targets", () =>
+    Effect.gen(function* () {
+      const inputs = [
+        {
+          databaseUrl: "not-a-url",
+          harnessDatabaseName: "harness_examples_test",
+        },
+        {
+          databaseUrl: "postgres://user:secret@db.example.test:5432/harness_examples_test",
+          harnessDatabaseName: "harness_examples_test",
+        },
+        {
+          databaseUrl: "postgres://user:secret@127.0.0.1:5432/harness_examples_test",
+          harnessDatabaseName: "",
+        },
+        {
+          databaseUrl: "postgres://user:secret@127.0.0.1:5432/another_database",
+          harnessDatabaseName: "harness_examples_test",
+        },
+      ]
+
+      for (const input of inputs) {
+        const error = yield* Effect.flip(
+          createArtifactWorkflowMaterializerTargetEffect({
+            ...input,
+            harnessWorkspace: "examples-test-workspace",
+            nodeEnv: "test",
+          })
+        )
+        assert.instanceOf(error, ExampleMaterializerTargetError)
+      }
     })
   )
 })

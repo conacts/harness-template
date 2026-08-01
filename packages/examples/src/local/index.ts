@@ -30,3 +30,9 @@ export {
   validateExampleMaterializationProjectionEffect,
   type ExampleMaterializationProjection,
 } from "./projection.js"
+export {
+  cleanupReferenceOrganizationExampleEffect,
+  materializeReferenceOrganizationExampleEffect,
+  type MaterializedReferenceOrganization,
+  type MaterializeReferenceOrganizationExampleInput,
+} from "../scenarios/reference-organization/testing/materialize.js"

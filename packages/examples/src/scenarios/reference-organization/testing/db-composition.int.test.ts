@@ -1,0 +1,133 @@
+import crypto from "node:crypto"
+
+import { cleanupTestDatabaseResources } from "@repo/db/testing"
+import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
+import { Effect } from "effect"
+import { afterEach, beforeAll, describe, expect, it } from "vitest"
+
+import { projectResolvedExampleForMaterializationEffect } from "../../../local/projection.js"
+import { createReferenceOrganizationExampleEffect } from "../example.js"
+import {
+  cleanupReferenceOrganizationExampleEffect,
+  materializeReferenceOrganizationExampleEffect,
+} from "./materialize.js"
+import {
+  createArtifactWorkflowMaterializerTarget,
+  type ArtifactWorkflowMaterializerTarget,
+  type DbClientModule,
+} from "../../artifact-workflow/testing/materialize.js"
+
+let dbClient: DbClientModule
+let target: ArtifactWorkflowMaterializerTarget
+const cleanupOrganizationIds: string[] = []
+const cleanupUserIds: string[] = []
+
+beforeAll(async () => {
+  loadResolvedHarnessEnv()
+  const [loadedDbClient, databaseEnv, authEnv] = await Promise.all([
+    import("@repo/db/client"),
+    import("@repo/db/env"),
+    import("@repo/auth/env"),
+  ])
+  dbClient = loadedDbClient
+  target = createArtifactWorkflowMaterializerTarget({
+    databaseUrl: databaseEnv.env.DATABASE_URL,
+    harnessDatabaseName: authEnv.env.HARNESS_DATABASE_NAME ?? "",
+    harnessWorkspace: "examples-reference-test",
+    nodeEnv: "test",
+  })
+  await dbClient.pool.query("select 1")
+})
+
+afterEach(async () => {
+  await cleanupTestDatabaseResources(dbClient.pool, {
+    organizationIds: cleanupOrganizationIds,
+    userIds: cleanupUserIds,
+  })
+  cleanupOrganizationIds.length = 0
+  cleanupUserIds.length = 0
+})
+
+describe("reference organization example DB composition", () => {
+  it("creates hashed credentials, refreshes explicitly, and cleans up idempotently", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const password = `local-${crypto.randomUUID()}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    cleanupOrganizationIds.push(identity.organization.id)
+    cleanupUserIds.push(
+      identity.owner.id,
+      identity.admin.id,
+      identity.member.id,
+      identity.outsider.id
+    )
+    const materialize = (replaceExisting: boolean) =>
+      Effect.runPromise(
+        materializeReferenceOrganizationExampleEffect({
+          dbClient,
+          password,
+          replaceExisting,
+          runId,
+          signInUrl: "https://app.example.test/sign-in",
+          sourceResolvedExample: source.resolvedExample,
+          target,
+        })
+      )
+
+    const first = await materialize(false)
+    const refreshed = await materialize(true)
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(refreshed.resolvedExample)
+    )
+
+    expect(refreshed.workspaceId).not.toBe(first.workspaceId)
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "workspace" where "id" = $1`, [
+        first.workspaceId,
+      ])
+    ).resolves.toMatchObject({ rows: [] })
+    await expect(
+      dbClient.pool.query<{ role: string; user_id: string }>(
+        `select "role", "user_id" from "member" where "organization_id" = $1 order by "role", "user_id"`,
+        [identity.organization.id]
+      )
+    ).resolves.toMatchObject({
+      rows: [
+        { role: "admin", user_id: identity.admin.id },
+        { role: "member", user_id: identity.member.id },
+        { role: "owner", user_id: identity.owner.id },
+      ],
+    })
+    const credentials = await dbClient.pool.query<{
+      password: string | null
+      provider_id: string
+      user_id: string
+    }>(
+      `select "password", "provider_id", "user_id" from "account" where "user_id" = any($1::text[]) order by "user_id"`,
+      [cleanupUserIds]
+    )
+    expect(credentials.rows).toHaveLength(4)
+    expect(credentials.rows.every((account) => account.provider_id === "credential")).toBe(true)
+    expect(credentials.rows.every((account) => account.password !== null)).toBe(true)
+    expect(credentials.rows.every((account) => account.password !== password)).toBe(true)
+    expect(refreshed.resolvedExample.metadata.values).not.toHaveProperty("password")
+
+    const firstCleanup = await Effect.runPromise(
+      cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+    )
+    const secondCleanup = await Effect.runPromise(
+      cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+    )
+
+    expect(firstCleanup.counts).toEqual({ deleted: 9, failed: 0, skipped: 0 })
+    expect(secondCleanup.counts).toEqual({ deleted: 0, failed: 0, skipped: 9 })
+    await expect(
+      dbClient.pool.query<{ count: string }>(
+        `select count(*)::text as "count" from "user" where "id" = any($1::text[])`,
+        [cleanupUserIds]
+      )
+    ).resolves.toMatchObject({ rows: [{ count: "0" }] })
+  })
+})

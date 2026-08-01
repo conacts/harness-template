@@ -86,6 +86,8 @@ describe("CLI entrypoint", () => {
         env: {
           ...env,
           DATABASE_URL: "postgres://local:test@127.0.0.1:5432/harness_cli_test",
+          HARNESS_APP_URL: "https://app.example.test",
+          HARNESS_DATABASE_NAME: "harness_cli_test",
           NODE_ENV: "test",
         },
       },

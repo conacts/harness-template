@@ -1,10 +1,12 @@
 import { createExampleEffect, type ResolvedExample } from "@repo/examples"
 import {
   cleanupArtifactWorkflowExampleEffect,
+  cleanupReferenceOrganizationExampleEffect,
   createArtifactWorkflowMaterializerTargetEffect,
   exampleMaterializationProjectionSchema,
   exampleMaterializationProjectionLimits,
   materializeArtifactWorkflowExampleEffect,
+  materializeReferenceOrganizationExampleEffect,
   projectResolvedExampleForMaterializationEffect,
   type ArtifactWorkflowMaterializerTarget,
   type DbClientModule,
@@ -27,6 +29,18 @@ export type ExamplesCleanupArtifactWorkflowOptions = CommandOptions & {
   readonly receiptJson?: string
 }
 
+export type ExamplesMaterializeReferenceOrganizationOptions = CommandOptions & {
+  readonly allowLocalPassword?: boolean
+  readonly examplesLocalAdapter?: ReferenceExamplesLocalAdapter
+  readonly replaceExisting?: boolean
+  readonly runId?: string
+}
+
+export type ExamplesCleanupReferenceOrganizationOptions = CommandOptions & {
+  readonly examplesLocalAdapter?: ReferenceExamplesLocalAdapter
+  readonly receiptJson?: string
+}
+
 type ExamplesLocalAdapter = {
   readonly cleanupEffect?: (
     input: ExamplesCleanupInput
@@ -36,6 +50,24 @@ type ExamplesLocalAdapter = {
   readonly materializeEffect?: (
     input: ExamplesMaterializerInput
   ) => Effect.Effect<MaterializedArtifactWorkflowReceiptSource, unknown>
+}
+
+type ReferenceExamplesLocalAdapter = {
+  readonly cleanupEffect?: (
+    input: ExamplesCleanupInput
+  ) => Effect.Effect<ExampleCleanupSummary, unknown>
+  readonly loadDbClientEffect?: () => Effect.Effect<unknown, unknown>
+  readonly materializeEffect?: (
+    input: Parameters<typeof materializeReferenceOrganizationExampleEffect>[0]
+  ) => Effect.Effect<
+    {
+      readonly actors: Readonly<Record<"admin" | "member" | "outsider" | "owner", string>>
+      readonly organizationId: string
+      readonly resolvedExample: ResolvedExample
+      readonly workspaceId: string
+    },
+    unknown
+  >
 }
 
 type ExamplesCleanupInput = {
@@ -55,6 +87,7 @@ type ExamplesMaterializerInput = {
 }
 
 export type ExampleMaterializationReceipt = {
+  readonly contractVersion: 1
   readonly cleanup: ExampleMaterializationProjection
   readonly environment: {
     readonly harnessWorkspace: string
@@ -68,6 +101,11 @@ export type ExampleMaterializationReceipt = {
     readonly sourceResolvedExampleId: string
   }
   readonly runId: string
+}
+
+export type ReferenceOrganizationMaterializationReceipt = ExampleMaterializationReceipt & {
+  readonly actors: Readonly<Record<"admin" | "member" | "outsider" | "owner", string>>
+  readonly signInUrl: string
 }
 
 type ExampleSource = {
@@ -103,6 +141,18 @@ export function runExamplesCleanupArtifactWorkflow(
   options: ExamplesCleanupArtifactWorkflowOptions = {}
 ): Promise<CliResult<ExampleCleanupSummary>> {
   return Effect.runPromise(runExamplesCleanupArtifactWorkflowEffect(options))
+}
+
+export function runExamplesMaterializeReferenceOrganization(
+  options: ExamplesMaterializeReferenceOrganizationOptions = {}
+): Promise<CliResult<ReferenceOrganizationMaterializationReceipt>> {
+  return Effect.runPromise(runExamplesMaterializeReferenceOrganizationEffect(options))
+}
+
+export function runExamplesCleanupReferenceOrganization(
+  options: ExamplesCleanupReferenceOrganizationOptions = {}
+): Promise<CliResult<ExampleCleanupSummary>> {
+  return Effect.runPromise(runExamplesCleanupReferenceOrganizationEffect(options))
 }
 
 const runExamplesMaterializeArtifactWorkflowEffect = Effect.fn(
@@ -142,6 +192,37 @@ const runExamplesCleanupArtifactWorkflowEffect = Effect.fn(
   })
 })
 
+const runExamplesMaterializeReferenceOrganizationEffect = Effect.fn(
+  "cli.commands.examples.materializeReferenceOrganization"
+)(function* (options: ExamplesMaterializeReferenceOrganizationOptions = {}) {
+  return yield* Effect.match(materializeReferenceOrganizationEffect(options), {
+    onFailure: (error): CliResult<ReferenceOrganizationMaterializationReceipt> =>
+      commandFailure("examples materialize-reference-organization", error),
+    onSuccess: (receipt): CliResult<ReferenceOrganizationMaterializationReceipt> =>
+      success({ command: "examples materialize-reference-organization", data: receipt }),
+  })
+})
+
+const runExamplesCleanupReferenceOrganizationEffect = Effect.fn(
+  "cli.commands.examples.cleanupReferenceOrganization"
+)(function* (options: ExamplesCleanupReferenceOrganizationOptions = {}) {
+  return yield* Effect.match(cleanupReferenceOrganizationEffect(options), {
+    onFailure: (error): CliResult<ExampleCleanupSummary> =>
+      commandFailure("examples cleanup-reference-organization", error),
+    onSuccess: (summary): CliResult<ExampleCleanupSummary> =>
+      summary.failed.length > 0
+        ? failure({
+            command: "examples cleanup-reference-organization",
+            data: summary,
+            error: {
+              code: "EXAMPLES_CLEANUP_PARTIAL_FAILURE",
+              message: "One or more materialized example resources could not be cleaned up.",
+            },
+          })
+        : success({ command: "examples cleanup-reference-organization", data: summary }),
+  })
+})
+
 const materializeArtifactWorkflowEffect = Effect.fn(
   "cli.commands.examples.materializeArtifactWorkflow.run"
 )(function* (options: ExamplesMaterializeArtifactWorkflowOptions) {
@@ -149,6 +230,7 @@ const materializeArtifactWorkflowEffect = Effect.fn(
   const env = yield* resolveMaterializerEnvEffect(options.env)
   const target = yield* createArtifactWorkflowMaterializerTargetEffect({
     databaseUrl: env.DATABASE_URL,
+    harnessDatabaseName: env.HARNESS_DATABASE_NAME,
     harnessWorkspace: env.HARNESS_WORKSPACE,
     nodeEnv: env.NODE_ENV,
     vercelEnv: env.VERCEL_ENV,
@@ -205,6 +287,75 @@ const materializeArtifactWorkflowEffect = Effect.fn(
   return receipt
 })
 
+const materializeReferenceOrganizationEffect = Effect.fn(
+  "cli.commands.examples.materializeReferenceOrganization.run"
+)(function* (options: ExamplesMaterializeReferenceOrganizationOptions) {
+  const env = yield* resolveMaterializerEnvEffect(options.env)
+  if (options.allowLocalPassword !== true || !env.HARNESS_REFERENCE_ORGANIZATION_PASSWORD) {
+    return yield* Effect.fail(
+      new ExamplesMaterializerCommandError({
+        code: "EXAMPLES_REFERENCE_PASSWORD_OPT_IN_REQUIRED",
+        message:
+          "Set HARNESS_REFERENCE_ORGANIZATION_PASSWORD and pass --allow-local-password to create local sign-in credentials.",
+      })
+    )
+  }
+  const password = env.HARNESS_REFERENCE_ORGANIZATION_PASSWORD
+  const target = yield* createArtifactWorkflowMaterializerTargetEffect({
+    databaseUrl: env.DATABASE_URL,
+    harnessDatabaseName: env.HARNESS_DATABASE_NAME,
+    harnessWorkspace: env.HARNESS_WORKSPACE,
+    nodeEnv: env.NODE_ENV,
+    vercelEnv: env.VERCEL_ENV,
+  })
+  const runId = yield* resolveRunIdEffect(options.runId)
+  const sourceExample = yield* createExampleEffect({
+    name: "reference-organization",
+    referenceOrganization: { scopeId: runId },
+  })
+  const materialize = options.examplesLocalAdapter?.materializeEffect
+  const loadDb = options.examplesLocalAdapter?.loadDbClientEffect
+  const input = (dbClient: unknown) => ({
+    dbClient: dbClient as DbClientModule,
+    password,
+    replaceExisting: options.replaceExisting,
+    runId,
+    signInUrl: new URL("/sign-in", env.HARNESS_APP_URL).toString(),
+    sourceResolvedExample: sourceExample.resolvedExample,
+    target,
+  })
+  const materialized = materialize
+    ? loadDb
+      ? yield* materialize(input(yield* loadDb()))
+      : yield* withOwnedDbClientEffect((dbClient) => materialize(input(dbClient)))
+    : yield* withOwnedDbClientEffect((dbClient) =>
+        materializeReferenceOrganizationExampleEffect(input(dbClient))
+      )
+  const cleanup = yield* projectResolvedExampleForMaterializationEffect(
+    materialized.resolvedExample
+  )
+  const receipt = {
+    actors: materialized.actors,
+    cleanup,
+    contractVersion: 1 as const,
+    environment: {
+      harnessWorkspace: env.HARNESS_WORKSPACE,
+      nodeEnv: env.NODE_ENV ?? null,
+      safety: "local-development-only" as const,
+      vercelEnv: env.VERCEL_ENV ?? null,
+    },
+    example: {
+      materializedResolvedExampleId: materialized.resolvedExample.id,
+      name: sourceExample.resolvedExample.name,
+      sourceResolvedExampleId: sourceExample.resolvedExample.id,
+    },
+    runId,
+    signInUrl: new URL("/sign-in", env.HARNESS_APP_URL).toString(),
+  }
+  yield* validateExampleReceiptSizeEffect(receipt)
+  return receipt
+})
+
 const cleanupArtifactWorkflowEffect = Effect.fn(
   "cli.commands.examples.cleanupArtifactWorkflow.run"
 )(function* (options: ExamplesCleanupArtifactWorkflowOptions) {
@@ -212,6 +363,7 @@ const cleanupArtifactWorkflowEffect = Effect.fn(
   const env = yield* resolveMaterializerEnvEffect(options.env)
   const target = yield* createArtifactWorkflowMaterializerTargetEffect({
     databaseUrl: env.DATABASE_URL,
+    harnessDatabaseName: env.HARNESS_DATABASE_NAME,
     harnessWorkspace: env.HARNESS_WORKSPACE,
     nodeEnv: env.NODE_ENV,
     vercelEnv: env.VERCEL_ENV,
@@ -249,6 +401,35 @@ const cleanupArtifactWorkflowEffect = Effect.fn(
       target,
     })
   )
+})
+
+const cleanupReferenceOrganizationEffect = Effect.fn(
+  "cli.commands.examples.cleanupReferenceOrganization.run"
+)(function* (options: ExamplesCleanupReferenceOrganizationOptions) {
+  const env = yield* resolveMaterializerEnvEffect(options.env)
+  const target = yield* createArtifactWorkflowMaterializerTargetEffect({
+    databaseUrl: env.DATABASE_URL,
+    harnessDatabaseName: env.HARNESS_DATABASE_NAME,
+    harnessWorkspace: env.HARNESS_WORKSPACE,
+    nodeEnv: env.NODE_ENV,
+    vercelEnv: env.VERCEL_ENV,
+  })
+  const receipt = yield* resolveCleanupReceiptEffect(options.receiptJson)
+  const runId = yield* resolveRunIdEffect(receipt.runId)
+  const cleanup = options.examplesLocalAdapter?.cleanupEffect
+  const loadDb = options.examplesLocalAdapter?.loadDbClientEffect
+  const use = (dbClient: unknown) =>
+    cleanup
+      ? cleanup({ dbClient, projection: receipt.cleanup, runId, target })
+      : cleanupReferenceOrganizationExampleEffect({
+          dbClient: dbClient as DbClientModule,
+          projection: receipt.cleanup,
+          runId,
+          target,
+        })
+  return loadDb
+    ? yield* use(yield* loadDb())
+    : yield* withOwnedDbClientEffect((dbClient) => use(dbClient))
 })
 
 const resolveCleanupReceiptEffect = Effect.fn("cli.commands.examples.decodeCleanupReceipt")(
@@ -379,6 +560,7 @@ function createReceipt(input: {
   readonly sourceResolvedExample: ResolvedExample
 }): ExampleMaterializationReceipt {
   return {
+    contractVersion: 1,
     cleanup: input.cleanup,
     environment: {
       harnessWorkspace: input.env.HARNESS_WORKSPACE,

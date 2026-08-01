@@ -19,6 +19,7 @@ import {
 const runId = "run-test-123"
 const target = createArtifactWorkflowMaterializerTarget({
   databaseUrl: "postgres://local:test@127.0.0.1:5432/harness_examples_test",
+  harnessDatabaseName: "harness_examples_test",
   harnessWorkspace: "examples-test-workspace",
   nodeEnv: "test",
 })

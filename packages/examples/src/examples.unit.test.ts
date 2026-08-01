@@ -18,7 +18,7 @@ describe("@repo/examples shell", () => {
   it.effect("declares incubating package status and example vocabulary", () =>
     Effect.sync(() => {
       assert.strictEqual(examplePackageStatus, "incubating")
-      assert.deepStrictEqual(exampleNames, ["artifact-workflow"])
+      assert.deepStrictEqual(exampleNames, ["artifact-workflow", "reference-organization"])
       assert.deepStrictEqual(
         exampleDefinitions.map((exampleDefinition) => exampleDefinition.name),
         [...exampleNames]
@@ -26,6 +26,7 @@ describe("@repo/examples shell", () => {
       assert.strictEqual(defaultExampleName, "artifact-workflow")
       assert.isTrue(exampleNames.includes(defaultExampleName))
       assert.isTrue(isExampleName("artifact-workflow"))
+      assert.isTrue(isExampleName("reference-organization"))
       assert.isFalse(isExampleName("unknown"))
     })
   )
@@ -39,6 +40,12 @@ describe("@repo/examples shell", () => {
         title: "Artifact Workflow",
       })
       assert.strictEqual(getExampleDefinition("billing-pilot"), null)
+      assert.deepStrictEqual(getExampleDefinition("reference-organization"), {
+        description:
+          "Browser-ready local organization with owner, admin, member, outsider, and one workspace.",
+        name: "reference-organization" satisfies ExampleName,
+        title: "Reference Organization",
+      })
     })
   )
 
@@ -58,6 +65,10 @@ describe("@repo/examples shell", () => {
       const example = yield* createExampleEffect()
 
       assert.strictEqual(example.resolvedExample.name, defaultExampleName)
+      assert.isTrue("organization" in example)
+      if (!("organization" in example)) {
+        return
+      }
       assert.strictEqual(example.resolvedExample.graph.organizationId, example.organization.id)
     })
   )

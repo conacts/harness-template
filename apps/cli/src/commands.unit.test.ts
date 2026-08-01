@@ -9,8 +9,10 @@ import {
   runApiKeyList,
   runApiKeyRevoke,
   runExamplesCleanupArtifactWorkflow,
+  runExamplesCleanupReferenceOrganization,
   runHealth,
   runExamplesMaterializeArtifactWorkflow,
+  runExamplesMaterializeReferenceOrganization,
   runWorkspaceCreate,
   runWorkspaceDelete,
   runWorkspaceGet,
@@ -22,8 +24,10 @@ import { createApiKeyManagerFixture } from "./testing/api-key-manager.js"
 
 const env = {
   DATABASE_URL: "postgres://local:test@127.0.0.1:5432/harness_cli_test",
+  HARNESS_APP_URL: "https://app.example.test",
   HARNESS_API_DIRECT_URL: "http://127.0.0.1:4000",
   HARNESS_API_URL: "https://api.example.test",
+  HARNESS_DATABASE_NAME: "harness_cli_test",
   HARNESS_WORKSPACE: "test-workspace",
   NODE_ENV: "test",
 }
@@ -182,6 +186,74 @@ describe("CLI command handlers", () => {
     })
   })
 
+  it("requires explicit local-password opt-in before loading reference materialization", async () => {
+    let databaseLoads = 0
+    const result = await runExamplesMaterializeReferenceOrganization({
+      env: {
+        ...env,
+        HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "not-returned-password",
+      },
+      examplesLocalAdapter: {
+        loadDbClientEffect: () =>
+          Effect.sync(() => {
+            databaseLoads += 1
+            return {}
+          }),
+      },
+      runId: "reference-test",
+    })
+
+    expect(databaseLoads).toBe(0)
+    expect(result).toMatchObject({
+      error: { code: "EXAMPLES_REFERENCE_PASSWORD_OPT_IN_REQUIRED" },
+      ok: false,
+    })
+  })
+
+  it("emits a bounded secret-free reference organization receipt", async () => {
+    const password = "not-returned-password"
+    let receivedPassword: string | null = null
+    const result = await runExamplesMaterializeReferenceOrganization({
+      allowLocalPassword: true,
+      env: {
+        ...env,
+        HARNESS_REFERENCE_ORGANIZATION_PASSWORD: password,
+      },
+      examplesLocalAdapter: {
+        loadDbClientEffect: () => Effect.succeed({}),
+        materializeEffect: (input) => {
+          receivedPassword = input.password
+
+          return Effect.succeed({
+            actors: {
+              admin: "reference-admin-reference-test@example.test",
+              member: "reference-member-reference-test@example.test",
+              outsider: "reference-outsider-reference-test@example.test",
+              owner: "reference-owner-reference-test@example.test",
+            },
+            organizationId: input.sourceResolvedExample.graph.organizationId,
+            resolvedExample: input.sourceResolvedExample,
+            workspaceId: input.sourceResolvedExample.graph.workspaceId,
+          })
+        },
+      },
+      runId: "reference-test",
+    })
+
+    expect(receivedPassword).toBe(password)
+    expect(result).toMatchObject({
+      command: "examples materialize-reference-organization",
+      data: {
+        contractVersion: 1,
+        runId: "reference-test",
+        signInUrl: "https://app.example.test/sign-in",
+      },
+      ok: true,
+    })
+    expect(JSON.stringify(result)).not.toContain(password)
+    expect(JSON.stringify(result)).not.toMatch(/hash|session|token/i)
+  })
+
   it("cleans materialized examples from the emitted receipt projection", async () => {
     const receipt = buildCleanupReceipt()
     let receivedRunId: string | null = null
@@ -227,6 +299,39 @@ describe("CLI command handlers", () => {
         counts: { deleted: 4, failed: 0, skipped: 0 },
         runId: "run-test-123",
       },
+      ok: true,
+    })
+  })
+
+  it("routes reference organization cleanup through its scoped adapter", async () => {
+    const receipt = buildCleanupReceipt()
+    const result = await runExamplesCleanupReferenceOrganization({
+      env,
+      examplesLocalAdapter: {
+        cleanupEffect: (input) =>
+          Effect.succeed({
+            counts: { deleted: input.projection.resources.length, failed: 0, skipped: 0 },
+            deleted: input.projection.resources.map((resource) => ({
+              code: null,
+              message: null,
+              ownerPackage: resource.ownerPackage,
+              resourceId: resource.resourceId,
+              resourceKey: resource.resourceKey,
+              resourceType: resource.resourceType,
+              status: "deleted",
+            })),
+            failed: [],
+            runId: input.runId,
+            skipped: [],
+          }),
+        loadDbClientEffect: () => Effect.succeed({}),
+      },
+      receiptJson: JSON.stringify(receipt),
+    })
+
+    expect(result).toMatchObject({
+      command: "examples cleanup-reference-organization",
+      data: { runId: "run-test-123" },
       ok: true,
     })
   })

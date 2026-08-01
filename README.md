@@ -71,7 +71,7 @@ before changing initiative, release, or terminal-path automation.
 - `packages/cron`: typed Vercel Cron job definitions.
 - `packages/db`: Drizzle schema, migrations, and database client.
 - `packages/examples`: local/development example contracts, resolved-example
-  output, and future example composition.
+  output, and guarded artifact-workflow/reference-organization composition.
 - `packages/deployment`: local, self-hosted, and Vercel runtime classification,
   deployment URL resolution helpers, and Dokploy topology contract tests.
 - `packages/documents`: document, version, parse-run, chunk, and source-span
@@ -165,6 +165,9 @@ pnpm cli exports get --api-key org_test_... --organization-id org_123 --export-i
 pnpm examples:materialize --run-id local-demo
 # Pass the emitted `.data` receipt JSON back to the cleanup command.
 pnpm examples:cleanup --receipt-json '<receipt-data-json>'
+# Browser-ready local actors require both the password env and explicit opt-in.
+HARNESS_REFERENCE_ORGANIZATION_PASSWORD='<local-only-password>' pnpm cli examples materialize-reference-organization --allow-local-password --run-id local-demo
+pnpm cli examples cleanup-reference-organization --receipt-json '<receipt-data-json>'
 pnpm dev
 pnpm dev:all
 pnpm dev:services

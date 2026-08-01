@@ -4,10 +4,11 @@
 creates the canonical multi-role organization graph for tests that need real
 Better Auth users, memberships, and browser sessions.
 
-This is an ephemeral, scope-owned test fixture. It persists records only in the
-current worktree test database and requires explicit cleanup. It is not a
-persistent development seed, a demo account, an `@repo/examples` graph, or an
-example materializer.
+This function is an ephemeral, scope-owned test fixture. It persists records
+only in the current worktree test database and requires explicit cleanup. The
+separate `reference-organization` example composes it with a workspace for
+explicit local materialization; ordinary scenario consumers must keep using the
+test lifecycle described here.
 
 The public testing entrypoint is safe to import statically before runtime
 environment setup. Importing it does not read the database environment, create
@@ -52,12 +53,17 @@ The scenario exposes:
 
 - `organization`, with stable `id`, `name`, and `slug`;
 - `owner`, `admin`, and `member`, each with a stable user, role, membership,
-  and lazy `getBrowserSessionCookie()` function;
+  lazy `getBrowserSessionCookie()`, and `setPassword()` function;
 - `outsider`, with a stable user, `role: null`, `membership: null`, and a lazy
-  session function that does not select the reference organization;
+  session function that does not select the reference organization, plus
+  `setPassword()`;
 - `scopeId`, so diagnostics can identify the owning test without exposing
   credential material; and
 - idempotent `cleanup()`.
+
+`releaseForLocalMaterialization()` is an adapter-only lifecycle transfer used
+by `@repo/examples/local` after it has created a complete durable graph and
+receipt. Test suites must not call it; they retain `cleanup()` ownership.
 
 The privileged Better Auth Test Utils context remains private to
 `packages/auth`. Consumers use only the typed `@repo/auth/testing` export.
@@ -126,6 +132,12 @@ The owner, admin, and member session functions select the reference organization
 through Better Auth. The outsider receives an authenticated session without an
 active organization, preserving a useful negative control. Session creation is
 unavailable once cleanup begins.
+
+`setPassword()` calls Better Auth's credential endpoint so Better Auth owns
+password hashing and account linkage. Its temporary privileged test session is
+signed out before the function resolves. Callers generate a runtime-only
+password, pass it directly to the actor and browser client, and never include it
+in a fixture, receipt, diagnostic, or committed source.
 
 Cookies and other Better Auth credential material belong only at the test-client
 boundary. Never include them in logs, snapshots, receipts, thrown-error

@@ -95,6 +95,22 @@ describe("reference organization testing scenario", () => {
     )
 
     const userIds = referenceUserIds(scenario)
+    const password = `local-${crypto.randomUUID()}`
+    await Promise.all([
+      scenario.owner.setPassword(password),
+      scenario.admin.setPassword(password),
+      scenario.member.setPassword(password),
+      scenario.outsider.setPassword(password),
+    ])
+    const credentials = await dbClient.pool.query<{ password: string | null; user_id: string }>(
+      `select "password", "user_id" from "account" where "user_id" = any($1::text[]) order by "user_id"`,
+      [userIds]
+    )
+
+    expect(credentials.rows).toHaveLength(4)
+    expect(
+      credentials.rows.every(({ password: hashedPassword }) => hashedPassword !== password)
+    ).toBe(true)
     await expect(
       dbClient.pool.query<{ count: string }>(
         `select count(*)::text as "count" from "session" where "user_id" = any($1::text[])`,

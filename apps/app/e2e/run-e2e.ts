@@ -30,7 +30,7 @@ async function main(): Promise<void> {
     const readyState = await Promise.all(services.map((service) => service.isReady()))
 
     if (readyState.includes(false)) {
-      await runRequiredCommand("pnpm", ["portless:proxy:start"])
+      await runRequiredCommand("env", ["-u", "HARNESS_WORKSPACE", "pnpm", "portless:proxy:start"])
     }
 
     for (const workspace of [
@@ -39,7 +39,14 @@ async function main(): Promise<void> {
     ]) {
       if (readyState[workspace.index] !== true) {
         process.stdout.write(`Building ${workspace.name} for production-mode app e2e.\n`)
-        await runRequiredCommand("pnpm", ["--filter", workspace.name, "build"])
+        await runRequiredCommand("env", [
+          "-u",
+          "HARNESS_WORKSPACE",
+          "pnpm",
+          "--filter",
+          workspace.name,
+          "build",
+        ])
       }
     }
 

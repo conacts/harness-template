@@ -1,10 +1,14 @@
 import { execFile } from "node:child_process"
 import path from "node:path"
+import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 
 import { z } from "zod"
 
 const execFileAsync = promisify(execFile)
+const agentBrowserCommand = fileURLToPath(
+  new URL("../node_modules/.bin/agent-browser", import.meta.url)
+)
 const browserCommandResultSchema = z.object({
   data: z.object({ result: z.unknown().optional() }).loose(),
   success: z.boolean(),
@@ -86,6 +90,18 @@ export function createBrowserSession(
       const clicked = await run([
         "eval",
         `(() => { const button = Array.from(document.querySelectorAll("button")).find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(name)}); button?.click(); return Boolean(button); })()`,
+      ])
+
+      if (clicked !== true) {
+        throw browserCommandFailure(["click"])
+      }
+
+      await run(["wait", "100"])
+    },
+    clickText: async (text: string) => {
+      const clicked = await run([
+        "eval",
+        `(() => { const element = Array.from(document.querySelectorAll('[role="menuitemradio"]')).find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(text)} && candidate.getClientRects().length > 0); if (!(element instanceof HTMLElement)) return false; element.click(); return true; })()`,
       ])
 
       if (clicked !== true) {
@@ -178,7 +194,7 @@ export function parseAgentBrowserCommandOutput(stdout: string, args: readonly st
 }
 
 async function executeAgentBrowser(args: readonly string[]): Promise<string> {
-  const { stdout } = await execFileAsync("agent-browser", [...args], {
+  const { stdout } = await execFileAsync(agentBrowserCommand, [...args], {
     maxBuffer: 1_000_000,
   })
 

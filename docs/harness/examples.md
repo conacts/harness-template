@@ -30,7 +30,7 @@ The repository already has the start of this model, but it is uneven.
 | `@repo/workspaces` | `./testing` with builders, factories, actor helpers, and memory repository | Workspace setup now follows the builder/factory convention while keeping actor-context helpers available through factories. |
 | `@repo/storage` | `./testing` with builders/factories | Storage now exposes deterministic object metadata helpers; provider byte fakes can be added when a package scenario needs them. |
 | `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing example scenarios. |
-| `@repo/examples` | resolved-example types, artifact-workflow example, explicit `./local` adapter, and DB-backed materialize/cleanup proof | The root export remains importable data. `@repo/examples/local` is the guarded runtime adapter consumed by the separate CLI operator commands. |
+| `@repo/examples` | resolved-example types, artifact-workflow and reference-organization examples, explicit `./local` adapter, and DB-backed materialize/cleanup proof | The root export remains importable data. `@repo/examples/local` is the guarded runtime adapter consumed by the separate CLI operator commands. |
 | `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the example materialization layer. |
 
 The strongest existing precedent is `packages/journeys/src/scenario.ts`, which
@@ -161,6 +161,9 @@ Implemented example scenarios:
 
 - `artifact-workflow`: organization, workspace, documents, evidence claims,
   Markdown/JSON export, audit history, and optional chat/agent trail.
+- `reference-organization`: a browser-ready organization and workspace with
+  owner, admin, member, and authenticated outsider identities. Its public graph
+  contains actor emails but never credential material.
 
 Candidate future scenarios, not selectable until implemented:
 
@@ -203,6 +206,33 @@ Rules:
 - Cleanup consumes the emitted receipt data through
   `examples cleanup-artifact-workflow --receipt-json <json>`. It does not infer
   resource ids from a run id alone.
+
+The browser-ready reference organization has separate operator commands so the
+existing artifact-workflow aliases remain stable:
+
+```bash
+HARNESS_REFERENCE_ORGANIZATION_PASSWORD='<local-only-password>' \
+  pnpm cli examples materialize-reference-organization \
+  --allow-local-password \
+  --run-id local-demo
+
+pnpm cli examples cleanup-reference-organization \
+  --receipt-json '<materializer-data-json>'
+```
+
+The password environment variable and `--allow-local-password` flag are both
+required. This deliberate two-part opt-in prevents an inherited password from
+silently creating sign-in accounts. The command creates Better Auth credential
+accounts through Better Auth's password endpoint, emits only actor emails and a
+canonical sign-in URL, and never returns a password, hash, session, or token.
+Use `--replace-existing` only to refresh the deterministic resources owned by
+the same run id. Cleanup validates the complete nine-resource receipt graph and
+its database ownership before deleting, then reports repeat cleanup as skipped.
+
+Every write-capable example command validates all of these facts before loading
+write-capable package modules: `DATABASE_URL` is Postgres, its host is local,
+its pathname exactly matches `HARNESS_DATABASE_NAME`, and the runtime is local
+development or test rather than Preview or Production.
 
 The artifact-workflow projection currently permits at most 128 resources, 128
 cleanup hints, 512 characters per string field, and 32 KiB of serialized
@@ -449,8 +479,8 @@ The package-local helper rails and first examples package are now in place.
 4. Keep the docs current as the model expands.
    - `docs/harness/testing.md` now documents the examples distinction.
    - `packages/examples` now exists in the README shape map with
-     resolved-example contracts, an implemented example catalog, and an
-     artifact-workflow example.
+     resolved-example contracts and implemented artifact-workflow and
+     reference-organization examples.
    - Document that examples are local/development-only and must not silently
      target production resources.
 

@@ -30,6 +30,7 @@ export function createArtifactWorkflowMaterializerTarget(
   const target = {
     [artifactWorkflowMaterializerTargetBrand]: true,
     databaseUrl: input.databaseUrl,
+    harnessDatabaseName: input.harnessDatabaseName,
     harnessWorkspace: input.harnessWorkspace,
     nodeEnv: input.nodeEnv ?? null,
     safety: "local-development-only",
@@ -156,6 +157,7 @@ function validateArtifactWorkflowMaterializerTarget(
   }
 
   const databaseUrl = target["databaseUrl"]
+  const harnessDatabaseName = target["harnessDatabaseName"]
   const harnessWorkspace = target["harnessWorkspace"]
   const nodeEnv = target["nodeEnv"]
   const vercelEnv = target["vercelEnv"]
@@ -164,6 +166,47 @@ function validateArtifactWorkflowMaterializerTarget(
     return new ExampleMaterializerTargetError({
       code: "EXAMPLES_MATERIALIZER_TARGET_INVALID",
       message: "Examples materialization target requires a database URL.",
+    })
+  }
+
+  if (typeof harnessDatabaseName !== "string" || harnessDatabaseName.trim() === "") {
+    return new ExampleMaterializerTargetError({
+      code: "EXAMPLES_MATERIALIZER_TARGET_INVALID",
+      message: "Examples materialization target requires HARNESS_DATABASE_NAME.",
+    })
+  }
+
+  let parsedDatabaseUrl: URL
+
+  try {
+    parsedDatabaseUrl = new URL(databaseUrl)
+  } catch {
+    return new ExampleMaterializerTargetError({
+      code: "EXAMPLES_MATERIALIZER_TARGET_INVALID",
+      message: "Examples materialization target requires a valid PostgreSQL URL.",
+    })
+  }
+
+  if (parsedDatabaseUrl.protocol !== "postgres:" && parsedDatabaseUrl.protocol !== "postgresql:") {
+    return new ExampleMaterializerTargetError({
+      code: "EXAMPLES_MATERIALIZER_TARGET_UNSAFE",
+      message: "Examples materialization requires a PostgreSQL database URL.",
+    })
+  }
+
+  if (!isLocalDatabaseHost(parsedDatabaseUrl.hostname)) {
+    return new ExampleMaterializerTargetError({
+      code: "EXAMPLES_MATERIALIZER_TARGET_UNSAFE",
+      message: "Examples materialization requires a local PostgreSQL host.",
+    })
+  }
+
+  const databaseName = decodeURIComponent(parsedDatabaseUrl.pathname.replace(/^\//, ""))
+
+  if (databaseName !== harnessDatabaseName) {
+    return new ExampleMaterializerTargetError({
+      code: "EXAMPLES_MATERIALIZER_TARGET_UNSAFE",
+      message: "DATABASE_URL must select the exact HARNESS_DATABASE_NAME database.",
     })
   }
 
@@ -193,6 +236,15 @@ function validateArtifactWorkflowMaterializerTarget(
   }
 
   return null
+}
+
+function isLocalDatabaseHost(hostname: string): boolean {
+  return (
+    hostname === "localhost" ||
+    hostname === "127.0.0.1" ||
+    hostname === "[::1]" ||
+    hostname === "::1"
+  )
 }
 
 function isPropertyRecord(value: unknown): value is Record<PropertyKey, unknown> {
