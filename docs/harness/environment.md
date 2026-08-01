@@ -50,6 +50,10 @@ Use T3 Env for typed environment variable contracts.
   uses that classifier for local, self-hosted, and Vercel behavior.
 - `packages/deployment/src/vercel.ts` owns Vercel system-env URL resolution and
   is the only package that should coerce Vercel hostnames into HTTPS origins.
+- `packages/deployment/src/preview-database/env.ts` validates the GitHub,
+  Neon, Vercel, TTL, active-count, and cost policy inputs used only by the
+  preview database lifecycle workflow. These are automation credentials and
+  policy, not application runtime configuration.
 - `packages/payments/src/env.ts` validates optional Stripe API keys, the fixed
   monthly Price id, and the Stripe webhook signing secret before payment
   workflows use them.

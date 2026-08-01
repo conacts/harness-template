@@ -209,6 +209,56 @@ Turbo's cached build graph and is not part of the ordinary package build.
 Ordinary local builds, including the `VERCEL=1` output inspection below,
 remain database-free; use `pnpm db:setup` for the local worktree database.
 
+### Pull-request database lifecycle
+
+`.github/workflows/preview-database.yml` owns Preview database provisioning and
+cleanup for same-repository pull requests. It executes only the workflow from
+the trusted base revision; fork pull requests are excluded. On open, reopen, or
+synchronize it creates or reuses the deterministic Neon branch for that pull
+request, then upserts branch-specific `DATABASE_URL` and
+`PREVIEW_DATABASE_REVISION_SHA` values on the API Vercel project. On close it
+removes those Vercel values before deleting the Neon branch. A bounded
+six-hour reconciliation also removes missed-close and TTL-expired resources.
+
+Configure these GitHub Actions secrets:
+
+```txt
+NEON_API_KEY
+VERCEL_TOKEN
+```
+
+Configure these GitHub Actions variables:
+
+```txt
+NEON_PROJECT_ID
+NEON_PARENT_BRANCH_ID
+NEON_DATABASE_NAME
+NEON_ROLE_NAME
+VERCEL_API_PROJECT_ID
+VERCEL_TEAM_ID
+PREVIEW_DATABASE_MAX_ACTIVE
+PREVIEW_DATABASE_TTL_HOURS
+PREVIEW_DATABASE_ESTIMATED_HOURLY_COST_USD
+PREVIEW_DATABASE_MAX_HOURLY_COST_USD
+```
+
+The Vercel token must be limited to the owning team/project and the Neon key to
+the non-production project. The workflow emits only stable identifiers and
+status; it never prints provider response bodies, tokens, or connection URLs.
+Re-running the same event is safe. Provider failures are explicit and
+retryable, while a capacity or cost-policy rejection fails before creation.
+
+The API migration step requires the branch-specific revision value to exactly
+match `VERCEL_GIT_COMMIT_SHA` for Preview. Missing or stale metadata fails the
+deployment before migrations. Production rejects the Preview revision marker,
+so this lifecycle cannot silently attach its database to Production or the
+Dokploy runtime.
+
+Operators can replay a captured GitHub event with `pnpm preview-database
+<event-path>`. A manual provision or cleanup must supply both the pull-request
+number and its exact head branch. Use `workflow_dispatch` for provider-backed
+recovery; do not put provider credentials in a local worktree.
+
 Preview and Production may share the `apps/api` Vercel project, but they must
 not share provider resources or credentials. Production Marketplace resources
 must be connected to Production only. A Preview provider capability must use a

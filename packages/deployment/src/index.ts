@@ -15,3 +15,9 @@ export {
   type DeploymentRuntimeKind,
 } from "./runtime.js"
 export { isHttpUrl } from "./url.js"
+export {
+  createPreviewDatabaseLifecycle,
+  previewDatabaseBranchName,
+  type PreviewDatabaseLifecycle,
+  type PreviewDatabasePolicy,
+} from "./preview-database/lifecycle.js"

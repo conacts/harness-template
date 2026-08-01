@@ -12,6 +12,7 @@
     "test": "vitest run --passWithNoTests",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
     "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "preview-database": "tsx src/preview-database/cli.ts",
     "test:watch": "vitest --watch --passWithNoTests",
     "typecheck": "tsc --noEmit"
   },
@@ -50,12 +51,15 @@
     }
   },
   "dependencies": {
-    "@vercel/related-projects": "^1.1.0"
+    "@t3-oss/env-core": "^0.13.11",
+    "@vercel/related-projects": "^1.1.0",
+    "zod": "^4.4.3"
   },
   "devDependencies": {
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^24.13.3",
+    "tsx": "^4.23.1",
     "typescript": "^5.9.3",
     "vitest": "^4.1.10",
     "yaml": "^2.9.0"

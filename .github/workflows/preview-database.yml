@@ -1,0 +1,80 @@
+name: Preview Database Lifecycle
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, closed]
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      action:
+        description: Lifecycle action
+        required: true
+        type: choice
+        options: [provision, cleanup, reconcile]
+        default: reconcile
+      pull_request_number:
+        description: Pull request number for provision or cleanup
+        required: false
+        type: string
+      git_branch:
+        description: Pull request head branch for provision or cleanup
+        required: false
+        type: string
+      revision_sha:
+        description: Exact pull request head SHA for provision
+        required: false
+        type: string
+
+concurrency:
+  group: preview-database-${{ github.event.pull_request.number || inputs.pull_request_number || 'reconcile' }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  lifecycle:
+    name: Reconcile isolated preview database
+    if: github.event_name != 'pull_request_target' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout trusted lifecycle implementation
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha || github.sha }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 10.33.4
+          run_install: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 24.15.0
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply lifecycle event
+        env:
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GITHUB_TOKEN: ${{ github.token }}
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          NEON_DATABASE_NAME: ${{ vars.NEON_DATABASE_NAME }}
+          NEON_PARENT_BRANCH_ID: ${{ vars.NEON_PARENT_BRANCH_ID }}
+          NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+          NEON_ROLE_NAME: ${{ vars.NEON_ROLE_NAME }}
+          PREVIEW_DATABASE_ESTIMATED_HOURLY_COST_USD: ${{ vars.PREVIEW_DATABASE_ESTIMATED_HOURLY_COST_USD || '0' }}
+          PREVIEW_DATABASE_MAX_ACTIVE: ${{ vars.PREVIEW_DATABASE_MAX_ACTIVE || '10' }}
+          PREVIEW_DATABASE_MAX_HOURLY_COST_USD: ${{ vars.PREVIEW_DATABASE_MAX_HOURLY_COST_USD || '0' }}
+          PREVIEW_DATABASE_TTL_HOURS: ${{ vars.PREVIEW_DATABASE_TTL_HOURS || '168' }}
+          VERCEL_API_PROJECT_ID: ${{ vars.VERCEL_API_PROJECT_ID }}
+          VERCEL_TEAM_ID: ${{ vars.VERCEL_TEAM_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: pnpm preview-database "$GITHUB_EVENT_PATH"

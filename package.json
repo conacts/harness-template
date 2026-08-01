@@ -69,6 +69,7 @@
     "portless:list": "pnpm harness exec -- portless list",
     "portless:proxy:start": "pnpm harness exec -- sh -c 'exec portless proxy start --https -p \"$HARNESS_PORTLESS_PROXY_PORT\"'",
     "prepare": "node scripts/install-lefthook.mjs",
+    "preview-database": "pnpm --dir packages/deployment preview-database",
     "doctor": "pnpm --silent runtime:doctor",
     "ready": "pnpm verify",
     "rename": "pnpm --silent harness rename",
