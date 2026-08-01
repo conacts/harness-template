@@ -37,7 +37,7 @@ function createFixture() {
   return root
 }
 
-test("accepts the short root map and detailed guidance contract", () => {
+void test("accepts the short root map and detailed guidance contract", () => {
   const root = createFixture()
 
   try {
@@ -47,7 +47,7 @@ test("accepts the short root map and detailed guidance contract", () => {
   }
 })
 
-test("reports a required route removed from the root map", () => {
+void test("reports a required route removed from the root map", () => {
   const root = createFixture()
 
   try {
@@ -69,7 +69,7 @@ test("reports a required route removed from the root map", () => {
   }
 })
 
-test("reports broken local links in detailed guidance", () => {
+void test("reports broken local links in detailed guidance", () => {
   const root = createFixture()
 
   try {
