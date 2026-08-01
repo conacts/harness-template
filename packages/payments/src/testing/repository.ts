@@ -148,7 +148,6 @@ export function createMemoryPaymentsRepository(
         const conflictingCheckoutSession = checkoutSessions.find(
           (checkoutSession) =>
             checkoutSession.id !== existing.id &&
-            checkoutSession.provider === existing.provider &&
             checkoutSession.providerCheckoutSessionId === input.providerCheckoutSessionId
         )
 
