@@ -132,7 +132,7 @@ export function createMemoryPaymentsRepository(
         return updated
       }),
     attachCheckoutSessionProviderEffect: (input) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
         const index = checkoutSessions.findIndex(
           (checkoutSession) =>
             checkoutSession.id === input.checkoutSessionId &&
@@ -143,6 +143,22 @@ export function createMemoryPaymentsRepository(
 
         if (!existing) {
           return null
+        }
+
+        const conflictingCheckoutSession = checkoutSessions.find(
+          (checkoutSession) =>
+            checkoutSession.id !== existing.id &&
+            checkoutSession.provider === existing.provider &&
+            checkoutSession.providerCheckoutSessionId === input.providerCheckoutSessionId
+        )
+
+        if (conflictingCheckoutSession) {
+          return yield* Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("Conflicting billing checkout session provider attachment."),
+              operation: "attachCheckoutSessionProvider",
+            })
+          )
         }
 
         const updated = {

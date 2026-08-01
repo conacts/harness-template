@@ -146,6 +146,50 @@ describe("Payments public testing harness", () => {
     }
   })
 
+  it("rejects duplicate provider checkout-session attachments", async () => {
+    const firstCheckout = buildBillingCheckoutSessionRecord({
+      id: "billing_checkout_attach_first",
+      organizationId,
+    })
+    const secondCheckout = buildBillingCheckoutSessionRecord({
+      id: "billing_checkout_attach_second",
+      organizationId: "org_payments_other",
+    })
+    const repository = createMemoryPaymentsRepository({
+      checkoutSessions: [firstCheckout, secondCheckout],
+    })
+
+    await Effect.runPromise(
+      repository.attachCheckoutSessionProviderEffect({
+        checkoutSessionId: firstCheckout.id,
+        organizationId: firstCheckout.organizationId,
+        providerCheckoutSessionId: "cs_attach_unique",
+      })
+    )
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        repository.attachCheckoutSessionProviderEffect({
+          checkoutSessionId: secondCheckout.id,
+          organizationId: secondCheckout.organizationId,
+          providerCheckoutSessionId: "cs_attach_unique",
+        })
+      )
+    )
+    const preserved = await Effect.runPromise(
+      repository.findCheckoutSessionByIdEffect({
+        checkoutSessionId: secondCheckout.id,
+        organizationId: secondCheckout.organizationId,
+      })
+    )
+
+    expect(error).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "attachCheckoutSessionProvider",
+    })
+    expect(preserved).toEqual(secondCheckout)
+  })
+
   it("matches durable pending-checkout selection order for preserved rows", async () => {
     const newestCreatedAt = new Date("2026-01-02T00:00:00.000Z")
     const repository = createMemoryPaymentsRepository({
