@@ -272,7 +272,7 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
   const existingKeys = new Set<string>()
   for (const resource of input.projection.resources) {
     const table = cleanupTable(resource.resourceType)
-    if (!table) {
+    if (table === undefined) {
       continue
     }
     const result = yield* Effect.promise(() =>

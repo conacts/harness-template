@@ -58,7 +58,9 @@ type ReferenceExamplesLocalAdapter = {
   ) => Effect.Effect<ExampleCleanupSummary, unknown>
   readonly loadDbClientEffect?: () => Effect.Effect<unknown, unknown>
   readonly materializeEffect?: (
-    input: Parameters<typeof materializeReferenceOrganizationExampleEffect>[0]
+    input: Omit<Parameters<typeof materializeReferenceOrganizationExampleEffect>[0], "dbClient"> & {
+      readonly dbClient: unknown
+    }
   ) => Effect.Effect<
     {
       readonly actors: Readonly<Record<"admin" | "member" | "outsider" | "owner", string>>
@@ -291,7 +293,11 @@ const materializeReferenceOrganizationEffect = Effect.fn(
   "cli.commands.examples.materializeReferenceOrganization.run"
 )(function* (options: ExamplesMaterializeReferenceOrganizationOptions) {
   const env = yield* resolveMaterializerEnvEffect(options.env)
-  if (options.allowLocalPassword !== true || !env.HARNESS_REFERENCE_ORGANIZATION_PASSWORD) {
+  if (
+    options.allowLocalPassword !== true ||
+    env.HARNESS_REFERENCE_ORGANIZATION_PASSWORD === undefined ||
+    env.HARNESS_REFERENCE_ORGANIZATION_PASSWORD.length === 0
+  ) {
     return yield* Effect.fail(
       new ExamplesMaterializerCommandError({
         code: "EXAMPLES_REFERENCE_PASSWORD_OPT_IN_REQUIRED",
@@ -316,7 +322,7 @@ const materializeReferenceOrganizationEffect = Effect.fn(
   const materialize = options.examplesLocalAdapter?.materializeEffect
   const loadDb = options.examplesLocalAdapter?.loadDbClientEffect
   const input = (dbClient: unknown) => ({
-    dbClient: dbClient as DbClientModule,
+    dbClient,
     password,
     replaceExisting: options.replaceExisting,
     runId,
@@ -329,7 +335,7 @@ const materializeReferenceOrganizationEffect = Effect.fn(
       ? yield* materialize(input(yield* loadDb()))
       : yield* withOwnedDbClientEffect((dbClient) => materialize(input(dbClient)))
     : yield* withOwnedDbClientEffect((dbClient) =>
-        materializeReferenceOrganizationExampleEffect(input(dbClient))
+        materializeReferenceOrganizationExampleEffect({ ...input(dbClient), dbClient })
       )
   const cleanup = yield* projectResolvedExampleForMaterializationEffect(
     materialized.resolvedExample
@@ -418,18 +424,28 @@ const cleanupReferenceOrganizationEffect = Effect.fn(
   const runId = yield* resolveRunIdEffect(receipt.runId)
   const cleanup = options.examplesLocalAdapter?.cleanupEffect
   const loadDb = options.examplesLocalAdapter?.loadDbClientEffect
-  const use = (dbClient: unknown) =>
-    cleanup
-      ? cleanup({ dbClient, projection: receipt.cleanup, runId, target })
-      : cleanupReferenceOrganizationExampleEffect({
-          dbClient: dbClient as DbClientModule,
+
+  if (cleanup) {
+    return loadDb
+      ? yield* cleanup({
+          dbClient: yield* loadDb(),
           projection: receipt.cleanup,
           runId,
           target,
         })
-  return loadDb
-    ? yield* use(yield* loadDb())
-    : yield* withOwnedDbClientEffect((dbClient) => use(dbClient))
+      : yield* withOwnedDbClientEffect((dbClient) =>
+          cleanup({ dbClient, projection: receipt.cleanup, runId, target })
+        )
+  }
+
+  return yield* withOwnedDbClientEffect((dbClient) =>
+    cleanupReferenceOrganizationExampleEffect({
+      dbClient,
+      projection: receipt.cleanup,
+      runId,
+      target,
+    })
+  )
 })
 
 const resolveCleanupReceiptEffect = Effect.fn("cli.commands.examples.decodeCleanupReceipt")(
