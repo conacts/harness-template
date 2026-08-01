@@ -148,6 +148,55 @@ describe("Payments public testing harness", () => {
     expect(latestAfterCreationTieBreak?.id).toBe("billing_subscription_created_first")
   })
 
+  it("matches durable checkout completion updates for explicit null and omitted fields", async () => {
+    const completedAt = new Date("2026-01-02T00:00:00.000Z")
+    const staleMetadata = { stale: true }
+    const repository = createMemoryPaymentsRepository({
+      checkoutSessions: [
+        buildBillingCheckoutSessionRecord({
+          id: "billing_checkout_clear_completion",
+          metadataJson: staleMetadata,
+          organizationId,
+          providerCheckoutSessionId: "cs_stale_clear",
+        }),
+        buildBillingCheckoutSessionRecord({
+          id: "billing_checkout_preserve_completion",
+          metadataJson: staleMetadata,
+          organizationId,
+          providerCheckoutSessionId: "cs_stale_preserve",
+        }),
+      ],
+    })
+
+    const cleared = await Effect.runPromise(
+      repository.markCheckoutSessionCompletedEffect({
+        checkoutSessionId: "billing_checkout_clear_completion",
+        completedAt,
+        metadataJson: null,
+        organizationId,
+        providerCheckoutSessionId: null,
+      })
+    )
+    const preserved = await Effect.runPromise(
+      repository.markCheckoutSessionCompletedEffect({
+        checkoutSessionId: "billing_checkout_preserve_completion",
+        completedAt,
+        organizationId,
+      })
+    )
+
+    expect(cleared).toMatchObject({
+      metadataJson: null,
+      providerCheckoutSessionId: null,
+      status: "completed",
+    })
+    expect(preserved).toMatchObject({
+      metadataJson: staleMetadata,
+      providerCheckoutSessionId: "cs_stale_preserve",
+      status: "completed",
+    })
+  })
+
   it("releases a failed provider claim and retries the same audited intent idempotently", async () => {
     const repository = createMemoryPaymentsRepository({ now: () => paymentsTestDate })
     const { auditRepository, auditService } = createAuditTestHarness({

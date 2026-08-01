@@ -191,10 +191,13 @@ export function createMemoryPaymentsRepository(
           ...existing,
           completedAt: input.completedAt,
           errorSummary: null,
-          metadataJson: input.metadataJson ?? existing.metadataJson,
+          metadataJson:
+            input.metadataJson === undefined ? existing.metadataJson : input.metadataJson,
           providerAttemptStartedAt: null,
           providerCheckoutSessionId:
-            input.providerCheckoutSessionId ?? existing.providerCheckoutSessionId,
+            input.providerCheckoutSessionId === undefined
+              ? existing.providerCheckoutSessionId
+              : input.providerCheckoutSessionId,
           status: "completed",
           updatedAt: input.completedAt,
         } satisfies BillingCheckoutSessionRecord
