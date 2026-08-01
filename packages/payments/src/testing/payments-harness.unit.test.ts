@@ -21,6 +21,34 @@ const authorization = {
 } as const
 
 describe("Payments public testing harness", () => {
+  it("defers memory repository reads and writes until Effect execution", async () => {
+    let nowCalls = 0
+    const repository = createMemoryPaymentsRepository({
+      now: () => new Date(paymentsTestDate.getTime() + nowCalls++),
+    })
+    const createCustomer = repository.createBillingCustomerRecordEffect({
+      id: "billing_customer_lazy",
+      organizationId,
+      provider: "stripe",
+      providerCustomerId: "cus_payments_lazy",
+    })
+    const findCustomer = repository.findBillingCustomerByIdEffect({
+      billingCustomerId: "billing_customer_lazy",
+    })
+
+    expect(nowCalls).toBe(0)
+
+    const first = await Effect.runPromise(createCustomer)
+
+    expect(nowCalls).toBe(1)
+    await expect(Effect.runPromise(findCustomer)).resolves.toEqual(first)
+
+    const second = await Effect.runPromise(createCustomer)
+
+    expect(nowCalls).toBe(2)
+    expect(second.createdAt.getTime()).toBe(first.createdAt.getTime() + 1)
+  })
+
   it("releases a failed provider claim and retries the same audited intent idempotently", async () => {
     const repository = createMemoryPaymentsRepository({ now: () => paymentsTestDate })
     const { auditRepository, auditService } = createAuditTestHarness({

@@ -29,207 +29,222 @@ export function createMemoryPaymentsRepository(
   const subscriptions = [...(options.subscriptions ?? [])]
 
   return {
-    createBillingCustomerRecordEffect: (input) => {
-      const record = createBillingCustomerRecord(input, now())
+    createBillingCustomerRecordEffect: (input) =>
+      Effect.sync(() => {
+        const record = createBillingCustomerRecord(input, now())
 
-      customers.push(record)
+        customers.push(record)
 
-      return Effect.succeed(record)
-    },
-    createCheckoutSessionRecordEffect: (input) => {
-      const record = createCheckoutSessionRecord(input, now())
+        return record
+      }),
+    createCheckoutSessionRecordEffect: (input) =>
+      Effect.sync(() => {
+        const record = createCheckoutSessionRecord(input, now())
 
-      checkoutSessions.push(record)
+        checkoutSessions.push(record)
 
-      return Effect.succeed(record)
-    },
-    claimPendingCheckoutSessionRecordEffect: (input) => {
-      const existing = checkoutSessions.find(
-        (checkoutSession) =>
-          checkoutSession.organizationId === input.organizationId &&
-          checkoutSession.status === "pending" &&
-          checkoutSession.pendingHostedClaimAuthoritative &&
-          checkoutSession.metadataJson?.checkoutUrlRequested === true
-      )
+        return record
+      }),
+    claimPendingCheckoutSessionRecordEffect: (input) =>
+      Effect.sync(() => {
+        const existing = checkoutSessions.find(
+          (checkoutSession) =>
+            checkoutSession.organizationId === input.organizationId &&
+            checkoutSession.status === "pending" &&
+            checkoutSession.pendingHostedClaimAuthoritative &&
+            checkoutSession.metadataJson?.checkoutUrlRequested === true
+        )
 
-      if (existing) {
-        return Effect.succeed({ checkoutSession: existing, created: false })
-      }
+        if (existing) {
+          return { checkoutSession: existing, created: false }
+        }
 
-      const checkoutSession = createCheckoutSessionRecord(input, now())
+        const checkoutSession = createCheckoutSessionRecord(input, now())
 
-      checkoutSessions.push(checkoutSession)
+        checkoutSessions.push(checkoutSession)
 
-      return Effect.succeed({ checkoutSession, created: true })
-    },
-    claimCheckoutSessionProviderAttemptEffect: (input) => {
-      const index = checkoutSessions.findIndex(
-        (checkoutSession) =>
-          checkoutSession.id === input.checkoutSessionId &&
-          checkoutSession.organizationId === input.organizationId &&
-          checkoutSession.status === "pending" &&
-          checkoutSession.providerCheckoutSessionId === null &&
-          (checkoutSession.providerAttemptStartedAt === null ||
-            checkoutSession.providerAttemptStartedAt < input.retryBefore)
-      )
-      const existing = checkoutSessions[index]
+        return { checkoutSession, created: true }
+      }),
+    claimCheckoutSessionProviderAttemptEffect: (input) =>
+      Effect.sync(() => {
+        const index = checkoutSessions.findIndex(
+          (checkoutSession) =>
+            checkoutSession.id === input.checkoutSessionId &&
+            checkoutSession.organizationId === input.organizationId &&
+            checkoutSession.status === "pending" &&
+            checkoutSession.providerCheckoutSessionId === null &&
+            (checkoutSession.providerAttemptStartedAt === null ||
+              checkoutSession.providerAttemptStartedAt < input.retryBefore)
+        )
+        const existing = checkoutSessions[index]
 
-      if (!existing) {
-        return Effect.succeed(null)
-      }
+        if (!existing) {
+          return null
+        }
 
-      const updated = {
-        ...existing,
-        errorSummary: null,
-        providerAttemptStartedAt: input.attemptedAt,
-        updatedAt: now(),
-      } satisfies BillingCheckoutSessionRecord
+        const updated = {
+          ...existing,
+          errorSummary: null,
+          providerAttemptStartedAt: input.attemptedAt,
+          updatedAt: now(),
+        } satisfies BillingCheckoutSessionRecord
 
-      checkoutSessions[index] = updated
+        checkoutSessions[index] = updated
 
-      return Effect.succeed(updated)
-    },
-    attachCheckoutSessionProviderEffect: (input) => {
-      const index = checkoutSessions.findIndex(
-        (checkoutSession) =>
-          checkoutSession.id === input.checkoutSessionId &&
-          checkoutSession.organizationId === input.organizationId &&
-          checkoutSession.status === "pending"
-      )
-      const existing = checkoutSessions[index]
+        return updated
+      }),
+    attachCheckoutSessionProviderEffect: (input) =>
+      Effect.sync(() => {
+        const index = checkoutSessions.findIndex(
+          (checkoutSession) =>
+            checkoutSession.id === input.checkoutSessionId &&
+            checkoutSession.organizationId === input.organizationId &&
+            checkoutSession.status === "pending"
+        )
+        const existing = checkoutSessions[index]
 
-      if (!existing) {
-        return Effect.succeed(null)
-      }
+        if (!existing) {
+          return null
+        }
 
-      const updated = {
-        ...existing,
-        errorSummary: null,
-        expiresAt: input.expiresAt === undefined ? existing.expiresAt : input.expiresAt,
-        providerAttemptStartedAt: null,
-        providerCheckoutSessionId: input.providerCheckoutSessionId,
-        updatedAt: now(),
-      } satisfies BillingCheckoutSessionRecord
+        const updated = {
+          ...existing,
+          errorSummary: null,
+          expiresAt: input.expiresAt === undefined ? existing.expiresAt : input.expiresAt,
+          providerAttemptStartedAt: null,
+          providerCheckoutSessionId: input.providerCheckoutSessionId,
+          updatedAt: now(),
+        } satisfies BillingCheckoutSessionRecord
 
-      checkoutSessions[index] = updated
+        checkoutSessions[index] = updated
 
-      return Effect.succeed(updated)
-    },
+        return updated
+      }),
     findBillingCustomerByIdEffect: (input) =>
-      Effect.succeed(customers.find((record) => record.id === input.billingCustomerId) ?? null),
+      Effect.sync(() => customers.find((record) => record.id === input.billingCustomerId) ?? null),
     findBillingCustomerByOrganizationEffect: (input) =>
-      Effect.succeed(
-        customers.find(
-          (record) =>
-            record.organizationId === input.organizationId &&
-            record.status === (input.status ?? "active")
-        ) ?? null
+      Effect.sync(
+        () =>
+          customers.find(
+            (record) =>
+              record.organizationId === input.organizationId &&
+              record.status === (input.status ?? "active")
+          ) ?? null
       ),
     findBillingCustomerByProviderEffect: (input) =>
-      Effect.succeed(
-        customers.find(
-          (record) =>
-            record.providerCustomerId === input.providerCustomerId &&
-            record.status === (input.status ?? "active")
-        ) ?? null
+      Effect.sync(
+        () =>
+          customers.find(
+            (record) =>
+              record.providerCustomerId === input.providerCustomerId &&
+              record.status === (input.status ?? "active")
+          ) ?? null
       ),
     findBillingSubscriptionByOrganizationEffect: (input) =>
-      Effect.succeed(
-        subscriptions.filter((record) => record.organizationId === input.organizationId).at(-1) ??
+      Effect.sync(
+        () =>
+          subscriptions.filter((record) => record.organizationId === input.organizationId).at(-1) ??
           null
       ),
     findBillingSubscriptionByProviderEffect: (input) =>
-      Effect.succeed(
-        subscriptions.find(
-          (record) => record.providerSubscriptionId === input.providerSubscriptionId
-        ) ?? null
+      Effect.sync(
+        () =>
+          subscriptions.find(
+            (record) => record.providerSubscriptionId === input.providerSubscriptionId
+          ) ?? null
       ),
     findCheckoutSessionByIdEffect: (input) =>
-      Effect.succeed(
-        checkoutSessions.find(
-          (record) =>
-            record.id === input.checkoutSessionId && record.organizationId === input.organizationId
-        ) ?? null
+      Effect.sync(
+        () =>
+          checkoutSessions.find(
+            (record) =>
+              record.id === input.checkoutSessionId &&
+              record.organizationId === input.organizationId
+          ) ?? null
       ),
     findPendingCheckoutSessionByOrganizationEffect: (input) =>
-      Effect.succeed(
-        checkoutSessions
-          .filter(
-            (record) =>
-              record.organizationId === input.organizationId && record.status === "pending"
-          )
-          .at(-1) ?? null
+      Effect.sync(
+        () =>
+          checkoutSessions
+            .filter(
+              (record) =>
+                record.organizationId === input.organizationId && record.status === "pending"
+            )
+            .at(-1) ?? null
       ),
-    markCheckoutSessionCompletedEffect: (input) => {
-      const index = checkoutSessions.findIndex(
-        (record) =>
-          record.id === input.checkoutSessionId &&
-          record.organizationId === input.organizationId &&
-          record.status === "pending"
-      )
-      const existing = checkoutSessions[index]
+    markCheckoutSessionCompletedEffect: (input) =>
+      Effect.sync(() => {
+        const index = checkoutSessions.findIndex(
+          (record) =>
+            record.id === input.checkoutSessionId &&
+            record.organizationId === input.organizationId &&
+            record.status === "pending"
+        )
+        const existing = checkoutSessions[index]
 
-      if (!existing) {
-        return Effect.succeed(null)
-      }
+        if (!existing) {
+          return null
+        }
 
-      const updated = {
-        ...existing,
-        completedAt: input.completedAt,
-        errorSummary: null,
-        metadataJson: input.metadataJson ?? existing.metadataJson,
-        providerAttemptStartedAt: null,
-        providerCheckoutSessionId:
-          input.providerCheckoutSessionId ?? existing.providerCheckoutSessionId,
-        status: "completed",
-        updatedAt: input.completedAt,
-      } satisfies BillingCheckoutSessionRecord
+        const updated = {
+          ...existing,
+          completedAt: input.completedAt,
+          errorSummary: null,
+          metadataJson: input.metadataJson ?? existing.metadataJson,
+          providerAttemptStartedAt: null,
+          providerCheckoutSessionId:
+            input.providerCheckoutSessionId ?? existing.providerCheckoutSessionId,
+          status: "completed",
+          updatedAt: input.completedAt,
+        } satisfies BillingCheckoutSessionRecord
 
-      checkoutSessions[index] = updated
+        checkoutSessions[index] = updated
 
-      return Effect.succeed(updated)
-    },
-    releaseCheckoutSessionProviderAttemptEffect: (input) => {
-      const index = checkoutSessions.findIndex(
-        (record) =>
-          record.id === input.checkoutSessionId &&
-          record.organizationId === input.organizationId &&
-          record.status === "pending" &&
-          record.providerAttemptStartedAt?.getTime() === input.attemptedAt.getTime() &&
-          record.providerCheckoutSessionId === null
-      )
-      const existing = checkoutSessions[index]
+        return updated
+      }),
+    releaseCheckoutSessionProviderAttemptEffect: (input) =>
+      Effect.sync(() => {
+        const index = checkoutSessions.findIndex(
+          (record) =>
+            record.id === input.checkoutSessionId &&
+            record.organizationId === input.organizationId &&
+            record.status === "pending" &&
+            record.providerAttemptStartedAt?.getTime() === input.attemptedAt.getTime() &&
+            record.providerCheckoutSessionId === null
+        )
+        const existing = checkoutSessions[index]
 
-      if (!existing) {
-        return Effect.succeed(null)
-      }
+        if (!existing) {
+          return null
+        }
 
-      const updated = {
-        ...existing,
-        errorSummary: input.errorSummary,
-        providerAttemptStartedAt: null,
-        updatedAt: now(),
-      } satisfies BillingCheckoutSessionRecord
+        const updated = {
+          ...existing,
+          errorSummary: input.errorSummary,
+          providerAttemptStartedAt: null,
+          updatedAt: now(),
+        } satisfies BillingCheckoutSessionRecord
 
-      checkoutSessions[index] = updated
+        checkoutSessions[index] = updated
 
-      return Effect.succeed(updated)
-    },
-    upsertSubscriptionSnapshotEffect: (input) => {
-      const index = subscriptions.findIndex(
-        (record) => record.providerSubscriptionId === input.providerSubscriptionId
-      )
-      const existing = subscriptions[index]
-      const record = createBillingSubscriptionRecord(input, existing, now())
+        return updated
+      }),
+    upsertSubscriptionSnapshotEffect: (input) =>
+      Effect.sync(() => {
+        const index = subscriptions.findIndex(
+          (record) => record.providerSubscriptionId === input.providerSubscriptionId
+        )
+        const existing = subscriptions[index]
+        const record = createBillingSubscriptionRecord(input, existing, now())
 
-      if (existing) {
-        subscriptions[index] = record
-      } else {
-        subscriptions.push(record)
-      }
+        if (existing) {
+          subscriptions[index] = record
+        } else {
+          subscriptions.push(record)
+        }
 
-      return Effect.succeed(record)
-    },
+        return record
+      }),
   }
 }
 
