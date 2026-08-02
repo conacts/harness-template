@@ -18,6 +18,7 @@ import {
   createGeneratorProofSpawnOptions,
   findGeneratorProofRunSummary,
   parseGeneratorProofRunSummary,
+  selectGeneratorProofRecordCommit,
   type GeneratorProofTimingRecord,
 } from "./generator-proof-observation.js"
 
@@ -56,6 +57,17 @@ describe("generator proof observation", () => {
     )
     assert.strictEqual(classifyGeneratorProofProcessResult({ status: null }), 1)
     assert.strictEqual(classifyGeneratorProofProcessResult({ status: 0 }), 0)
+  })
+
+  it("binds the proof record to an unchanged pre-run commit", () => {
+    const proofCommit = "1111111111111111111111111111111111111111"
+    const changedCommit = "2222222222222222222222222222222222222222"
+
+    assert.strictEqual(selectGeneratorProofRecordCommit(proofCommit, proofCommit), proofCommit)
+    assert.throws(
+      () => selectGeneratorProofRecordCommit(proofCommit, changedCommit),
+      /Repository HEAD changed during the generator proof/
+    )
   })
 
   it("classifies actual Turbo hit and miss summaries", () => {

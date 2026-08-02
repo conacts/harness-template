@@ -96,9 +96,23 @@ export function classifyGeneratorProofProcessResult(result: {
   return result.status ?? 1
 }
 
+export function selectGeneratorProofRecordCommit(
+  proofCommit: string,
+  currentCommit: string
+): string {
+  if (proofCommit !== currentCommit) {
+    throw new Error(
+      `Repository HEAD changed during the generator proof from ${proofCommit} to ${currentCommit}.`
+    )
+  }
+
+  return proofCommit
+}
+
 function runGeneratorProofObservation(repositoryRoot: string): number {
   const summariesDirectory = path.join(repositoryRoot, ".turbo", "runs")
   const summariesBefore = listRunSummaries(summariesDirectory)
+  const proofCommit = readRepositoryHead(repositoryRoot)
   const startedAt = performance.now()
   const pnpmCommand = process.platform === "win32" ? "pnpm.cmd" : "pnpm"
   const result = spawnSync(
@@ -115,10 +129,7 @@ function runGeneratorProofObservation(repositoryRoot: string): number {
   const summaryPath = findGeneratorProofRunSummary(summariesDirectory, summariesBefore)
   const summary: unknown = JSON.parse(readFileSync(summaryPath, "utf8"))
   const observation = parseGeneratorProofRunSummary(summary)
-  const commit = execFileSync("git", ["rev-parse", "HEAD"], {
-    cwd: repositoryRoot,
-    encoding: "utf8",
-  }).trim()
+  const commit = selectGeneratorProofRecordCommit(proofCommit, readRepositoryHead(repositoryRoot))
   const record = {
     schemaVersion: 1,
     kind: "generator-proof-timing",
@@ -132,6 +143,13 @@ function runGeneratorProofObservation(repositoryRoot: string): number {
   appendGeneratorProofTimingRecord(repositoryRoot, record)
   process.stdout.write(`${JSON.stringify(record)}\n`)
   return 0
+}
+
+function readRepositoryHead(repositoryRoot: string): string {
+  return execFileSync("git", ["rev-parse", "HEAD"], {
+    cwd: repositoryRoot,
+    encoding: "utf8",
+  }).trim()
 }
 
 function listRunSummaries(summariesDirectory: string): ReadonlySet<string> {
