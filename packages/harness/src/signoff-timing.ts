@@ -1,5 +1,7 @@
-import { appendFileSync, existsSync, mkdirSync, realpathSync } from "node:fs"
+import { appendFileSync, existsSync, realpathSync } from "node:fs"
 import path from "node:path"
+
+import { makePrivateDirectorySync, repairPrivateFileSync } from "./platform-private-files.js"
 
 const SIGNOFF_TIMING_LOG_NAME = "signoff-timing.jsonl"
 
@@ -119,12 +121,21 @@ function findRepositoryRoot(cwd: string): string | null {
 }
 
 function createSignoffTimingWriter(cwd: string) {
-  const logDirectory = path.join(cwd, ".harness", "logs")
+  const stateDirectory = path.join(cwd, ".harness")
+  const logDirectory = path.join(stateDirectory, "logs")
   const logPath = path.join(logDirectory, SIGNOFF_TIMING_LOG_NAME)
 
   return (record: SignoffTimingRecord): void => {
-    mkdirSync(logDirectory, { recursive: true })
-    appendFileSync(logPath, `${JSON.stringify(record)}\n`, "utf8")
+    makePrivateDirectorySync(stateDirectory, cwd)
+    makePrivateDirectorySync(logDirectory, stateDirectory)
+    if (existsSync(logPath)) {
+      repairPrivateFileSync(logPath)
+    }
+    appendFileSync(logPath, `${JSON.stringify(record)}\n`, {
+      encoding: "utf8",
+      mode: 0o600,
+    })
+    repairPrivateFileSync(logPath)
   }
 }
 

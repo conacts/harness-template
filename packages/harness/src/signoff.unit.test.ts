@@ -1,6 +1,14 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:fs"
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
@@ -15,7 +23,7 @@ import {
   type SignoffCommandRunner,
   type SignoffCommandSpec,
 } from "./signoff.js"
-import type { SignoffTimingRecord } from "./signoff-timing.js"
+import { createSignoffTimingSession, type SignoffTimingRecord } from "./signoff-timing.js"
 
 const HEAD = "1234567890abcdef1234567890abcdef12345678"
 
@@ -194,6 +202,40 @@ describe("runSignoffCiEffect", () => {
       }
     })
   )
+
+  it("creates and repairs private signoff timing paths under umask 022", () => {
+    const repositoryRoot = mkdtempSync(
+      path.join(os.tmpdir(), "harness-signoff-timing-permissions-test-")
+    )
+    const stateDirectory = path.join(repositoryRoot, ".harness")
+    const logDirectory = path.join(stateDirectory, "logs")
+    const logPath = path.join(logDirectory, "signoff-timing.jsonl")
+    mkdirSync(path.join(repositoryRoot, ".git"))
+
+    const originalUmask = process.umask(0o022)
+
+    try {
+      createSignoffTimingSession(repositoryRoot).finish({ commit: HEAD, ok: true })
+
+      assert.strictEqual(fileMode(stateDirectory), 0o700)
+      assert.strictEqual(fileMode(logDirectory), 0o700)
+      assert.strictEqual(fileMode(logPath), 0o600)
+
+      chmodSync(stateDirectory, 0o755)
+      chmodSync(logDirectory, 0o755)
+      chmodSync(logPath, 0o644)
+
+      createSignoffTimingSession(repositoryRoot).finish({ commit: HEAD, ok: true })
+
+      assert.strictEqual(fileMode(stateDirectory), 0o700)
+      assert.strictEqual(fileMode(logDirectory), 0o700)
+      assert.strictEqual(fileMode(logPath), 0o600)
+      assert.lengthOf(readFileSync(logPath, "utf8").trim().split("\n"), 2)
+    } finally {
+      process.umask(originalUmask)
+      rmSync(repositoryRoot, { force: true, recursive: true })
+    }
+  })
 
   it.effect("keeps first-capture failure timing at the repository root", () =>
     Effect.gen(function* () {
@@ -478,4 +520,8 @@ function outcome(stdout: string, exitCode = 0): SignoffCommandOutcome {
 
 function isUnknownRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function fileMode(filePath: string): number {
+  return statSync(filePath).mode & 0o777
 }
