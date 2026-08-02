@@ -159,7 +159,14 @@ describe("Payments public testing harness", () => {
   })
 
   it("matches durable checkout-session uniqueness constraints", async () => {
-    const repository = createMemoryPaymentsRepository()
+    const repository = createMemoryPaymentsRepository({
+      customers: [
+        buildBillingCustomerRecord({
+          id: "billing_customer_checkout_unique",
+          organizationId,
+        }),
+      ],
+    })
     const checkoutSession = {
       billingCustomerId: "billing_customer_checkout_unique",
       cancelUrl: "https://example.test/cancel",
@@ -204,8 +211,89 @@ describe("Payments public testing harness", () => {
     }
   })
 
+  it("matches durable checkout-session customer foreign-key constraints", async () => {
+    const matchingCustomer = buildBillingCustomerRecord({
+      id: "billing_customer_checkout_fk",
+      organizationId,
+      providerCustomerId: "cus_checkout_fk",
+    })
+    const otherOrganizationCustomer = buildBillingCustomerRecord({
+      id: "billing_customer_checkout_other_organization",
+      organizationId: "org_payments_other",
+      providerCustomerId: "cus_checkout_other_organization",
+    })
+    const repository = createMemoryPaymentsRepository({
+      customers: [matchingCustomer, otherOrganizationCustomer],
+    })
+    const checkoutSession = {
+      billingCustomerId: matchingCustomer.id,
+      cancelUrl: "https://example.test/cancel",
+      id: "billing_checkout_fk",
+      mode: "subscription",
+      organizationId,
+      provider: "stripe",
+      successUrl: "https://example.test/success",
+    } as const
+
+    for (const invalidCustomerId of [
+      "billing_customer_checkout_missing",
+      otherOrganizationCustomer.id,
+    ]) {
+      const error = await Effect.runPromise(
+        Effect.flip(
+          repository.createCheckoutSessionRecordEffect({
+            ...checkoutSession,
+            billingCustomerId: invalidCustomerId,
+          })
+        )
+      )
+
+      expect(error).toMatchObject({
+        _tag: "PaymentsRepositoryError",
+        operation: "createCheckoutSessionRecord",
+      })
+    }
+
+    await expect(
+      Effect.runPromise(
+        repository.findCheckoutSessionByIdEffect({
+          checkoutSessionId: checkoutSession.id,
+          organizationId,
+        })
+      )
+    ).resolves.toBeNull()
+
+    const claimError = await Effect.runPromise(
+      Effect.flip(
+        repository.claimPendingCheckoutSessionRecordEffect({
+          ...checkoutSession,
+          billingCustomerId: otherOrganizationCustomer.id,
+          metadataJson: { checkoutUrlRequested: true },
+        })
+      )
+    )
+
+    expect(claimError).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "claimPendingCheckoutSessionRecord",
+    })
+    await expect(
+      Effect.runPromise(repository.createCheckoutSessionRecordEffect(checkoutSession))
+    ).resolves.toMatchObject({
+      billingCustomerId: matchingCustomer.id,
+      organizationId,
+    })
+  })
+
   it("rejects a second authoritative pending hosted checkout", async () => {
-    const repository = createMemoryPaymentsRepository()
+    const repository = createMemoryPaymentsRepository({
+      customers: [
+        buildBillingCustomerRecord({
+          id: "billing_customer_authoritative_unique",
+          organizationId,
+        }),
+      ],
+    })
     const checkoutSession = {
       billingCustomerId: "billing_customer_authoritative_unique",
       cancelUrl: "https://example.test/cancel",
@@ -254,7 +342,15 @@ describe("Payments public testing harness", () => {
       organizationId: "org_payments_existing",
       providerCheckoutSessionId: "cs_claim_existing",
     })
-    const repository = createMemoryPaymentsRepository({ checkoutSessions: [existing] })
+    const repository = createMemoryPaymentsRepository({
+      checkoutSessions: [existing],
+      customers: [
+        buildBillingCustomerRecord({
+          id: "billing_customer_claim_unique",
+          organizationId,
+        }),
+      ],
+    })
     const claim = {
       billingCustomerId: "billing_customer_claim_unique",
       cancelUrl: "https://example.test/cancel",

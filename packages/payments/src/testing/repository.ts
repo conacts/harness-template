@@ -58,6 +58,15 @@ export function createMemoryPaymentsRepository(
       }),
     createCheckoutSessionRecordEffect: (input) =>
       Effect.gen(function* () {
+        if (!hasMatchingBillingCustomer(customers, input)) {
+          return yield* Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("Invalid billing checkout session customer."),
+              operation: "createCheckoutSessionRecord",
+            })
+          )
+        }
+
         const conflictingCheckoutSession = checkoutSessions.find(
           (checkoutSession) =>
             checkoutSession.id === input.id ||
@@ -92,6 +101,15 @@ export function createMemoryPaymentsRepository(
       }),
     claimPendingCheckoutSessionRecordEffect: (input) =>
       Effect.gen(function* () {
+        if (!hasMatchingBillingCustomer(customers, input)) {
+          return yield* Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("Invalid billing checkout session customer."),
+              operation: "claimPendingCheckoutSessionRecord",
+            })
+          )
+        }
+
         const existing = checkoutSessions.find(
           (checkoutSession) =>
             checkoutSession.organizationId === input.organizationId &&
@@ -375,6 +393,16 @@ export function createMemoryPaymentsRepository(
         return record
       }),
   }
+}
+
+function hasMatchingBillingCustomer(
+  customers: readonly BillingCustomerRecord[],
+  input: CreateCheckoutSessionRecordInput
+): boolean {
+  return customers.some(
+    (customer) =>
+      customer.id === input.billingCustomerId && customer.organizationId === input.organizationId
+  )
 }
 
 function hasValidBillingSubscriptionPeriods(record: BillingSubscriptionRecord): boolean {
