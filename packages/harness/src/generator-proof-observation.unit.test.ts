@@ -13,7 +13,9 @@ import path from "node:path"
 
 import {
   appendGeneratorProofTimingRecord,
+  classifyGeneratorProofProcessResult,
   createGeneratorProofEnvironment,
+  createGeneratorProofSpawnOptions,
   findGeneratorProofRunSummary,
   parseGeneratorProofRunSummary,
   type GeneratorProofTimingRecord,
@@ -38,6 +40,22 @@ describe("generator proof observation", () => {
         HARNESS_GENERATOR_PROOF_PLATFORM: "win32-arm64",
       }
     )
+  })
+
+  it("launches the Windows pnpm shim through a shell", () => {
+    assert.strictEqual(createGeneratorProofSpawnOptions("C:\\fixture", {}, "win32").shell, true)
+    assert.strictEqual(createGeneratorProofSpawnOptions("/fixture", {}, "linux").shell, false)
+  })
+
+  it("classifies command spawn failures without treating them as successful proof", () => {
+    const spawnError = new Error("spawn pnpm.cmd EINVAL")
+
+    assert.throws(
+      () => classifyGeneratorProofProcessResult({ error: spawnError, status: null }),
+      spawnError
+    )
+    assert.strictEqual(classifyGeneratorProofProcessResult({ status: null }), 1)
+    assert.strictEqual(classifyGeneratorProofProcessResult({ status: 0 }), 0)
   })
 
   it("classifies actual Turbo hit and miss summaries", () => {

@@ -72,6 +72,30 @@ export function createGeneratorProofEnvironment(
   }
 }
 
+export function createGeneratorProofSpawnOptions(
+  repositoryRoot: string,
+  environment: NodeJS.ProcessEnv = process.env,
+  platform = process.platform
+) {
+  return {
+    cwd: repositoryRoot,
+    env: createGeneratorProofEnvironment(environment, platform),
+    shell: platform === "win32",
+    stdio: "inherit" as const,
+  }
+}
+
+export function classifyGeneratorProofProcessResult(result: {
+  readonly error?: Error
+  readonly status: number | null
+}): number {
+  if (result.error !== undefined) {
+    throw result.error
+  }
+
+  return result.status ?? 1
+}
+
 function runGeneratorProofObservation(repositoryRoot: string): number {
   const summariesDirectory = path.join(repositoryRoot, ".turbo", "runs")
   const summariesBefore = listRunSummaries(summariesDirectory)
@@ -80,14 +104,12 @@ function runGeneratorProofObservation(repositoryRoot: string): number {
   const result = spawnSync(
     pnpmCommand,
     ["--silent", "turbo", "run", ROOT_GENERATOR_PROOF_TASK, "--ui=stream", "--summarize"],
-    { cwd: repositoryRoot, env: createGeneratorProofEnvironment(process.env), stdio: "inherit" }
+    createGeneratorProofSpawnOptions(repositoryRoot)
   )
 
-  if (result.error !== undefined) {
-    throw result.error
-  }
-  if (result.status !== 0) {
-    return result.status ?? 1
+  const exitCode = classifyGeneratorProofProcessResult(result)
+  if (exitCode !== 0) {
+    return exitCode
   }
 
   const summaryPath = findGeneratorProofRunSummary(summariesDirectory, summariesBefore)
