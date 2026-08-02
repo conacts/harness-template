@@ -2,6 +2,8 @@ import { existsSync, readdirSync, readFileSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { collectAgentGuidanceFailures } from "./check-agent-guidance.mjs"
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const readmePath = path.join(root, "README.md")
 const queuesDocPath = path.join(root, "docs/harness/queues.md")
@@ -65,7 +67,7 @@ const expectedShapeEntries = new Set([...workspaceShapeEntries, ...allowedDocOnl
 const documentedShapeEntries = collectDocumentedShapeEntries(readCurrentShapeSection())
 const documentedShapeEntrySet = new Set(documentedShapeEntries)
 /** @type {string[]} */
-const failures = []
+const failures = collectAgentGuidanceFailures(root)
 const queuesDoc = readFileSync(queuesDocPath, "utf8")
 const asyncInventory = /^## Async Side-Effect Inventory\n(?<section>[\s\S]*?)^## Consuming$/m.exec(
   queuesDoc
@@ -164,5 +166,5 @@ if (failures.length > 0) {
 }
 
 console.log(
-  `Documentation shape check passed for ${documentedShapeEntries.length} app/package entries.`
+  `Documentation shape check passed for ${documentedShapeEntries.length} app/package entries and the agent guidance map.`
 )

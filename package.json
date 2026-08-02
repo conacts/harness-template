@@ -93,7 +93,7 @@
     "test": "turbo test --concurrency=4",
     "test:e2e": "pnpm harness exec sh -c 'if [ -z \"$NODE_EXTRA_CA_CERTS\" ] && [ -f \"$PORTLESS_STATE_DIR/ca.pem\" ]; then export NODE_EXTRA_CA_CERTS=\"$PORTLESS_STATE_DIR/ca.pem\"; fi; exec turbo test:e2e --concurrency=1'",
     "test:int": "turbo test:int",
-    "test:unit": "node --test scripts/change-plan.unit.test.mjs scripts/container-context.unit.test.mjs scripts/dependency-advisory-report.unit.test.mjs scripts/dev-supervisor.unit.test.mjs scripts/generator-proof-cache.unit.test.mjs scripts/report-action-audit-proof.unit.test.mjs scripts/repository-health.unit.test.mjs scripts/runtime-loopback.unit.test.mjs scripts/self-hosted-static-assets.unit.test.mjs && turbo test:unit",
+    "test:unit": "node --test scripts/change-plan.unit.test.mjs scripts/check-agent-guidance.unit.test.mjs scripts/container-context.unit.test.mjs scripts/dependency-advisory-report.unit.test.mjs scripts/dev-supervisor.unit.test.mjs scripts/generator-proof-cache.unit.test.mjs scripts/report-action-audit-proof.unit.test.mjs scripts/repository-health.unit.test.mjs scripts/runtime-loopback.unit.test.mjs scripts/self-hosted-static-assets.unit.test.mjs && turbo test:unit",
     "test:watch": "turbo test:watch --concurrency=32",
     "typecheck": "turbo typecheck",
     "vercel:env:ls:api": "pnpm --dir apps/api exec vercel env ls",
