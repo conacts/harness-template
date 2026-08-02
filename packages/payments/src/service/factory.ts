@@ -10,6 +10,7 @@ import {
 import {
   PaymentsLinkMismatchError,
   PaymentsNotFoundError,
+  PaymentsProviderError,
   type PaymentsRepositoryError,
   PaymentsStateError,
 } from "../errors.js"
@@ -309,7 +310,16 @@ export function createPaymentsService(
       })
     const expiresAt =
       resumableCheckoutIntent?.expiresAt ?? createStripeCheckoutSessionExpiresAt(requestedAt)
-    const priceId = resumableCheckout?.priceId ?? stripeProvider.getFixedMonthlyPriceId()
+    const priceId =
+      resumableCheckout?.priceId ??
+      (yield* Effect.try({
+        try: () => stripeProvider.getFixedMonthlyPriceId(),
+        catch: (cause) =>
+          new PaymentsProviderError({
+            cause,
+            operation: "stripe.checkout.sessions.create",
+          }),
+      }))
     const checkoutIntent =
       resumableCheckoutIntent ??
       (yield* claimHostedCheckoutSessionRecordEffect({

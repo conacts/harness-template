@@ -917,6 +917,46 @@ describe("Payments public testing harness", () => {
     }
   })
 
+  it("fails through the provider error channel when hosted checkout omits the provider", async () => {
+    const customer = buildBillingCustomerRecord({
+      id: "billing_customer_missing_provider",
+      organizationId,
+      providerCustomerId: "cus_missing_provider",
+    })
+    const repository = createMemoryPaymentsRepository({ customers: [customer] })
+    const { auditService } = createAuditTestHarness({ now: () => paymentsTestDate })
+    const service = createPaymentsService({
+      audit: auditService,
+      createCheckoutSessionId: () => "billing_checkout_missing_provider",
+      getRepository: () => repository,
+      now: () => paymentsTestDate,
+      persistenceMode: "direct",
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createHostedCheckoutSessionEffect({
+          authorization,
+          cancelUrl: "https://example.test/cancel",
+          organizationId,
+          successUrl: "https://example.test/success",
+        })
+      )
+    )
+    const checkoutSession = await Effect.runPromise(
+      repository.findCheckoutSessionByIdEffect({
+        checkoutSessionId: "billing_checkout_missing_provider",
+        organizationId,
+      })
+    )
+
+    expect(error).toMatchObject({
+      _tag: "PaymentsProviderError",
+      operation: "stripe.checkout.sessions.create",
+    })
+    expect(checkoutSession).toBeNull()
+  })
+
   it("releases a failed provider claim and retries the same audited intent idempotently", async () => {
     const repository = createMemoryPaymentsRepository({ now: () => paymentsTestDate })
     const { auditRepository, auditService } = createAuditTestHarness({
