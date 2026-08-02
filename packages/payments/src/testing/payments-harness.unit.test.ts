@@ -379,6 +379,46 @@ describe("Payments public testing harness", () => {
     expect(preserved).toEqual(existing)
   })
 
+  it("rejects duplicate subscription primary keys", async () => {
+    const existing = buildBillingSubscriptionRecord({
+      id: "billing_subscription_primary_key",
+      organizationId,
+      providerSubscriptionId: "sub_primary_key_existing",
+    })
+    const repository = createMemoryPaymentsRepository({ subscriptions: [existing] })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        repository.upsertSubscriptionSnapshotEffect({
+          id: existing.id,
+          organizationId,
+          provider: "stripe",
+          providerSubscriptionId: "sub_primary_key_conflict",
+          status: "active",
+        })
+      )
+    )
+    const preserved = await Effect.runPromise(
+      repository.findBillingSubscriptionByProviderEffect({
+        provider: "stripe",
+        providerSubscriptionId: existing.providerSubscriptionId,
+      })
+    )
+    const rejected = await Effect.runPromise(
+      repository.findBillingSubscriptionByProviderEffect({
+        provider: "stripe",
+        providerSubscriptionId: "sub_primary_key_conflict",
+      })
+    )
+
+    expect(error).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "upsertSubscriptionSnapshot",
+    })
+    expect(preserved).toEqual(existing)
+    expect(rejected).toBeNull()
+  })
+
   it("matches durable checkout completion fields and write timestamp", async () => {
     const completedAt = new Date("2026-01-02T00:00:00.000Z")
     const staleMetadata = { stale: true }

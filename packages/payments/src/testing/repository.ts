@@ -313,8 +313,15 @@ export function createMemoryPaymentsRepository(
           (record) => record.providerSubscriptionId === input.providerSubscriptionId
         )
         const existing = subscriptions[index]
+        const conflictingSubscriptionId = subscriptions.find(
+          (record) =>
+            record.id === input.id && record.providerSubscriptionId !== input.providerSubscriptionId
+        )
 
-        if (existing && existing.organizationId !== input.organizationId) {
+        if (
+          conflictingSubscriptionId ||
+          (existing && existing.organizationId !== input.organizationId)
+        ) {
           return yield* Effect.fail(
             new PaymentsRepositoryError({
               cause: new Error("Conflicting billing subscription organization."),
