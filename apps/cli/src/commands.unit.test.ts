@@ -210,6 +210,51 @@ describe("CLI command handlers", () => {
     })
   })
 
+  it("rejects reference run ids beyond the identity scope before loading the database", async () => {
+    let databaseLoads = 0
+    const materializeResult = await runExamplesMaterializeReferenceOrganization({
+      allowLocalPassword: true,
+      env: {
+        ...env,
+        HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "not-returned-password",
+      },
+      examplesLocalAdapter: {
+        loadDbClientEffect: () =>
+          Effect.sync(() => {
+            databaseLoads += 1
+            return {}
+          }),
+      },
+      runId: "a".repeat(33),
+    })
+    const cleanupResult = await runExamplesCleanupReferenceOrganization({
+      env,
+      examplesLocalAdapter: {
+        loadDbClientEffect: () =>
+          Effect.sync(() => {
+            databaseLoads += 1
+            return {}
+          }),
+      },
+      receiptJson: JSON.stringify({
+        ...buildCleanupReceipt(),
+        runId: "a".repeat(33),
+      }),
+    })
+
+    expect(databaseLoads).toBe(0)
+    for (const result of [materializeResult, cleanupResult]) {
+      expect(result).toMatchObject({
+        error: {
+          code: "EXAMPLES_MATERIALIZER_RUN_ID_INVALID",
+          message:
+            "Expected --run-id to contain 3-32 lowercase letters, numbers, or dashes, starting with a letter or number.",
+        },
+        ok: false,
+      })
+    }
+  })
+
   it("emits a bounded secret-free reference organization receipt", async () => {
     const password = "not-returned-password"
     let receivedPassword: string | null = null

@@ -314,7 +314,7 @@ const materializeReferenceOrganizationEffect = Effect.fn(
     nodeEnv: env.NODE_ENV,
     vercelEnv: env.VERCEL_ENV,
   })
-  const runId = yield* resolveRunIdEffect(options.runId)
+  const runId = yield* resolveRunIdEffect(options.runId, 32)
   const sourceExample = yield* createExampleEffect({
     name: "reference-organization",
     referenceOrganization: { scopeId: runId },
@@ -421,7 +421,7 @@ const cleanupReferenceOrganizationEffect = Effect.fn(
     vercelEnv: env.VERCEL_ENV,
   })
   const receipt = yield* resolveCleanupReceiptEffect(options.receiptJson)
-  const runId = yield* resolveRunIdEffect(receipt.runId)
+  const runId = yield* resolveRunIdEffect(receipt.runId, 32)
   const cleanup = options.examplesLocalAdapter?.cleanupEffect
   const loadDb = options.examplesLocalAdapter?.loadDbClientEffect
 
@@ -523,17 +523,17 @@ function resolveMaterializerEnvEffect(
 }
 
 function resolveRunIdEffect(
-  runId: string | undefined
+  runId: string | undefined,
+  maxLength = 40
 ): Effect.Effect<string, ExamplesMaterializerCommandError> {
   const resolvedRunId = runId ?? createDefaultRunId()
 
-  return materializerRunIdPattern.test(resolvedRunId)
+  return materializerRunIdPattern.test(resolvedRunId) && resolvedRunId.length <= maxLength
     ? Effect.succeed(resolvedRunId)
     : Effect.fail(
         new ExamplesMaterializerCommandError({
           code: "EXAMPLES_MATERIALIZER_RUN_ID_INVALID",
-          message:
-            "Expected --run-id to contain 3-40 lowercase letters, numbers, or dashes, starting with a letter or number.",
+          message: `Expected --run-id to contain 3-${maxLength} lowercase letters, numbers, or dashes, starting with a letter or number.`,
         })
       )
 }
