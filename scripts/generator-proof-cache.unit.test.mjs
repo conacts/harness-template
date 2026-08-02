@@ -54,7 +54,12 @@ void test("generator process proof is a repository-wide cached root task", () =>
     "HARNESS_GENERATOR_PROOF_PLATFORM",
   ])
   assert.ok(Array.isArray(dryRunTask.environmentVariables.configured))
-  assert.match(dryRunTask.environmentVariables.configured[0], /^HARNESS_GENERATOR_PROOF_PLATFORM=/)
+  const configuredEnvironment = /** @type {unknown[]} */ (
+    dryRunTask.environmentVariables.configured
+  )
+  const configuredPlatform = configuredEnvironment[0]
+  assert.equal(typeof configuredPlatform, "string")
+  assert.match(configuredPlatform, /^HARNESS_GENERATOR_PROOF_PLATFORM=/)
   const inputs = Object.keys(dryRunTask.inputs)
 
   assert.notEqual(taskHash(linuxDryRun), taskHash(windowsDryRun))
@@ -97,7 +102,8 @@ function runRootProofDryRun(platform) {
 function taskHash(dryRun) {
   assert.ok(isUnknownRecord(dryRun))
   assert.ok(Array.isArray(dryRun.tasks))
-  const task = dryRun.tasks[0]
+  const tasks = /** @type {unknown[]} */ (dryRun.tasks)
+  const task = tasks[0]
   assert.ok(isUnknownRecord(task))
   assert.equal(typeof task.hash, "string")
   return task.hash
