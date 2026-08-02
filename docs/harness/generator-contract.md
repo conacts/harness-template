@@ -71,6 +71,26 @@ that package, compiles it, builds production declarations, typechecks the
 production export condition, and runs the recipe. This is a focused generator
 contract, not a general Markdown-fence testing system.
 
+The expensive rendered-workspace process fixture is the cached root Turbo task
+`//#generators:process-check`. `pnpm generators:check` still runs the generator
+TypeScript and structural snapshot checks directly before invoking that task.
+The process task declares the repository's complete default input set and no
+outputs: any unignored source, template, dependency, shared configuration,
+command, fixture, or verification change invalidates reuse conservatively.
+The wrapper also hashes the current operating system and architecture so a
+remote cache artifact cannot substitute one platform's proof for another.
+Missing or corrupt local cache evidence executes the process proof again. A
+warm identical input hash may replay the successful task result, but no remote
+cache is required and the proof remains inside `ci:pr` and exact-head signoff.
+The task wrapper appends one secret-free `generator-proof-timing` record with
+the pre-run commit, task hash, duration, and `executed` or `cached` outcome. It
+fails without recording when `HEAD` changes before the proof finishes, so the
+record cannot claim evidence for unchecked source. Repository health reports
+that result so a fast no-op execution cannot masquerade as a cache hit. The
+wrapper identifies its summary by the expected root proof task, so an unrelated
+concurrent Turbo run cannot make a successful proof ambiguous; multiple
+matching proof summaries still fail closed.
+
 ### 2. Status
 
 Generated packages and modules must state their role in a local README or

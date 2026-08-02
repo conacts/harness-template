@@ -70,6 +70,22 @@ pnpm signoff:status
 There is no force or skip-check path. A later commit does not inherit the prior
 status; push it and run `pnpm signoff:ci` again.
 
+Every attempt also appends one secret-free local timing record to
+`.harness/logs/signoff-timing.jsonl`. The record contains only its schema and
+kind, timestamp, commit identity, overall status and duration, and named phase
+statuses and durations for preflight, checks, repository readback, publication,
+and status readback. It contains no commands, output, environment values,
+credentials, branch names, or repository URLs. `pnpm repo:health` reads the
+latest valid record and reports its age and phase breakdown without rerunning
+the gate. These ignored local measurements are diagnostics, not merge evidence;
+the exact-head GitHub status remains authoritative.
+
+The generator process proof writes a separate
+`.harness/logs/generator-proof-timing.jsonl` record during `ci:pr`. It records
+only the commit, Turbo task hash, duration, and whether the proof executed or
+was restored from cache. `pnpm repo:health` displays this outcome alongside the
+signoff phase timing without expanding the signoff timing schema.
+
 The `ci:pr` gate includes `pnpm lint:all` and workspace typechecking, so
 exact-head signoff always runs the fast standard Oxlint pass, the slower
 type-aware project-graph pass, and TypeScript diagnostics for source and test

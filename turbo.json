@@ -67,6 +67,11 @@
   ],
   "ui": "tui",
   "tasks": {
+    "//#generators:process-check": {
+      "env": ["HARNESS_GENERATOR_PROOF_PLATFORM"],
+      "inputs": ["$TURBO_DEFAULT$"],
+      "outputs": []
+    },
     "//#lint": {
       "inputs": ["$TURBO_DEFAULT$", "!.agents/**", "!docs/**", "!.repos/**", "!**/*.md"]
     },
