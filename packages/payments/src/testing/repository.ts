@@ -66,7 +66,14 @@ export function createMemoryPaymentsRepository(
               checkoutSession.providerCheckoutSessionId === input.providerCheckoutSessionId) ||
             (input.idempotencyKey !== null &&
               input.idempotencyKey !== undefined &&
-              checkoutSession.idempotencyKey === input.idempotencyKey)
+              checkoutSession.idempotencyKey === input.idempotencyKey) ||
+            ((input.status ?? "pending") === "pending" &&
+              input.metadataJson?.checkoutUrlRequested === true &&
+              checkoutSession.organizationId === input.organizationId &&
+              checkoutSession.provider === input.provider &&
+              checkoutSession.status === "pending" &&
+              checkoutSession.pendingHostedClaimAuthoritative &&
+              checkoutSession.metadataJson?.checkoutUrlRequested === true)
         )
 
         if (conflictingCheckoutSession) {

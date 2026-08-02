@@ -160,6 +160,49 @@ describe("Payments public testing harness", () => {
     }
   })
 
+  it("rejects a second authoritative pending hosted checkout", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const checkoutSession = {
+      billingCustomerId: "billing_customer_authoritative_unique",
+      cancelUrl: "https://example.test/cancel",
+      id: "billing_checkout_authoritative_first",
+      idempotencyKey: "checkout-authoritative-first",
+      metadataJson: { checkoutUrlRequested: true },
+      mode: "subscription",
+      organizationId,
+      provider: "stripe",
+      providerCheckoutSessionId: "cs_authoritative_first",
+      successUrl: "https://example.test/success",
+    } as const
+
+    const first = await Effect.runPromise(
+      repository.createCheckoutSessionRecordEffect(checkoutSession)
+    )
+    const error = await Effect.runPromise(
+      Effect.flip(
+        repository.createCheckoutSessionRecordEffect({
+          ...checkoutSession,
+          id: "billing_checkout_authoritative_second",
+          idempotencyKey: "checkout-authoritative-second",
+          providerCheckoutSessionId: "cs_authoritative_second",
+        })
+      )
+    )
+
+    expect(error).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "createCheckoutSessionRecord",
+    })
+    await expect(
+      Effect.runPromise(
+        repository.findPendingCheckoutSessionByOrganizationEffect({
+          organizationId,
+          provider: "stripe",
+        })
+      )
+    ).resolves.toEqual(first)
+  })
+
   it("rejects checkout-session unique-key conflicts in pending claims", async () => {
     const existing = buildBillingCheckoutSessionRecord({
       id: "billing_checkout_claim_existing",
