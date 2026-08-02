@@ -1,4 +1,4 @@
-import { appendFileSync, mkdirSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, realpathSync } from "node:fs"
 import path from "node:path"
 
 const SIGNOFF_TIMING_LOG_NAME = "signoff-timing.jsonl"
@@ -42,7 +42,7 @@ export function createSignoffTimingSession(
   const now = dependencies.now ?? (() => performance.now())
   const recordedAt = dependencies.recordedAt ?? (() => new Date().toISOString())
   const write = dependencies.write
-  let outputCwd = cwd
+  let outputCwd = findRepositoryRoot(cwd)
   const startedAt = now()
   let phaseStartedAt = startedAt
   let activePhase: SignoffTimingPhaseName = "preflight"
@@ -82,8 +82,8 @@ export function createSignoffTimingSession(
     } satisfies SignoffTimingRecord
 
     try {
-      const writer = write ?? createSignoffTimingWriter(outputCwd)
-      writer(record)
+      const writer = write ?? (outputCwd === null ? null : createSignoffTimingWriter(outputCwd))
+      writer?.(record)
     } catch {
       process.stderr.write("Could not record the local signoff timing summary.\n")
     }
@@ -94,6 +94,28 @@ export function createSignoffTimingSession(
   }
 
   return { finish, setOutputCwd, transition }
+}
+
+function findRepositoryRoot(cwd: string): string | null {
+  let currentDirectory: string
+
+  try {
+    currentDirectory = realpathSync(cwd)
+  } catch {
+    return null
+  }
+
+  while (true) {
+    if (existsSync(path.join(currentDirectory, ".git"))) {
+      return currentDirectory
+    }
+
+    const parentDirectory = path.dirname(currentDirectory)
+    if (parentDirectory === currentDirectory) {
+      return null
+    }
+    currentDirectory = parentDirectory
+  }
 }
 
 function createSignoffTimingWriter(cwd: string) {

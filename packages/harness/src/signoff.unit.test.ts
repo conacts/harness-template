@@ -167,6 +167,51 @@ describe("runSignoffCiEffect", () => {
     })
   )
 
+  it.effect("keeps first-capture failure timing at the repository root", () =>
+    Effect.gen(function* () {
+      const temporaryRoot = mkdtempSync(path.join(os.tmpdir(), "harness-signoff-timing-test-"))
+      const repositoryRoot = path.join(temporaryRoot, "repository")
+      const packageDirectory = path.join(repositoryRoot, "packages", "harness")
+      mkdirSync(path.join(repositoryRoot, ".git"), { recursive: true })
+      mkdirSync(packageDirectory, { recursive: true })
+
+      try {
+        const fake = createFakeRunner({
+          captureFailure: "capture git rev-parse --show-toplevel",
+        })
+        const error = yield* Effect.flip(
+          runSignoffCiEffect(
+            {
+              cwd: packageDirectory,
+              env: {},
+              timing: {
+                now: fake.timing.now,
+                recordedAt: fake.timing.recordedAt,
+              },
+            },
+            fake.runner
+          )
+        )
+
+        assert.instanceOf(error, HarnessCommandError)
+        assert.isFalse(existsSync(path.join(packageDirectory, ".harness")))
+        const record: unknown = JSON.parse(
+          readFileSync(
+            path.join(repositoryRoot, ".harness", "logs", "signoff-timing.jsonl"),
+            "utf8"
+          )
+        )
+        if (!isUnknownRecord(record)) {
+          throw new Error("expected signoff timing record")
+        }
+        assert.strictEqual(record.commit, "unknown")
+        assert.strictEqual(record.status, "failure")
+      } finally {
+        rmSync(temporaryRoot, { force: true, recursive: true })
+      }
+    })
+  )
+
   it.effect("records a failed attempt when the command runner fails", () =>
     Effect.gen(function* () {
       const fake = createFakeRunner({
