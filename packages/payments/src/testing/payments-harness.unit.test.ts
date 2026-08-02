@@ -586,6 +586,44 @@ describe("Payments public testing harness", () => {
     })
   })
 
+  it("rejects duplicate provider checkout-session IDs during completion", async () => {
+    const attachedCheckout = buildBillingCheckoutSessionRecord({
+      id: "billing_checkout_completed_provider_owner",
+      organizationId: "org_payments_provider_owner",
+      providerCheckoutSessionId: "cs_completion_unique",
+    })
+    const completingCheckout = buildBillingCheckoutSessionRecord({
+      id: "billing_checkout_completed_provider_conflict",
+      organizationId,
+    })
+    const repository = createMemoryPaymentsRepository({
+      checkoutSessions: [attachedCheckout, completingCheckout],
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        repository.markCheckoutSessionCompletedEffect({
+          checkoutSessionId: completingCheckout.id,
+          completedAt: new Date("2026-01-02T00:00:00.000Z"),
+          organizationId: completingCheckout.organizationId,
+          providerCheckoutSessionId: attachedCheckout.providerCheckoutSessionId,
+        })
+      )
+    )
+    const preserved = await Effect.runPromise(
+      repository.findCheckoutSessionByIdEffect({
+        checkoutSessionId: completingCheckout.id,
+        organizationId: completingCheckout.organizationId,
+      })
+    )
+
+    expect(error).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "markCheckoutSessionCompleted",
+    })
+    expect(preserved).toEqual(completingCheckout)
+  })
+
   it("releases a failed provider claim and retries the same audited intent idempotently", async () => {
     const repository = createMemoryPaymentsRepository({ now: () => paymentsTestDate })
     const { auditRepository, auditService } = createAuditTestHarness({

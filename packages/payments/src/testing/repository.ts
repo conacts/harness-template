@@ -254,7 +254,7 @@ export function createMemoryPaymentsRepository(
             .sort(comparePendingCheckoutSessions)[0] ?? null
       ),
     markCheckoutSessionCompletedEffect: (input) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
         const index = checkoutSessions.findIndex(
           (record) =>
             record.id === input.checkoutSessionId &&
@@ -265,6 +265,23 @@ export function createMemoryPaymentsRepository(
 
         if (!existing) {
           return null
+        }
+
+        const conflictingCheckoutSession = checkoutSessions.find(
+          (checkoutSession) =>
+            checkoutSession.id !== existing.id &&
+            input.providerCheckoutSessionId !== null &&
+            input.providerCheckoutSessionId !== undefined &&
+            checkoutSession.providerCheckoutSessionId === input.providerCheckoutSessionId
+        )
+
+        if (conflictingCheckoutSession) {
+          return yield* Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("Conflicting billing checkout session provider completion."),
+              operation: "markCheckoutSessionCompleted",
+            })
+          )
         }
 
         const updated = {
