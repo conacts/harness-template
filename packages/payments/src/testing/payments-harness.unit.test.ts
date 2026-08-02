@@ -668,6 +668,65 @@ describe("Payments public testing harness", () => {
     expect(preserved).toEqual(completingCheckout)
   })
 
+  it("supports multiple organization lifecycles with one default fake provider", async () => {
+    const repository = createMemoryPaymentsRepository({ now: () => paymentsTestDate })
+    const { auditService } = createAuditTestHarness({ now: () => paymentsTestDate })
+    const stripe = createFakeStripeBillingProvider()
+    const lifecycles = [
+      {
+        checkoutSessionId: "billing_checkout_multi_first",
+        customerId: "billing_customer_multi_first",
+        organizationId: "org_payments_multi_first",
+      },
+      {
+        checkoutSessionId: "billing_checkout_multi_second",
+        customerId: "billing_customer_multi_second",
+        organizationId: "org_payments_multi_second",
+      },
+    ] as const
+
+    for (const lifecycle of lifecycles) {
+      const service = createPaymentsService({
+        audit: auditService,
+        createCheckoutSessionId: () => lifecycle.checkoutSessionId,
+        createCustomerId: () => lifecycle.customerId,
+        getRepository: () => repository,
+        now: () => paymentsTestDate,
+        persistenceMode: "direct",
+        stripe,
+      })
+      const result = await Effect.runPromise(
+        service.createHostedCheckoutSessionEffect({
+          authorization: {
+            actor: {
+              apiKeyId: `key_${lifecycle.organizationId}`,
+              configId: lifecycle.organizationId,
+              environment: "test",
+              organizationId: lifecycle.organizationId,
+              type: "api_key",
+            },
+            permissionGrants: [{ permissions: ["create"], resource: "billing_checkout_session" }],
+          },
+          cancelUrl: "https://example.test/cancel",
+          organizationId: lifecycle.organizationId,
+          successUrl: "https://example.test/success",
+        })
+      )
+      const customer = await Effect.runPromise(
+        repository.findBillingCustomerByOrganizationEffect({
+          organizationId: lifecycle.organizationId,
+          provider: "stripe",
+        })
+      )
+
+      expect(customer?.providerCustomerId).toBe(`cus_${lifecycle.organizationId}`)
+      expect(result.provider).toMatchObject({
+        providerCheckoutSessionId: `cs_${lifecycle.checkoutSessionId}`,
+        url: `https://checkout.stripe.test/cs_${lifecycle.checkoutSessionId}`,
+      })
+    }
+  })
+
   it("releases a failed provider claim and retries the same audited intent idempotently", async () => {
     const repository = createMemoryPaymentsRepository({ now: () => paymentsTestDate })
     const { auditRepository, auditService } = createAuditTestHarness({

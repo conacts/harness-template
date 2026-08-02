@@ -22,18 +22,21 @@ export function createFakeStripeBillingProvider(
         } satisfies StripeBillingWebhookEvent)),
     createCheckoutSessionEffect:
       overrides.createCheckoutSessionEffect ??
-      (() =>
-        Effect.succeed({
+      ((input) => {
+        const providerCheckoutSessionId = `cs_${input.billingCheckoutSessionId}`
+
+        return Effect.succeed({
           expiresAt: new Date("2026-01-01T23:00:00.000Z"),
-          providerCheckoutSessionId: "cs_payments_test",
+          providerCheckoutSessionId,
           providerSubscriptionId: null,
-          url: "https://checkout.stripe.test/cs_payments_test",
-        })),
+          url: `https://checkout.stripe.test/${encodeURIComponent(providerCheckoutSessionId)}`,
+        })
+      }),
     createCustomerEffect:
       overrides.createCustomerEffect ??
-      (() =>
+      ((input) =>
         Effect.succeed({
-          providerCustomerId: "cus_payments_test",
+          providerCustomerId: `cus_${input.organizationId}`,
         })),
     getFixedMonthlyPriceId: overrides.getFixedMonthlyPriceId ?? (() => "price_payments_test"),
     retrieveSubscriptionEffect:
