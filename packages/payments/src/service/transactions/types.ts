@@ -1,7 +1,7 @@
 import type { AuditService } from "@repo/audit"
 import type { Effect } from "effect"
 
-import type { PaymentsRepositoryError } from "../../errors.js"
+import type { PaymentsAuditRecordError, PaymentsRepositoryError } from "../../errors.js"
 import type { PaymentsRepository } from "../../repository/types.js"
 
 type PaymentsLifecycleRepository = Pick<
@@ -23,7 +23,7 @@ type PaymentsLifecycleRepositories = {
 
 export type RunPaymentsLifecycleTransactionEffect = <A, E>(
   run: (repositories: PaymentsLifecycleRepositories) => Effect.Effect<A, E>
-) => Effect.Effect<A, E | PaymentsRepositoryError>
+) => Effect.Effect<A, E | PaymentsAuditRecordError | PaymentsRepositoryError>
 
 type DatabasePaymentsLifecycleTransactionRunnerInput = {
   readonly mode: "database"

@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import { describe, expect, it } from "vitest"
 
 import {
+  PaymentsAuditRecordError,
   PaymentsProviderError,
   PaymentsRepositoryError,
   PaymentsWebhookVerificationError,
@@ -283,6 +284,34 @@ describe("Payments public testing harness", () => {
       billingCustomerId: matchingCustomer.id,
       organizationId,
     })
+  })
+
+  it("rejects direct persistence without Audit before mutation", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const service = createPaymentsService({
+      createCustomerId: () => "billing_customer_missing_audit",
+      getRepository: () => repository,
+      persistenceMode: "direct",
+    })
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        service.createBillingCustomerRecordEffect({
+          organizationId,
+          providerCustomerId: "cus_missing_audit",
+        })
+      )
+    )
+
+    expect(error).toBeInstanceOf(PaymentsAuditRecordError)
+    await expect(
+      Effect.runPromise(
+        repository.findBillingCustomerByOrganizationEffect({
+          organizationId,
+          provider: "stripe",
+        })
+      )
+    ).resolves.toBeNull()
   })
 
   it("rejects a second authoritative pending hosted checkout", async () => {

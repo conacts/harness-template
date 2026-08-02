@@ -2,6 +2,7 @@ import type { AuditService } from "@repo/audit"
 import { Effect } from "effect"
 
 import {
+  PaymentsAuditRecordError,
   PaymentsProviderError,
   PaymentsRepositoryError,
   PaymentsWebhookVerificationError,
@@ -73,14 +74,15 @@ export function createPaymentsServiceDependencies(
           createUnavailableLifecycleTransactionRunner()
         )
       case "direct":
-        return createDirectPaymentsLifecycleTransactionRunner({
-          auditService:
-            options.audit ??
-            runtimeAdapters?.createAuditService() ??
-            createUnavailableAuditService(),
-          mode: "direct",
-          resolveRepositoryEffect,
-        })
+        const auditService = options.audit ?? runtimeAdapters?.createAuditService()
+
+        return auditService
+          ? createDirectPaymentsLifecycleTransactionRunner({
+              auditService,
+              mode: "direct",
+              resolveRepositoryEffect,
+            })
+          : createUnavailableAuditLifecycleTransactionRunner()
       case "custom-transaction":
         return options.runLifecycleTransactionEffect
     }
@@ -175,15 +177,13 @@ function createUnavailableLifecycleTransactionRunner(): RunPaymentsLifecycleTran
   return () => unavailableRepositoryEffect("runPaymentsLifecycleTransaction")
 }
 
-function createUnavailableAuditService(): AuditService {
-  const unavailable = () => Effect.die("Payments audit adapter is unavailable.")
-
-  return {
-    checkHealthEffect: unavailable,
-    getResourceTimelineEffect: unavailable,
-    listAuditEventsEffect: unavailable,
-    recordAuditEventEffect: unavailable,
-  }
+function createUnavailableAuditLifecycleTransactionRunner(): RunPaymentsLifecycleTransactionEffect {
+  return () =>
+    Effect.fail(
+      new PaymentsAuditRecordError({
+        cause: new Error("Payments audit adapter is unavailable."),
+      })
+    )
 }
 
 function createUnavailableProvider(): StripeBillingProvider {
