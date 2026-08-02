@@ -164,8 +164,9 @@ function runProof(cwd, cacheDirectory) {
   const summary = readJson(path.join(summariesDirectory, newSummaries[0]))
   assert.ok(isUnknownRecord(summary))
   assert.ok(Array.isArray(summary.tasks))
-  assert.equal(summary.tasks.length, 1)
-  const task = summary.tasks[0]
+  const tasks = /** @type {unknown[]} */ (summary.tasks)
+  assert.equal(tasks.length, 1)
+  const task = tasks[0]
   assert.ok(isUnknownRecord(task))
   assert.ok(isUnknownRecord(task.cache))
   assert.ok(task.cache.status === "HIT" || task.cache.status === "MISS")

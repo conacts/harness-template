@@ -53,10 +53,7 @@ describe("generator proof observation", () => {
       assert.strictEqual(statSync(logDirectory).mode & 0o777, 0o700)
       assert.strictEqual(statSync(logPath).mode & 0o777, 0o600)
       assert.deepStrictEqual(
-        readFileSync(logPath, "utf8")
-          .trim()
-          .split("\n")
-          .map((line) => JSON.parse(line)),
+        readFileSync(logPath, "utf8").trim().split("\n").map(parseJsonUnknown),
         [RECORD, { ...RECORD, outcome: "executed" }]
       )
     } finally {
@@ -64,6 +61,10 @@ describe("generator proof observation", () => {
     }
   })
 })
+
+function parseJsonUnknown(value: string): unknown {
+  return JSON.parse(value) as unknown
+}
 
 function summary(status: string): unknown {
   return {

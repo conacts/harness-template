@@ -27,7 +27,7 @@ export function parseGeneratorProofRunSummary(
     throw new Error("Expected one generator proof task in the Turbo run summary.")
   }
 
-  const task = value.tasks[0]
+  const [task] = value.tasks as unknown[]
   if (!isUnknownRecord(task) || task.task !== expectedTask || typeof task.hash !== "string") {
     throw new Error(`Turbo did not summarize the expected ${expectedTask} task.`)
   }
