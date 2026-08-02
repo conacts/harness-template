@@ -373,6 +373,19 @@ export function createMemoryPaymentsRepository(
           )
         }
 
+        if (
+          input.billingCustomerId !== undefined &&
+          input.billingCustomerId !== null &&
+          !hasBillingCustomer(customers, input.billingCustomerId)
+        ) {
+          return yield* Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("Billing subscription customer does not exist."),
+              operation: "upsertSubscriptionSnapshot",
+            })
+          )
+        }
+
         const record = createBillingSubscriptionRecord(input, existing, now())
 
         if (!hasValidBillingSubscriptionPeriods(record)) {
@@ -403,6 +416,13 @@ function hasMatchingBillingCustomer(
     (customer) =>
       customer.id === input.billingCustomerId && customer.organizationId === input.organizationId
   )
+}
+
+function hasBillingCustomer(
+  customers: readonly BillingCustomerRecord[],
+  billingCustomerId: string
+): boolean {
+  return customers.some((customer) => customer.id === billingCustomerId)
 }
 
 function hasValidBillingSubscriptionPeriods(record: BillingSubscriptionRecord): boolean {

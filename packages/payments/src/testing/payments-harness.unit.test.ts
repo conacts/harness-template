@@ -631,6 +631,71 @@ describe("Payments public testing harness", () => {
     expect(rejected).toBeNull()
   })
 
+  it("matches the durable subscription customer foreign key", async () => {
+    const customer = buildBillingCustomerRecord({
+      id: "billing_customer_subscription_fk",
+      organizationId,
+    })
+    const existing = buildBillingSubscriptionRecord({
+      billingCustomerId: customer.id,
+      id: "billing_subscription_customer_fk_existing",
+      organizationId,
+      providerSubscriptionId: "sub_customer_fk_existing",
+    })
+    const repository = createMemoryPaymentsRepository({
+      customers: [customer],
+      subscriptions: [existing],
+    })
+
+    const createError = await Effect.runPromise(
+      Effect.flip(
+        repository.upsertSubscriptionSnapshotEffect({
+          billingCustomerId: "billing_customer_subscription_fk_missing",
+          id: "billing_subscription_customer_fk_new",
+          organizationId,
+          provider: "stripe",
+          providerSubscriptionId: "sub_customer_fk_new",
+          status: "active",
+        })
+      )
+    )
+    const updateError = await Effect.runPromise(
+      Effect.flip(
+        repository.upsertSubscriptionSnapshotEffect({
+          billingCustomerId: "billing_customer_subscription_fk_missing",
+          id: existing.id,
+          organizationId,
+          provider: "stripe",
+          providerSubscriptionId: existing.providerSubscriptionId,
+          status: "trialing",
+        })
+      )
+    )
+    const rejectedCreate = await Effect.runPromise(
+      repository.findBillingSubscriptionByProviderEffect({
+        provider: "stripe",
+        providerSubscriptionId: "sub_customer_fk_new",
+      })
+    )
+    const preserved = await Effect.runPromise(
+      repository.findBillingSubscriptionByProviderEffect({
+        provider: "stripe",
+        providerSubscriptionId: existing.providerSubscriptionId,
+      })
+    )
+
+    expect(createError).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "upsertSubscriptionSnapshot",
+    })
+    expect(updateError).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "upsertSubscriptionSnapshot",
+    })
+    expect(rejectedCreate).toBeNull()
+    expect(preserved).toEqual(existing)
+  })
+
   it("matches durable subscription period-pair constraints", async () => {
     const periodStart = new Date("2026-01-01T00:00:00.000Z")
     const periodEnd = new Date("2026-02-01T00:00:00.000Z")
