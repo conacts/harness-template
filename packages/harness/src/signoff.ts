@@ -223,23 +223,25 @@ export const setupSignoffEffect = Effect.fn("harness.signoff.setup")(function* (
       })
 })
 
-export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")((
-  options: SignoffOptions,
-  runner: SignoffCommandRunner = createLiveSignoffCommandRunner()
-) => {
-  const timing = createSignoffTimingSession(options.cwd, options.timing)
-  const timingState = { commit: null as string | null }
+export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")(
+  (options: SignoffOptions, runner: SignoffCommandRunner = createLiveSignoffCommandRunner()) =>
+    Effect.suspend(() => {
+      const timing = createSignoffTimingSession(options.cwd, options.timing)
+      const timingState = { commit: null as string | null }
 
-  return Effect.onExit(runSignoffCiOperationEffect(options, runner, timing, timingState), (exit) =>
-    Effect.sync(() => {
-      const report = Exit.isSuccess(exit) ? exit.value : null
-      timing.finish({
-        commit: report?.checkedHead ?? timingState.commit,
-        ok: report?.ok ?? false,
-      })
+      return Effect.onExit(
+        runSignoffCiOperationEffect(options, runner, timing, timingState),
+        (exit) =>
+          Effect.sync(() => {
+            const report = Exit.isSuccess(exit) ? exit.value : null
+            timing.finish({
+              commit: report?.checkedHead ?? timingState.commit,
+              ok: report?.ok ?? false,
+            })
+          })
+      )
     })
-  )
-})
+)
 
 const runSignoffCiOperationEffect = Effect.fn("harness.signoff.ci.operation")(function* (
   options: SignoffOptions,

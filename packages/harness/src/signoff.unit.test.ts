@@ -127,6 +127,34 @@ describe("runSignoffCiEffect", () => {
     })
   )
 
+  it.effect("creates fresh timing state for each Effect execution", () =>
+    Effect.gen(function* () {
+      const fake = createFakeRunner()
+      const signoff = runSignoffCiEffect(
+        { cwd: "/repo", env: {}, timing: fake.timing },
+        fake.runner
+      )
+
+      fake.timing.now()
+      const first = yield* signoff
+      const second = yield* signoff
+
+      assert.isTrue(first.ok)
+      assert.isTrue(second.ok)
+      assert.strictEqual(fake.timingRecords.length, 2)
+      for (const record of fake.timingRecords) {
+        assert.strictEqual(record.totalMs, 50)
+        assert.deepStrictEqual(record.phases, [
+          { name: "preflight", status: "success", durationMs: 10 },
+          { name: "checks", status: "success", durationMs: 10 },
+          { name: "repository-readback", status: "success", durationMs: 10 },
+          { name: "publish", status: "success", durationMs: 10 },
+          { name: "status-readback", status: "success", durationMs: 10 },
+        ])
+      }
+    })
+  )
+
   it.effect("writes default timing evidence at the resolved repository root", () =>
     Effect.gen(function* () {
       const temporaryRoot = mkdtempSync(path.join(os.tmpdir(), "harness-signoff-timing-test-"))
