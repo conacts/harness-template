@@ -105,7 +105,7 @@ function findRepositoryRoot(cwd: string): string | null {
     return null
   }
 
-  while (true) {
+  for (;;) {
     if (existsSync(path.join(currentDirectory, ".git"))) {
       return currentDirectory
     }
