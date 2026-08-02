@@ -419,6 +419,59 @@ describe("Payments public testing harness", () => {
     ).resolves.toBeNull()
   })
 
+  it("reuses the durable ordered pending row after a claim conflict", async () => {
+    const matchingCustomer = buildBillingCustomerRecord({
+      id: "billing_customer_claim_preserved",
+      organizationId,
+    })
+    const olderConflictingCheckout = buildBillingCheckoutSessionRecord({
+      billingCustomerId: matchingCustomer.id,
+      createdAt: paymentsTestDate,
+      id: "billing_checkout_claim_preserved_old",
+      idempotencyKey: "checkout-claim-preserved-conflict",
+      metadataJson: { checkoutUrlRequested: true },
+      organizationId,
+      pendingHostedClaimAuthoritative: false,
+    })
+    const newerPendingCheckout = buildBillingCheckoutSessionRecord({
+      billingCustomerId: matchingCustomer.id,
+      createdAt: new Date("2026-01-02T00:00:00.000Z"),
+      id: "billing_checkout_claim_preserved_new",
+      idempotencyKey: "checkout-claim-preserved-new",
+      metadataJson: { checkoutUrlRequested: true },
+      organizationId,
+      pendingHostedClaimAuthoritative: false,
+    })
+    const repository = createMemoryPaymentsRepository({
+      checkoutSessions: [olderConflictingCheckout, newerPendingCheckout],
+      customers: [matchingCustomer],
+    })
+
+    const claim = await Effect.runPromise(
+      repository.claimPendingCheckoutSessionRecordEffect({
+        billingCustomerId: matchingCustomer.id,
+        cancelUrl: "https://example.test/cancel",
+        id: "billing_checkout_claim_preserved_requested",
+        idempotencyKey: olderConflictingCheckout.idempotencyKey,
+        metadataJson: { checkoutUrlRequested: true },
+        mode: "subscription",
+        organizationId,
+        provider: "stripe",
+        successUrl: "https://example.test/success",
+      })
+    )
+
+    expect(claim).toEqual({ checkoutSession: newerPendingCheckout, created: false })
+    await expect(
+      Effect.runPromise(
+        repository.findCheckoutSessionByIdEffect({
+          checkoutSessionId: "billing_checkout_claim_preserved_requested",
+          organizationId,
+        })
+      )
+    ).resolves.toBeNull()
+  })
+
   it("rejects duplicate provider checkout-session attachments", async () => {
     const firstCheckout = buildBillingCheckoutSessionRecord({
       id: "billing_checkout_attach_first",
