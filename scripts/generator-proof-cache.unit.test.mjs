@@ -35,23 +35,29 @@ void test("generator process proof is a repository-wide cached root task", () =>
     packageDocument.scripts["generators:process-check"],
     "pnpm --dir packages/harness exec tsx ../../turbo/generators/check-command-boundary.ts"
   )
+  assert.deepEqual(task.env, ["HARNESS_GENERATOR_PROOF_PLATFORM"])
   assert.deepEqual(task.inputs, ["$TURBO_DEFAULT$"])
   assert.deepEqual(task.outputs, [])
 
-  const dryRun = readJsonOutput(
-    execFileSync(
-      "pnpm",
-      ["--silent", "turbo", "run", "//#generators:process-check", "--dry-run=json", "--ui=stream"],
-      { cwd: repositoryRoot, encoding: "utf8" }
-    )
-  )
+  const linuxDryRun = runRootProofDryRun("linux-x64")
+  const windowsDryRun = runRootProofDryRun("win32-x64")
+  const dryRun = linuxDryRun
   assert.ok(isUnknownRecord(dryRun))
   assert.ok(Array.isArray(dryRun.tasks))
   /** @type {unknown} */
   const dryRunTask = dryRun.tasks[0]
   assert.ok(isUnknownRecord(dryRunTask))
   assert.ok(isUnknownRecord(dryRunTask.inputs))
+  assert.ok(isUnknownRecord(dryRunTask.environmentVariables))
+  assert.ok(isUnknownRecord(dryRunTask.environmentVariables.specified))
+  assert.deepEqual(dryRunTask.environmentVariables.specified.env, [
+    "HARNESS_GENERATOR_PROOF_PLATFORM",
+  ])
+  assert.ok(Array.isArray(dryRunTask.environmentVariables.configured))
+  assert.match(dryRunTask.environmentVariables.configured[0], /^HARNESS_GENERATOR_PROOF_PLATFORM=/)
   const inputs = Object.keys(dryRunTask.inputs)
+
+  assert.notEqual(taskHash(linuxDryRun), taskHash(windowsDryRun))
 
   for (const expectedInput of [
     "package.json",
@@ -71,6 +77,31 @@ void test("generator process proof is a repository-wide cached root task", () =>
     false
   )
 })
+
+/** @param {string} platform */
+function runRootProofDryRun(platform) {
+  return readJsonOutput(
+    execFileSync(
+      "pnpm",
+      ["--silent", "turbo", "run", "//#generators:process-check", "--dry-run=json", "--ui=stream"],
+      {
+        cwd: repositoryRoot,
+        encoding: "utf8",
+        env: { ...process.env, HARNESS_GENERATOR_PROOF_PLATFORM: platform },
+      }
+    )
+  )
+}
+
+/** @param {unknown} dryRun */
+function taskHash(dryRun) {
+  assert.ok(isUnknownRecord(dryRun))
+  assert.ok(Array.isArray(dryRun.tasks))
+  const task = dryRun.tasks[0]
+  assert.ok(isUnknownRecord(task))
+  assert.equal(typeof task.hash, "string")
+  return task.hash
+}
 
 void test("missing or corrupt local cache evidence executes the proof again", () => {
   const temporaryRoot = mkdtempSync(path.join(os.tmpdir(), "harness-generator-cache-test-"))

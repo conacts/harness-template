@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url"
 import { makePrivateDirectorySync, repairPrivateFileSync } from "./platform-private-files.js"
 
 const GENERATOR_PROOF_LOG_NAME = "generator-proof-timing.jsonl"
+const GENERATOR_PROOF_PLATFORM_ENV = "HARNESS_GENERATOR_PROOF_PLATFORM"
 const GENERATOR_PROOF_TASK = "generators:process-check"
 const ROOT_GENERATOR_PROOF_TASK = "//#generators:process-check"
 
@@ -60,6 +61,17 @@ export function appendGeneratorProofTimingRecord(
   repairPrivateFileSync(logPath)
 }
 
+export function createGeneratorProofEnvironment(
+  environment: NodeJS.ProcessEnv,
+  platform = process.platform,
+  architecture = process.arch
+): NodeJS.ProcessEnv {
+  return {
+    ...environment,
+    [GENERATOR_PROOF_PLATFORM_ENV]: `${platform}-${architecture}`,
+  }
+}
+
 function runGeneratorProofObservation(repositoryRoot: string): number {
   const summariesDirectory = path.join(repositoryRoot, ".turbo", "runs")
   const summariesBefore = listRunSummaries(summariesDirectory)
@@ -68,7 +80,7 @@ function runGeneratorProofObservation(repositoryRoot: string): number {
   const result = spawnSync(
     pnpmCommand,
     ["--silent", "turbo", "run", ROOT_GENERATOR_PROOF_TASK, "--ui=stream", "--summarize"],
-    { cwd: repositoryRoot, env: process.env, stdio: "inherit" }
+    { cwd: repositoryRoot, env: createGeneratorProofEnvironment(process.env), stdio: "inherit" }
   )
 
   if (result.error !== undefined) {

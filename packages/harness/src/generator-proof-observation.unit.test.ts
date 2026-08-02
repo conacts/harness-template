@@ -5,6 +5,7 @@ import path from "node:path"
 
 import {
   appendGeneratorProofTimingRecord,
+  createGeneratorProofEnvironment,
   parseGeneratorProofRunSummary,
   type GeneratorProofTimingRecord,
 } from "./generator-proof-observation.js"
@@ -20,6 +21,16 @@ const RECORD = {
 } satisfies GeneratorProofTimingRecord
 
 describe("generator proof observation", () => {
+  it("identifies the proof cache by operating system and architecture", () => {
+    assert.deepStrictEqual(
+      createGeneratorProofEnvironment({ PATH: "/fixture/bin" }, "win32", "arm64"),
+      {
+        PATH: "/fixture/bin",
+        HARNESS_GENERATOR_PROOF_PLATFORM: "win32-arm64",
+      }
+    )
+  })
+
   it("classifies actual Turbo hit and miss summaries", () => {
     assert.deepStrictEqual(parseGeneratorProofRunSummary(summary("HIT")), {
       outcome: "cached",
