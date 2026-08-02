@@ -70,7 +70,6 @@ export function createMemoryPaymentsRepository(
             ((input.status ?? "pending") === "pending" &&
               input.metadataJson?.checkoutUrlRequested === true &&
               checkoutSession.organizationId === input.organizationId &&
-              checkoutSession.provider === input.provider &&
               checkoutSession.status === "pending" &&
               checkoutSession.pendingHostedClaimAuthoritative &&
               checkoutSession.metadataJson?.checkoutUrlRequested === true)
