@@ -41,7 +41,8 @@ export function createSignoffTimingSession(
 ) {
   const now = dependencies.now ?? (() => performance.now())
   const recordedAt = dependencies.recordedAt ?? (() => new Date().toISOString())
-  const write = dependencies.write ?? createSignoffTimingWriter(cwd)
+  const write = dependencies.write
+  let outputCwd = cwd
   const startedAt = now()
   let phaseStartedAt = startedAt
   let activePhase: SignoffTimingPhaseName = "preflight"
@@ -81,13 +82,18 @@ export function createSignoffTimingSession(
     } satisfies SignoffTimingRecord
 
     try {
-      write(record)
+      const writer = write ?? createSignoffTimingWriter(outputCwd)
+      writer(record)
     } catch {
       process.stderr.write("Could not record the local signoff timing summary.\n")
     }
   }
 
-  return { finish, transition }
+  function setOutputCwd(nextCwd: string): void {
+    outputCwd = nextCwd
+  }
+
+  return { finish, setOutputCwd, transition }
 }
 
 function createSignoffTimingWriter(cwd: string) {

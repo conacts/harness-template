@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process"
 
-import { Effect } from "effect"
+import { Effect, Exit } from "effect"
 
 import { HarnessChildProcessError, HarnessCommandError } from "./errors.js"
 import { createSignoffTimingSession, type SignoffTimingDependencies } from "./signoff-timing.js"
@@ -223,18 +223,33 @@ export const setupSignoffEffect = Effect.fn("harness.signoff.setup")(function* (
       })
 })
 
-export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")(function* (
+export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")((
   options: SignoffOptions,
   runner: SignoffCommandRunner = createLiveSignoffCommandRunner()
+) => {
+  const timing = createSignoffTimingSession(options.cwd, options.timing)
+  const timingState = { commit: null as string | null }
+
+  return Effect.onExit(runSignoffCiOperationEffect(options, runner, timing, timingState), (exit) =>
+    Effect.sync(() => {
+      const report = Exit.isSuccess(exit) ? exit.value : null
+      timing.finish({
+        commit: report?.checkedHead ?? timingState.commit,
+        ok: report?.ok ?? false,
+      })
+    })
+  )
+})
+
+const runSignoffCiOperationEffect = Effect.fn("harness.signoff.ci.operation")(function* (
+  options: SignoffOptions,
+  runner: SignoffCommandRunner,
+  timing: ReturnType<typeof createSignoffTimingSession>,
+  timingState: { commit: string | null }
 ) {
+  const finish = (report: SignoffCiReport): SignoffCiReport => report
   const repoRootResult = yield* capture(runner, options, "git", ["rev-parse", "--show-toplevel"])
   const repoRoot = repoRootResult.stdout.trim()
-  const timing = createSignoffTimingSession(repoRoot || options.cwd, options.timing)
-  let timingCommit: string | null = null
-  const finish = (report: SignoffCiReport): SignoffCiReport => {
-    timing.finish({ commit: report.checkedHead ?? timingCommit, ok: report.ok })
-    return report
-  }
 
   if (repoRootResult.exitCode !== 0 || repoRoot.length === 0) {
     return finish(
@@ -245,9 +260,12 @@ export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")(function* (
     )
   }
 
+  timing.setOutputCwd(repoRoot)
+
   const commandOptions = { ...options, cwd: repoRoot }
   const timingHeadResult = yield* capture(runner, commandOptions, "git", ["rev-parse", "HEAD"])
-  timingCommit = timingHeadResult.exitCode === 0 ? timingHeadResult.stdout.trim() || null : null
+  timingState.commit =
+    timingHeadResult.exitCode === 0 ? timingHeadResult.stdout.trim() || null : null
   const extension = yield* inspectSignoffExtensionEffect(commandOptions, runner)
 
   if (!extension.pinned) {

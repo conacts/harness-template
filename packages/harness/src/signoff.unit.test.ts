@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync } from "node:f
 import os from "node:os"
 import path from "node:path"
 
+import { HarnessCommandError } from "./errors.js"
 import {
   runSignoffCiEffect,
   setupSignoffEffect,
@@ -166,6 +167,32 @@ describe("runSignoffCiEffect", () => {
     })
   )
 
+  it.effect("records a failed attempt when the command runner fails", () =>
+    Effect.gen(function* () {
+      const fake = createFakeRunner({
+        captureFailure: "capture git rev-parse --show-toplevel",
+      })
+      const error = yield* Effect.flip(
+        runSignoffCiEffect({ cwd: "/repo", env: {}, timing: fake.timing }, fake.runner)
+      )
+
+      assert.instanceOf(error, HarnessCommandError)
+      assert.notInclude(fake.calls, "inherit pnpm ci:pr")
+      assert.notInclude(fake.calls, "inherit gh signoff ci")
+      assert.deepStrictEqual(fake.timingRecords, [
+        {
+          schemaVersion: 1,
+          kind: "signoff-timing",
+          recordedAt: "2026-08-01T00:00:00.000Z",
+          commit: "unknown",
+          status: "failure",
+          totalMs: 10,
+          phases: [{ name: "preflight", status: "failure", durationMs: 10 }],
+        },
+      ])
+    })
+  )
+
   it.effect("refuses a dirty tree before checks or publication", () =>
     Effect.gen(function* () {
       const fake = createFakeRunner({ dirty: true })
@@ -233,6 +260,7 @@ describe("runSignoffCiEffect", () => {
 
 type FakeRunnerOptions = {
   readonly branch?: string
+  readonly captureFailure?: string
   readonly checksExitCode?: number
   readonly dirty?: boolean
   readonly extensionInstalled?: boolean
@@ -252,10 +280,20 @@ function createFakeRunner(options: FakeRunnerOptions = {}) {
   let extensionRevision = options.extensionRevision ?? SIGNOFF_EXTENSION_REVISION.slice(0, 8)
 
   const runner: SignoffCommandRunner = {
-    capture: (spec) =>
-      Effect.sync(() => {
-        calls.push(formatCall("capture", spec))
+    capture: (spec) => {
+      const call = formatCall("capture", spec)
+      calls.push(call)
 
+      if (options.captureFailure === call) {
+        return Effect.fail(
+          new HarnessCommandError({
+            cause: new Error("spawn failed"),
+            command: [spec.command, ...spec.args].join(" "),
+          })
+        )
+      }
+
+      return Effect.sync(() => {
         if (matches(spec, "git", ["rev-parse", "--show-toplevel"])) {
           return outcome(`${options.repoRoot ?? "/repo"}\n`)
         }
@@ -315,7 +353,8 @@ function createFakeRunner(options: FakeRunnerOptions = {}) {
         }
 
         return outcome("")
-      }),
+      })
+    },
     inherit: (spec) =>
       Effect.sync(() => {
         calls.push(formatCall("inherit", spec))
