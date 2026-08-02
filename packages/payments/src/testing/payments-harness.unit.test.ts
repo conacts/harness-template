@@ -10,6 +10,7 @@ import {
 import { createPaymentsService } from "../service/factory.js"
 import {
   buildBillingCheckoutSessionRecord,
+  buildBillingCustomerRecord,
   buildBillingSubscriptionRecord,
 } from "./factories/payments.js"
 import { createFakeStripeBillingProvider } from "./provider.js"
@@ -112,6 +113,49 @@ describe("Payments public testing harness", () => {
       _tag: "PaymentsRepositoryError",
       operation: "createBillingCustomerRecord",
     })
+  })
+
+  it("selects the newest archived customer by update and creation timestamps", async () => {
+    const newestTimestamp = new Date("2026-01-03T00:00:00.000Z")
+    const newestArchivedCustomer = buildBillingCustomerRecord({
+      createdAt: new Date("2026-01-02T00:00:00.000Z"),
+      id: "billing_customer_archived_newest",
+      organizationId,
+      providerCustomerId: "cus_archived_newest",
+      status: "archived",
+      updatedAt: newestTimestamp,
+    })
+    const repository = createMemoryPaymentsRepository({
+      customers: [
+        buildBillingCustomerRecord({
+          createdAt: new Date("2026-01-01T00:00:00.000Z"),
+          id: "billing_customer_archived_stale",
+          organizationId,
+          providerCustomerId: "cus_archived_stale",
+          status: "archived",
+          updatedAt: new Date("2026-01-01T00:00:00.000Z"),
+        }),
+        buildBillingCustomerRecord({
+          createdAt: new Date("2026-01-01T00:00:00.000Z"),
+          id: "billing_customer_archived_older_tie",
+          organizationId,
+          providerCustomerId: "cus_archived_older_tie",
+          status: "archived",
+          updatedAt: newestTimestamp,
+        }),
+        newestArchivedCustomer,
+      ],
+    })
+
+    await expect(
+      Effect.runPromise(
+        repository.findBillingCustomerByOrganizationEffect({
+          organizationId,
+          provider: "stripe",
+          status: "archived",
+        })
+      )
+    ).resolves.toEqual(newestArchivedCustomer)
   })
 
   it("matches durable checkout-session uniqueness constraints", async () => {

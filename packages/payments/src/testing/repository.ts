@@ -205,11 +205,13 @@ export function createMemoryPaymentsRepository(
     findBillingCustomerByOrganizationEffect: (input) =>
       Effect.sync(
         () =>
-          customers.find(
-            (record) =>
-              record.organizationId === input.organizationId &&
-              record.status === (input.status ?? "active")
-          ) ?? null
+          customers
+            .filter(
+              (record) =>
+                record.organizationId === input.organizationId &&
+                record.status === (input.status ?? "active")
+            )
+            .sort(compareBillingCustomers)[0] ?? null
       ),
     findBillingCustomerByProviderEffect: (input) =>
       Effect.sync(
@@ -388,6 +390,17 @@ function hasValidPeriodPair(start: Date | null, end: Date | null): boolean {
   }
 
   return end.getTime() > start.getTime()
+}
+
+function compareBillingCustomers(
+  left: BillingCustomerRecord,
+  right: BillingCustomerRecord
+): number {
+  const updatedAtOrder = right.updatedAt.getTime() - left.updatedAt.getTime()
+
+  return updatedAtOrder !== 0
+    ? updatedAtOrder
+    : right.createdAt.getTime() - left.createdAt.getTime()
 }
 
 function compareBillingSubscriptions(
