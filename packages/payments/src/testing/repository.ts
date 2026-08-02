@@ -34,6 +34,7 @@ export function createMemoryPaymentsRepository(
       Effect.gen(function* () {
         const conflictingCustomer = customers.find(
           (customer) =>
+            customer.id === input.id ||
             customer.providerCustomerId === input.providerCustomerId ||
             ((input.status ?? "active") === "active" &&
               customer.status === "active" &&

@@ -57,7 +57,7 @@ describe("Payments public testing harness", () => {
     expect(nowCalls).toBe(1)
   })
 
-  it("matches durable active-customer uniqueness constraints", async () => {
+  it("matches durable customer uniqueness constraints", async () => {
     const repository = createMemoryPaymentsRepository()
 
     await Effect.runPromise(
@@ -89,12 +89,26 @@ describe("Payments public testing harness", () => {
         })
       )
     )
+    const primaryKeyError = await Effect.runPromise(
+      Effect.flip(
+        repository.createBillingCustomerRecordEffect({
+          id: "billing_customer_unique",
+          organizationId: "org_payments_primary_key_other",
+          provider: "stripe",
+          providerCustomerId: "cus_payments_primary_key_other",
+        })
+      )
+    )
 
     expect(organizationProviderError).toMatchObject({
       _tag: "PaymentsRepositoryError",
       operation: "createBillingCustomerRecord",
     })
     expect(providerCustomerError).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "createBillingCustomerRecord",
+    })
+    expect(primaryKeyError).toMatchObject({
       _tag: "PaymentsRepositoryError",
       operation: "createBillingCustomerRecord",
     })
