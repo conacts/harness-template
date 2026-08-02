@@ -462,6 +462,75 @@ describe("Payments public testing harness", () => {
     expect(rejected).toBeNull()
   })
 
+  it("matches durable subscription period-pair constraints", async () => {
+    const periodStart = new Date("2026-01-01T00:00:00.000Z")
+    const periodEnd = new Date("2026-02-01T00:00:00.000Z")
+    const invalidPeriodPairs = [
+      { currentPeriodStart: periodStart },
+      { currentPeriodEnd: periodEnd },
+      { currentPeriodStart: periodStart, currentPeriodEnd: periodStart },
+      { currentPeriodStart: periodEnd, currentPeriodEnd: periodStart },
+      { trialStart: periodStart },
+      { trialEnd: periodEnd },
+      { trialStart: periodStart, trialEnd: periodStart },
+      { trialStart: periodEnd, trialEnd: periodStart },
+    ]
+
+    for (const [index, periodPair] of invalidPeriodPairs.entries()) {
+      const repository = createMemoryPaymentsRepository()
+      const error = await Effect.runPromise(
+        Effect.flip(
+          repository.upsertSubscriptionSnapshotEffect({
+            id: `billing_subscription_invalid_period_${index}`,
+            organizationId,
+            provider: "stripe",
+            providerSubscriptionId: `sub_invalid_period_${index}`,
+            status: "active",
+            ...periodPair,
+          })
+        )
+      )
+
+      expect(error).toMatchObject({
+        _tag: "PaymentsRepositoryError",
+        operation: "upsertSubscriptionSnapshot",
+      })
+    }
+
+    const existing = buildBillingSubscriptionRecord({
+      currentPeriodEnd: periodEnd,
+      currentPeriodStart: periodStart,
+      id: "billing_subscription_valid_period",
+      organizationId,
+      providerSubscriptionId: "sub_valid_period",
+    })
+    const repository = createMemoryPaymentsRepository({ subscriptions: [existing] })
+    const partialUpdateError = await Effect.runPromise(
+      Effect.flip(
+        repository.upsertSubscriptionSnapshotEffect({
+          currentPeriodEnd: null,
+          id: existing.id,
+          organizationId,
+          provider: "stripe",
+          providerSubscriptionId: existing.providerSubscriptionId,
+          status: "active",
+        })
+      )
+    )
+    const preserved = await Effect.runPromise(
+      repository.findBillingSubscriptionByProviderEffect({
+        provider: "stripe",
+        providerSubscriptionId: existing.providerSubscriptionId,
+      })
+    )
+
+    expect(partialUpdateError).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "upsertSubscriptionSnapshot",
+    })
+    expect(preserved).toEqual(existing)
+  })
+
   it("matches durable checkout completion fields and write timestamp", async () => {
     const completedAt = new Date("2026-01-02T00:00:00.000Z")
     const staleMetadata = { stale: true }

@@ -338,6 +338,15 @@ export function createMemoryPaymentsRepository(
 
         const record = createBillingSubscriptionRecord(input, existing, now())
 
+        if (!hasValidBillingSubscriptionPeriods(record)) {
+          return yield* Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("Invalid billing subscription period."),
+              operation: "upsertSubscriptionSnapshot",
+            })
+          )
+        }
+
         if (existing) {
           subscriptions[index] = record
         } else {
@@ -347,6 +356,21 @@ export function createMemoryPaymentsRepository(
         return record
       }),
   }
+}
+
+function hasValidBillingSubscriptionPeriods(record: BillingSubscriptionRecord): boolean {
+  return (
+    hasValidPeriodPair(record.currentPeriodStart, record.currentPeriodEnd) &&
+    hasValidPeriodPair(record.trialStart, record.trialEnd)
+  )
+}
+
+function hasValidPeriodPair(start: Date | null, end: Date | null): boolean {
+  if (start === null || end === null) {
+    return start === end
+  }
+
+  return end.getTime() > start.getTime()
 }
 
 function compareBillingSubscriptions(
