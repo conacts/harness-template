@@ -80,6 +80,12 @@ latest valid record and reports its age and phase breakdown without rerunning
 the gate. These ignored local measurements are diagnostics, not merge evidence;
 the exact-head GitHub status remains authoritative.
 
+The generator process proof writes a separate
+`.harness/logs/generator-proof-timing.jsonl` record during `ci:pr`. It records
+only the commit, Turbo task hash, duration, and whether the proof executed or
+was restored from cache. `pnpm repo:health` displays this outcome alongside the
+signoff phase timing without expanding the signoff timing schema.
+
 The `ci:pr` gate includes `pnpm lint:all` and workspace typechecking, so
 exact-head signoff always runs the fast standard Oxlint pass, the slower
 type-aware project-graph pass, and TypeScript diagnostics for source and test

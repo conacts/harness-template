@@ -40,8 +40,10 @@ The rendered-workspace generator process proof remains part of every
 root Turbo task whose default inputs conservatively cover the complete
 unignored repository and whose outputs are empty. A cold or invalidated hash
 executes the full proof; an identical warm hash may reuse it. Local signoff
-timings under `.harness/logs/` and `pnpm repo:health` distinguish that reuse
-from removed or skipped verification.
+timings and the separate machine-readable generator-proof outcome under
+`.harness/logs/` let `pnpm repo:health` distinguish an executed proof from a
+Turbo cache hit. An implausibly fast executed proof remains visible instead of
+being mistaken for verified cache reuse.
 
 ## Two Verification Loops
 

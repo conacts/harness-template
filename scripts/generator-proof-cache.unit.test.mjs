@@ -1,6 +1,14 @@
 import assert from "node:assert/strict"
 import { execFileSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import test from "node:test"
@@ -21,7 +29,7 @@ void test("generator process proof is a repository-wide cached root task", () =>
 
   assert.equal(
     packageDocument.scripts["generators:check"],
-    "pnpm --dir packages/harness exec tsc -p ../../turbo/generators/tsconfig.json && pnpm --dir packages/harness exec tsx ../../turbo/generators/check-snapshots.ts && turbo run //#generators:process-check --ui=stream"
+    "pnpm --dir packages/harness exec tsc -p ../../turbo/generators/tsconfig.json && pnpm --dir packages/harness exec tsx ../../turbo/generators/check-snapshots.ts && pnpm --dir packages/harness exec tsx src/generator-proof-observation.ts"
   )
   assert.equal(
     packageDocument.scripts["generators:process-check"],
@@ -103,14 +111,14 @@ void test("missing or corrupt local cache evidence executes the proof again", ()
       `${JSON.stringify({ name: "cache-proof-fixture", private: true, scripts: { proof: "node ../proof.mjs" } })}\n`
     )
 
-    runProof(fixtureRepository, cacheDirectory)
+    assert.equal(runProof(fixtureRepository, cacheDirectory), "executed")
     assert.equal(readExecutions(executionLog), 1)
 
-    runProof(fixtureRepository, cacheDirectory)
+    assert.equal(runProof(fixtureRepository, cacheDirectory), "cached")
     assert.equal(readExecutions(executionLog), 1)
 
     rmSync(cacheDirectory, { force: true, recursive: true })
-    runProof(fixtureRepository, cacheDirectory)
+    assert.equal(runProof(fixtureRepository, cacheDirectory), "executed")
     assert.equal(readExecutions(executionLog), 2)
 
     const cacheMetadata = readdirSync(cacheDirectory, { recursive: true })
@@ -121,7 +129,7 @@ void test("missing or corrupt local cache evidence executes the proof again", ()
     }
     writeFileSync(path.join(cacheDirectory, cacheMetadata), "corrupt-cache-evidence")
 
-    runProof(fixtureRepository, cacheDirectory)
+    assert.equal(runProof(fixtureRepository, cacheDirectory), "executed")
     assert.equal(readExecutions(executionLog), 3)
   } finally {
     rmSync(temporaryRoot, { force: true, recursive: true })
@@ -133,6 +141,8 @@ void test("missing or corrupt local cache evidence executes the proof again", ()
  * @param {string} cacheDirectory
  */
 function runProof(cwd, cacheDirectory) {
+  const summariesDirectory = path.join(cwd, ".turbo", "runs")
+  const summariesBefore = listRunSummaries(summariesDirectory)
   const output = execFileSync(
     turboBinary,
     [
@@ -141,10 +151,32 @@ function runProof(cwd, cacheDirectory) {
       "--filter=cache-proof-fixture",
       `--cache-dir=${cacheDirectory}`,
       "--ui=stream",
+      "--summarize",
     ],
     { cwd, encoding: "utf8" }
   )
   assert.match(output, /\{"ok":true\}/)
+
+  const newSummaries = [...listRunSummaries(summariesDirectory)].filter(
+    (entry) => !summariesBefore.has(entry)
+  )
+  assert.equal(newSummaries.length, 1)
+  const summary = readJson(path.join(summariesDirectory, newSummaries[0]))
+  assert.ok(isUnknownRecord(summary))
+  assert.ok(Array.isArray(summary.tasks))
+  assert.equal(summary.tasks.length, 1)
+  const task = summary.tasks[0]
+  assert.ok(isUnknownRecord(task))
+  assert.ok(isUnknownRecord(task.cache))
+  assert.ok(task.cache.status === "HIT" || task.cache.status === "MISS")
+  return task.cache.status === "HIT" ? "cached" : "executed"
+}
+
+/** @param {string} directory */
+function listRunSummaries(directory) {
+  return new Set(
+    existsSync(directory) ? readdirSync(directory).filter((entry) => entry.endsWith(".json")) : []
+  )
 }
 
 /** @param {string} logPath */

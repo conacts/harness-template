@@ -226,7 +226,9 @@ phase timings.
   commit;
 - the latest automatic Codex worktree setup total and phase breakdown; and
 - the latest local exact-head signoff total, status, commit, age, and phase
-  breakdown from `.harness/logs/signoff-timing.jsonl`.
+  breakdown from `.harness/logs/signoff-timing.jsonl`; and
+- the latest executed or cached generator-proof outcome from
+  `.harness/logs/generator-proof-timing.jsonl`.
 
 The pre-push hook prints this cached summary as advisory output. It does not run
 the benchmark or setup, does not publish telemetry, and does not replace

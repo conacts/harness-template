@@ -28,6 +28,18 @@ void test("repository health reports the latest valid signoff phase breakdown", 
       path.join(logDirectory, "signoff-timing.jsonl"),
       `${JSON.stringify(record)}\n{"kind":"partial"\n`
     )
+    writeFileSync(
+      path.join(logDirectory, "generator-proof-timing.jsonl"),
+      `${JSON.stringify({
+        schemaVersion: 1,
+        kind: "generator-proof-timing",
+        recordedAt: new Date().toISOString(),
+        commit: record.commit,
+        taskHash: "42b0180e6941408e",
+        outcome: "cached",
+        durationMs: 53,
+      })}\n`
+    )
 
     const output = execFileSync(
       process.execPath,
@@ -37,6 +49,7 @@ void test("repository health reports the latest valid signoff phase breakdown", 
 
     assert.match(output, /Signoff: 2\.0s succeeded \(just now, 12345678\)/)
     assert.match(output, /preflight 250ms · checks 1\.8s/)
+    assert.match(output, /Generator proof: cache hit in 53ms \(just now, 12345678, task 42b0180e\)/)
   } finally {
     rmSync(logDirectory, { force: true, recursive: true })
   }

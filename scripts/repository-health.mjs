@@ -21,6 +21,7 @@ const healthLogDirectory = options.has("logs-directory")
 const setupLogPath = path.join(healthLogDirectory, "worktree-setup.jsonl")
 const benchmarkLogPath = path.join(healthLogDirectory, "worktree-benchmark.jsonl")
 const signoffTimingLogPath = path.join(healthLogDirectory, "signoff-timing.jsonl")
+const generatorProofTimingLogPath = path.join(healthLogDirectory, "generator-proof-timing.jsonl")
 
 switch (command) {
   case "benchmark":
@@ -298,6 +299,10 @@ function printRepositoryHealth() {
   const latestBenchmark = readLatestRecord(benchmarkLogPath)
   const latestSetup = readLatestRecord(setupLogPath)
   const latestSignoff = readLatestRecord(signoffTimingLogPath, isSignoffTimingRecord)
+  const latestGeneratorProof = readLatestRecord(
+    generatorProofTimingLogPath,
+    isGeneratorProofTimingRecord
+  )
   const context = options.get("context") === "push" ? " (push summary)" : ""
 
   process.stdout.write(`Repository health${context}\n`)
@@ -327,6 +332,12 @@ function printRepositoryHealth() {
     process.stdout.write(`  ${formatSignoffSummary(latestSignoff)}\n`)
   } else {
     process.stdout.write("  Signoff: no recorded local signoff run in this worktree yet.\n")
+  }
+
+  if (latestGeneratorProof) {
+    process.stdout.write(`  ${formatGeneratorProofSummary(latestGeneratorProof)}\n`)
+  } else {
+    process.stdout.write("  Generator proof: no recorded local run in this worktree yet.\n")
   }
 
   process.stdout.write(`  Local logs: ${relativeLogPath(healthLogDirectory)}/\n`)
@@ -375,6 +386,17 @@ function formatSignoffSummary(record) {
   return (
     `Signoff: ${formatDuration(record.totalMs)} ${status} (${age}, ${shortCommit(record.commit)})` +
     (phases ? ` · ${phases}` : "")
+  )
+}
+
+/** @param {Readonly<Record<string, unknown>>} record */
+function formatGeneratorProofSummary(record) {
+  const age = formatRecordAge(record.recordedAt)
+  const outcome = record.outcome === "cached" ? "cache hit" : "executed"
+
+  return (
+    `Generator proof: ${outcome} in ${formatDuration(record.durationMs)} ` +
+    `(${age}, ${shortCommit(record.commit)}, task ${shortHash(record.taskHash)})`
   )
 }
 
@@ -429,6 +451,11 @@ function shortCommit(commit) {
   return typeof commit === "string" && commit !== "unknown" ? commit.slice(0, 8) : "unknown commit"
 }
 
+/** @param {unknown} hash */
+function shortHash(hash) {
+  return typeof hash === "string" ? hash.slice(0, 8) : "unknown"
+}
+
 /** @param {string} logPath */
 function relativeLogPath(logPath) {
   return path.relative(repositoryRoot, logPath) || "."
@@ -467,5 +494,18 @@ function isSignoffTimingRecord(record) {
       typeof phase.name === "string" &&
       (phase.status === "success" || phase.status === "failure") &&
       Number.isFinite(phase.durationMs)
+  )
+}
+
+/** @param {Record<string, unknown>} record */
+function isGeneratorProofTimingRecord(record) {
+  return (
+    record.schemaVersion === 1 &&
+    record.kind === "generator-proof-timing" &&
+    typeof record.recordedAt === "string" &&
+    typeof record.commit === "string" &&
+    typeof record.taskHash === "string" &&
+    (record.outcome === "cached" || record.outcome === "executed") &&
+    Number.isFinite(record.durationMs)
   )
 }

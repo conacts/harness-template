@@ -80,6 +80,10 @@ command, fixture, or verification change invalidates reuse conservatively.
 Missing or corrupt local cache evidence executes the process proof again. A
 warm identical input hash may replay the successful task result, but no remote
 cache is required and the proof remains inside `ci:pr` and exact-head signoff.
+The task wrapper appends one secret-free `generator-proof-timing` record with
+the commit, task hash, duration, and `executed` or `cached` outcome. Repository
+health reports that result so a fast no-op execution cannot masquerade as a
+cache hit.
 
 ### 2. Status
 
