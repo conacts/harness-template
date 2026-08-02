@@ -1,11 +1,20 @@
 import { assert, describe, it } from "@effect/vitest"
-import { chmodSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import os from "node:os"
 import path from "node:path"
 
 import {
   appendGeneratorProofTimingRecord,
   createGeneratorProofEnvironment,
+  findGeneratorProofRunSummary,
   parseGeneratorProofRunSummary,
   type GeneratorProofTimingRecord,
 } from "./generator-proof-observation.js"
@@ -47,6 +56,30 @@ describe("generator proof observation", () => {
     assert.throws(() => parseGeneratorProofRunSummary(summary("BYPASS")))
   })
 
+  it("selects this invocation's summary when an unrelated Turbo run finishes concurrently", () => {
+    const repositoryRoot = mkdtempSync(path.join(os.tmpdir(), "harness-generator-summary-"))
+    const summariesDirectory = path.join(repositoryRoot, ".turbo", "runs")
+    const previousSummary = "previous.json"
+    const unrelatedSummary = "unrelated.json"
+    const proofSummary = "proof.json"
+
+    try {
+      mkdirSync(summariesDirectory, { recursive: true })
+      writeSummary(path.join(summariesDirectory, previousSummary), summary("MISS"))
+      writeSummary(path.join(summariesDirectory, unrelatedSummary), {
+        tasks: [{ task: "lint", hash: "lint-hash", cache: { status: "MISS" } }],
+      })
+      writeSummary(path.join(summariesDirectory, proofSummary), summary("HIT"))
+
+      assert.strictEqual(
+        findGeneratorProofRunSummary(summariesDirectory, new Set([previousSummary])),
+        path.join(summariesDirectory, proofSummary)
+      )
+    } finally {
+      rmSync(repositoryRoot, { force: true, recursive: true })
+    }
+  })
+
   it("appends a private machine-readable outcome record", () => {
     const repositoryRoot = mkdtempSync(path.join(os.tmpdir(), "harness-generator-proof-log-"))
     const stateDirectory = path.join(repositoryRoot, ".harness")
@@ -75,6 +108,10 @@ describe("generator proof observation", () => {
 
 function parseJsonUnknown(value: string): unknown {
   return JSON.parse(value) as unknown
+}
+
+function writeSummary(filePath: string, value: unknown): void {
+  writeFileSync(filePath, `${JSON.stringify(value)}\n`, "utf8")
 }
 
 function summary(status: string): unknown {

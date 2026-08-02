@@ -85,7 +85,9 @@ cache is required and the proof remains inside `ci:pr` and exact-head signoff.
 The task wrapper appends one secret-free `generator-proof-timing` record with
 the commit, task hash, duration, and `executed` or `cached` outcome. Repository
 health reports that result so a fast no-op execution cannot masquerade as a
-cache hit.
+cache hit. The wrapper identifies its summary by the expected root proof task,
+so an unrelated concurrent Turbo run cannot make a successful proof ambiguous;
+multiple matching proof summaries still fail closed.
 
 ### 2. Status
 

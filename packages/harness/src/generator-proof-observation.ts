@@ -90,7 +90,7 @@ function runGeneratorProofObservation(repositoryRoot: string): number {
     return result.status ?? 1
   }
 
-  const summaryPath = findNewRunSummary(summariesDirectory, summariesBefore)
+  const summaryPath = findGeneratorProofRunSummary(summariesDirectory, summariesBefore)
   const summary: unknown = JSON.parse(readFileSync(summaryPath, "utf8"))
   const observation = parseGeneratorProofRunSummary(summary)
   const commit = execFileSync("git", ["rev-parse", "HEAD"], {
@@ -120,19 +120,33 @@ function listRunSummaries(summariesDirectory: string): ReadonlySet<string> {
   return new Set(readdirSync(summariesDirectory).filter((entry) => entry.endsWith(".json")))
 }
 
-function findNewRunSummary(
+export function findGeneratorProofRunSummary(
   summariesDirectory: string,
-  summariesBefore: ReadonlySet<string>
+  summariesBefore: ReadonlySet<string>,
+  expectedTask = GENERATOR_PROOF_TASK
 ): string {
   const summariesAfter = [...listRunSummaries(summariesDirectory)]
   const newSummaries = summariesAfter.filter((entry) => !summariesBefore.has(entry))
-  const [newSummary] = newSummaries
+  const matchingSummaries = newSummaries.filter((entry) => {
+    try {
+      const summary: unknown = JSON.parse(
+        readFileSync(path.join(summariesDirectory, entry), "utf8")
+      )
+      parseGeneratorProofRunSummary(summary, expectedTask)
+      return true
+    } catch {
+      return false
+    }
+  })
+  const [matchingSummary] = matchingSummaries
 
-  if (newSummaries.length !== 1 || newSummary === undefined) {
-    throw new Error(`Expected one new Turbo run summary, received ${newSummaries.length}.`)
+  if (matchingSummaries.length !== 1 || matchingSummary === undefined) {
+    throw new Error(
+      `Expected one new Turbo run summary for ${expectedTask}, received ${matchingSummaries.length} matching of ${newSummaries.length} new summaries.`
+    )
   }
 
-  return path.join(summariesDirectory, newSummary)
+  return path.join(summariesDirectory, matchingSummary)
 }
 
 function isUnknownRecord(value: unknown): value is Record<string, unknown> {
