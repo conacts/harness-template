@@ -122,6 +122,17 @@ describe("reference organization example DB composition", () => {
     )
 
     expect(firstCleanup.counts).toEqual({ deleted: 9, failed: 0, skipped: 0 })
+    expect(firstCleanup.deleted.map((resource) => resource.resourceKey)).toEqual(
+      [...projection.cleanupHints]
+        .sort((left, right) => {
+          const orderDifference = left.order - right.order
+
+          return orderDifference === 0
+            ? left.resourceKey.localeCompare(right.resourceKey)
+            : orderDifference
+        })
+        .map((hint) => hint.resourceKey)
+    )
     expect(secondCleanup.counts).toEqual({ deleted: 0, failed: 0, skipped: 9 })
     await expect(
       dbClient.pool.query<{ count: string }>(
@@ -129,6 +140,71 @@ describe("reference organization example DB composition", () => {
         [cleanupUserIds]
       )
     ).resolves.toMatchObject({ rows: [{ count: "0" }] })
+  })
+
+  it("rejects unsupported cleanup hints before deleting reference resources", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const password = `local-${crypto.randomUUID()}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    cleanupOrganizationIds.push(identity.organization.id)
+    cleanupUserIds.push(
+      identity.owner.id,
+      identity.admin.id,
+      identity.member.id,
+      identity.outsider.id
+    )
+    const materialized = await Effect.runPromise(
+      materializeReferenceOrganizationExampleEffect({
+        dbClient,
+        password,
+        runId,
+        signInUrl: "https://app.example.test/sign-in",
+        sourceResolvedExample: source.resolvedExample,
+        target,
+      })
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
+    )
+    const unsupportedProjection = {
+      ...projection,
+      cleanupHints: projection.cleanupHints.map((hint, index) =>
+        index === 0 ? { ...hint, operation: "archive" as const } : hint
+      ),
+    }
+    const error = await Effect.runPromise(
+      Effect.flip(
+        cleanupReferenceOrganizationExampleEffect({
+          dbClient,
+          projection: unsupportedProjection,
+          runId,
+          target,
+        })
+      )
+    )
+
+    expect(error).toMatchObject({
+      _tag: "ExampleCleanupInputError",
+      code: "EXAMPLES_CLEANUP_OPERATION_UNSUPPORTED",
+      resourceKey: unsupportedProjection.cleanupHints[0]?.resourceKey,
+    })
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "organization" where "id" = $1`, [
+        identity.organization.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ id: identity.organization.id }] })
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "workspace" where "id" = $1`, [
+        materialized.workspaceId,
+      ])
+    ).resolves.toMatchObject({ rows: [{ id: materialized.workspaceId }] })
+
+    await Effect.runPromise(
+      cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+    )
   })
 
   it("cleans remaining receipt-owned resources after partial graph mutation", async () => {

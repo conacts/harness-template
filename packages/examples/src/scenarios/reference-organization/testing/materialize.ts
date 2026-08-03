@@ -185,6 +185,35 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
   yield* validateArtifactWorkflowMaterializerTargetEffect(input.target)
   yield* validateExampleMaterializationProjectionEffect(input.projection)
 
+  const resourcesByKey = new Map(
+    input.projection.resources.map((resource) => [resource.resourceKey, resource])
+  )
+  const orderedCleanupResources = []
+  for (const hint of [...input.projection.cleanupHints].sort(compareCleanupHints)) {
+    if (hint.operation !== "delete") {
+      return yield* Effect.fail(
+        new ExampleCleanupInputError({
+          code: "EXAMPLES_CLEANUP_OPERATION_UNSUPPORTED",
+          message: "Reference-organization cleanup currently supports delete hints only.",
+          resourceKey: hint.resourceKey,
+        })
+      )
+    }
+
+    const resource = resourcesByKey.get(hint.resourceKey)
+    if (resource === undefined) {
+      return yield* Effect.fail(
+        new ExampleCleanupInputError({
+          code: "EXAMPLES_CLEANUP_RESOURCE_MISSING",
+          message: "Cleanup resource is missing from the materialization projection.",
+          resourceKey: hint.resourceKey,
+        })
+      )
+    }
+
+    orderedCleanupResources.push(resource)
+  }
+
   const authTesting = yield* Effect.promise(() => import("@repo/auth/testing"))
   const identity = authTesting.createReferenceOrganizationIdentityForTesting({
     scopeId: input.runId,
@@ -263,7 +292,7 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
   }
 
   const existingKeys = new Set<string>()
-  for (const resource of input.projection.resources) {
+  for (const resource of orderedCleanupResources) {
     const table = cleanupTable(resource.resourceType)
     if (table === undefined) {
       continue
@@ -288,7 +317,7 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
 
   const deleted: ExampleCleanupResourceResult[] = []
   const skipped: ExampleCleanupResourceResult[] = []
-  for (const resource of input.projection.resources) {
+  for (const resource of orderedCleanupResources) {
     const result: ExampleCleanupResourceResult = {
       code: null,
       message: null,
@@ -309,6 +338,15 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
     skipped,
   } satisfies ExampleCleanupSummary
 })
+
+function compareCleanupHints(
+  left: ExampleMaterializationProjection["cleanupHints"][number],
+  right: ExampleMaterializationProjection["cleanupHints"][number]
+): number {
+  const orderDifference = left.order - right.order
+
+  return orderDifference === 0 ? left.resourceKey.localeCompare(right.resourceKey) : orderDifference
+}
 
 function exampleResource(
   ownerPackage: string,
