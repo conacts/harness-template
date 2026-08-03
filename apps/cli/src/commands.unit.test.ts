@@ -328,10 +328,13 @@ describe("CLI command handlers", () => {
     expect(result).toMatchObject({
       error: {
         code: "EXAMPLES_MATERIALIZER_ENV_INVALID",
-        message: expect.stringContaining("HARNESS_APP_URL"),
       },
       ok: false,
     })
+    if (result.ok) {
+      throw new Error("Expected missing HARNESS_APP_URL to fail reference materialization.")
+    }
+    expect(result.error.message).toContain("HARNESS_APP_URL")
   })
 
   it("rejects inherited sibling targets before reference organization materialization loads the database", async () => {
