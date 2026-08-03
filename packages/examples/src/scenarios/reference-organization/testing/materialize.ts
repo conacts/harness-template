@@ -291,6 +291,23 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
     )
   }
 
+  const unexpectedOrganizationResource = yield* findUnexpectedOrganizationResourceEffect({
+    dbClient: input.dbClient,
+    memberIds: new Set(memberResources.map((resource) => resource.resourceId)),
+    organizationId: identity.organization.id,
+    workspaceId: workspaceResources[0]?.resourceId ?? "",
+  })
+  if (unexpectedOrganizationResource !== null) {
+    return yield* Effect.fail(
+      new ExampleCleanupInputError({
+        code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+        message:
+          "Cleanup cannot delete a reference organization that contains resources absent from the receipt.",
+        resourceKey: unexpectedOrganizationResource,
+      })
+    )
+  }
+
   const existingKeys = new Set<string>()
   for (const resource of orderedCleanupResources) {
     const table = cleanupTable(resource.resourceType)
@@ -366,6 +383,110 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
     skipped,
   } satisfies ExampleCleanupSummary
 })
+
+type OrganizationReferenceColumn = {
+  readonly columnName: string
+  readonly tableName: string
+}
+
+type OrganizationOwnedRecord = Readonly<Record<string, unknown>> & {
+  readonly id?: unknown
+}
+
+const findUnexpectedOrganizationResourceEffect = Effect.fn(
+  "examples.local.findUnexpectedReferenceOrganizationResource"
+)(function* (input: {
+  readonly dbClient: DbClientModule
+  readonly memberIds: ReadonlySet<string>
+  readonly organizationId: string
+  readonly workspaceId: string
+}) {
+  const references = yield* Effect.promise(() =>
+    input.dbClient.pool.query<OrganizationReferenceColumn>(
+      `select distinct
+        child_table.relname as "tableName",
+        child_column.attname as "columnName"
+      from pg_constraint as constraint_definition
+      join pg_class as parent_table
+        on parent_table.oid = constraint_definition.confrelid
+      join pg_namespace as parent_schema
+        on parent_schema.oid = parent_table.relnamespace
+      join pg_class as child_table
+        on child_table.oid = constraint_definition.conrelid
+      join pg_namespace as child_schema
+        on child_schema.oid = child_table.relnamespace
+      cross join lateral unnest(constraint_definition.conkey)
+        with ordinality as child_key(attnum, position)
+      cross join lateral unnest(constraint_definition.confkey)
+        with ordinality as parent_key(attnum, position)
+      join pg_attribute as child_column
+        on child_column.attrelid = child_table.oid
+        and child_column.attnum = child_key.attnum
+      join pg_attribute as parent_column
+        on parent_column.attrelid = parent_table.oid
+        and parent_column.attnum = parent_key.attnum
+      where constraint_definition.contype = 'f'
+        and child_key.position = parent_key.position
+        and parent_schema.nspname = current_schema()
+        and child_schema.nspname = current_schema()
+        and parent_table.relname = 'organization'
+        and parent_column.attname = 'id'
+      order by "tableName", "columnName"`,
+      []
+    )
+  )
+
+  for (const reference of references.rows) {
+    const tableName = quotePostgresIdentifier(reference.tableName)
+    const columnName = quotePostgresIdentifier(reference.columnName)
+    const records = yield* Effect.promise(() =>
+      input.dbClient.pool.query<{ record: OrganizationOwnedRecord }>(
+        `select to_jsonb(organization_owned_record) as "record"
+        from ${tableName} as organization_owned_record
+        where ${columnName} = $1
+        order by "id"`,
+        [input.organizationId]
+      )
+    )
+
+    for (const { record } of records.rows) {
+      if (!isExpectedReferenceOrganizationRecord(reference.tableName, record, input)) {
+        const recordId = typeof record.id === "string" ? record.id : input.organizationId
+        return `${reference.tableName}:${recordId}`
+      }
+    }
+  }
+
+  return null
+})
+
+function isExpectedReferenceOrganizationRecord(
+  tableName: string,
+  record: OrganizationOwnedRecord,
+  expected: {
+    readonly memberIds: ReadonlySet<string>
+    readonly workspaceId: string
+  }
+): boolean {
+  if (tableName === "member") {
+    return typeof record.id === "string" && expected.memberIds.has(record.id)
+  }
+  if (tableName === "workspace") {
+    return record.id === expected.workspaceId
+  }
+  if (tableName === "audit_event") {
+    return record.resource_type === "workspace" && record.resource_id === expected.workspaceId
+  }
+  if (tableName === "workspace_outbox_event") {
+    return record.workspace_id === expected.workspaceId
+  }
+
+  return false
+}
+
+function quotePostgresIdentifier(identifier: string): string {
+  return `"${identifier.replaceAll('"', '""')}"`
+}
 
 const inspectCleanupResourceAfterFailureEffect = Effect.fn(
   "examples.local.inspectReferenceCleanupResourceAfterFailure"

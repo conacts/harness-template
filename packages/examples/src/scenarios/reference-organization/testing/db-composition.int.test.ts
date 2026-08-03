@@ -262,6 +262,73 @@ describe("reference organization example DB composition", () => {
     ).resolves.toMatchObject({ rows: [{ count: "0" }] })
   })
 
+  it("rejects an expanded organization before deleting receipt-owned resources", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const password = `local-${crypto.randomUUID()}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    cleanupOrganizationIds.push(identity.organization.id)
+    cleanupUserIds.push(
+      identity.owner.id,
+      identity.admin.id,
+      identity.member.id,
+      identity.outsider.id
+    )
+    const materialized = await Effect.runPromise(
+      materializeReferenceOrganizationExampleEffect({
+        dbClient,
+        password,
+        runId,
+        signInUrl: "https://app.example.test/sign-in",
+        sourceResolvedExample: source.resolvedExample,
+        target,
+      })
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
+    )
+    const additionalWorkspaceId = `workspace_reference_additional_${runId}`
+    await dbClient.pool.query(
+      `insert into "workspace" ("id", "organization_id", "name", "slug")
+      values ($1, $2, $3, $4)`,
+      [
+        additionalWorkspaceId,
+        identity.organization.id,
+        "Additional Workspace",
+        `reference-additional-${runId}`,
+      ]
+    )
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+      )
+    )
+
+    expect(error).toMatchObject({
+      _tag: "ExampleCleanupInputError",
+      code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+      resourceKey: `workspace:${additionalWorkspaceId}`,
+    })
+    await expect(
+      dbClient.pool.query<{ id: string }>(
+        `select "id" from "workspace" where "id" = any($1::text[]) order by "id"`,
+        [[additionalWorkspaceId, materialized.workspaceId]]
+      )
+    ).resolves.toMatchObject({
+      rows: [{ id: additionalWorkspaceId }, { id: materialized.workspaceId }].sort((left, right) =>
+        left.id.localeCompare(right.id)
+      ),
+    })
+
+    await dbClient.pool.query(`delete from "workspace" where "id" = $1`, [additionalWorkspaceId])
+    await Effect.runPromise(
+      cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+    )
+  })
+
   it("returns ordered resource results after database cleanup fails partially", async () => {
     const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
     const password = `local-${crypto.randomUUID()}`
