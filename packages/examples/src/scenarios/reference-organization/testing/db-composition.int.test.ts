@@ -56,9 +56,11 @@ describe("reference organization example DB composition", () => {
       createReferenceOrganizationExampleEffect({ scopeId: runId })
     )
     const identity = source.identity
-    const query = vi.fn().mockResolvedValue({
-      rows: [{ databaseName: `${target.harnessDatabaseName}_sibling` }],
-    })
+    const query = vi
+      .fn<() => Promise<{ rows: Array<{ databaseName: string }> }>>()
+      .mockResolvedValue({
+        rows: [{ databaseName: `${target.harnessDatabaseName}_sibling` }],
+      })
     const mismatchedDbClient = {
       ...dbClient,
       pool: new Proxy(dbClient.pool, {
