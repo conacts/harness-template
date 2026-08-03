@@ -252,12 +252,44 @@ describe("CLI command handlers", () => {
         error: {
           code: "EXAMPLES_MATERIALIZER_RUN_ID_INVALID",
           message:
-            "Expected --run-id to contain 3-32 lowercase letters, numbers, or dashes, starting with a letter or number.",
+            "Expected --run-id to contain 3-32 lowercase letters or numbers separated by single dashes, starting and ending with a letter or number.",
         },
         ok: false,
       })
     }
   })
+
+  it.each(["demo-", "demo--1"])(
+    "rejects reference run id %s before loading the database",
+    async (runId) => {
+      let databaseLoads = 0
+      const result = await runExamplesMaterializeReferenceOrganization({
+        allowLocalPassword: true,
+        env: {
+          ...env,
+          HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "not-returned-password",
+        },
+        examplesLocalAdapter: {
+          loadDbClientEffect: () =>
+            Effect.sync(() => {
+              databaseLoads += 1
+              return {}
+            }),
+        },
+        runId,
+      })
+
+      expect(databaseLoads).toBe(0)
+      expect(result).toMatchObject({
+        error: {
+          code: "EXAMPLES_MATERIALIZER_RUN_ID_INVALID",
+          message:
+            "Expected --run-id to contain 3-32 lowercase letters or numbers separated by single dashes, starting and ending with a letter or number.",
+        },
+        ok: false,
+      })
+    }
+  )
 
   it("emits a bounded secret-free reference organization receipt", async () => {
     const password = "not-returned-password"

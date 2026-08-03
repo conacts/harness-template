@@ -321,7 +321,7 @@ const materializeReferenceOrganizationEffect = Effect.fn(
     nodeEnv: env.NODE_ENV,
     vercelEnv: env.VERCEL_ENV,
   })
-  const runId = yield* resolveRunIdEffect(options.runId, 32)
+  const runId = yield* resolveReferenceOrganizationRunIdEffect(options.runId)
   yield* validateCurrentWorktreeDatabaseTargetEffect(env.DATABASE_URL, env.HARNESS_WORKSPACE)
   const sourceExample = yield* createExampleEffect({
     name: "reference-organization",
@@ -429,7 +429,7 @@ const cleanupReferenceOrganizationEffect = Effect.fn(
     vercelEnv: env.VERCEL_ENV,
   })
   const receipt = yield* resolveCleanupReceiptEffect(options.receiptJson)
-  const runId = yield* resolveRunIdEffect(receipt.runId, 32)
+  const runId = yield* resolveReferenceOrganizationRunIdEffect(receipt.runId)
   yield* validateCurrentWorktreeDatabaseTargetEffect(env.DATABASE_URL, env.HARNESS_WORKSPACE)
   if (receipt.environment?.harnessWorkspace !== env.HARNESS_WORKSPACE) {
     return yield* Effect.fail(
@@ -592,6 +592,26 @@ function resolveRunIdEffect(
 }
 
 const materializerRunIdPattern = /^[a-z0-9][a-z0-9-]{2,39}$/
+
+function resolveReferenceOrganizationRunIdEffect(
+  runId: string | undefined
+): Effect.Effect<string, ExamplesMaterializerCommandError> {
+  const resolvedRunId = runId ?? createDefaultRunId()
+
+  return referenceOrganizationRunIdPattern.test(resolvedRunId) &&
+    resolvedRunId.length >= 3 &&
+    resolvedRunId.length <= 32
+    ? Effect.succeed(resolvedRunId)
+    : Effect.fail(
+        new ExamplesMaterializerCommandError({
+          code: "EXAMPLES_MATERIALIZER_RUN_ID_INVALID",
+          message:
+            "Expected --run-id to contain 3-32 lowercase letters or numbers separated by single dashes, starting and ending with a letter or number.",
+        })
+      )
+}
+
+const referenceOrganizationRunIdPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 function createDefaultRunId(): string {
   const timestamp = new Date().toISOString().replaceAll(/\D/g, "").slice(0, 14)
