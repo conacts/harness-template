@@ -130,4 +130,58 @@ describe("reference organization example DB composition", () => {
       )
     ).resolves.toMatchObject({ rows: [{ count: "0" }] })
   })
+
+  it("cleans remaining receipt-owned resources after partial graph mutation", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const password = `local-${crypto.randomUUID()}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    cleanupOrganizationIds.push(identity.organization.id)
+    cleanupUserIds.push(
+      identity.owner.id,
+      identity.admin.id,
+      identity.member.id,
+      identity.outsider.id
+    )
+
+    const materialized = await Effect.runPromise(
+      materializeReferenceOrganizationExampleEffect({
+        dbClient,
+        password,
+        runId,
+        signInUrl: "https://app.example.test/sign-in",
+        sourceResolvedExample: source.resolvedExample,
+        target,
+      })
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
+    )
+    const removedMember = projection.resources.find(
+      (resource) => resource.resourceType === "member"
+    )
+
+    if (removedMember === undefined) {
+      throw new Error("Expected the materialized receipt to include a membership.")
+    }
+    await dbClient.pool.query(`delete from "workspace" where "id" = $1`, [materialized.workspaceId])
+    await dbClient.pool.query(`delete from "member" where "id" = $1`, [removedMember.resourceId])
+
+    const cleanup = await Effect.runPromise(
+      cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+    )
+
+    expect(cleanup.counts).toEqual({ deleted: 7, failed: 0, skipped: 2 })
+    expect(cleanup.skipped.map((resource) => resource.resourceKey).sort()).toEqual(
+      [`member:${removedMember.resourceId}`, `workspace:${materialized.workspaceId}`].sort()
+    )
+    await expect(
+      dbClient.pool.query<{ count: string }>(
+        `select count(*)::text as "count" from "user" where "id" = any($1::text[])`,
+        [cleanupUserIds]
+      )
+    ).resolves.toMatchObject({ rows: [{ count: "0" }] })
+  })
 })

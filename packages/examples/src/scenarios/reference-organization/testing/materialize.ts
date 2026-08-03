@@ -229,11 +229,6 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
     )
   }
 
-  const organizationExists = yield* Effect.promise(() =>
-    input.dbClient.pool.query<{ id: string }>(`select "id" from "organization" where "id" = $1`, [
-      identity.organization.id,
-    ])
-  )
   const existingMembers = yield* Effect.promise(() =>
     input.dbClient.pool.query<{ id: string; organization_id: string; user_id: string }>(
       `select "id", "organization_id", "user_id" from "member" where "id" = any($1::text[])`,
@@ -255,9 +250,7 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
     ) ||
     existingWorkspaces.rows.some(
       (workspace) => workspace.organization_id !== identity.organization.id
-    ) ||
-    (organizationExists.rows.length > 0 &&
-      (existingMembers.rows.length !== 3 || existingWorkspaces.rows.length !== 1))
+    )
 
   if (scopeIsInvalid) {
     return yield* Effect.fail(
