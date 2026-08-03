@@ -454,7 +454,9 @@ const validateCurrentWorktreeDatabaseTargetEffect = Effect.fn(
   "cli.commands.examples.validateCurrentWorktreeDatabaseTarget"
 )(function* (databaseUrl: string) {
   yield* Effect.try({
-    try: () => assertCurrentWorktreeDatabaseTarget({ databaseUrl }),
+    try: () => {
+      assertCurrentWorktreeDatabaseTarget({ databaseUrl })
+    },
     catch: (cause) =>
       new ExamplesMaterializerCommandError({
         cause,
