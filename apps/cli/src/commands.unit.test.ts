@@ -262,32 +262,34 @@ describe("CLI command handlers", () => {
   it("emits a bounded secret-free reference organization receipt", async () => {
     const password = "not-returned-password"
     let receivedPassword: string | null = null
-    const result = await runExamplesMaterializeReferenceOrganization({
-      allowLocalPassword: true,
-      env: {
-        ...env,
-        HARNESS_REFERENCE_ORGANIZATION_PASSWORD: password,
-      },
-      examplesLocalAdapter: {
-        loadDbClientEffect: () => Effect.succeed({}),
-        materializeEffect: (input) => {
-          receivedPassword = input.password
-
-          return Effect.succeed({
-            actors: {
-              admin: "reference-admin-reference-test@example.test",
-              member: "reference-member-reference-test@example.test",
-              outsider: "reference-outsider-reference-test@example.test",
-              owner: "reference-owner-reference-test@example.test",
-            },
-            organizationId: input.sourceResolvedExample.graph.organizationId,
-            resolvedExample: input.sourceResolvedExample,
-            workspaceId: input.sourceResolvedExample.graph.workspaceId,
-          })
+    const result = await withCurrentWorktreeDatabaseTarget(env.DATABASE_URL, () =>
+      runExamplesMaterializeReferenceOrganization({
+        allowLocalPassword: true,
+        env: {
+          ...env,
+          HARNESS_REFERENCE_ORGANIZATION_PASSWORD: password,
         },
-      },
-      runId: "reference-test",
-    })
+        examplesLocalAdapter: {
+          loadDbClientEffect: () => Effect.succeed({}),
+          materializeEffect: (input) => {
+            receivedPassword = input.password
+
+            return Effect.succeed({
+              actors: {
+                admin: "reference-admin-reference-test@example.test",
+                member: "reference-member-reference-test@example.test",
+                outsider: "reference-outsider-reference-test@example.test",
+                owner: "reference-owner-reference-test@example.test",
+              },
+              organizationId: input.sourceResolvedExample.graph.organizationId,
+              resolvedExample: input.sourceResolvedExample,
+              workspaceId: input.sourceResolvedExample.graph.workspaceId,
+            })
+          },
+        },
+        runId: "reference-test",
+      })
+    )
 
     expect(receivedPassword).toBe(password)
     expect(result).toMatchObject({
@@ -301,6 +303,41 @@ describe("CLI command handlers", () => {
     })
     expect(JSON.stringify(result)).not.toContain(password)
     expect(JSON.stringify(result)).not.toMatch(/hash|session|token/i)
+  })
+
+  it("rejects inherited sibling targets before reference organization materialization loads the database", async () => {
+    let databaseLoads = 0
+    const siblingDatabaseUrl = new URL(env.DATABASE_URL)
+    siblingDatabaseUrl.pathname = "/harness_sibling_test"
+    const result = await withCurrentWorktreeDatabaseTarget(env.DATABASE_URL, () =>
+      runExamplesMaterializeReferenceOrganization({
+        allowLocalPassword: true,
+        env: {
+          ...env,
+          DATABASE_URL: siblingDatabaseUrl.toString(),
+          HARNESS_DATABASE_NAME: "harness_sibling_test",
+          HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "not-returned-password",
+        },
+        examplesLocalAdapter: {
+          loadDbClientEffect: () =>
+            Effect.sync(() => {
+              databaseLoads += 1
+              return {}
+            }),
+        },
+        runId: "reference-test",
+      })
+    )
+
+    expect(databaseLoads).toBe(0)
+    expect(result).toMatchObject({
+      error: {
+        code: "EXAMPLES_MATERIALIZER_TARGET_NOT_CURRENT_WORKTREE",
+        message:
+          "Reference organization writes require the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
+      },
+      ok: false,
+    })
   })
 
   it("cleans materialized examples from the emitted receipt projection", async () => {
@@ -414,7 +451,7 @@ describe("CLI command handlers", () => {
       error: {
         code: "EXAMPLES_MATERIALIZER_TARGET_NOT_CURRENT_WORKTREE",
         message:
-          "Reference organization cleanup requires the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
+          "Reference organization writes require the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
       },
       ok: false,
     })

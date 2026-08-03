@@ -38,7 +38,7 @@ agents should not invent competing generated env locations.
 that resolve to the repository root or escape it are rejected before private
 directory permissions are applied.
 
-Destructive current-worktree database commands must compare the active
+Write-capable current-worktree database commands must compare the active
 connection's host, port, and database name with the nearest
 `.harness/local/resolved.env`. A matching inherited `DATABASE_URL` and
 `HARNESS_DATABASE_NAME` pair is not ownership proof because shell overrides may

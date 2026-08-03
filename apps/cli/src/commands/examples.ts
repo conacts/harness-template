@@ -316,6 +316,7 @@ const materializeReferenceOrganizationEffect = Effect.fn(
     vercelEnv: env.VERCEL_ENV,
   })
   const runId = yield* resolveRunIdEffect(options.runId, 32)
+  yield* validateCurrentWorktreeDatabaseTargetEffect(env.DATABASE_URL)
   const sourceExample = yield* createExampleEffect({
     name: "reference-organization",
     referenceOrganization: { scopeId: runId },
@@ -462,7 +463,7 @@ const validateCurrentWorktreeDatabaseTargetEffect = Effect.fn(
         cause,
         code: "EXAMPLES_MATERIALIZER_TARGET_NOT_CURRENT_WORKTREE",
         message:
-          "Reference organization cleanup requires the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
+          "Reference organization writes require the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
       }),
   })
 })
