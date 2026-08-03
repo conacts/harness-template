@@ -3,6 +3,7 @@ import { Effect } from "effect"
 
 import {
   createExampleEffect,
+  createReferenceOrganizationExampleEffect,
   defaultExampleName,
   examplePackageStatus,
   exampleDefinitions,
@@ -12,7 +13,7 @@ import {
   type ExampleName,
 } from "./index.js"
 import * as examplesPublicSurface from "./index.js"
-import { ExampleNotFoundError } from "./errors.js"
+import { ExampleInputError, ExampleNotFoundError } from "./errors.js"
 
 describe("@repo/examples shell", () => {
   it.effect("declares incubating package status and example vocabulary", () =>
@@ -83,6 +84,31 @@ describe("@repo/examples shell", () => {
 
       assert.instanceOf(error, ExampleNotFoundError)
       assert.strictEqual(error.exampleName, "billing-pilot")
+    })
+  )
+
+  it.effect("rejects reference scopes that cannot produce canonical workspace slugs", () =>
+    Effect.gen(function* () {
+      for (const scopeId of ["demo-", "demo--1"]) {
+        const error = yield* Effect.flip(createReferenceOrganizationExampleEffect({ scopeId }))
+
+        assert.instanceOf(error, ExampleInputError)
+        assert.strictEqual(error.field, "scopeId")
+      }
+    })
+  )
+
+  it.effect("reports invalid reference scopes through the catalog error channel", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        createExampleEffect({
+          name: "reference-organization",
+          referenceOrganization: { scopeId: "INVALID" },
+        })
+      )
+
+      assert.instanceOf(error, ExampleInputError)
+      assert.strictEqual(error.field, "scopeId")
     })
   )
 })

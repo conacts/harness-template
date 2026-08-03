@@ -5,6 +5,7 @@ import {
 import { buildWorkspaceRecord } from "@repo/workspaces/testing"
 import { Effect } from "effect"
 
+import { ExampleInputError } from "../../errors.js"
 import { createResolvedExample, type ResolvedExample } from "../../resolved-examples/index.js"
 import { referenceOrganizationExampleDate, referenceOrganizationExampleName } from "./definition.js"
 
@@ -21,9 +22,20 @@ export type ReferenceOrganizationExample = {
 
 export function createReferenceOrganizationExampleEffect(
   options: CreateReferenceOrganizationExampleOptions = {}
-): Effect.Effect<ReferenceOrganizationExample> {
+): Effect.Effect<ReferenceOrganizationExample, ExampleInputError> {
+  const scopeId = options.scopeId ?? "reference-example"
+
+  if (!isReferenceOrganizationScopeId(scopeId)) {
+    return Effect.fail(
+      new ExampleInputError({
+        field: "scopeId",
+        message:
+          "Reference organization scopeId must contain 1-32 lowercase letters or numbers separated by single dashes.",
+      })
+    )
+  }
+
   return Effect.sync(() => {
-    const scopeId = options.scopeId ?? "reference-example"
     const identity = createReferenceOrganizationIdentityForTesting({ scopeId })
     const workspace = buildWorkspaceRecord({
       id: `workspace_reference_${scopeId}`,
@@ -87,4 +99,8 @@ export function createReferenceOrganizationExampleEffect(
 
     return { identity, resolvedExample, workspace }
   })
+}
+
+function isReferenceOrganizationScopeId(scopeId: string): boolean {
+  return scopeId.length <= 32 && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(scopeId)
 }
