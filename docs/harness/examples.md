@@ -229,7 +229,7 @@ Use `--replace-existing` only to refresh the deterministic resources owned by
 the same run id. Cleanup validates the complete nine-resource receipt graph and
 its database ownership before deleting, then reports repeat cleanup as skipped.
 Reference-organization materialization and cleanup also require the active
-Postgres host, port, and database name to match the nearest
+Postgres host, port, database name, and harness workspace to match the nearest
 `.harness/local/resolved.env`; inherited sibling-worktree overrides fail before
 the DB client is loaded. Reference cleanup additionally requires the receipt's
 recorded harness workspace to match that resolved current-worktree identity;

@@ -321,7 +321,7 @@ const materializeReferenceOrganizationEffect = Effect.fn(
     vercelEnv: env.VERCEL_ENV,
   })
   const runId = yield* resolveRunIdEffect(options.runId, 32)
-  yield* validateCurrentWorktreeDatabaseTargetEffect(env.DATABASE_URL)
+  yield* validateCurrentWorktreeDatabaseTargetEffect(env.DATABASE_URL, env.HARNESS_WORKSPACE)
   const sourceExample = yield* createExampleEffect({
     name: "reference-organization",
     referenceOrganization: { scopeId: runId },

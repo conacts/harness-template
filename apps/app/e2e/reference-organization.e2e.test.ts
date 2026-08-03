@@ -33,6 +33,9 @@ const materializationReceiptSchema = z.object({
     }),
     cleanup: z.unknown(),
     contractVersion: z.literal(1),
+    environment: z.object({
+      harnessWorkspace: z.string().min(1),
+    }),
     runId: z.string(),
     signInUrl: z.url(),
   }),

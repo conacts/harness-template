@@ -340,6 +340,38 @@ describe("CLI command handlers", () => {
     })
   })
 
+  it("rejects an inherited sibling workspace before reference organization materialization loads the database", async () => {
+    let databaseLoads = 0
+    const result = await withCurrentWorktreeDatabaseTarget(env.DATABASE_URL, () =>
+      runExamplesMaterializeReferenceOrganization({
+        allowLocalPassword: true,
+        env: {
+          ...env,
+          HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "not-returned-password",
+          HARNESS_WORKSPACE: "sibling-workspace",
+        },
+        examplesLocalAdapter: {
+          loadDbClientEffect: () =>
+            Effect.sync(() => {
+              databaseLoads += 1
+              return {}
+            }),
+        },
+        runId: "reference-test",
+      })
+    )
+
+    expect(databaseLoads).toBe(0)
+    expect(result).toMatchObject({
+      error: {
+        code: "EXAMPLES_MATERIALIZER_TARGET_NOT_CURRENT_WORKTREE",
+        message:
+          "Reference organization writes require the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
+      },
+      ok: false,
+    })
+  })
+
   it("cleans materialized examples from the emitted receipt projection", async () => {
     const receipt = buildCleanupReceipt()
     let receivedRunId: string | null = null
