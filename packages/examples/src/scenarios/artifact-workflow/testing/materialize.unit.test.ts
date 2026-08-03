@@ -34,6 +34,22 @@ describe("artifact workflow materializer target safety", () => {
     })
   )
 
+  it.effect("accepts the supported container-local Postgres host", () =>
+    Effect.gen(function* () {
+      const target = yield* createArtifactWorkflowMaterializerTargetEffect({
+        databaseUrl: "postgres://local:test@host.docker.internal:5432/harness_examples_test",
+        harnessDatabaseName: "harness_examples_test",
+        harnessWorkspace: "examples-test-workspace",
+        nodeEnv: "test",
+      })
+
+      assert.strictEqual(
+        target.databaseUrl,
+        "postgres://local:test@host.docker.internal:5432/harness_examples_test"
+      )
+    })
+  )
+
   it.effect("rejects malformed, remote, missing-name, and wrong-database targets", () =>
     Effect.gen(function* () {
       const inputs = [
