@@ -313,6 +313,7 @@ const materializeReferenceOrganizationEffect = Effect.fn(
     )
   }
   const password = env.HARNESS_REFERENCE_ORGANIZATION_PASSWORD
+  const appUrl = yield* resolveReferenceOrganizationAppUrlEffect(env.HARNESS_APP_URL)
   const target = yield* createArtifactWorkflowMaterializerTargetEffect({
     databaseUrl: env.DATABASE_URL,
     harnessDatabaseName: env.HARNESS_DATABASE_NAME,
@@ -333,7 +334,7 @@ const materializeReferenceOrganizationEffect = Effect.fn(
     password,
     replaceExisting: options.replaceExisting,
     runId,
-    signInUrl: new URL("/sign-in", env.HARNESS_APP_URL).toString(),
+    signInUrl: new URL("/sign-in", appUrl).toString(),
     sourceResolvedExample: sourceExample.resolvedExample,
     target,
   })
@@ -363,7 +364,7 @@ const materializeReferenceOrganizationEffect = Effect.fn(
       sourceResolvedExampleId: sourceExample.resolvedExample.id,
     },
     runId,
-    signInUrl: new URL("/sign-in", env.HARNESS_APP_URL).toString(),
+    signInUrl: new URL("/sign-in", appUrl).toString(),
   }
   yield* validateExampleReceiptSizeEffect(receipt)
   return receipt
@@ -552,6 +553,24 @@ function resolveMaterializerEnvEffect(
         cause,
         code: "EXAMPLES_MATERIALIZER_ENV_INVALID",
         message: cause instanceof Error ? cause.message : String(cause),
+      }),
+  })
+}
+
+function resolveReferenceOrganizationAppUrlEffect(
+  appUrl: string | undefined
+): Effect.Effect<string, ExamplesMaterializerCommandError> {
+  return Effect.try({
+    try: () => new URL(appUrl ?? "").toString(),
+    catch: (cause) =>
+      new ExamplesMaterializerCommandError({
+        cause,
+        code: "EXAMPLES_MATERIALIZER_ENV_INVALID",
+        message: [
+          "Invalid examples materializer environment.",
+          "Run `pnpm runtime:setup` and `pnpm db:setup` before materializing examples.",
+          "- HARNESS_APP_URL: Invalid URL",
+        ].join("\n"),
       }),
   })
 }

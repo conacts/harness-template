@@ -134,13 +134,13 @@ describe("CLI command handlers", () => {
     })
   })
 
-  it("materializes examples from the resolved artifact-workflow shape", async () => {
+  it("materializes examples from the resolved artifact-workflow shape without an app URL", async () => {
     const sourceResolvedExample = buildResolvedExample("resolved_source")
     const materializedResolvedExample = buildResolvedExample("resolved_materialized")
     let receivedSourceResolvedExample: ResolvedExample | null = null
     let receivedTargetSafety: string | null = null
     const result = await runExamplesMaterializeArtifactWorkflow({
-      env,
+      env: { ...env, HARNESS_APP_URL: undefined },
       examplesLocalAdapter: {
         createSourceExampleEffect: () =>
           Effect.succeed({
@@ -305,6 +305,35 @@ describe("CLI command handlers", () => {
     expect(JSON.stringify(result)).not.toMatch(/hash|session|token/i)
   })
 
+  it("requires a valid app URL only for reference organization materialization", async () => {
+    let databaseLoads = 0
+    const result = await runExamplesMaterializeReferenceOrganization({
+      allowLocalPassword: true,
+      env: {
+        ...env,
+        HARNESS_APP_URL: undefined,
+        HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "not-returned-password",
+      },
+      examplesLocalAdapter: {
+        loadDbClientEffect: () =>
+          Effect.sync(() => {
+            databaseLoads += 1
+            return {}
+          }),
+      },
+      runId: "reference-test",
+    })
+
+    expect(databaseLoads).toBe(0)
+    expect(result).toMatchObject({
+      error: {
+        code: "EXAMPLES_MATERIALIZER_ENV_INVALID",
+        message: expect.stringContaining("HARNESS_APP_URL"),
+      },
+      ok: false,
+    })
+  })
+
   it("rejects inherited sibling targets before reference organization materialization loads the database", async () => {
     let databaseLoads = 0
     const siblingDatabaseUrl = new URL(env.DATABASE_URL)
@@ -372,12 +401,12 @@ describe("CLI command handlers", () => {
     })
   })
 
-  it("cleans materialized examples from the emitted receipt projection", async () => {
+  it("cleans materialized examples from the emitted receipt projection without an app URL", async () => {
     const receipt = buildCleanupReceipt()
     let receivedRunId: string | null = null
     let receivedResourceKeys: readonly string[] = []
     const result = await runExamplesCleanupArtifactWorkflow({
-      env,
+      env: { ...env, HARNESS_APP_URL: undefined },
       examplesLocalAdapter: {
         cleanupEffect: (input) => {
           receivedRunId = input.runId
@@ -421,11 +450,11 @@ describe("CLI command handlers", () => {
     })
   })
 
-  it("routes reference organization cleanup through its scoped adapter", async () => {
+  it("routes reference organization cleanup without requiring an app URL", async () => {
     const receipt = buildCleanupReceipt()
     const result = await withCurrentWorktreeDatabaseTarget(env.DATABASE_URL, () =>
       runExamplesCleanupReferenceOrganization({
-        env,
+        env: { ...env, HARNESS_APP_URL: undefined },
         examplesLocalAdapter: {
           cleanupEffect: (input) =>
             Effect.succeed({

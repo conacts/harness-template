@@ -81,7 +81,7 @@ export function createCliMaterializerEnv(runtimeEnv: NodeJS.ProcessEnv = process
   return createEnv({
     server: {
       DATABASE_URL: z.string().min(1),
-      HARNESS_APP_URL: z.url(),
+      HARNESS_APP_URL: z.string().optional(),
       HARNESS_DATABASE_NAME: z.string().min(1),
       HARNESS_REFERENCE_ORGANIZATION_PASSWORD: z.string().min(8).max(128).optional(),
       HARNESS_WORKSPACE: z.string().min(1),
