@@ -265,6 +265,81 @@ describe("reference organization example DB composition", () => {
     )
   })
 
+  it("rejects reference receipts without one delete hint per created resource", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const password = `local-${crypto.randomUUID()}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    cleanupOrganizationIds.push(identity.organization.id)
+    cleanupUserIds.push(
+      identity.owner.id,
+      identity.admin.id,
+      identity.member.id,
+      identity.outsider.id
+    )
+    const materialized = await Effect.runPromise(
+      materializeReferenceOrganizationExampleEffect({
+        dbClient,
+        password,
+        runId,
+        signInUrl: "https://app.example.test/sign-in",
+        sourceResolvedExample: source.resolvedExample,
+        target,
+      })
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
+    )
+    const omittedResource = projection.resources[0]
+
+    if (omittedResource === undefined) {
+      throw new Error("Expected the materialized receipt to include resources.")
+    }
+
+    const incompleteProjection = {
+      ...projection,
+      cleanupHints: projection.cleanupHints.filter(
+        (hint) => hint.resourceKey !== omittedResource.resourceKey
+      ),
+      resources: projection.resources.map((resource) =>
+        resource.resourceKey === omittedResource.resourceKey
+          ? { ...resource, lifecycle: "referenced" as const }
+          : resource
+      ),
+    }
+    const error = await Effect.runPromise(
+      Effect.flip(
+        cleanupReferenceOrganizationExampleEffect({
+          dbClient,
+          projection: incompleteProjection,
+          runId,
+          target,
+        })
+      )
+    )
+
+    expect(error).toMatchObject({
+      _tag: "ExampleCleanupInputError",
+      code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+    })
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "organization" where "id" = $1`, [
+        identity.organization.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ id: identity.organization.id }] })
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "workspace" where "id" = $1`, [
+        materialized.workspaceId,
+      ])
+    ).resolves.toMatchObject({ rows: [{ id: materialized.workspaceId }] })
+
+    await Effect.runPromise(
+      cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+    )
+  })
+
   it("cleans remaining receipt-owned resources after partial graph mutation", async () => {
     const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
     const password = `local-${crypto.randomUUID()}`

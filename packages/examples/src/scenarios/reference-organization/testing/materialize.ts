@@ -268,6 +268,7 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
     input.projection.resources.map((resource) => [resource.resourceKey, resource])
   )
   const orderedCleanupResources = []
+  const cleanupHintResourceKeys = new Set<string>()
   for (const hint of [...input.projection.cleanupHints].sort(compareCleanupHints)) {
     if (hint.operation !== "delete") {
       return yield* Effect.fail(
@@ -291,6 +292,22 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
     }
 
     orderedCleanupResources.push(resource)
+    cleanupHintResourceKeys.add(resource.resourceKey)
+  }
+
+  if (
+    input.projection.resources.some((resource) => resource.lifecycle !== "created") ||
+    input.projection.cleanupHints.length !== input.projection.resources.length ||
+    cleanupHintResourceKeys.size !== input.projection.resources.length
+  ) {
+    return yield* Effect.fail(
+      new ExampleCleanupInputError({
+        code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+        message:
+          "Reference-organization cleanup requires one delete hint for every created receipt resource.",
+        resourceKey: null,
+      })
+    )
   }
 
   const authTesting = yield* Effect.promise(() => import("@repo/auth/testing"))
