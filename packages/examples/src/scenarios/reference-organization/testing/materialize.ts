@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 
-import { ExampleCleanupInputError } from "../../../errors.js"
+import { ExampleCleanupInputError, ExampleMaterializerTargetError } from "../../../errors.js"
 import { createResolvedExample, type ResolvedExample } from "../../../resolved-examples/index.js"
 import {
   validateArtifactWorkflowMaterializerTargetEffect,
@@ -52,6 +52,13 @@ export const materializeReferenceOrganizationExampleEffect = Effect.fn(
 async function materializeReferenceOrganization(
   input: MaterializeReferenceOrganizationExampleInput
 ): Promise<MaterializedReferenceOrganization> {
+  await assertDbClientSelectsMaterializerTarget(input.dbClient, input.target)
+
+  const defaultDbClient = await import("@repo/db/client")
+  if (defaultDbClient.pool !== input.dbClient.pool) {
+    await assertDbClientSelectsMaterializerTarget(defaultDbClient, input.target)
+  }
+
   const authTesting = await import("@repo/auth/testing")
   const identity = authTesting.createReferenceOrganizationIdentityForTesting({
     scopeId: input.runId,
@@ -172,6 +179,33 @@ async function materializeReferenceOrganization(
     await scenario.cleanup()
     throw cause
   }
+}
+
+async function assertDbClientSelectsMaterializerTarget(
+  dbClient: DbClientModule,
+  target: ArtifactWorkflowMaterializerTarget
+): Promise<void> {
+  let databaseName: string | undefined
+
+  try {
+    const result = await dbClient.pool.query<{ databaseName: string }>(
+      `select current_database() as "databaseName"`
+    )
+    databaseName = result.rows[0]?.databaseName
+  } catch {
+    throwDbClientTargetMismatch()
+  }
+
+  if (databaseName !== target.harnessDatabaseName) {
+    throwDbClientTargetMismatch()
+  }
+}
+
+function throwDbClientTargetMismatch(): never {
+  throw new ExampleMaterializerTargetError({
+    code: "EXAMPLES_MATERIALIZER_DB_CLIENT_MISMATCH",
+    message: "Examples materialization database clients must select the validated database.",
+  })
 }
 
 export const cleanupReferenceOrganizationExampleEffect = Effect.fn(

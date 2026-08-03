@@ -50,6 +50,48 @@ afterEach(async () => {
 })
 
 describe("reference organization example DB composition", () => {
+  it("rejects a supplied database client that does not select the materializer target", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    const query = vi.fn().mockResolvedValue({
+      rows: [{ databaseName: `${target.harnessDatabaseName}_sibling` }],
+    })
+    const mismatchedDbClient = {
+      ...dbClient,
+      pool: new Proxy(dbClient.pool, {
+        get: (pool, property, receiver) =>
+          property === "query" ? query : Reflect.get(pool, property, receiver),
+      }),
+    }
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        materializeReferenceOrganizationExampleEffect({
+          dbClient: mismatchedDbClient,
+          password: `local-${crypto.randomUUID()}`,
+          runId,
+          signInUrl: "https://app.example.test/sign-in",
+          sourceResolvedExample: source.resolvedExample,
+          target,
+        })
+      )
+    )
+
+    expect(error).toMatchObject({
+      _tag: "ExampleMaterializerTargetError",
+      code: "EXAMPLES_MATERIALIZER_DB_CLIENT_MISMATCH",
+    })
+    expect(query).toHaveBeenCalledTimes(1)
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "organization" where "id" = $1`, [
+        identity.organization.id,
+      ])
+    ).resolves.toMatchObject({ rows: [] })
+  })
+
   it("creates hashed credentials, refreshes explicitly, and cleans up idempotently", async () => {
     const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
     const password = `local-${crypto.randomUUID()}`
