@@ -308,35 +308,87 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
   }
 
   const { cleanupTestDatabaseResources } = yield* Effect.promise(() => import("@repo/db/testing"))
-  yield* Effect.promise(() =>
-    cleanupTestDatabaseResources(input.dbClient.pool, {
-      organizationIds: [identity.organization.id],
-      userIds: expectedUserIds,
-    })
-  )
+  const cleanupSucceeded = yield* Effect.promise(async () => {
+    try {
+      await cleanupTestDatabaseResources(input.dbClient.pool, {
+        organizationIds: [identity.organization.id],
+        userIds: expectedUserIds,
+      })
+      return true
+    } catch {
+      return false
+    }
+  })
 
   const deleted: ExampleCleanupResourceResult[] = []
+  const failed: ExampleCleanupResourceResult[] = []
   const skipped: ExampleCleanupResourceResult[] = []
   for (const resource of orderedCleanupResources) {
+    let status: ExampleCleanupResourceResult["status"]
+    if (!existingKeys.has(resource.resourceKey)) {
+      status = "skipped"
+    } else if (cleanupSucceeded) {
+      status = "deleted"
+    } else {
+      const existsAfterCleanup = yield* inspectCleanupResourceAfterFailureEffect({
+        dbClient: input.dbClient,
+        resource,
+      })
+      status = existsAfterCleanup === false ? "deleted" : "failed"
+    }
+
     const result: ExampleCleanupResourceResult = {
-      code: null,
-      message: null,
+      code: status === "failed" ? "EXAMPLES_CLEANUP_RESOURCE_DELETE_FAILED" : null,
+      message:
+        status === "failed"
+          ? "Failed to delete a materialized reference-organization resource."
+          : null,
       ownerPackage: resource.ownerPackage,
       resourceId: resource.resourceId,
       resourceKey: resource.resourceKey,
       resourceType: resource.resourceType,
-      status: existingKeys.has(resource.resourceKey) ? "deleted" : "skipped",
+      status,
     }
-    ;(result.status === "deleted" ? deleted : skipped).push(result)
+    if (result.status === "deleted") {
+      deleted.push(result)
+    } else if (result.status === "skipped") {
+      skipped.push(result)
+    } else {
+      failed.push(result)
+    }
   }
 
   return {
-    counts: { deleted: deleted.length, failed: 0, skipped: skipped.length },
+    counts: { deleted: deleted.length, failed: failed.length, skipped: skipped.length },
     deleted,
-    failed: [],
+    failed,
     runId: input.runId,
     skipped,
   } satisfies ExampleCleanupSummary
+})
+
+const inspectCleanupResourceAfterFailureEffect = Effect.fn(
+  "examples.local.inspectReferenceCleanupResourceAfterFailure"
+)(function* (input: {
+  readonly dbClient: DbClientModule
+  readonly resource: ExampleMaterializationProjection["resources"][number]
+}) {
+  const table = cleanupTable(input.resource.resourceType)
+  if (table === undefined) {
+    return null
+  }
+
+  return yield* Effect.promise(async () => {
+    try {
+      const result = await input.dbClient.pool.query<{ id: string }>(
+        `select "id" from "${table}" where "id" = $1`,
+        [input.resource.resourceId]
+      )
+      return result.rows.length > 0
+    } catch {
+      return null
+    }
+  })
 })
 
 function compareCleanupHints(

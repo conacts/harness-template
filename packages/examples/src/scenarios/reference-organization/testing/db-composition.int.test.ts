@@ -1,9 +1,10 @@
 import crypto from "node:crypto"
 
 import { cleanupTestDatabaseResources } from "@repo/db/testing"
+import * as dbTesting from "@repo/db/testing"
 import { loadResolvedHarnessEnv } from "@repo/harness/testing/env"
 import { Effect } from "effect"
-import { afterEach, beforeAll, describe, expect, it } from "vitest"
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { projectResolvedExampleForMaterializationEffect } from "../../../local/projection.js"
 import { createReferenceOrganizationExampleEffect } from "../example.js"
@@ -259,5 +260,91 @@ describe("reference organization example DB composition", () => {
         [cleanupUserIds]
       )
     ).resolves.toMatchObject({ rows: [{ count: "0" }] })
+  })
+
+  it("returns ordered resource results after database cleanup fails partially", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const password = `local-${crypto.randomUUID()}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    cleanupOrganizationIds.push(identity.organization.id)
+    cleanupUserIds.push(
+      identity.owner.id,
+      identity.admin.id,
+      identity.member.id,
+      identity.outsider.id
+    )
+    const materialized = await Effect.runPromise(
+      materializeReferenceOrganizationExampleEffect({
+        dbClient,
+        password,
+        runId,
+        signInUrl: "https://app.example.test/sign-in",
+        sourceResolvedExample: source.resolvedExample,
+        target,
+      })
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
+    )
+    const removedMember = projection.resources.find(
+      (resource) => resource.resourceType === "member"
+    )
+
+    if (removedMember === undefined) {
+      throw new Error("Expected the materialized receipt to include a membership.")
+    }
+
+    const cleanupSpy = vi
+      .spyOn(dbTesting, "cleanupTestDatabaseResources")
+      .mockImplementationOnce(async (database) => {
+        await database.query('delete from "workspace" where "id" = any($1::text[])', [
+          [materialized.workspaceId],
+        ])
+        await database.query('delete from "member" where "id" = any($1::text[])', [
+          [removedMember.resourceId],
+        ])
+        throw new Error("simulated database interruption")
+      })
+
+    try {
+      const cleanup = await Effect.runPromise(
+        cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+      )
+      const orderedResourceKeys = [...projection.cleanupHints]
+        .sort((left, right) => {
+          const orderDifference = left.order - right.order
+
+          return orderDifference === 0
+            ? left.resourceKey.localeCompare(right.resourceKey)
+            : orderDifference
+        })
+        .map((hint) => hint.resourceKey)
+      const deletedKeys = new Set([
+        `member:${removedMember.resourceId}`,
+        `workspace:${materialized.workspaceId}`,
+      ])
+
+      expect(cleanup.counts).toEqual({ deleted: 2, failed: 7, skipped: 0 })
+      expect(cleanup.deleted.map((resource) => resource.resourceKey)).toEqual(
+        orderedResourceKeys.filter((resourceKey) => deletedKeys.has(resourceKey))
+      )
+      expect(cleanup.failed.map((resource) => resource.resourceKey)).toEqual(
+        orderedResourceKeys.filter((resourceKey) => !deletedKeys.has(resourceKey))
+      )
+      expect(
+        cleanup.failed.every(
+          (resource) =>
+            resource.code === "EXAMPLES_CLEANUP_RESOURCE_DELETE_FAILED" &&
+            resource.message ===
+              "Failed to delete a materialized reference-organization resource." &&
+            resource.status === "failed"
+        )
+      ).toBe(true)
+    } finally {
+      cleanupSpy.mockRestore()
+    }
   })
 })
