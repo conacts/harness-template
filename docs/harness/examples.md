@@ -227,8 +227,10 @@ accounts through Better Auth's password endpoint, emits only actor emails and a
 canonical sign-in URL, and never returns a password, hash, session, or token.
 Use `--replace-existing` only to refresh the deterministic resources owned by
 the same run id. Cleanup validates the complete nine-resource receipt graph and
-its database ownership before deleting, rejects an organization that has gained
-resources outside that receipt, then reports repeat cleanup as skipped.
+its database ownership before deleting, rejects organization-, user-, or
+reference-owned resources outside that receipt while allowing the four
+materializer-created credential accounts, then reports repeat cleanup as
+skipped.
 Reference-organization materialization and cleanup also require the active
 Postgres host, port, database name, and harness workspace to match the nearest
 `.harness/local/resolved.env`; inherited sibling-worktree overrides fail before

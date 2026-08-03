@@ -308,6 +308,22 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
     )
   }
 
+  const unexpectedUserResource = yield* findUnexpectedUserResourceEffect({
+    dbClient: input.dbClient,
+    organizationId: identity.organization.id,
+    userIds: expectedUserIds,
+  })
+  if (unexpectedUserResource !== null) {
+    return yield* Effect.fail(
+      new ExampleCleanupInputError({
+        code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+        message:
+          "Cleanup cannot delete reference users that contain resources absent from the receipt.",
+        resourceKey: unexpectedUserResource,
+      })
+    )
+  }
+
   const existingKeys = new Set<string>()
   for (const resource of orderedCleanupResources) {
     const table = cleanupTable(resource.resourceType)
@@ -393,6 +409,13 @@ type OrganizationOwnedRecord = Readonly<Record<string, unknown>> & {
   readonly id?: unknown
 }
 
+type ReferenceAccountRecord = {
+  readonly accountId: string
+  readonly id: string
+  readonly providerId: string
+  readonly userId: string
+}
+
 const findUnexpectedOrganizationResourceEffect = Effect.fn(
   "examples.local.findUnexpectedReferenceOrganizationResource"
 )(function* (input: {
@@ -455,6 +478,53 @@ const findUnexpectedOrganizationResourceEffect = Effect.fn(
         return `${reference.tableName}:${recordId}`
       }
     }
+  }
+
+  return null
+})
+
+const findUnexpectedUserResourceEffect = Effect.fn(
+  "examples.local.findUnexpectedReferenceUserResource"
+)(function* (input: {
+  readonly dbClient: DbClientModule
+  readonly organizationId: string
+  readonly userIds: readonly string[]
+}) {
+  const referenceIds = [input.organizationId, ...input.userIds]
+  const apiKeys = yield* Effect.promise(() =>
+    input.dbClient.pool.query<{ id: string }>(
+      `select "id" from "apikey" where "reference_id" = any($1::text[]) order by "id" limit 1`,
+      [referenceIds]
+    )
+  )
+  const firstApiKey = apiKeys.rows[0]
+  if (firstApiKey !== undefined) {
+    return `apikey:${firstApiKey.id}`
+  }
+
+  const accounts = yield* Effect.promise(() =>
+    input.dbClient.pool.query<ReferenceAccountRecord>(
+      `select
+        "account_id" as "accountId",
+        "id",
+        "provider_id" as "providerId",
+        "user_id" as "userId"
+      from "account"
+      where "user_id" = any($1::text[])
+      order by "id"`,
+      [input.userIds]
+    )
+  )
+  const credentialUserIds = new Set<string>()
+  for (const account of accounts.rows) {
+    if (
+      account.providerId !== "credential" ||
+      account.accountId !== account.userId ||
+      credentialUserIds.has(account.userId)
+    ) {
+      return `account:${account.id}`
+    }
+    credentialUserIds.add(account.userId)
   }
 
   return null

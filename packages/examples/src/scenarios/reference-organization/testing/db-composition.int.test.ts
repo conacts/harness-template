@@ -329,6 +329,87 @@ describe("reference organization example DB composition", () => {
     )
   })
 
+  it("rejects additional user-owned accounts and API keys before cleanup", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const password = `local-${crypto.randomUUID()}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    cleanupOrganizationIds.push(identity.organization.id)
+    cleanupUserIds.push(
+      identity.owner.id,
+      identity.admin.id,
+      identity.member.id,
+      identity.outsider.id
+    )
+    const materialized = await Effect.runPromise(
+      materializeReferenceOrganizationExampleEffect({
+        dbClient,
+        password,
+        runId,
+        signInUrl: "https://app.example.test/sign-in",
+        sourceResolvedExample: source.resolvedExample,
+        target,
+      })
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
+    )
+    const additionalAccountId = `account_reference_additional_${runId}`
+    await dbClient.pool.query(
+      `insert into "account" ("id", "user_id", "account_id", "provider_id")
+      values ($1, $2, $3, $4)`,
+      [additionalAccountId, identity.owner.id, `external-${runId}`, "example-provider"]
+    )
+
+    const accountError = await Effect.runPromise(
+      Effect.flip(
+        cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+      )
+    )
+
+    expect(accountError).toMatchObject({
+      _tag: "ExampleCleanupInputError",
+      code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+      resourceKey: `account:${additionalAccountId}`,
+    })
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "account" where "id" = $1`, [
+        additionalAccountId,
+      ])
+    ).resolves.toMatchObject({ rows: [{ id: additionalAccountId }] })
+
+    await dbClient.pool.query(`delete from "account" where "id" = $1`, [additionalAccountId])
+    const additionalApiKeyId = `apikey_reference_additional_${runId}`
+    await dbClient.pool.query(
+      `insert into "apikey" ("id", "key", "reference_id") values ($1, $2, $3)`,
+      [additionalApiKeyId, `reference-key-${runId}`, identity.organization.id]
+    )
+
+    const apiKeyError = await Effect.runPromise(
+      Effect.flip(
+        cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+      )
+    )
+
+    expect(apiKeyError).toMatchObject({
+      _tag: "ExampleCleanupInputError",
+      code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+      resourceKey: `apikey:${additionalApiKeyId}`,
+    })
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "organization" where "id" = $1`, [
+        identity.organization.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ id: identity.organization.id }] })
+
+    await dbClient.pool.query(`delete from "apikey" where "id" = $1`, [additionalApiKeyId])
+    await Effect.runPromise(
+      cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+    )
+  })
+
   it("returns ordered resource results after database cleanup fails partially", async () => {
     const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
     const password = `local-${crypto.randomUUID()}`
