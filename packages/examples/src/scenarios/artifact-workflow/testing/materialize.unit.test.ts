@@ -3,6 +3,7 @@ import { Effect } from "effect"
 
 import { ExampleMaterializerTargetError } from "../../../errors.js"
 import {
+  createArtifactWorkflowMaterializerTarget,
   createArtifactWorkflowMaterializerTargetEffect,
   validateArtifactWorkflowMaterializerTargetEffect,
 } from "./materialize.js"
@@ -49,6 +50,24 @@ describe("artifact workflow materializer target safety", () => {
       )
     })
   )
+
+  it("returns a typed target error for malformed database path escapes", () => {
+    let error: unknown
+
+    try {
+      createArtifactWorkflowMaterializerTarget({
+        databaseUrl: "postgres://local:test@127.0.0.1:5432/harness%ZZ",
+        harnessDatabaseName: "harness%ZZ",
+        harnessWorkspace: "examples-test-workspace",
+        nodeEnv: "test",
+      })
+    } catch (cause) {
+      error = cause
+    }
+
+    assert.instanceOf(error, ExampleMaterializerTargetError)
+    assert.strictEqual(error.code, "EXAMPLES_MATERIALIZER_TARGET_INVALID")
+  })
 
   it.effect("rejects malformed, remote, missing-name, and wrong-database targets", () =>
     Effect.gen(function* () {

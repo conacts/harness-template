@@ -201,7 +201,16 @@ function validateArtifactWorkflowMaterializerTarget(
     })
   }
 
-  const databaseName = decodeURIComponent(parsedDatabaseUrl.pathname.replace(/^\//, ""))
+  let databaseName: string
+
+  try {
+    databaseName = decodeURIComponent(parsedDatabaseUrl.pathname.replace(/^\//, ""))
+  } catch {
+    return new ExampleMaterializerTargetError({
+      code: "EXAMPLES_MATERIALIZER_TARGET_INVALID",
+      message: "Examples materialization target requires a valid PostgreSQL URL.",
+    })
+  }
 
   if (databaseName !== harnessDatabaseName) {
     return new ExampleMaterializerTargetError({
