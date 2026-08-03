@@ -59,13 +59,29 @@ export function assertCurrentWorktreeDatabaseTarget(
 }
 
 export function findResolvedHarnessEnvPath(start = process.cwd()): string | null {
-  let current = path.resolve(start)
+  const worktreeRoot = findCurrentGitWorktreeRoot(start)
+
+  if (worktreeRoot === null) {
+    return null
+  }
+
+  const candidate = path.join(worktreeRoot, ".harness", "local", "resolved.env")
+
+  return fs.existsSync(candidate) ? candidate : null
+}
+
+function findCurrentGitWorktreeRoot(start: string): string | null {
+  let current: string
+
+  try {
+    current = fs.realpathSync(path.resolve(start))
+  } catch {
+    return null
+  }
 
   for (;;) {
-    const candidate = path.join(current, ".harness", "local", "resolved.env")
-
-    if (fs.existsSync(candidate)) {
-      return candidate
+    if (fs.existsSync(path.join(current, ".git"))) {
+      return current
     }
 
     const parent = path.dirname(current)
