@@ -181,16 +181,20 @@ async function materializeReferenceOrganization(
   }
 }
 
-async function assertDbClientSelectsMaterializerTarget(
-  dbClient: DbClientModule,
+export async function assertDbClientSelectsMaterializerTarget(
+  dbClient: {
+    readonly pool: {
+      readonly query: (
+        queryText: string
+      ) => Promise<{ readonly rows: ReadonlyArray<{ readonly databaseName: string }> }>
+    }
+  },
   target: ArtifactWorkflowMaterializerTarget
 ): Promise<void> {
   let databaseName: string | undefined
 
   try {
-    const result = await dbClient.pool.query<{ databaseName: string }>(
-      `select current_database() as "databaseName"`
-    )
+    const result = await dbClient.pool.query(`select current_database() as "databaseName"`)
     databaseName = result.rows[0]?.databaseName
   } catch {
     throwDbClientTargetMismatch()

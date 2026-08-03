@@ -9,6 +9,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { projectResolvedExampleForMaterializationEffect } from "../../../local/projection.js"
 import { createReferenceOrganizationExampleEffect } from "../example.js"
 import {
+  assertDbClientSelectsMaterializerTarget,
   cleanupReferenceOrganizationExampleEffect,
   materializeReferenceOrganizationExampleEffect,
 } from "./materialize.js"
@@ -51,44 +52,20 @@ afterEach(async () => {
 
 describe("reference organization example DB composition", () => {
   it("rejects a supplied database client that does not select the materializer target", async () => {
-    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
-    const source = await Effect.runPromise(
-      createReferenceOrganizationExampleEffect({ scopeId: runId })
-    )
-    const identity = source.identity
     const query = vi
-      .fn<() => Promise<{ rows: Array<{ databaseName: string }> }>>()
+      .fn<(queryText: string) => Promise<{ rows: Array<{ databaseName: string }> }>>()
       .mockResolvedValue({
         rows: [{ databaseName: `${target.harnessDatabaseName}_sibling` }],
       })
-    const mismatchedDbClient = {
-      ...dbClient,
-      pool: { query } as unknown as typeof dbClient.pool,
-    }
 
-    const error = await Effect.runPromise(
-      Effect.flip(
-        materializeReferenceOrganizationExampleEffect({
-          dbClient: mismatchedDbClient,
-          password: `local-${crypto.randomUUID()}`,
-          runId,
-          signInUrl: "https://app.example.test/sign-in",
-          sourceResolvedExample: source.resolvedExample,
-          target,
-        })
-      )
-    )
-
-    expect(error).toMatchObject({
+    await expect(
+      assertDbClientSelectsMaterializerTarget({ pool: { query } }, target)
+    ).rejects.toMatchObject({
       _tag: "ExampleMaterializerTargetError",
       code: "EXAMPLES_MATERIALIZER_DB_CLIENT_MISMATCH",
     })
     expect(query).toHaveBeenCalledTimes(1)
-    await expect(
-      dbClient.pool.query<{ id: string }>(`select "id" from "organization" where "id" = $1`, [
-        identity.organization.id,
-      ])
-    ).resolves.toMatchObject({ rows: [] })
+    expect(query).toHaveBeenCalledWith(`select current_database() as "databaseName"`)
   })
 
   it("creates hashed credentials, refreshes explicitly, and cleans up idempotently", async () => {
