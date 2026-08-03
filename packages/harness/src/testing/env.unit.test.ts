@@ -114,6 +114,18 @@ describe("resolved harness env loading", () => {
     }).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
   })
 
+  it("rejects a workspace identity that differs from the nearest resolved harness env", async () => {
+    const { nested, resolvedDatabaseUrl } = await createResolvedDatabaseTarget()
+
+    expect(() => {
+      assertCurrentWorktreeTestDatabaseTarget({
+        cwd: nested,
+        databaseUrl: resolvedDatabaseUrl,
+        harnessWorkspace: "sibling-workspace",
+      })
+    }).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
+  })
+
   it("rejects a resolved database name that disagrees with its URL", async () => {
     const { envPath, nested, resolvedDatabaseUrl } = await createResolvedDatabaseTarget()
     await fs.writeFile(
@@ -234,9 +246,11 @@ async function createResolvedDatabaseTarget() {
   })
   await fs.writeFile(
     envPath,
-    [`DATABASE_URL=${resolvedDatabaseUrl}`, "HARNESS_DATABASE_NAME=harness_current_worktree"].join(
-      "\n"
-    )
+    [
+      `DATABASE_URL=${resolvedDatabaseUrl}`,
+      "HARNESS_DATABASE_NAME=harness_current_worktree",
+      "HARNESS_WORKSPACE=current-workspace",
+    ].join("\n")
   )
 
   return {

@@ -16,6 +16,7 @@ export type LoadResolvedHarnessEnvOptions = {
 export type AssertCurrentWorktreeTestDatabaseTargetOptions = {
   cwd?: string
   databaseUrl: string
+  harnessWorkspace?: string
 }
 
 export function loadResolvedHarnessEnv(options: LoadResolvedHarnessEnvOptions = {}): string | null {

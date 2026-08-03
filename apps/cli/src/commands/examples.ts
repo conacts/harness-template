@@ -129,6 +129,11 @@ class ExamplesMaterializerCommandError extends Data.TaggedError(
 
 const exampleCleanupReceiptSchema = Schema.Struct({
   cleanup: exampleMaterializationProjectionSchema,
+  environment: Schema.optional(
+    Schema.Struct({
+      harnessWorkspace: Schema.String,
+    })
+  ),
   runId: Schema.String,
 })
 const exampleCleanupReceiptMaxSerializedBytes =
@@ -424,7 +429,16 @@ const cleanupReferenceOrganizationEffect = Effect.fn(
   })
   const receipt = yield* resolveCleanupReceiptEffect(options.receiptJson)
   const runId = yield* resolveRunIdEffect(receipt.runId, 32)
-  yield* validateCurrentWorktreeDatabaseTargetEffect(env.DATABASE_URL)
+  yield* validateCurrentWorktreeDatabaseTargetEffect(env.DATABASE_URL, env.HARNESS_WORKSPACE)
+  if (receipt.environment?.harnessWorkspace !== env.HARNESS_WORKSPACE) {
+    return yield* Effect.fail(
+      new ExamplesMaterializerCommandError({
+        code: "EXAMPLES_CLEANUP_RECEIPT_WORKSPACE_MISMATCH",
+        message:
+          "Reference organization cleanup requires a receipt emitted for the current harness workspace.",
+      })
+    )
+  }
   const cleanup = options.examplesLocalAdapter?.cleanupEffect
   const loadDb = options.examplesLocalAdapter?.loadDbClientEffect
 
@@ -453,10 +467,10 @@ const cleanupReferenceOrganizationEffect = Effect.fn(
 
 const validateCurrentWorktreeDatabaseTargetEffect = Effect.fn(
   "cli.commands.examples.validateCurrentWorktreeDatabaseTarget"
-)(function* (databaseUrl: string) {
+)(function* (databaseUrl: string, harnessWorkspace?: string) {
   yield* Effect.try({
     try: () => {
-      assertCurrentWorktreeDatabaseTarget({ databaseUrl })
+      assertCurrentWorktreeDatabaseTarget({ databaseUrl, harnessWorkspace })
     },
     catch: (cause) =>
       new ExamplesMaterializerCommandError({

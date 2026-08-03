@@ -7,6 +7,7 @@ import { isLocalPostgresHost } from "./postgres-url.js"
 export type AssertCurrentWorktreeDatabaseTargetOptions = {
   cwd?: string
   databaseUrl: string
+  harnessWorkspace?: string
 }
 
 type LocalDatabaseTarget = {
@@ -27,11 +28,13 @@ export function assertCurrentWorktreeDatabaseTarget(
   let activeTarget: LocalDatabaseTarget
   let resolvedTarget: LocalDatabaseTarget
   let resolvedHarnessDatabaseName: string | undefined
+  let resolvedHarnessWorkspace: string | undefined
 
   try {
     const resolvedEnv = parseEnvFile(fs.readFileSync(resolvedEnvPath, "utf8"))
     const resolvedDatabaseUrl = resolvedEnv.DATABASE_URL
     resolvedHarnessDatabaseName = resolvedEnv.HARNESS_DATABASE_NAME
+    resolvedHarnessWorkspace = resolvedEnv.HARNESS_WORKSPACE
 
     if (
       resolvedDatabaseUrl === undefined ||
@@ -50,6 +53,10 @@ export function assertCurrentWorktreeDatabaseTarget(
 
   if (
     resolvedHarnessDatabaseName !== resolvedTarget.databaseName ||
+    (options.harnessWorkspace !== undefined &&
+      (resolvedHarnessWorkspace === undefined ||
+        resolvedHarnessWorkspace.length === 0 ||
+        options.harnessWorkspace !== resolvedHarnessWorkspace)) ||
     activeTarget.databaseName !== resolvedTarget.databaseName ||
     activeTarget.hostname !== resolvedTarget.hostname ||
     activeTarget.port !== resolvedTarget.port

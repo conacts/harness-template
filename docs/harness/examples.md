@@ -231,7 +231,10 @@ its database ownership before deleting, then reports repeat cleanup as skipped.
 Reference-organization materialization and cleanup also require the active
 Postgres host, port, and database name to match the nearest
 `.harness/local/resolved.env`; inherited sibling-worktree overrides fail before
-the DB client is loaded.
+the DB client is loaded. Reference cleanup additionally requires the receipt's
+recorded harness workspace to match that resolved current-worktree identity;
+missing or sibling-worktree receipt identity fails before the DB client is
+loaded.
 
 Every write-capable example command validates all of these facts before loading
 write-capable package modules: `DATABASE_URL` is Postgres, its host is local,

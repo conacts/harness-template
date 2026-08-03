@@ -424,6 +424,46 @@ describe("CLI command handlers", () => {
     })
   })
 
+  it("rejects a reference cleanup receipt from a sibling workspace before loading the database", async () => {
+    let cleanupCalls = 0
+    let databaseLoads = 0
+    const receipt = buildCleanupReceipt()
+    const result = await withCurrentWorktreeDatabaseTarget(env.DATABASE_URL, () =>
+      runExamplesCleanupReferenceOrganization({
+        env,
+        examplesLocalAdapter: {
+          cleanupEffect: () => {
+            cleanupCalls += 1
+            return Effect.die("cleanup must not run")
+          },
+          loadDbClientEffect: () =>
+            Effect.sync(() => {
+              databaseLoads += 1
+              return {}
+            }),
+        },
+        receiptJson: JSON.stringify({
+          ...receipt,
+          environment: {
+            ...receipt.environment,
+            harnessWorkspace: "sibling-workspace",
+          },
+        }),
+      })
+    )
+
+    expect(cleanupCalls).toBe(0)
+    expect(databaseLoads).toBe(0)
+    expect(result).toMatchObject({
+      error: {
+        code: "EXAMPLES_CLEANUP_RECEIPT_WORKSPACE_MISMATCH",
+        message:
+          "Reference organization cleanup requires a receipt emitted for the current harness workspace.",
+      },
+      ok: false,
+    })
+  })
+
   it("rejects inherited sibling targets before reference organization cleanup loads the database", async () => {
     let databaseLoads = 0
     const siblingDatabaseUrl = new URL(env.DATABASE_URL)
@@ -1021,7 +1061,11 @@ async function withCurrentWorktreeDatabaseTarget<T>(
     await fs.mkdir(nested, { recursive: true })
     await fs.writeFile(
       envPath,
-      [`DATABASE_URL=${databaseUrl}`, `HARNESS_DATABASE_NAME=${databaseName}`].join("\n")
+      [
+        `DATABASE_URL=${databaseUrl}`,
+        `HARNESS_DATABASE_NAME=${databaseName}`,
+        `HARNESS_WORKSPACE=${env.HARNESS_WORKSPACE}`,
+      ].join("\n")
     )
 
     return await run()
