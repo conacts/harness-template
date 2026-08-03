@@ -52,11 +52,18 @@ export const materializeReferenceOrganizationExampleEffect = Effect.fn(
 async function materializeReferenceOrganization(
   input: MaterializeReferenceOrganizationExampleInput
 ): Promise<MaterializedReferenceOrganization> {
-  await assertDbClientSelectsMaterializerTarget(input.dbClient, input.target)
+  const suppliedDatabaseSelection = await assertDbClientSelectsMaterializerTarget(
+    input.dbClient,
+    input.target
+  )
 
   const defaultDbClient = await import("@repo/db/client")
   if (defaultDbClient.pool !== input.dbClient.pool) {
-    await assertDbClientSelectsMaterializerTarget(defaultDbClient, input.target)
+    const defaultDatabaseSelection = await assertDbClientSelectsMaterializerTarget(
+      defaultDbClient,
+      input.target
+    )
+    assertDatabaseSelectionsMatch(suppliedDatabaseSelection, defaultDatabaseSelection)
   }
 
   const authTesting = await import("@repo/auth/testing")
@@ -184,23 +191,57 @@ async function materializeReferenceOrganization(
 export async function assertDbClientSelectsMaterializerTarget(
   dbClient: {
     readonly pool: {
-      readonly query: (
-        queryText: string
-      ) => Promise<{ readonly rows: ReadonlyArray<{ readonly databaseName: string }> }>
+      readonly query: (queryText: string) => Promise<{
+        readonly rows: ReadonlyArray<{
+          readonly databaseName: string
+          readonly serverAddress: string | null
+          readonly serverPort: number | null
+        }>
+      }>
     }
   },
   target: ArtifactWorkflowMaterializerTarget
-): Promise<void> {
-  let databaseName: string | undefined
+): Promise<MaterializerDatabaseSelection> {
+  let selection: MaterializerDatabaseSelection | undefined
 
   try {
-    const result = await dbClient.pool.query(`select current_database() as "databaseName"`)
-    databaseName = result.rows[0]?.databaseName
+    const result = await dbClient.pool.query(
+      `select current_database() as "databaseName", inet_server_addr()::text as "serverAddress", inet_server_port() as "serverPort"`
+    )
+    const row = result.rows[0]
+    if (row !== undefined && row.serverAddress !== null && row.serverPort !== null) {
+      selection = {
+        databaseName: row.databaseName,
+        serverAddress: row.serverAddress,
+        serverPort: row.serverPort,
+      }
+    }
   } catch {
     throwDbClientTargetMismatch()
   }
 
-  if (databaseName !== target.harnessDatabaseName) {
+  if (selection === undefined || selection.databaseName !== target.harnessDatabaseName) {
+    throwDbClientTargetMismatch()
+  }
+
+  return selection
+}
+
+type MaterializerDatabaseSelection = {
+  readonly databaseName: string
+  readonly serverAddress: string
+  readonly serverPort: number
+}
+
+export function assertDatabaseSelectionsMatch(
+  supplied: MaterializerDatabaseSelection,
+  processGlobal: MaterializerDatabaseSelection
+): void {
+  if (
+    supplied.databaseName !== processGlobal.databaseName ||
+    supplied.serverAddress !== processGlobal.serverAddress ||
+    supplied.serverPort !== processGlobal.serverPort
+  ) {
     throwDbClientTargetMismatch()
   }
 }

@@ -10,6 +10,7 @@ import { projectResolvedExampleForMaterializationEffect } from "../../../local/p
 import { createReferenceOrganizationExampleEffect } from "../example.js"
 import {
   assertDbClientSelectsMaterializerTarget,
+  assertDatabaseSelectionsMatch,
   cleanupReferenceOrganizationExampleEffect,
   materializeReferenceOrganizationExampleEffect,
 } from "./materialize.js"
@@ -53,9 +54,23 @@ afterEach(async () => {
 describe("reference organization example DB composition", () => {
   it("rejects a supplied database client that does not select the materializer target", async () => {
     const query = vi
-      .fn<(queryText: string) => Promise<{ rows: Array<{ databaseName: string }> }>>()
+      .fn<
+        (queryText: string) => Promise<{
+          rows: Array<{
+            databaseName: string
+            serverAddress: string | null
+            serverPort: number | null
+          }>
+        }>
+      >()
       .mockResolvedValue({
-        rows: [{ databaseName: `${target.harnessDatabaseName}_sibling` }],
+        rows: [
+          {
+            databaseName: `${target.harnessDatabaseName}_sibling`,
+            serverAddress: "127.0.0.1",
+            serverPort: 5433,
+          },
+        ],
       })
 
     await expect(
@@ -65,7 +80,31 @@ describe("reference organization example DB composition", () => {
       code: "EXAMPLES_MATERIALIZER_DB_CLIENT_MISMATCH",
     })
     expect(query).toHaveBeenCalledTimes(1)
-    expect(query).toHaveBeenCalledWith(`select current_database() as "databaseName"`)
+    expect(query).toHaveBeenCalledWith(
+      `select current_database() as "databaseName", inet_server_addr()::text as "serverAddress", inet_server_port() as "serverPort"`
+    )
+  })
+
+  it("rejects database clients that select the same name on different servers", () => {
+    expect(() => {
+      assertDatabaseSelectionsMatch(
+        {
+          databaseName: target.harnessDatabaseName,
+          serverAddress: "127.0.0.1",
+          serverPort: 5433,
+        },
+        {
+          databaseName: target.harnessDatabaseName,
+          serverAddress: "127.0.0.2",
+          serverPort: 5433,
+        }
+      )
+    }).toThrow(
+      expect.objectContaining({
+        _tag: "ExampleMaterializerTargetError",
+        code: "EXAMPLES_MATERIALIZER_DB_CLIENT_MISMATCH",
+      })
+    )
   })
 
   it("creates hashed credentials, refreshes explicitly, and cleans up idempotently", async () => {

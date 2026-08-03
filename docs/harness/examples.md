@@ -240,8 +240,9 @@ missing or sibling-worktree receipt identity fails before the DB client is
 loaded.
 Before reference materialization acquires auth or workspace services, both the
 caller-supplied DB client and any process-global repositories must prove that
-they select the branded target database. A mismatched or unverifiable client
-fails without creating scenario state.
+they select the branded target database on the same actual Postgres server
+address and port. A mismatched or unverifiable client fails without creating
+scenario state.
 
 Every write-capable example command validates all of these facts before loading
 write-capable package modules: `DATABASE_URL` is Postgres, its host is local,
