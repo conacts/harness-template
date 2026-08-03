@@ -1017,6 +1017,7 @@ async function withCurrentWorktreeDatabaseTarget<T>(
 
   try {
     await fs.mkdir(path.dirname(envPath), { recursive: true })
+    await fs.mkdir(path.join(root, ".git"))
     await fs.mkdir(nested, { recursive: true })
     await fs.writeFile(
       envPath,
