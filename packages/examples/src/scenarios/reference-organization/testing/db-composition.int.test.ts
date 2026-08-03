@@ -63,10 +63,7 @@ describe("reference organization example DB composition", () => {
       })
     const mismatchedDbClient = {
       ...dbClient,
-      pool: new Proxy(dbClient.pool, {
-        get: (pool, property, receiver) =>
-          property === "query" ? query : Reflect.get(pool, property, receiver),
-      }),
+      pool: { query } as unknown as typeof dbClient.pool,
     }
 
     const error = await Effect.runPromise(
