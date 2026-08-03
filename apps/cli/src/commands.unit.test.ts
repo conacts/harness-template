@@ -1,7 +1,11 @@
+import fs from "node:fs/promises"
+import os from "node:os"
+import path from "node:path"
+
 import { createResolvedExample, type ResolvedExample } from "@repo/examples"
 import { parseOptionalJsonRequestBody, readFetchInputUrl } from "@repo/vitest-config/fetch"
 import { Effect } from "effect"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 
 import {
   runApiKeyContext,
@@ -350,34 +354,69 @@ describe("CLI command handlers", () => {
 
   it("routes reference organization cleanup through its scoped adapter", async () => {
     const receipt = buildCleanupReceipt()
-    const result = await runExamplesCleanupReferenceOrganization({
-      env,
-      examplesLocalAdapter: {
-        cleanupEffect: (input) =>
-          Effect.succeed({
-            counts: { deleted: input.projection.resources.length, failed: 0, skipped: 0 },
-            deleted: input.projection.resources.map((resource) => ({
-              code: null,
-              message: null,
-              ownerPackage: resource.ownerPackage,
-              resourceId: resource.resourceId,
-              resourceKey: resource.resourceKey,
-              resourceType: resource.resourceType,
-              status: "deleted",
-            })),
-            failed: [],
-            runId: input.runId,
-            skipped: [],
-          }),
-        loadDbClientEffect: () => Effect.succeed({}),
-      },
-      receiptJson: JSON.stringify(receipt),
-    })
+    const result = await withCurrentWorktreeDatabaseTarget(env.DATABASE_URL, () =>
+      runExamplesCleanupReferenceOrganization({
+        env,
+        examplesLocalAdapter: {
+          cleanupEffect: (input) =>
+            Effect.succeed({
+              counts: { deleted: input.projection.resources.length, failed: 0, skipped: 0 },
+              deleted: input.projection.resources.map((resource) => ({
+                code: null,
+                message: null,
+                ownerPackage: resource.ownerPackage,
+                resourceId: resource.resourceId,
+                resourceKey: resource.resourceKey,
+                resourceType: resource.resourceType,
+                status: "deleted",
+              })),
+              failed: [],
+              runId: input.runId,
+              skipped: [],
+            }),
+          loadDbClientEffect: () => Effect.succeed({}),
+        },
+        receiptJson: JSON.stringify(receipt),
+      })
+    )
 
     expect(result).toMatchObject({
       command: "examples cleanup-reference-organization",
       data: { runId: "run-test-123" },
       ok: true,
+    })
+  })
+
+  it("rejects inherited sibling targets before reference organization cleanup loads the database", async () => {
+    let databaseLoads = 0
+    const siblingDatabaseUrl = new URL(env.DATABASE_URL)
+    siblingDatabaseUrl.pathname = "/harness_sibling_test"
+    const result = await withCurrentWorktreeDatabaseTarget(env.DATABASE_URL, () =>
+      runExamplesCleanupReferenceOrganization({
+        env: {
+          ...env,
+          DATABASE_URL: siblingDatabaseUrl.toString(),
+          HARNESS_DATABASE_NAME: "harness_sibling_test",
+        },
+        examplesLocalAdapter: {
+          loadDbClientEffect: () =>
+            Effect.sync(() => {
+              databaseLoads += 1
+              return {}
+            }),
+        },
+        receiptJson: JSON.stringify(buildCleanupReceipt()),
+      })
+    )
+
+    expect(databaseLoads).toBe(0)
+    expect(result).toMatchObject({
+      error: {
+        code: "EXAMPLES_MATERIALIZER_TARGET_NOT_CURRENT_WORKTREE",
+        message:
+          "Reference organization cleanup requires the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
+      },
+      ok: false,
     })
   })
 
@@ -926,5 +965,30 @@ function buildCleanupReceipt() {
       sourceResolvedExampleId: "resolved_example_source",
     },
     runId,
+  }
+}
+
+async function withCurrentWorktreeDatabaseTarget<T>(
+  databaseUrl: string,
+  run: () => Promise<T>
+): Promise<T> {
+  const root = await fs.mkdtemp(path.join(os.tmpdir(), "cli-current-worktree-db-"))
+  const nested = path.join(root, "apps", "cli")
+  const envPath = path.join(root, ".harness", "local", "resolved.env")
+  const databaseName = decodeURI(new URL(databaseUrl).pathname.slice(1))
+  const cwd = vi.spyOn(process, "cwd").mockReturnValue(nested)
+
+  try {
+    await fs.mkdir(path.dirname(envPath), { recursive: true })
+    await fs.mkdir(nested, { recursive: true })
+    await fs.writeFile(
+      envPath,
+      [`DATABASE_URL=${databaseUrl}`, `HARNESS_DATABASE_NAME=${databaseName}`].join("\n")
+    )
+
+    return await run()
+  } finally {
+    cwd.mockRestore()
+    await fs.rm(root, { force: true, recursive: true })
   }
 }

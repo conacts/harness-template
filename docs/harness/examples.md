@@ -228,6 +228,9 @@ canonical sign-in URL, and never returns a password, hash, session, or token.
 Use `--replace-existing` only to refresh the deterministic resources owned by
 the same run id. Cleanup validates the complete nine-resource receipt graph and
 its database ownership before deleting, then reports repeat cleanup as skipped.
+Reference-organization cleanup also requires the active Postgres host, port,
+and database name to match the nearest `.harness/local/resolved.env`; inherited
+sibling-worktree overrides fail before the DB client is loaded.
 
 Every write-capable example command validates all of these facts before loading
 write-capable package modules: `DATABASE_URL` is Postgres, its host is local,

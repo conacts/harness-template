@@ -13,6 +13,7 @@ import {
   type ExampleCleanupSummary,
   type ExampleMaterializationProjection,
 } from "@repo/examples/local"
+import { assertCurrentWorktreeDatabaseTarget } from "@repo/harness"
 import { Data, Effect, Schema } from "effect"
 
 import { createCliMaterializerEnv, type CliMaterializerEnv } from "../env.js"
@@ -422,6 +423,7 @@ const cleanupReferenceOrganizationEffect = Effect.fn(
   })
   const receipt = yield* resolveCleanupReceiptEffect(options.receiptJson)
   const runId = yield* resolveRunIdEffect(receipt.runId, 32)
+  yield* validateCurrentWorktreeDatabaseTargetEffect(env.DATABASE_URL)
   const cleanup = options.examplesLocalAdapter?.cleanupEffect
   const loadDb = options.examplesLocalAdapter?.loadDbClientEffect
 
@@ -446,6 +448,21 @@ const cleanupReferenceOrganizationEffect = Effect.fn(
       target,
     })
   )
+})
+
+const validateCurrentWorktreeDatabaseTargetEffect = Effect.fn(
+  "cli.commands.examples.validateCurrentWorktreeDatabaseTarget"
+)(function* (databaseUrl: string) {
+  yield* Effect.try({
+    try: () => assertCurrentWorktreeDatabaseTarget({ databaseUrl }),
+    catch: (cause) =>
+      new ExamplesMaterializerCommandError({
+        cause,
+        code: "EXAMPLES_MATERIALIZER_TARGET_NOT_CURRENT_WORKTREE",
+        message:
+          "Reference organization cleanup requires the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
+      }),
+  })
 })
 
 const resolveCleanupReceiptEffect = Effect.fn("cli.commands.examples.decodeCleanupReceipt")(
