@@ -11,6 +11,7 @@ import {
   referenceOrganizationExampleDate,
   referenceOrganizationExampleName,
 } from "../definition.js"
+import { validateReferenceOrganizationScopeIdEffect } from "../example.js"
 import type { ExampleMaterializationProjection } from "../../../local/projection.js"
 import { validateExampleMaterializationProjectionEffect } from "../../../local/projection.js"
 import type { ExampleCleanupResourceResult, ExampleCleanupSummary } from "../../../local/cleanup.js"
@@ -35,6 +36,7 @@ export type MaterializedReferenceOrganization = {
 export const materializeReferenceOrganizationExampleEffect = Effect.fn(
   "examples.local.materializeReferenceOrganization"
 )(function* (input: MaterializeReferenceOrganizationExampleInput) {
+  yield* validateReferenceOrganizationScopeIdEffect(input.runId)
   yield* validateArtifactWorkflowMaterializerTargetEffect(input.target)
 
   if (input.sourceResolvedExample.name !== referenceOrganizationExampleName) {

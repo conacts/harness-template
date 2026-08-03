@@ -23,19 +23,10 @@ export type ReferenceOrganizationExample = {
 export function createReferenceOrganizationExampleEffect(
   options: CreateReferenceOrganizationExampleOptions = {}
 ): Effect.Effect<ReferenceOrganizationExample, ExampleInputError> {
-  const scopeId = options.scopeId ?? "reference-example"
-
-  if (!isReferenceOrganizationScopeId(scopeId)) {
-    return Effect.fail(
-      new ExampleInputError({
-        field: "scopeId",
-        message:
-          "Reference organization scopeId must contain 1-32 lowercase letters or numbers separated by single dashes.",
-      })
+  return Effect.gen(function* () {
+    const scopeId = yield* validateReferenceOrganizationScopeIdEffect(
+      options.scopeId ?? "reference-example"
     )
-  }
-
-  return Effect.sync(() => {
     const identity = createReferenceOrganizationIdentityForTesting({ scopeId })
     const workspace = buildWorkspaceRecord({
       id: `workspace_reference_${scopeId}`,
@@ -99,6 +90,20 @@ export function createReferenceOrganizationExampleEffect(
 
     return { identity, resolvedExample, workspace }
   })
+}
+
+export function validateReferenceOrganizationScopeIdEffect(
+  scopeId: string
+): Effect.Effect<string, ExampleInputError> {
+  return isReferenceOrganizationScopeId(scopeId)
+    ? Effect.succeed(scopeId)
+    : Effect.fail(
+        new ExampleInputError({
+          field: "scopeId",
+          message:
+            "Reference organization scopeId must contain 1-32 lowercase letters or numbers separated by single dashes.",
+        })
+      )
 }
 
 function isReferenceOrganizationScopeId(scopeId: string): boolean {

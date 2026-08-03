@@ -7,6 +7,7 @@ import { Effect } from "effect"
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
 import { projectResolvedExampleForMaterializationEffect } from "../../../local/projection.js"
+import { ExampleInputError } from "../../../errors.js"
 import { createReferenceOrganizationExampleEffect } from "../example.js"
 import {
   assertDbClientSelectsMaterializerTarget,
@@ -52,6 +53,30 @@ afterEach(async () => {
 })
 
 describe("reference organization example DB composition", () => {
+  it("rejects an invalid independent run ID before materialization", async () => {
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: "valid-source" })
+    )
+
+    for (const runId of ["demo-", "demo--1"]) {
+      const error = await Effect.runPromise(
+        Effect.flip(
+          materializeReferenceOrganizationExampleEffect({
+            dbClient,
+            password: "not-used",
+            runId,
+            signInUrl: "https://app.example.test/sign-in",
+            sourceResolvedExample: source.resolvedExample,
+            target,
+          })
+        )
+      )
+
+      expect(error).toBeInstanceOf(ExampleInputError)
+      expect(error).toMatchObject({ field: "scopeId" })
+    }
+  })
+
   it("rejects a supplied database client that does not select the materializer target", async () => {
     const query = vi
       .fn<
