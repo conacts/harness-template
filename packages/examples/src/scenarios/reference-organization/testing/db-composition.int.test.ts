@@ -446,6 +446,79 @@ describe("reference organization example DB composition", () => {
     ).resolves.toMatchObject({ rows: [{ count: "0" }] })
   })
 
+  it("reports ownership-preflight query failures without deleting receipt resources", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const password = `local-${crypto.randomUUID()}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    cleanupOrganizationIds.push(identity.organization.id)
+    cleanupUserIds.push(
+      identity.owner.id,
+      identity.admin.id,
+      identity.member.id,
+      identity.outsider.id
+    )
+    const materialized = await Effect.runPromise(
+      materializeReferenceOrganizationExampleEffect({
+        dbClient,
+        password,
+        runId,
+        signInUrl: "https://app.example.test/sign-in",
+        sourceResolvedExample: source.resolvedExample,
+        target,
+      })
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
+    )
+    const querySpy = vi
+      .spyOn(dbClient.pool, "query")
+      .mockRejectedValueOnce(new Error("simulated ownership-preflight interruption"))
+
+    try {
+      const cleanup = await Effect.runPromise(
+        cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+      )
+
+      expect(cleanup.counts).toEqual({ deleted: 0, failed: 9, skipped: 0 })
+      expect(cleanup.failed.map((resource) => resource.resourceKey)).toEqual(
+        [...projection.cleanupHints]
+          .sort((left, right) => {
+            const orderDifference = left.order - right.order
+
+            return orderDifference === 0
+              ? left.resourceKey.localeCompare(right.resourceKey)
+              : orderDifference
+          })
+          .map((hint) => hint.resourceKey)
+      )
+      expect(
+        cleanup.failed.every(
+          (resource) =>
+            resource.code === "EXAMPLES_CLEANUP_RESOURCE_PREFLIGHT_FAILED" &&
+            resource.message ===
+              "Failed to inspect a materialized reference-organization resource before cleanup." &&
+            resource.status === "failed"
+        )
+      ).toBe(true)
+    } finally {
+      querySpy.mockRestore()
+    }
+
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "organization" where "id" = $1`, [
+        identity.organization.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ id: identity.organization.id }] })
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "workspace" where "id" = $1`, [
+        materialized.workspaceId,
+      ])
+    ).resolves.toMatchObject({ rows: [{ id: materialized.workspaceId }] })
+  })
+
   it("rejects an expanded organization before deleting receipt-owned resources", async () => {
     const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
     const password = `local-${crypto.randomUUID()}`

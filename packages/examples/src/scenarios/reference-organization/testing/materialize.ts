@@ -368,18 +368,33 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
     )
   }
 
-  const existingMembers = yield* Effect.promise(() =>
-    input.dbClient.pool.query<{ id: string; organization_id: string; user_id: string }>(
-      `select "id", "organization_id", "user_id" from "member" where "id" = any($1::text[])`,
-      [memberResources.map((resource) => resource.resourceId)]
-    )
-  )
-  const existingWorkspaces = yield* Effect.promise(() =>
-    input.dbClient.pool.query<{ id: string; organization_id: string }>(
-      `select "id", "organization_id" from "workspace" where "id" = $1`,
-      [workspaceResources[0]?.resourceId]
-    )
-  )
+  const ownershipPreflight = yield* Effect.promise(async () => {
+    try {
+      const existingMembers = await input.dbClient.pool.query<{
+        id: string
+        organization_id: string
+        user_id: string
+      }>(`select "id", "organization_id", "user_id" from "member" where "id" = any($1::text[])`, [
+        memberResources.map((resource) => resource.resourceId),
+      ])
+      const existingWorkspaces = await input.dbClient.pool.query<{
+        id: string
+        organization_id: string
+      }>(`select "id", "organization_id" from "workspace" where "id" = $1`, [
+        workspaceResources[0]?.resourceId,
+      ])
+
+      return { existingMembers, existingWorkspaces }
+    } catch {
+      return null
+    }
+  })
+
+  if (ownershipPreflight === null) {
+    return createReferenceCleanupPreflightFailureSummary(orderedCleanupResources, input.runId)
+  }
+
+  const { existingMembers, existingWorkspaces } = ownershipPreflight
   const expectedMemberUserIds = new Set([identity.owner.id, identity.admin.id, identity.member.id])
   const scopeIsInvalid =
     existingMembers.rows.some(
@@ -509,6 +524,31 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
     skipped,
   } satisfies ExampleCleanupSummary
 })
+
+function createReferenceCleanupPreflightFailureSummary(
+  resources: readonly ExampleMaterializationProjection["resources"][number][],
+  runId: string
+): ExampleCleanupSummary {
+  const failed = resources.map(
+    (resource): ExampleCleanupResourceResult => ({
+      code: "EXAMPLES_CLEANUP_RESOURCE_PREFLIGHT_FAILED",
+      message: "Failed to inspect a materialized reference-organization resource before cleanup.",
+      ownerPackage: resource.ownerPackage,
+      resourceId: resource.resourceId,
+      resourceKey: resource.resourceKey,
+      resourceType: resource.resourceType,
+      status: "failed",
+    })
+  )
+
+  return {
+    counts: { deleted: 0, failed: failed.length, skipped: 0 },
+    deleted: [],
+    failed,
+    runId,
+    skipped: [],
+  }
+}
 
 type OrganizationReferenceColumn = {
   readonly columnName: string
