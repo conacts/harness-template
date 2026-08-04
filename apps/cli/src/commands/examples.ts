@@ -1,3 +1,5 @@
+import crypto from "node:crypto"
+
 import { createExampleEffect, type ResolvedExample } from "@repo/examples"
 import {
   cleanupArtifactWorkflowExampleEffect,
@@ -638,7 +640,7 @@ const materializerRunIdPattern = /^[a-z0-9][a-z0-9-]{2,39}$/
 function resolveReferenceOrganizationRunIdEffect(
   runId: string | undefined
 ): Effect.Effect<string, ExamplesMaterializerCommandError> {
-  const resolvedRunId = runId ?? createDefaultRunId()
+  const resolvedRunId = runId ?? createDefaultReferenceOrganizationRunId()
 
   return referenceOrganizationRunIdPattern.test(resolvedRunId) &&
     resolvedRunId.length >= 3 &&
@@ -659,6 +661,13 @@ function createDefaultRunId(): string {
   const timestamp = new Date().toISOString().replaceAll(/\D/g, "").slice(0, 14)
 
   return `run-${timestamp}`
+}
+
+function createDefaultReferenceOrganizationRunId(): string {
+  const timestamp = new Date().toISOString().replaceAll(/\D/g, "").slice(0, 14)
+  const entropy = crypto.randomUUID().slice(0, 8)
+
+  return `run-${timestamp}-${entropy}`
 }
 
 function loadDbClientEffect(): Effect.Effect<DbClientModule, ExamplesMaterializerCommandError> {

@@ -1,3 +1,4 @@
+import crypto from "node:crypto"
 import fs from "node:fs/promises"
 import os from "node:os"
 import path from "node:path"
@@ -370,6 +371,56 @@ describe("CLI command handlers", () => {
     })
     expect(JSON.stringify(result)).not.toContain(password)
     expect(JSON.stringify(result)).not.toMatch(/hash|session|token/i)
+  })
+
+  it("creates distinct default reference run ids within the same second", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2026-08-04T19:38:24.000Z"))
+    const randomUuid = vi
+      .spyOn(crypto, "randomUUID")
+      .mockReturnValueOnce("00000000-0000-4000-8000-000000000000")
+      .mockReturnValueOnce("11111111-1111-4111-8111-111111111111")
+    const receivedRunIds: string[] = []
+
+    try {
+      const results = await withCurrentWorktreeDatabaseTarget(env.DATABASE_URL, async () =>
+        Promise.all(
+          [undefined, undefined].map(() =>
+            runExamplesMaterializeReferenceOrganization({
+              allowLocalPassword: true,
+              env: {
+                ...env,
+                HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "not-returned-password",
+              },
+              examplesLocalAdapter: {
+                loadDbClientEffect: () => Effect.succeed({}),
+                materializeEffect: (input) => {
+                  receivedRunIds.push(input.runId)
+
+                  return Effect.succeed({
+                    actors: {
+                      admin: `reference-admin-${input.runId}@example.test`,
+                      member: `reference-member-${input.runId}@example.test`,
+                      outsider: `reference-outsider-${input.runId}@example.test`,
+                      owner: `reference-owner-${input.runId}@example.test`,
+                    },
+                    organizationId: input.sourceResolvedExample.graph.organizationId,
+                    resolvedExample: input.sourceResolvedExample,
+                    workspaceId: input.sourceResolvedExample.graph.workspaceId,
+                  })
+                },
+              },
+            })
+          )
+        )
+      )
+
+      expect(results.every((result) => result.ok)).toBe(true)
+      expect(receivedRunIds).toEqual(["run-20260804193824-00000000", "run-20260804193824-11111111"])
+    } finally {
+      randomUuid.mockRestore()
+      vi.useRealTimers()
+    }
   })
 
   it("requires a valid app URL only for reference organization materialization", async () => {
