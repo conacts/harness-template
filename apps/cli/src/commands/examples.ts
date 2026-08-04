@@ -313,7 +313,7 @@ const materializeReferenceOrganizationEffect = Effect.fn(
     )
   }
   const password = env.HARNESS_REFERENCE_ORGANIZATION_PASSWORD
-  const appUrl = yield* resolveReferenceOrganizationAppUrlEffect(env.HARNESS_APP_URL)
+  const signInUrl = yield* resolveReferenceOrganizationSignInUrlEffect(env.HARNESS_APP_URL)
   const target = yield* createArtifactWorkflowMaterializerTargetEffect({
     databaseUrl: env.DATABASE_URL,
     harnessDatabaseName: env.HARNESS_DATABASE_NAME,
@@ -334,7 +334,7 @@ const materializeReferenceOrganizationEffect = Effect.fn(
     password,
     replaceExisting: options.replaceExisting,
     runId,
-    signInUrl: new URL("/sign-in", appUrl).toString(),
+    signInUrl,
     sourceResolvedExample: sourceExample.resolvedExample,
     target,
   })
@@ -364,7 +364,7 @@ const materializeReferenceOrganizationEffect = Effect.fn(
       sourceResolvedExampleId: sourceExample.resolvedExample.id,
     },
     runId,
-    signInUrl: new URL("/sign-in", appUrl).toString(),
+    signInUrl,
   }
   yield* validateExampleReceiptSizeEffect(receipt)
   return receipt
@@ -557,11 +557,18 @@ function resolveMaterializerEnvEffect(
   })
 }
 
-function resolveReferenceOrganizationAppUrlEffect(
+function resolveReferenceOrganizationSignInUrlEffect(
   appUrl: string | undefined
 ): Effect.Effect<string, ExamplesMaterializerCommandError> {
   return Effect.try({
-    try: () => new URL(appUrl ?? "").toString(),
+    try: () => {
+      const resolvedAppUrl = new URL(appUrl ?? "")
+      if (resolvedAppUrl.protocol !== "http:" && resolvedAppUrl.protocol !== "https:") {
+        throw new TypeError("HARNESS_APP_URL must use HTTP or HTTPS.")
+      }
+
+      return new URL("/sign-in", resolvedAppUrl).toString()
+    },
     catch: (cause) =>
       new ExamplesMaterializerCommandError({
         cause,
@@ -569,7 +576,7 @@ function resolveReferenceOrganizationAppUrlEffect(
         message: [
           "Invalid examples materializer environment.",
           "Run `pnpm runtime:setup` and `pnpm db:setup` before materializing examples.",
-          "- HARNESS_APP_URL: Invalid URL",
+          "- HARNESS_APP_URL: Expected an HTTP(S) URL",
         ].join("\n"),
       }),
   })

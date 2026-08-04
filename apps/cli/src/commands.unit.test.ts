@@ -369,6 +369,41 @@ describe("CLI command handlers", () => {
     expect(result.error.message).toContain("HARNESS_APP_URL")
   })
 
+  it.each(["mailto:user@example.test", "file:///tmp/reference-organization"])(
+    "rejects non-HTTP app URL %s before loading the database",
+    async (appUrl) => {
+      let databaseLoads = 0
+      const result = await runExamplesMaterializeReferenceOrganization({
+        allowLocalPassword: true,
+        env: {
+          ...env,
+          HARNESS_APP_URL: appUrl,
+          HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "not-returned-password",
+        },
+        examplesLocalAdapter: {
+          loadDbClientEffect: () =>
+            Effect.sync(() => {
+              databaseLoads += 1
+              return {}
+            }),
+        },
+        runId: "reference-test",
+      })
+
+      expect(databaseLoads).toBe(0)
+      expect(result).toMatchObject({
+        error: {
+          code: "EXAMPLES_MATERIALIZER_ENV_INVALID",
+        },
+        ok: false,
+      })
+      if (result.ok) {
+        throw new Error("Expected a non-HTTP HARNESS_APP_URL to fail reference materialization.")
+      }
+      expect(result.error.message).toContain("HARNESS_APP_URL")
+    }
+  )
+
   it("rejects inherited sibling targets before reference organization materialization loads the database", async () => {
     let databaseLoads = 0
     const siblingDatabaseUrl = new URL(env.DATABASE_URL)
