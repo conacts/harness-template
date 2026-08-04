@@ -163,7 +163,8 @@ Implemented example scenarios:
   Markdown/JSON export, audit history, and optional chat/agent trail.
 - `reference-organization`: a browser-ready organization and workspace with
   owner, admin, member, and authenticated outsider identities. Its public graph
-  contains actor emails but never credential material.
+  contains actor emails plus owner/admin/member membership resources, but never
+  credential material.
 
 Candidate future scenarios, not selectable until implemented:
 

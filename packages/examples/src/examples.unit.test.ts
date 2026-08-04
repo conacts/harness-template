@@ -111,6 +111,57 @@ describe("@repo/examples shell", () => {
       assert.strictEqual(error.field, "scopeId")
     })
   )
+
+  it.effect("includes the reference role memberships in the public graph", () =>
+    Effect.gen(function* () {
+      const example = yield* createReferenceOrganizationExampleEffect({ scopeId: "role-graph" })
+      const memberships = example.resolvedExample.graph.resources.filter(
+        (resource) => resource.resourceType === "member"
+      )
+
+      assert.deepStrictEqual(
+        memberships.map(({ label, resourceId }) => ({ label, resourceId })),
+        [
+          {
+            label: "Reference Admin (admin)",
+            resourceId: "member_reference_role-graph_admin",
+          },
+          {
+            label: "Reference Member (member)",
+            resourceId: "member_reference_role-graph_member",
+          },
+          {
+            label: "Reference Owner (owner)",
+            resourceId: "member_reference_role-graph_owner",
+          },
+        ]
+      )
+      assert.deepStrictEqual(
+        memberships.map((membership) => membership.ownerPackage),
+        ["@repo/auth", "@repo/auth", "@repo/auth"]
+      )
+      assert.deepStrictEqual(
+        example.resolvedExample.metadata.cleanupHints
+          .filter((hint) => hint.resourceType === "member")
+          .map(({ operation, resourceKey }) => ({ operation, resourceKey }))
+          .sort((left, right) => left.resourceKey.localeCompare(right.resourceKey)),
+        [
+          {
+            operation: "delete",
+            resourceKey: "member:member_reference_role-graph_admin",
+          },
+          {
+            operation: "delete",
+            resourceKey: "member:member_reference_role-graph_member",
+          },
+          {
+            operation: "delete",
+            resourceKey: "member:member_reference_role-graph_owner",
+          },
+        ]
+      )
+    })
+  )
 })
 
 function hasExport(exportName: string): boolean {

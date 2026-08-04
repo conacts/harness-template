@@ -35,6 +35,11 @@ export function createReferenceOrganizationExampleEffect(
       slug: `reference-operations-${scopeId}`,
     })
     const actors = [identity.owner, identity.admin, identity.member, identity.outsider]
+    const memberships = [
+      { actor: identity.owner, role: "owner" },
+      { actor: identity.admin, role: "admin" },
+      { actor: identity.member, role: "member" },
+    ] as const
     const resources = [
       {
         label: identity.organization.name,
@@ -47,6 +52,12 @@ export function createReferenceOrganizationExampleEffect(
         ownerPackage: "@repo/auth",
         resourceId: actor.id,
         resourceType: "user",
+      })),
+      ...memberships.map(({ actor, role }) => ({
+        label: `${actor.name} (${role})`,
+        ownerPackage: "@repo/auth",
+        resourceId: `member_reference_${scopeId}_${role}`,
+        resourceType: "member",
       })),
       {
         label: workspace.name,
