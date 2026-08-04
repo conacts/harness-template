@@ -51,6 +51,48 @@ describe("artifact workflow materializer target safety", () => {
     })
   )
 
+  it.effect("rejects Postgres host and port query overrides", () =>
+    Effect.gen(function* () {
+      const queries = [
+        "host=remote.example.test",
+        "port=6432",
+        "%68ost=remote.example.test",
+        "host=127.0.0.1&host=remote.example.test",
+        "port=5432&port=6432",
+        "host=%2Fvar%2Frun%2Fpostgresql",
+      ]
+
+      for (const query of queries) {
+        const error = yield* Effect.flip(
+          createArtifactWorkflowMaterializerTargetEffect({
+            databaseUrl: `postgres://local:test@127.0.0.1:5432/harness_examples_test?${query}`,
+            harnessDatabaseName: "harness_examples_test",
+            harnessWorkspace: "examples-test-workspace",
+            nodeEnv: "test",
+          })
+        )
+
+        assert.strictEqual(error.code, "EXAMPLES_MATERIALIZER_TARGET_UNSAFE")
+      }
+    })
+  )
+
+  it.effect("accepts query parameters that do not override the Postgres target", () =>
+    Effect.gen(function* () {
+      const databaseUrl =
+        "postgres://local:test@127.0.0.1:5432/harness_examples_test" +
+        "?sslmode=disable&application_name=examples&HOST=remote.example.test&%50ORT=6432"
+      const target = yield* createArtifactWorkflowMaterializerTargetEffect({
+        databaseUrl,
+        harnessDatabaseName: "harness_examples_test",
+        harnessWorkspace: "examples-test-workspace",
+        nodeEnv: "test",
+      })
+
+      assert.strictEqual(target.databaseUrl, databaseUrl)
+    })
+  )
+
   it("returns a typed target error for malformed database path escapes", () => {
     let error: unknown
 

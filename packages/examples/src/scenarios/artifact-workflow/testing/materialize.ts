@@ -194,6 +194,15 @@ function validateArtifactWorkflowMaterializerTarget(
     })
   }
 
+  for (const queryParameter of parsedDatabaseUrl.searchParams.keys()) {
+    if (queryParameter === "host" || queryParameter === "port") {
+      return new ExampleMaterializerTargetError({
+        code: "EXAMPLES_MATERIALIZER_TARGET_UNSAFE",
+        message: "Examples materialization database URLs cannot override the host or port.",
+      })
+    }
+  }
+
   if (!isLocalDatabaseHost(parsedDatabaseUrl.hostname)) {
     return new ExampleMaterializerTargetError({
       code: "EXAMPLES_MATERIALIZER_TARGET_UNSAFE",
