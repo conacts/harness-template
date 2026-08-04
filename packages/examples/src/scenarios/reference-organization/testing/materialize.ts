@@ -86,7 +86,7 @@ async function materializeReferenceOrganization(
   })
 
   try {
-    await Promise.all([
+    await settleReferenceOrganizationPasswordWrites([
       scenario.owner.setPassword(input.password),
       scenario.admin.setPassword(input.password),
       scenario.member.setPassword(input.password),
@@ -187,6 +187,17 @@ async function materializeReferenceOrganization(
   } catch (cause) {
     await scenario.cleanup()
     throw cause
+  }
+}
+
+export async function settleReferenceOrganizationPasswordWrites(
+  passwordWrites: readonly Promise<void>[]
+): Promise<void> {
+  const results = await Promise.allSettled(passwordWrites)
+  const failure = results.find((result) => result.status === "rejected")
+
+  if (failure !== undefined) {
+    throw failure.reason instanceof Error ? failure.reason : new Error(String(failure.reason))
   }
 }
 
