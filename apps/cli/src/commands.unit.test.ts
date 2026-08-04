@@ -134,13 +134,17 @@ describe("CLI command handlers", () => {
     })
   })
 
-  it("materializes examples from the resolved artifact-workflow shape without an app URL", async () => {
+  it("materializes artifact workflows without an app URL or valid reference password", async () => {
     const sourceResolvedExample = buildResolvedExample("resolved_source")
     const materializedResolvedExample = buildResolvedExample("resolved_materialized")
     let receivedSourceResolvedExample: ResolvedExample | null = null
     let receivedTargetSafety: string | null = null
     const result = await runExamplesMaterializeArtifactWorkflow({
-      env: { ...env, HARNESS_APP_URL: undefined },
+      env: {
+        ...env,
+        HARNESS_APP_URL: undefined,
+        HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "x".repeat(129),
+      },
       examplesLocalAdapter: {
         createSourceExampleEffect: () =>
           Effect.succeed({
@@ -212,6 +216,37 @@ describe("CLI command handlers", () => {
       error: { code: "EXAMPLES_REFERENCE_PASSWORD_OPT_IN_REQUIRED" },
       ok: false,
     })
+  })
+
+  it("rejects invalid reference passwords before loading reference materialization", async () => {
+    let databaseLoads = 0
+    const result = await runExamplesMaterializeReferenceOrganization({
+      allowLocalPassword: true,
+      env: {
+        ...env,
+        HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "x".repeat(129),
+      },
+      examplesLocalAdapter: {
+        loadDbClientEffect: () =>
+          Effect.sync(() => {
+            databaseLoads += 1
+            return {}
+          }),
+      },
+      runId: "reference-test",
+    })
+
+    expect(databaseLoads).toBe(0)
+    expect(result).toMatchObject({
+      error: {
+        code: "EXAMPLES_MATERIALIZER_ENV_INVALID",
+      },
+      ok: false,
+    })
+    if (result.ok) {
+      throw new Error("Expected reference materialization to reject an invalid password.")
+    }
+    expect(result.error.message).toContain("HARNESS_REFERENCE_ORGANIZATION_PASSWORD")
   })
 
   it("rejects reference run ids beyond the identity scope before loading the database", async () => {
@@ -517,12 +552,16 @@ describe("CLI command handlers", () => {
     })
   })
 
-  it("cleans materialized examples from the emitted receipt projection without an app URL", async () => {
+  it("cleans artifact workflows without an app URL or valid reference password", async () => {
     const receipt = buildCleanupReceipt()
     let receivedRunId: string | null = null
     let receivedResourceKeys: readonly string[] = []
     const result = await runExamplesCleanupArtifactWorkflow({
-      env: { ...env, HARNESS_APP_URL: undefined },
+      env: {
+        ...env,
+        HARNESS_APP_URL: undefined,
+        HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "x".repeat(129),
+      },
       examplesLocalAdapter: {
         cleanupEffect: (input) => {
           receivedRunId = input.runId
@@ -566,11 +605,15 @@ describe("CLI command handlers", () => {
     })
   })
 
-  it("routes reference organization cleanup without requiring an app URL", async () => {
+  it("routes reference cleanup without an app URL or valid reference password", async () => {
     const receipt = buildCleanupReceipt()
     const result = await withCurrentWorktreeDatabaseTarget(env.DATABASE_URL, () =>
       runExamplesCleanupReferenceOrganization({
-        env: { ...env, HARNESS_APP_URL: undefined },
+        env: {
+          ...env,
+          HARNESS_APP_URL: undefined,
+          HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "x".repeat(129),
+        },
         examplesLocalAdapter: {
           cleanupEffect: (input) =>
             Effect.succeed({

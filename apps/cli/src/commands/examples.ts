@@ -313,6 +313,7 @@ const materializeReferenceOrganizationEffect = Effect.fn(
     )
   }
   const password = env.HARNESS_REFERENCE_ORGANIZATION_PASSWORD
+  yield* validateReferenceOrganizationPasswordEffect(password)
   const signInUrl = yield* resolveReferenceOrganizationSignInUrlEffect(env.HARNESS_APP_URL)
   yield* validateExampleReceiptStringEffect("signInUrl", signInUrl)
   const target = yield* createArtifactWorkflowMaterializerTargetEffect({
@@ -594,6 +595,23 @@ function resolveReferenceOrganizationSignInUrlEffect(
         ].join("\n"),
       }),
   })
+}
+
+function validateReferenceOrganizationPasswordEffect(
+  password: string
+): Effect.Effect<void, ExamplesMaterializerCommandError> {
+  return password.length >= 8 && password.length <= 128
+    ? Effect.void
+    : Effect.fail(
+        new ExamplesMaterializerCommandError({
+          code: "EXAMPLES_MATERIALIZER_ENV_INVALID",
+          message: [
+            "Invalid examples materializer environment.",
+            "Run `pnpm runtime:setup` and `pnpm db:setup` before materializing examples.",
+            "- HARNESS_REFERENCE_ORGANIZATION_PASSWORD: Expected 8-128 characters",
+          ].join("\n"),
+        })
+      )
 }
 
 function resolveRunIdEffect(
