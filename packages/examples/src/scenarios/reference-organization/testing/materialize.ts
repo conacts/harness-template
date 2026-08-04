@@ -263,6 +263,7 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
   readonly runId: string
   readonly target: ArtifactWorkflowMaterializerTarget
 }) {
+  yield* validateReferenceOrganizationScopeIdEffect(input.runId)
   yield* validateArtifactWorkflowMaterializerTargetEffect(input.target)
   yield* validateExampleMaterializationProjectionEffect(input.projection)
 

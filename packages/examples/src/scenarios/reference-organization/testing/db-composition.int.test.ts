@@ -77,6 +77,33 @@ describe("reference organization example DB composition", () => {
     }
   })
 
+  it("rejects an invalid cleanup run ID before database queries", async () => {
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: "valid-source" })
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(source.resolvedExample)
+    )
+    const querySpy = vi.spyOn(dbClient.pool, "query")
+
+    try {
+      for (const runId of ["INVALID", "a".repeat(33)]) {
+        const error = await Effect.runPromise(
+          Effect.flip(
+            cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+          )
+        )
+
+        expect(error).toBeInstanceOf(ExampleInputError)
+        expect(error).toMatchObject({ field: "scopeId" })
+      }
+
+      expect(querySpy).not.toHaveBeenCalled()
+    } finally {
+      querySpy.mockRestore()
+    }
+  })
+
   it("rejects a supplied database client that does not select the materializer target", async () => {
     const query = vi
       .fn<
