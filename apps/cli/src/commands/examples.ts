@@ -314,6 +314,7 @@ const materializeReferenceOrganizationEffect = Effect.fn(
   }
   const password = env.HARNESS_REFERENCE_ORGANIZATION_PASSWORD
   const signInUrl = yield* resolveReferenceOrganizationSignInUrlEffect(env.HARNESS_APP_URL)
+  yield* validateExampleReceiptStringEffect("signInUrl", signInUrl)
   const target = yield* createArtifactWorkflowMaterializerTargetEffect({
     databaseUrl: env.DATABASE_URL,
     harnessDatabaseName: env.HARNESS_DATABASE_NAME,
@@ -533,6 +534,19 @@ const validateExampleReceiptSizeEffect = Effect.fn("cli.commands.examples.valida
         new ExamplesMaterializerCommandError({
           code: "EXAMPLES_MATERIALIZER_RECEIPT_TOO_LARGE",
           message: `Materializer receipt exceeds ${exampleCleanupReceiptMaxSerializedBytes} serialized bytes.`,
+        })
+      )
+    }
+  }
+)
+
+const validateExampleReceiptStringEffect = Effect.fn("cli.commands.examples.validateReceiptString")(
+  function* (field: string, value: string) {
+    if (value.length > exampleMaterializationProjectionLimits.maxStringLength) {
+      return yield* Effect.fail(
+        new ExamplesMaterializerCommandError({
+          code: "EXAMPLES_MATERIALIZER_RECEIPT_TOO_LARGE",
+          message: `Materializer receipt field ${field} exceeds ${exampleMaterializationProjectionLimits.maxStringLength} characters.`,
         })
       )
     }

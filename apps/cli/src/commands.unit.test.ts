@@ -404,6 +404,52 @@ describe("CLI command handlers", () => {
     }
   )
 
+  it("rejects an oversized reference sign-in URL before materializing durable state", async () => {
+    let databaseLoads = 0
+    let materializations = 0
+    const result = await withCurrentWorktreeDatabaseTarget(env.DATABASE_URL, () =>
+      runExamplesMaterializeReferenceOrganization({
+        allowLocalPassword: true,
+        env: {
+          ...env,
+          HARNESS_APP_URL: `https://${"a".repeat(50_000)}.example.test`,
+          HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "not-returned-password",
+        },
+        examplesLocalAdapter: {
+          loadDbClientEffect: () =>
+            Effect.sync(() => {
+              databaseLoads += 1
+              return {}
+            }),
+          materializeEffect: (input) => {
+            materializations += 1
+            return Effect.succeed({
+              actors: {
+                admin: "reference-admin-reference-test@example.test",
+                member: "reference-member-reference-test@example.test",
+                outsider: "reference-outsider-reference-test@example.test",
+                owner: "reference-owner-reference-test@example.test",
+              },
+              organizationId: input.sourceResolvedExample.graph.organizationId,
+              resolvedExample: input.sourceResolvedExample,
+              workspaceId: input.sourceResolvedExample.graph.workspaceId,
+            })
+          },
+        },
+        runId: "reference-test",
+      })
+    )
+
+    expect(databaseLoads).toBe(0)
+    expect(materializations).toBe(0)
+    expect(result).toMatchObject({
+      error: {
+        code: "EXAMPLES_MATERIALIZER_RECEIPT_TOO_LARGE",
+      },
+      ok: false,
+    })
+  })
+
   it("rejects inherited sibling targets before reference organization materialization loads the database", async () => {
     let databaseLoads = 0
     const siblingDatabaseUrl = new URL(env.DATABASE_URL)
