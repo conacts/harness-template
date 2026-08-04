@@ -49,7 +49,6 @@ checkout cannot be prepared under an unsupported Node version.
 ```bash
 git clone <repo-url> harness-template
 cd harness-template
-git submodule update --init .codex/automations
 corepack enable
 pnpm bootstrap
 ```

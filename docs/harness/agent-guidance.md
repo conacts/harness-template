@@ -120,10 +120,11 @@ document for the change and the complete rule set that applies.
   repository docs focused on durable contracts rather than copied ticket
   queues. Read `docs/harness/linear.md` before creating, triaging, implementing,
   or automating issues.
-- Treat `.codex/automations` as a separately versioned private Git submodule
-  and the source of truth for deployed Codex automation prompts, host overlays,
-  and timers. Read its `AGENTS.md` before editing it, validate through its
-  scripts, and never edit an installed `~/.codex/automations` copy directly.
+- Treat [`conacts/codex-server`](https://github.com/conacts/codex-server) and
+  its root `automations/` directory as the source of truth for future deployed
+  Codex automation prompts and configuration. Keep repository-specific delivery
+  policy here, do not copy the deployable catalog into this repository, and do
+  not edit the frozen transition runtime installed on `cs-box` directly.
 - Recurring repository maintenance automations should use the Linear Harness
   Automation Operations Ledger for material run findings and blocker
   transitions. GitHub issue #9 is an emergency fallback only while Linear is
