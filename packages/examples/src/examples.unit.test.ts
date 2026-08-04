@@ -112,53 +112,37 @@ describe("@repo/examples shell", () => {
     })
   )
 
-  it.effect("includes the reference role memberships in the public graph", () =>
+  it.effect("models reference roles without inventing Better Auth membership IDs", () =>
     Effect.gen(function* () {
       const example = yield* createReferenceOrganizationExampleEffect({ scopeId: "role-graph" })
-      const memberships = example.resolvedExample.graph.resources.filter(
-        (resource) => resource.resourceType === "member"
-      )
 
-      assert.deepStrictEqual(
-        memberships.map(({ label, resourceId }) => ({ label, resourceId })),
-        [
-          {
-            label: "Reference Admin (admin)",
-            resourceId: "member_reference_role-graph_admin",
-          },
-          {
-            label: "Reference Member (member)",
-            resourceId: "member_reference_role-graph_member",
-          },
-          {
-            label: "Reference Owner (owner)",
-            resourceId: "member_reference_role-graph_owner",
-          },
-        ]
+      assert.deepStrictEqual(example.roleAssignments, [
+        {
+          organizationId: example.identity.organization.id,
+          role: "owner",
+          userId: example.identity.owner.id,
+        },
+        {
+          organizationId: example.identity.organization.id,
+          role: "admin",
+          userId: example.identity.admin.id,
+        },
+        {
+          organizationId: example.identity.organization.id,
+          role: "member",
+          userId: example.identity.member.id,
+        },
+      ])
+      assert.deepStrictEqual(example.resolvedExample.metadata.values.roleAssignments, [
+        ...example.roleAssignments,
+      ])
+      assert.isFalse(
+        example.resolvedExample.graph.resources.some(
+          (resource) => resource.resourceType === "member"
+        )
       )
-      assert.deepStrictEqual(
-        memberships.map((membership) => membership.ownerPackage),
-        ["@repo/auth", "@repo/auth", "@repo/auth"]
-      )
-      assert.deepStrictEqual(
-        example.resolvedExample.metadata.cleanupHints
-          .filter((hint) => hint.resourceType === "member")
-          .map(({ operation, resourceKey }) => ({ operation, resourceKey }))
-          .sort((left, right) => left.resourceKey.localeCompare(right.resourceKey)),
-        [
-          {
-            operation: "delete",
-            resourceKey: "member:member_reference_role-graph_admin",
-          },
-          {
-            operation: "delete",
-            resourceKey: "member:member_reference_role-graph_member",
-          },
-          {
-            operation: "delete",
-            resourceKey: "member:member_reference_role-graph_owner",
-          },
-        ]
+      assert.isFalse(
+        example.resolvedExample.metadata.cleanupHints.some((hint) => hint.resourceType === "member")
       )
     })
   )

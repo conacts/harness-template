@@ -14,9 +14,16 @@ export type CreateReferenceOrganizationExampleOptions = {
   readonly scopeId?: string
 }
 
+export type ReferenceOrganizationRoleAssignment = {
+  readonly organizationId: string
+  readonly role: "admin" | "member" | "owner"
+  readonly userId: string
+}
+
 export type ReferenceOrganizationExample = {
   readonly identity: ReferenceOrganizationIdentity
   readonly resolvedExample: ResolvedExample
+  readonly roleAssignments: readonly ReferenceOrganizationRoleAssignment[]
   readonly workspace: ReturnType<typeof buildWorkspaceRecord>
 }
 
@@ -35,10 +42,10 @@ export function createReferenceOrganizationExampleEffect(
       slug: `reference-operations-${scopeId}`,
     })
     const actors = [identity.owner, identity.admin, identity.member, identity.outsider]
-    const memberships = [
-      { actor: identity.owner, role: "owner" },
-      { actor: identity.admin, role: "admin" },
-      { actor: identity.member, role: "member" },
+    const roleAssignments = [
+      { organizationId: identity.organization.id, role: "owner", userId: identity.owner.id },
+      { organizationId: identity.organization.id, role: "admin", userId: identity.admin.id },
+      { organizationId: identity.organization.id, role: "member", userId: identity.member.id },
     ] as const
     const resources = [
       {
@@ -52,12 +59,6 @@ export function createReferenceOrganizationExampleEffect(
         ownerPackage: "@repo/auth",
         resourceId: actor.id,
         resourceType: "user",
-      })),
-      ...memberships.map(({ actor, role }) => ({
-        label: `${actor.name} (${role})`,
-        ownerPackage: "@repo/auth",
-        resourceId: `member_reference_${scopeId}_${role}`,
-        resourceType: "member",
       })),
       {
         label: workspace.name,
@@ -95,11 +96,12 @@ export function createReferenceOrganizationExampleEffect(
           owner: identity.owner.email,
         },
         exampleVersion: 1,
+        roleAssignments,
       },
       name: referenceOrganizationExampleName,
     })
 
-    return { identity, resolvedExample, workspace }
+    return { identity, resolvedExample, roleAssignments, workspace }
   })
 }
 

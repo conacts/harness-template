@@ -85,6 +85,11 @@ Use the returned user and membership records in selectors and assertions.
 Better Auth generates membership identifiers when it adds members, so callers
 must not reconstruct those identifiers from the scope.
 
+The public `@repo/examples` reference-organization graph therefore represents
+owner, admin, and member relationships as typed role assignments without
+membership IDs. Only `@repo/examples/local` materialization can receipt the
+real membership records returned by Better Auth.
+
 This graph is appropriate when a test needs role comparisons, real session
 resolution, organization settings, membership mutation, or an authenticated
 non-member control. Prefer a smaller builder or factory when a test needs only
