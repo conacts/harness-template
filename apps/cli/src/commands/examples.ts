@@ -581,6 +581,9 @@ function resolveReferenceOrganizationSignInUrlEffect(
       if (resolvedAppUrl.protocol !== "http:" && resolvedAppUrl.protocol !== "https:") {
         throw new TypeError("HARNESS_APP_URL must use HTTP or HTTPS.")
       }
+      if (resolvedAppUrl.username.length > 0 || resolvedAppUrl.password.length > 0) {
+        throw new TypeError("HARNESS_APP_URL must not contain credentials.")
+      }
 
       return new URL("/sign-in", resolvedAppUrl).toString()
     },
@@ -591,7 +594,7 @@ function resolveReferenceOrganizationSignInUrlEffect(
         message: [
           "Invalid examples materializer environment.",
           "Run `pnpm runtime:setup` and `pnpm db:setup` before materializing examples.",
-          "- HARNESS_APP_URL: Expected an HTTP(S) URL",
+          "- HARNESS_APP_URL: Expected an HTTP(S) URL without credentials",
         ].join("\n"),
       }),
   })

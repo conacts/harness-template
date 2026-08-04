@@ -439,6 +439,38 @@ describe("CLI command handlers", () => {
     }
   )
 
+  it.each(["https://operator@app.example.test", "https://operator:topsecret@app.example.test"])(
+    "rejects app URL credentials before loading the database",
+    async (appUrl) => {
+      let databaseLoads = 0
+      const result = await runExamplesMaterializeReferenceOrganization({
+        allowLocalPassword: true,
+        env: {
+          ...env,
+          HARNESS_APP_URL: appUrl,
+          HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "not-returned-password",
+        },
+        examplesLocalAdapter: {
+          loadDbClientEffect: () =>
+            Effect.sync(() => {
+              databaseLoads += 1
+              return {}
+            }),
+        },
+        runId: "reference-test",
+      })
+
+      expect(databaseLoads).toBe(0)
+      expect(result).toMatchObject({
+        error: {
+          code: "EXAMPLES_MATERIALIZER_ENV_INVALID",
+        },
+        ok: false,
+      })
+      expect(JSON.stringify(result)).not.toMatch(/operator|topsecret/)
+    }
+  )
+
   it("rejects an oversized reference sign-in URL before materializing durable state", async () => {
     let databaseLoads = 0
     let materializations = 0
