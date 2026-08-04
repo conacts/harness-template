@@ -140,27 +140,29 @@ describe("CLI command handlers", () => {
     const materializedResolvedExample = buildResolvedExample("resolved_materialized")
     let receivedSourceResolvedExample: ResolvedExample | null = null
     let receivedTargetSafety: string | null = null
-    const result = await runExamplesMaterializeArtifactWorkflow({
-      env: {
-        ...env,
-        HARNESS_APP_URL: undefined,
-        HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "x".repeat(129),
-      },
-      examplesLocalAdapter: {
-        createSourceExampleEffect: () =>
-          Effect.succeed({
-            resolvedExample: sourceResolvedExample,
-          }),
-        loadDbClientEffect: () => Effect.succeed({}),
-        materializeEffect: (input) => {
-          receivedSourceResolvedExample = input.sourceResolvedExample
-          receivedTargetSafety = input.target.safety
-
-          return Effect.succeed({ resolvedExample: materializedResolvedExample })
+    const result = await withCurrentWorktreeDatabaseTarget(env.DATABASE_URL, () =>
+      runExamplesMaterializeArtifactWorkflow({
+        env: {
+          ...env,
+          HARNESS_APP_URL: undefined,
+          HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "x".repeat(129),
         },
-      },
-      runId: "run-test-123",
-    })
+        examplesLocalAdapter: {
+          createSourceExampleEffect: () =>
+            Effect.succeed({
+              resolvedExample: sourceResolvedExample,
+            }),
+          loadDbClientEffect: () => Effect.succeed({}),
+          materializeEffect: (input) => {
+            receivedSourceResolvedExample = input.sourceResolvedExample
+            receivedTargetSafety = input.target.safety
+
+            return Effect.succeed({ resolvedExample: materializedResolvedExample })
+          },
+        },
+        runId: "run-test-123",
+      })
+    )
 
     expect(receivedSourceResolvedExample).toBe(sourceResolvedExample)
     expect(receivedTargetSafety).toBe("local-development-only")
@@ -193,6 +195,78 @@ describe("CLI command handlers", () => {
       },
       ok: true,
     })
+  })
+
+  it("rejects inherited sibling targets before artifact workflow commands load the database", async () => {
+    const siblingDatabaseUrl = new URL(env.DATABASE_URL)
+    siblingDatabaseUrl.pathname = "/harness_sibling_test"
+    let databaseLoads = 0
+    const siblingEnv = {
+      ...env,
+      DATABASE_URL: siblingDatabaseUrl.toString(),
+      HARNESS_DATABASE_NAME: "harness_sibling_test",
+    }
+    const loadDbClientEffect = () =>
+      Effect.sync(() => {
+        databaseLoads += 1
+        return {}
+      })
+    const [materializeResult, cleanupResult] = await withCurrentWorktreeDatabaseTarget(
+      env.DATABASE_URL,
+      () =>
+        Promise.all([
+          runExamplesMaterializeArtifactWorkflow({
+            env: siblingEnv,
+            examplesLocalAdapter: {
+              createSourceExampleEffect: () =>
+                Effect.succeed({ resolvedExample: buildResolvedExample("resolved_source") }),
+              loadDbClientEffect,
+              materializeEffect: () =>
+                Effect.succeed({ resolvedExample: buildResolvedExample("resolved_materialized") }),
+            },
+            runId: "run-test-123",
+          }),
+          runExamplesCleanupArtifactWorkflow({
+            env: siblingEnv,
+            examplesLocalAdapter: {
+              cleanupEffect: (input) =>
+                Effect.succeed({
+                  counts: {
+                    deleted: 0,
+                    failed: 0,
+                    skipped: input.projection.resources.length,
+                  },
+                  deleted: [],
+                  failed: [],
+                  runId: input.runId,
+                  skipped: input.projection.resources.map((resource) => ({
+                    code: null,
+                    message: null,
+                    ownerPackage: resource.ownerPackage,
+                    resourceId: resource.resourceId,
+                    resourceKey: resource.resourceKey,
+                    resourceType: resource.resourceType,
+                    status: "skipped" as const,
+                  })),
+                }),
+              loadDbClientEffect,
+            },
+            receiptJson: JSON.stringify(buildCleanupReceipt()),
+          }),
+        ])
+    )
+
+    expect(databaseLoads).toBe(0)
+    for (const result of [materializeResult, cleanupResult]) {
+      expect(result).toMatchObject({
+        error: {
+          code: "EXAMPLES_MATERIALIZER_TARGET_NOT_CURRENT_WORKTREE",
+          message:
+            "Example writes require the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
+        },
+        ok: false,
+      })
+    }
   })
 
   it("requires explicit local-password opt-in before loading reference materialization", async () => {
@@ -597,7 +671,7 @@ describe("CLI command handlers", () => {
       error: {
         code: "EXAMPLES_MATERIALIZER_TARGET_NOT_CURRENT_WORKTREE",
         message:
-          "Reference organization writes require the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
+          "Example writes require the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
       },
       ok: false,
     })
@@ -629,7 +703,7 @@ describe("CLI command handlers", () => {
       error: {
         code: "EXAMPLES_MATERIALIZER_TARGET_NOT_CURRENT_WORKTREE",
         message:
-          "Reference organization writes require the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
+          "Example writes require the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
       },
       ok: false,
     })
@@ -639,37 +713,41 @@ describe("CLI command handlers", () => {
     const receipt = buildCleanupReceipt()
     let receivedRunId: string | null = null
     let receivedResourceKeys: readonly string[] = []
-    const result = await runExamplesCleanupArtifactWorkflow({
-      env: {
-        ...env,
-        HARNESS_APP_URL: undefined,
-        HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "x".repeat(129),
-      },
-      examplesLocalAdapter: {
-        cleanupEffect: (input) => {
-          receivedRunId = input.runId
-          receivedResourceKeys = input.projection.resources.map((resource) => resource.resourceKey)
-
-          return Effect.succeed({
-            counts: { deleted: 4, failed: 0, skipped: 0 },
-            deleted: input.projection.resources.map((resource) => ({
-              code: null,
-              message: null,
-              ownerPackage: resource.ownerPackage,
-              resourceId: resource.resourceId,
-              resourceKey: resource.resourceKey,
-              resourceType: resource.resourceType,
-              status: "deleted",
-            })),
-            failed: [],
-            runId: input.runId,
-            skipped: [],
-          })
+    const result = await withCurrentWorktreeDatabaseTarget(env.DATABASE_URL, () =>
+      runExamplesCleanupArtifactWorkflow({
+        env: {
+          ...env,
+          HARNESS_APP_URL: undefined,
+          HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "x".repeat(129),
         },
-        loadDbClientEffect: () => Effect.succeed({}),
-      },
-      receiptJson: JSON.stringify(receipt),
-    })
+        examplesLocalAdapter: {
+          cleanupEffect: (input) => {
+            receivedRunId = input.runId
+            receivedResourceKeys = input.projection.resources.map(
+              (resource) => resource.resourceKey
+            )
+
+            return Effect.succeed({
+              counts: { deleted: 4, failed: 0, skipped: 0 },
+              deleted: input.projection.resources.map((resource) => ({
+                code: null,
+                message: null,
+                ownerPackage: resource.ownerPackage,
+                resourceId: resource.resourceId,
+                resourceKey: resource.resourceKey,
+                resourceType: resource.resourceType,
+                status: "deleted",
+              })),
+              failed: [],
+              runId: input.runId,
+              skipped: [],
+            })
+          },
+          loadDbClientEffect: () => Effect.succeed({}),
+        },
+        receiptJson: JSON.stringify(receipt),
+      })
+    )
 
     expect(receivedRunId).toBe("run-test-123")
     expect(receivedResourceKeys).toEqual([
@@ -794,7 +872,7 @@ describe("CLI command handlers", () => {
       error: {
         code: "EXAMPLES_MATERIALIZER_TARGET_NOT_CURRENT_WORKTREE",
         message:
-          "Reference organization writes require the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
+          "Example writes require the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
       },
       ok: false,
     })
@@ -803,41 +881,43 @@ describe("CLI command handlers", () => {
   it("returns a failed command with the partial cleanup summary", async () => {
     const receipt = buildCleanupReceipt()
     const failedResource = receipt.cleanup.resources[0]
-    const result = await runExamplesCleanupArtifactWorkflow({
-      env,
-      examplesLocalAdapter: {
-        cleanupEffect: (input) =>
-          Effect.succeed({
-            counts: { deleted: 0, failed: 1, skipped: 3 },
-            deleted: [],
-            failed: failedResource
-              ? [
-                  {
-                    code: "EXAMPLES_CLEANUP_RESOURCE_DELETE_FAILED",
-                    message: "Failed to delete a materialized example resource.",
-                    ownerPackage: failedResource.ownerPackage,
-                    resourceId: failedResource.resourceId,
-                    resourceKey: failedResource.resourceKey,
-                    resourceType: failedResource.resourceType,
-                    status: "failed",
-                  },
-                ]
-              : [],
-            runId: input.runId,
-            skipped: input.projection.resources.slice(1).map((resource) => ({
-              code: null,
-              message: null,
-              ownerPackage: resource.ownerPackage,
-              resourceId: resource.resourceId,
-              resourceKey: resource.resourceKey,
-              resourceType: resource.resourceType,
-              status: "skipped",
-            })),
-          }),
-        loadDbClientEffect: () => Effect.succeed({}),
-      },
-      receiptJson: JSON.stringify(receipt),
-    })
+    const result = await withCurrentWorktreeDatabaseTarget(env.DATABASE_URL, () =>
+      runExamplesCleanupArtifactWorkflow({
+        env,
+        examplesLocalAdapter: {
+          cleanupEffect: (input) =>
+            Effect.succeed({
+              counts: { deleted: 0, failed: 1, skipped: 3 },
+              deleted: [],
+              failed: failedResource
+                ? [
+                    {
+                      code: "EXAMPLES_CLEANUP_RESOURCE_DELETE_FAILED",
+                      message: "Failed to delete a materialized example resource.",
+                      ownerPackage: failedResource.ownerPackage,
+                      resourceId: failedResource.resourceId,
+                      resourceKey: failedResource.resourceKey,
+                      resourceType: failedResource.resourceType,
+                      status: "failed",
+                    },
+                  ]
+                : [],
+              runId: input.runId,
+              skipped: input.projection.resources.slice(1).map((resource) => ({
+                code: null,
+                message: null,
+                ownerPackage: resource.ownerPackage,
+                resourceId: resource.resourceId,
+                resourceKey: resource.resourceKey,
+                resourceType: resource.resourceType,
+                status: "skipped",
+              })),
+            }),
+          loadDbClientEffect: () => Effect.succeed({}),
+        },
+        receiptJson: JSON.stringify(receipt),
+      })
+    )
 
     expect(result).toMatchObject({
       data: {

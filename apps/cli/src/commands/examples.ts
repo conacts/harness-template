@@ -247,6 +247,7 @@ const materializeArtifactWorkflowEffect = Effect.fn(
   })
 
   const runId = yield* resolveRunIdEffect(options.runId)
+  yield* validateCurrentWorktreeDatabaseTargetEffect(env.DATABASE_URL, env.HARNESS_WORKSPACE)
   const sourceExample = yield* (
     examplesLocalAdapter?.createSourceExampleEffect?.() ??
       createExampleEffect({
@@ -388,6 +389,7 @@ const cleanupArtifactWorkflowEffect = Effect.fn(
   })
   const receipt = yield* resolveCleanupReceiptEffect(options.receiptJson)
   const runId = yield* resolveRunIdEffect(receipt.runId)
+  yield* validateCurrentWorktreeDatabaseTargetEffect(env.DATABASE_URL, env.HARNESS_WORKSPACE)
   const customCleanupEffect = examplesLocalAdapter?.cleanupEffect
   const customLoadDbClientEffect = examplesLocalAdapter?.loadDbClientEffect
 
@@ -482,7 +484,7 @@ const validateCurrentWorktreeDatabaseTargetEffect = Effect.fn(
         cause,
         code: "EXAMPLES_MATERIALIZER_TARGET_NOT_CURRENT_WORKTREE",
         message:
-          "Reference organization writes require the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
+          "Example writes require the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
       }),
   })
 })

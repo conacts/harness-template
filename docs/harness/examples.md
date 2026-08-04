@@ -234,13 +234,13 @@ its database ownership before deleting, rejects organization-, user-, or
 reference-owned resources outside that receipt while allowing the four
 materializer-created credential accounts, then reports repeat cleanup as
 skipped.
-Reference-organization materialization and cleanup also require the active
-Postgres host, port, database name, and harness workspace to match the nearest
-`.harness/local/resolved.env`; inherited sibling-worktree overrides fail before
-the DB client is loaded. Reference cleanup additionally requires the receipt's
-recorded harness workspace to match that resolved current-worktree identity;
-missing or sibling-worktree receipt identity fails before the DB client is
-loaded.
+Artifact-workflow and reference-organization materialization and cleanup also
+require the active Postgres host, port, database name, and harness workspace to
+match the nearest `.harness/local/resolved.env`; inherited sibling-worktree
+overrides fail before the DB client is loaded. Reference cleanup additionally
+requires the receipt's recorded harness workspace to match that resolved
+current-worktree identity; missing or sibling-worktree receipt identity fails
+before the DB client is loaded.
 Before reference materialization acquires auth or workspace services, both the
 caller-supplied DB client and any process-global repositories must prove that
 they select the branded target database on the same actual Postgres server
