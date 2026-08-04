@@ -54,19 +54,7 @@ export const materializeReferenceOrganizationExampleEffect = Effect.fn(
 async function materializeReferenceOrganization(
   input: MaterializeReferenceOrganizationExampleInput
 ): Promise<MaterializedReferenceOrganization> {
-  const suppliedDatabaseSelection = await assertDbClientSelectsMaterializerTarget(
-    input.dbClient,
-    input.target
-  )
-
-  const defaultDbClient = await import("@repo/db/client")
-  if (defaultDbClient.pool !== input.dbClient.pool) {
-    const defaultDatabaseSelection = await assertDbClientSelectsMaterializerTarget(
-      defaultDbClient,
-      input.target
-    )
-    assertDatabaseSelectionsMatch(suppliedDatabaseSelection, defaultDatabaseSelection)
-  }
+  await assertReferenceDatabaseClientMatchesTarget(input.dbClient, input.target)
 
   const authTesting = await import("@repo/auth/testing")
   const identity = authTesting.createReferenceOrganizationIdentityForTesting({
@@ -259,6 +247,22 @@ export function assertDatabaseSelectionsMatch(
   }
 }
 
+async function assertReferenceDatabaseClientMatchesTarget(
+  dbClient: DbClientModule,
+  target: ArtifactWorkflowMaterializerTarget
+): Promise<void> {
+  const suppliedDatabaseSelection = await assertDbClientSelectsMaterializerTarget(dbClient, target)
+  const defaultDbClient = await import("@repo/db/client")
+
+  if (defaultDbClient.pool !== dbClient.pool) {
+    const defaultDatabaseSelection = await assertDbClientSelectsMaterializerTarget(
+      defaultDbClient,
+      target
+    )
+    assertDatabaseSelectionsMatch(suppliedDatabaseSelection, defaultDatabaseSelection)
+  }
+}
+
 function throwDbClientTargetMismatch(): never {
   throw new ExampleMaterializerTargetError({
     code: "EXAMPLES_MATERIALIZER_DB_CLIENT_MISMATCH",
@@ -277,6 +281,10 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
   yield* validateReferenceOrganizationScopeIdEffect(input.runId)
   yield* validateArtifactWorkflowMaterializerTargetEffect(input.target)
   yield* validateExampleMaterializationProjectionEffect(input.projection)
+  yield* Effect.tryPromise({
+    try: () => assertReferenceDatabaseClientMatchesTarget(input.dbClient, input.target),
+    catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
+  })
 
   const resourcesByKey = new Map(
     input.projection.resources.map((resource) => [resource.resourceKey, resource])

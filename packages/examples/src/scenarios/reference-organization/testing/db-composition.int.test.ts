@@ -159,6 +159,85 @@ describe("reference organization example DB composition", () => {
     )
   })
 
+  it("rejects a cleanup database client connected to a sibling server", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const password = `local-${crypto.randomUUID()}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    cleanupOrganizationIds.push(identity.organization.id)
+    cleanupUserIds.push(
+      identity.owner.id,
+      identity.admin.id,
+      identity.member.id,
+      identity.outsider.id
+    )
+    const materialized = await Effect.runPromise(
+      materializeReferenceOrganizationExampleEffect({
+        dbClient,
+        password,
+        runId,
+        signInUrl: "https://app.example.test/sign-in",
+        sourceResolvedExample: source.resolvedExample,
+        target,
+      })
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
+    )
+    const siblingQuery = vi.fn<
+      (queryText: string) => Promise<{
+        rows: Array<{
+          databaseName: string
+          serverAddress: string | null
+          serverPort: number | null
+        }>
+      }>
+    >(() =>
+      Promise.resolve({
+        rows: [
+          {
+            databaseName: target.harnessDatabaseName,
+            serverAddress: "203.0.113.10",
+            serverPort: 5433,
+          },
+        ],
+      })
+    )
+    const siblingDbClient: DbClientModule = {
+      ...dbClient,
+      pool: new Proxy(dbClient.pool, {
+        get: (pool, property, receiver): unknown => {
+          if (property === "query") {
+            return siblingQuery
+          }
+
+          const value: unknown = Reflect.get(pool, property, receiver)
+          return value
+        },
+      }),
+    }
+
+    await expect(
+      Effect.runPromise(
+        cleanupReferenceOrganizationExampleEffect({
+          dbClient: siblingDbClient,
+          projection,
+          runId,
+          target,
+        })
+      )
+    ).rejects.toMatchObject({
+      _tag: "ExampleMaterializerTargetError",
+      code: "EXAMPLES_MATERIALIZER_DB_CLIENT_MISMATCH",
+    })
+    expect(siblingQuery).toHaveBeenCalledTimes(1)
+    expect(siblingQuery).toHaveBeenCalledWith(
+      `select current_database() as "databaseName", inet_server_addr()::text as "serverAddress", inet_server_port() as "serverPort"`
+    )
+  })
+
   it("creates hashed credentials, refreshes explicitly, and cleans up idempotently", async () => {
     const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
     const password = `local-${crypto.randomUUID()}`
@@ -473,39 +552,62 @@ describe("reference organization example DB composition", () => {
     const projection = await Effect.runPromise(
       projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
     )
-    const querySpy = vi
-      .spyOn(dbClient.pool, "query")
-      .mockRejectedValueOnce(new Error("simulated ownership-preflight interruption"))
+    const databaseSelection = await dbClient.pool.query<{
+      databaseName: string
+      serverAddress: string | null
+      serverPort: number | null
+    }>(
+      `select current_database() as "databaseName", inet_server_addr()::text as "serverAddress", inet_server_port() as "serverPort"`
+    )
+    const failingQuery = vi.fn<(queryText: string) => Promise<typeof databaseSelection>>(
+      (queryText) =>
+        queryText.startsWith("select current_database()")
+          ? Promise.resolve(databaseSelection)
+          : Promise.reject(new Error("simulated ownership-preflight interruption"))
+    )
+    const failingDbClient: DbClientModule = {
+      ...dbClient,
+      pool: new Proxy(dbClient.pool, {
+        get: (pool, property, receiver): unknown => {
+          if (property === "query") {
+            return failingQuery
+          }
 
-    try {
-      const cleanup = await Effect.runPromise(
-        cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
-      )
-
-      expect(cleanup.counts).toEqual({ deleted: 0, failed: 9, skipped: 0 })
-      expect(cleanup.failed.map((resource) => resource.resourceKey)).toEqual(
-        [...projection.cleanupHints]
-          .sort((left, right) => {
-            const orderDifference = left.order - right.order
-
-            return orderDifference === 0
-              ? left.resourceKey.localeCompare(right.resourceKey)
-              : orderDifference
-          })
-          .map((hint) => hint.resourceKey)
-      )
-      expect(
-        cleanup.failed.every(
-          (resource) =>
-            resource.code === "EXAMPLES_CLEANUP_RESOURCE_PREFLIGHT_FAILED" &&
-            resource.message ===
-              "Failed to inspect a materialized reference-organization resource before cleanup." &&
-            resource.status === "failed"
-        )
-      ).toBe(true)
-    } finally {
-      querySpy.mockRestore()
+          const value: unknown = Reflect.get(pool, property, receiver)
+          return value
+        },
+      }),
     }
+    const cleanup = await Effect.runPromise(
+      cleanupReferenceOrganizationExampleEffect({
+        dbClient: failingDbClient,
+        projection,
+        runId,
+        target,
+      })
+    )
+
+    expect(cleanup.counts).toEqual({ deleted: 0, failed: 9, skipped: 0 })
+    expect(cleanup.failed.map((resource) => resource.resourceKey)).toEqual(
+      [...projection.cleanupHints]
+        .sort((left, right) => {
+          const orderDifference = left.order - right.order
+
+          return orderDifference === 0
+            ? left.resourceKey.localeCompare(right.resourceKey)
+            : orderDifference
+        })
+        .map((hint) => hint.resourceKey)
+    )
+    expect(
+      cleanup.failed.every(
+        (resource) =>
+          resource.code === "EXAMPLES_CLEANUP_RESOURCE_PREFLIGHT_FAILED" &&
+          resource.message ===
+            "Failed to inspect a materialized reference-organization resource before cleanup." &&
+          resource.status === "failed"
+      )
+    ).toBe(true)
 
     await expect(
       dbClient.pool.query<{ id: string }>(`select "id" from "organization" where "id" = $1`, [
