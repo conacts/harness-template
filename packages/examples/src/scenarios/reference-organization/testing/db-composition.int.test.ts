@@ -513,6 +513,85 @@ describe("reference organization example DB composition", () => {
     )
   })
 
+  it("rejects workspace audit history created after materialization", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const password = `local-${crypto.randomUUID()}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    cleanupOrganizationIds.push(identity.organization.id)
+    cleanupUserIds.push(
+      identity.owner.id,
+      identity.admin.id,
+      identity.member.id,
+      identity.outsider.id
+    )
+    const materialized = await Effect.runPromise(
+      materializeReferenceOrganizationExampleEffect({
+        dbClient,
+        password,
+        runId,
+        signInUrl: "https://app.example.test/sign-in",
+        sourceResolvedExample: source.resolvedExample,
+        target,
+      })
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
+    )
+    const laterAuditEventId = `audit_reference_workspace_updated_${runId}`
+    await dbClient.pool.query(
+      `insert into "audit_event" (
+        "id",
+        "organization_id",
+        "actor_type",
+        "actor_id",
+        "action",
+        "resource_type",
+        "resource_id",
+        "outcome"
+      ) values ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [
+        laterAuditEventId,
+        identity.organization.id,
+        "user",
+        identity.owner.id,
+        "workspace.updated",
+        "workspace",
+        materialized.workspaceId,
+        "success",
+      ]
+    )
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+      )
+    )
+
+    expect(error).toMatchObject({
+      _tag: "ExampleCleanupInputError",
+      code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+      resourceKey: `audit_event:${laterAuditEventId}`,
+    })
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "audit_event" where "id" = $1`, [
+        laterAuditEventId,
+      ])
+    ).resolves.toMatchObject({ rows: [{ id: laterAuditEventId }] })
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "organization" where "id" = $1`, [
+        identity.organization.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ id: identity.organization.id }] })
+
+    await dbClient.pool.query(`delete from "audit_event" where "id" = $1`, [laterAuditEventId])
+    await Effect.runPromise(
+      cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+    )
+  })
+
   it("rejects additional user-owned accounts and API keys before cleanup", async () => {
     const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
     const password = `local-${crypto.randomUUID()}`

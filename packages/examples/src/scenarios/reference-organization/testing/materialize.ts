@@ -644,7 +644,11 @@ function isExpectedReferenceOrganizationRecord(
     return record.id === expected.workspaceId
   }
   if (tableName === "audit_event") {
-    return record.resource_type === "workspace" && record.resource_id === expected.workspaceId
+    return (
+      record.action === "workspace.created" &&
+      record.resource_type === "workspace" &&
+      record.resource_id === expected.workspaceId
+    )
   }
   if (tableName === "workspace_outbox_event") {
     return record.workspace_id === expected.workspaceId
