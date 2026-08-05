@@ -111,6 +111,21 @@ describe("artifact workflow materializer target safety", () => {
     assert.strictEqual(error.code, "EXAMPLES_MATERIALIZER_TARGET_INVALID")
   })
 
+  it.effect("rejects reserved path escapes that pg keeps in the database name", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        createArtifactWorkflowMaterializerTargetEffect({
+          databaseUrl: "postgres://local:test@127.0.0.1:5432/harness%2Ftmp",
+          harnessDatabaseName: "harness/tmp",
+          harnessWorkspace: "examples-test-workspace",
+          nodeEnv: "test",
+        })
+      )
+
+      assert.strictEqual(error.code, "EXAMPLES_MATERIALIZER_TARGET_UNSAFE")
+    })
+  )
+
   it.effect("rejects malformed, remote, missing-name, and wrong-database targets", () =>
     Effect.gen(function* () {
       const inputs = [

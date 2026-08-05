@@ -213,7 +213,7 @@ function validateArtifactWorkflowMaterializerTarget(
   let databaseName: string
 
   try {
-    databaseName = decodeURIComponent(parsedDatabaseUrl.pathname.replace(/^\//, ""))
+    databaseName = decodeURI(parsedDatabaseUrl.pathname.replace(/^\//, ""))
   } catch {
     return new ExampleMaterializerTargetError({
       code: "EXAMPLES_MATERIALIZER_TARGET_INVALID",
