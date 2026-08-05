@@ -525,6 +525,130 @@ describe("reference organization example DB composition", () => {
     ).resolves.toMatchObject({ rows: [{ count: "0" }] })
   })
 
+  it("cleans active browser sessions owned by receipt actors", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const password = `local-${crypto.randomUUID()}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    cleanupOrganizationIds.push(identity.organization.id)
+    cleanupUserIds.push(
+      identity.owner.id,
+      identity.admin.id,
+      identity.member.id,
+      identity.outsider.id
+    )
+    const materialized = await Effect.runPromise(
+      materializeReferenceOrganizationExampleEffect({
+        dbClient,
+        password,
+        runId,
+        signInUrl: "https://app.example.test/sign-in",
+        sourceResolvedExample: source.resolvedExample,
+        target,
+      })
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
+    )
+    const sessionId = `session_reference_owner_${runId}`
+    await dbClient.pool.query(
+      `insert into "session" (
+        "id",
+        "expires_at",
+        "token",
+        "user_id",
+        "active_organization_id"
+      ) values ($1, now() + interval '1 hour', $2, $3, $4)`,
+      [sessionId, `token-reference-owner-${runId}`, identity.owner.id, identity.organization.id]
+    )
+
+    const cleanup = await Effect.runPromise(
+      cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+    )
+
+    expect(cleanup.counts).toEqual({ deleted: 9, failed: 0, skipped: 0 })
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "session" where "id" = $1`, [sessionId])
+    ).resolves.toMatchObject({ rows: [] })
+  })
+
+  it("rejects active reference sessions owned by users outside the receipt", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const password = `local-${crypto.randomUUID()}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    cleanupOrganizationIds.push(identity.organization.id)
+    cleanupUserIds.push(
+      identity.owner.id,
+      identity.admin.id,
+      identity.member.id,
+      identity.outsider.id
+    )
+    const materialized = await Effect.runPromise(
+      materializeReferenceOrganizationExampleEffect({
+        dbClient,
+        password,
+        runId,
+        signInUrl: "https://app.example.test/sign-in",
+        sourceResolvedExample: source.resolvedExample,
+        target,
+      })
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
+    )
+    const externalUserId = `user_reference_external_${runId}`
+    const externalSessionId = `session_reference_external_${runId}`
+    cleanupUserIds.push(externalUserId)
+    await dbClient.pool.query(`insert into "user" ("id", "name", "email") values ($1, $2, $3)`, [
+      externalUserId,
+      "External Session User",
+      `${externalUserId}@example.test`,
+    ])
+    await dbClient.pool.query(
+      `insert into "session" (
+        "id",
+        "expires_at",
+        "token",
+        "user_id",
+        "active_organization_id"
+      ) values ($1, now() + interval '1 hour', $2, $3, $4)`,
+      [
+        externalSessionId,
+        `token-reference-external-${runId}`,
+        externalUserId,
+        identity.organization.id,
+      ]
+    )
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+      )
+    )
+
+    expect(error).toMatchObject({
+      _tag: "ExampleCleanupInputError",
+      code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+      resourceKey: `session:${externalSessionId}`,
+    })
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "organization" where "id" = $1`, [
+        identity.organization.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ id: identity.organization.id }] })
+
+    await dbClient.pool.query(`delete from "session" where "id" = $1`, [externalSessionId])
+    await dbClient.pool.query(`delete from "user" where "id" = $1`, [externalUserId])
+    await Effect.runPromise(
+      cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+    )
+  })
+
   it("reports ownership-preflight query failures without deleting receipt resources", async () => {
     const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
     const password = `local-${crypto.randomUUID()}`

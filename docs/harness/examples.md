@@ -232,8 +232,8 @@ Use `--replace-existing` only to refresh the deterministic resources owned by
 the same run id. Cleanup validates the complete nine-resource receipt graph and
 its database ownership before deleting, rejects organization-, user-, or
 reference-owned resources outside that receipt while allowing the four
-materializer-created credential accounts, then reports repeat cleanup as
-skipped.
+materializer-created credential accounts and non-impersonated browser sessions
+for receipt-owned actors, then reports repeat cleanup as skipped.
 Artifact-workflow and reference-organization materialization and cleanup also
 require the active Postgres host, port, database name, and harness workspace to
 match the nearest `.harness/local/resolved.env`; inherited sibling-worktree

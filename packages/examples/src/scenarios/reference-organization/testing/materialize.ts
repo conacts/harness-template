@@ -428,6 +428,7 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
     dbClient: input.dbClient,
     memberIds: new Set(memberResources.map((resource) => resource.resourceId)),
     organizationId: identity.organization.id,
+    userIds: new Set(expectedUserIds),
     workspaceId: workspaceResources[0]?.resourceId ?? "",
   })
   if (unexpectedOrganizationResource !== null) {
@@ -580,6 +581,7 @@ const findUnexpectedOrganizationResourceEffect = Effect.fn(
   readonly dbClient: DbClientModule
   readonly memberIds: ReadonlySet<string>
   readonly organizationId: string
+  readonly userIds: ReadonlySet<string>
   readonly workspaceId: string
 }) {
   const references = yield* Effect.promise(() =>
@@ -693,6 +695,8 @@ function isExpectedReferenceOrganizationRecord(
   record: OrganizationOwnedRecord,
   expected: {
     readonly memberIds: ReadonlySet<string>
+    readonly organizationId: string
+    readonly userIds: ReadonlySet<string>
     readonly workspaceId: string
   }
 ): boolean {
@@ -711,6 +715,14 @@ function isExpectedReferenceOrganizationRecord(
   }
   if (tableName === "workspace_outbox_event") {
     return record.workspace_id === expected.workspaceId
+  }
+  if (tableName === "session") {
+    return (
+      record.active_organization_id === expected.organizationId &&
+      typeof record.user_id === "string" &&
+      expected.userIds.has(record.user_id) &&
+      record.impersonated_by === null
+    )
   }
 
   return false
