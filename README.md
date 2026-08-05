@@ -115,12 +115,6 @@ before changing initiative, release, or terminal-path automation.
 - `skills-lock.json`: repository-pinned agent skill manifest. Restore installed
   skill files with `pnpm skills:install`; `.agents/skills/` is generated local
   state.
-- `.codex/automations`: private Git submodule containing the deployable Codex
-  automation prompts, host overlays, timers, and guarded deployment scripts.
-  It is the source of truth for the active `cs-box` automation installation.
-  [`docs/harness/cs-box-deployments.md`](docs/harness/cs-box-deployments.md)
-  explains how that control plane remains separate from application
-  auto-deployment.
 - `docs/harness`: harness standards, runtime expectations, and local machine
   assumptions. Start with `docs/harness/harness-quality.md` when evaluating
   whether the template is agent-ready.
@@ -143,7 +137,6 @@ before changing initiative, release, or terminal-path automation.
 ## Commands
 
 ```bash
-git submodule update --init .codex/automations
 corepack enable
 pnpm bootstrap
 pnpm codex:setup
@@ -231,9 +224,13 @@ pnpm vercel:env:pull:api
 pnpm vercel:env:pull:web
 ```
 
-After changing automation contracts, validate the linked control plane with
-`.codex/automations/scripts/check`. Deploy only from that repository's guarded
-host workflow; never edit installed files under `~/.codex/automations`.
+Repository-owned delivery policy lives under `docs/automation`. The deployable
+automation catalog and its server runtime live in
+[`conacts/codex-server`](https://github.com/conacts/codex-server); do not copy
+that catalog into this repository or edit the installed transition runtime on
+`cs-box` directly. The
+[cs-box deployment control-plane](docs/harness/cs-box-deployments.md) documents
+the source and runtime boundary.
 
 Vitest is the standard test runner for TypeScript and React code in this repo.
 T3 Env is the standard for typed environment variable contracts.
