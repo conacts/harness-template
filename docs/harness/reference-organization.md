@@ -174,11 +174,12 @@ try {
 }
 ```
 
-Cleanup waits for session creation already in flight, then removes scenario
-sessions, memberships, organization-owned test resources, the organization, and
-users through the shared database cleanup boundary. It tolerates renamed users
-or organizations and removed or changed memberships because ownership is based
-on stable identifiers rather than the original graph shape.
+Cleanup waits for session creation and password writes already in flight, then
+removes scenario sessions, memberships, organization-owned test resources, the
+organization, and users through the shared database cleanup boundary. It
+tolerates renamed users or organizations and removed or changed memberships
+because ownership is based on stable identifiers rather than the original graph
+shape.
 
 Concurrent cleanup calls share one attempt. Calling cleanup again after success
 is a no-op, while a failed cleanup can be retried. If acquisition fails after a

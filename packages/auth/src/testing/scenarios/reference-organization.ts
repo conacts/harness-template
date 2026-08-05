@@ -94,6 +94,7 @@ type ReferenceOrganizationScenarioRuntime = {
 }
 
 type ScenarioLifecycle = {
+  readonly pendingCredentialWrites: Set<Promise<void>>
   readonly pendingSessionCookies: Set<Promise<string>>
   state: "active" | "cleaned" | "cleaning" | "materialized"
 }
@@ -137,6 +138,7 @@ export async function createReferenceOrganizationScenarioWithRuntimeForTesting(
     userIds: [],
   }
   const lifecycle: ScenarioLifecycle = {
+    pendingCredentialWrites: new Set(),
     pendingSessionCookies: new Set(),
     state: "active",
   }
@@ -274,7 +276,10 @@ function createScenarioCleanup(
   return (): Promise<void> => {
     cleanupPromise ??= (async () => {
       lifecycle.state = "cleaning"
-      await Promise.allSettled(lifecycle.pendingSessionCookies)
+      await Promise.allSettled([
+        ...lifecycle.pendingCredentialWrites,
+        ...lifecycle.pendingSessionCookies,
+      ])
       await runtime.cleanupResources(resources)
       lifecycle.state = "cleaned"
       releaseReferenceOrganizationScope(scopeId)
@@ -403,7 +408,19 @@ function createPasswordSetter(
       )
     }
 
-    return setPasswordForTesting({ password, userId })
+    const pendingCredentialWrite = setPasswordForTesting({ password, userId }).then(
+      () => {
+        lifecycle.pendingCredentialWrites.delete(pendingCredentialWrite)
+        return undefined
+      },
+      (cause: unknown) => {
+        lifecycle.pendingCredentialWrites.delete(pendingCredentialWrite)
+        throw cause
+      }
+    )
+    lifecycle.pendingCredentialWrites.add(pendingCredentialWrite)
+
+    return pendingCredentialWrite
   }
 }
 

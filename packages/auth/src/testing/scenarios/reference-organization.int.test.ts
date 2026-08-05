@@ -187,6 +187,24 @@ describe("reference organization testing scenario", () => {
     ).resolves.toMatchObject({ rows: [{ count: "0" }] })
   })
 
+  it("waits for an in-flight password write before removing credential state", async () => {
+    const scenario = await authTesting.createReferenceOrganizationScenarioForTesting({
+      scopeId: createScope("password-race"),
+    })
+    cleanupBoundary.registerScenarioCleanup(scenario.cleanup)
+
+    const passwordPromise = scenario.owner.setPassword(`local-${crypto.randomUUID()}`)
+    const cleanupPromise = cleanupBoundary.runScenarioCleanup()
+    await Promise.all([passwordPromise, cleanupPromise])
+
+    await expect(
+      dbClient.pool.query<{ count: string }>(
+        `select count(*)::text as "count" from "account" where "user_id" = $1`,
+        [scenario.owner.user.id]
+      )
+    ).resolves.toMatchObject({ rows: [{ count: "0" }] })
+  })
+
   it("rejects concurrent acquisition of one scope without sharing records", async () => {
     const scopeId = createScope("lease")
     const scenario = await authTesting.createReferenceOrganizationScenarioForTesting({ scopeId })
