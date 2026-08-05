@@ -77,6 +77,40 @@ describe("reference organization example DB composition", () => {
     }
   })
 
+  it("rejects a non-reference source with a typed input error before database queries", async () => {
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: "valid-source" })
+    )
+    const querySpy = vi.spyOn(dbClient.pool, "query")
+
+    try {
+      const error = await Effect.runPromise(
+        Effect.flip(
+          materializeReferenceOrganizationExampleEffect({
+            dbClient,
+            password: "not-used",
+            runId: "valid-run",
+            signInUrl: "https://app.example.test/sign-in",
+            sourceResolvedExample: {
+              ...source.resolvedExample,
+              name: "artifact-workflow",
+            },
+            target,
+          })
+        )
+      )
+
+      expect(error).toBeInstanceOf(ExampleInputError)
+      expect(error).toMatchObject({
+        field: "sourceResolvedExample.name",
+        message: 'Expected source resolved example "reference-organization".',
+      })
+      expect(querySpy).not.toHaveBeenCalled()
+    } finally {
+      querySpy.mockRestore()
+    }
+  })
+
   it("rejects an invalid cleanup run ID before database queries", async () => {
     const source = await Effect.runPromise(
       createReferenceOrganizationExampleEffect({ scopeId: "valid-source" })

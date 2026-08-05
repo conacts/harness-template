@@ -1,6 +1,10 @@
 import { Effect } from "effect"
 
-import { ExampleCleanupInputError, ExampleMaterializerTargetError } from "../../../errors.js"
+import {
+  ExampleCleanupInputError,
+  ExampleInputError,
+  ExampleMaterializerTargetError,
+} from "../../../errors.js"
 import { createResolvedExample, type ResolvedExample } from "../../../resolved-examples/index.js"
 import {
   validateArtifactWorkflowMaterializerTargetEffect,
@@ -41,7 +45,10 @@ export const materializeReferenceOrganizationExampleEffect = Effect.fn(
 
   if (input.sourceResolvedExample.name !== referenceOrganizationExampleName) {
     return yield* Effect.fail(
-      new Error(`Expected source resolved example "${referenceOrganizationExampleName}".`)
+      new ExampleInputError({
+        field: "sourceResolvedExample.name",
+        message: `Expected source resolved example "${referenceOrganizationExampleName}".`,
+      })
     )
   }
 
