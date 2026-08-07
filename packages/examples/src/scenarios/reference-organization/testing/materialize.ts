@@ -296,7 +296,7 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
   const resourcesByKey = new Map(
     input.projection.resources.map((resource) => [resource.resourceKey, resource])
   )
-  const orderedCleanupResources = []
+  const orderedCleanupResources: ExampleMaterializationProjection["resources"][number][] = []
   const cleanupHintResourceKeys = new Set<string>()
   for (const hint of [...input.projection.cleanupHints].sort(compareCleanupHints)) {
     if (hint.operation !== "delete") {
@@ -383,116 +383,24 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
     )
   }
 
-  const ownershipPreflight = yield* Effect.promise(async () => {
-    try {
-      const existingMembers = await input.dbClient.pool.query<{
-        id: string
-        organization_id: string
-        user_id: string
-      }>(`select "id", "organization_id", "user_id" from "member" where "id" = any($1::text[])`, [
-        memberResources.map((resource) => resource.resourceId),
-      ])
-      const existingWorkspaces = await input.dbClient.pool.query<{
-        id: string
-        organization_id: string
-      }>(`select "id", "organization_id" from "workspace" where "id" = $1`, [
-        workspaceResources[0]?.resourceId,
-      ])
-
-      return { existingMembers, existingWorkspaces }
-    } catch {
-      return null
-    }
+  const transactionResult = yield* Effect.tryPromise({
+    try: () =>
+      cleanupReferenceOrganizationTransaction({
+        dbClient: input.dbClient,
+        expectedMemberUserIds: [identity.owner.id, identity.admin.id, identity.member.id],
+        expectedUserIds,
+        memberResources,
+        orderedCleanupResources,
+        organizationId: identity.organization.id,
+        workspaceResource: workspaceResources[0],
+      }),
+    catch: (cause) => (cause instanceof Error ? cause : new Error(String(cause))),
   })
 
-  if (ownershipPreflight === null) {
+  if (transactionResult.kind === "preflight-failed") {
     return createReferenceCleanupPreflightFailureSummary(orderedCleanupResources, input.runId)
   }
-
-  const { existingMembers, existingWorkspaces } = ownershipPreflight
-  const expectedMemberUserIds = new Set([identity.owner.id, identity.admin.id, identity.member.id])
-  const scopeIsInvalid =
-    existingMembers.rows.some(
-      (member) =>
-        member.organization_id !== identity.organization.id ||
-        !expectedMemberUserIds.has(member.user_id)
-    ) ||
-    existingWorkspaces.rows.some(
-      (workspace) => workspace.organization_id !== identity.organization.id
-    )
-
-  if (scopeIsInvalid) {
-    return yield* Effect.fail(
-      new ExampleCleanupInputError({
-        code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
-        message: "Cleanup receipt resources are not owned by this reference-organization run.",
-        resourceKey: workspaceResources[0]?.resourceKey ?? null,
-      })
-    )
-  }
-
-  const unexpectedOrganizationResource = yield* findUnexpectedOrganizationResourceEffect({
-    dbClient: input.dbClient,
-    memberIds: new Set(memberResources.map((resource) => resource.resourceId)),
-    organizationId: identity.organization.id,
-    userIds: new Set(expectedUserIds),
-    workspaceId: workspaceResources[0]?.resourceId ?? "",
-  })
-  if (unexpectedOrganizationResource !== null) {
-    return yield* Effect.fail(
-      new ExampleCleanupInputError({
-        code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
-        message:
-          "Cleanup cannot delete a reference organization that contains resources absent from the receipt.",
-        resourceKey: unexpectedOrganizationResource,
-      })
-    )
-  }
-
-  const unexpectedUserResource = yield* findUnexpectedUserResourceEffect({
-    dbClient: input.dbClient,
-    organizationId: identity.organization.id,
-    userIds: expectedUserIds,
-  })
-  if (unexpectedUserResource !== null) {
-    return yield* Effect.fail(
-      new ExampleCleanupInputError({
-        code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
-        message:
-          "Cleanup cannot delete reference users that contain resources absent from the receipt.",
-        resourceKey: unexpectedUserResource,
-      })
-    )
-  }
-
-  const existingKeys = new Set<string>()
-  for (const resource of orderedCleanupResources) {
-    const table = cleanupTable(resource.resourceType)
-    if (table === undefined) {
-      continue
-    }
-    const result = yield* Effect.promise(() =>
-      input.dbClient.pool.query<{ id: string }>(`select "id" from "${table}" where "id" = $1`, [
-        resource.resourceId,
-      ])
-    )
-    if (result.rows.length > 0) {
-      existingKeys.add(resource.resourceKey)
-    }
-  }
-
-  const { cleanupTestDatabaseResources } = yield* Effect.promise(() => import("@repo/db/testing"))
-  const cleanupSucceeded = yield* Effect.promise(async () => {
-    try {
-      await cleanupTestDatabaseResources(input.dbClient.pool, {
-        organizationIds: [identity.organization.id],
-        userIds: expectedUserIds,
-      })
-      return true
-    } catch {
-      return false
-    }
-  })
+  const { cleanupSucceeded, existingKeys } = transactionResult
 
   const deleted: ExampleCleanupResourceResult[] = []
   const failed: ExampleCleanupResourceResult[] = []
@@ -541,6 +449,176 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
   } satisfies ExampleCleanupSummary
 })
 
+type ReferenceCleanupDbClient = {
+  readonly pool: Pick<DbClientModule["pool"], "query">
+}
+
+type ReferenceCleanupTransactionResult =
+  | { readonly kind: "preflight-failed" }
+  | {
+      readonly cleanupSucceeded: boolean
+      readonly existingKeys: ReadonlySet<string>
+      readonly kind: "cleanup-attempted"
+    }
+
+async function cleanupReferenceOrganizationTransaction(input: {
+  readonly dbClient: DbClientModule
+  readonly expectedMemberUserIds: readonly string[]
+  readonly expectedUserIds: readonly string[]
+  readonly memberResources: readonly ExampleMaterializationProjection["resources"][number][]
+  readonly orderedCleanupResources: readonly ExampleMaterializationProjection["resources"][number][]
+  readonly organizationId: string
+  readonly workspaceResource: ExampleMaterializationProjection["resources"][number] | undefined
+}): Promise<ReferenceCleanupTransactionResult> {
+  const client = await input.dbClient.pool.connect()
+  let transactionOpen = false
+
+  try {
+    await client.query("begin")
+    transactionOpen = true
+    await client.query('lock table "organization", "user" in share row exclusive mode')
+    await client.query('select "id" from "organization" where "id" = $1 for update', [
+      input.organizationId,
+    ])
+    await client.query(
+      'select "id" from "user" where "id" = any($1::text[]) order by "id" for update',
+      [input.expectedUserIds]
+    )
+
+    const dbClient: ReferenceCleanupDbClient = { pool: client }
+    let ownershipPreflight: {
+      readonly existingMembers: {
+        readonly rows: readonly {
+          readonly id: string
+          readonly organization_id: string
+          readonly user_id: string
+        }[]
+      }
+      readonly existingWorkspaces: {
+        readonly rows: readonly { readonly id: string; readonly organization_id: string }[]
+      }
+    } | null
+    try {
+      const existingMembers = await client.query<{
+        id: string
+        organization_id: string
+        user_id: string
+      }>(`select "id", "organization_id", "user_id" from "member" where "id" = any($1::text[])`, [
+        input.memberResources.map((resource) => resource.resourceId),
+      ])
+      const existingWorkspaces = await client.query<{
+        id: string
+        organization_id: string
+      }>(`select "id", "organization_id" from "workspace" where "id" = $1`, [
+        input.workspaceResource?.resourceId,
+      ])
+      ownershipPreflight = { existingMembers, existingWorkspaces }
+    } catch {
+      ownershipPreflight = null
+    }
+
+    if (ownershipPreflight === null) {
+      await client.query("rollback")
+      transactionOpen = false
+      return { kind: "preflight-failed" }
+    }
+
+    const expectedMemberUserIds = new Set(input.expectedMemberUserIds)
+    const scopeIsInvalid =
+      ownershipPreflight.existingMembers.rows.some(
+        (member) =>
+          member.organization_id !== input.organizationId ||
+          !expectedMemberUserIds.has(member.user_id)
+      ) ||
+      ownershipPreflight.existingWorkspaces.rows.some(
+        (workspace) => workspace.organization_id !== input.organizationId
+      )
+
+    if (scopeIsInvalid) {
+      throw new ExampleCleanupInputError({
+        code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+        message: "Cleanup receipt resources are not owned by this reference-organization run.",
+        resourceKey: input.workspaceResource?.resourceKey ?? null,
+      })
+    }
+
+    const unexpectedOrganizationResource = await Effect.runPromise(
+      findUnexpectedOrganizationResourceEffect({
+        dbClient,
+        memberIds: new Set(input.memberResources.map((resource) => resource.resourceId)),
+        organizationId: input.organizationId,
+        userIds: new Set(input.expectedUserIds),
+        workspaceId: input.workspaceResource?.resourceId ?? "",
+      })
+    )
+    if (unexpectedOrganizationResource !== null) {
+      throw new ExampleCleanupInputError({
+        code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+        message:
+          "Cleanup cannot delete a reference organization that contains resources absent from the receipt.",
+        resourceKey: unexpectedOrganizationResource,
+      })
+    }
+
+    const unexpectedUserResource = await Effect.runPromise(
+      findUnexpectedUserResourceEffect({
+        dbClient,
+        organizationId: input.organizationId,
+        userIds: input.expectedUserIds,
+      })
+    )
+    if (unexpectedUserResource !== null) {
+      throw new ExampleCleanupInputError({
+        code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+        message:
+          "Cleanup cannot delete reference users that contain resources absent from the receipt.",
+        resourceKey: unexpectedUserResource,
+      })
+    }
+
+    const existingKeys = new Set<string>()
+    for (const resource of input.orderedCleanupResources) {
+      const table = cleanupTable(resource.resourceType)
+      if (table === undefined) {
+        continue
+      }
+      const result = await client.query<{ id: string }>(
+        `select "id" from "${table}" where "id" = $1`,
+        [resource.resourceId]
+      )
+      if (result.rows.length > 0) {
+        existingKeys.add(resource.resourceKey)
+      }
+    }
+
+    const { cleanupTestDatabaseResources } = await import("@repo/db/testing")
+    try {
+      await cleanupTestDatabaseResources(client, {
+        organizationIds: [input.organizationId],
+        userIds: [...input.expectedUserIds],
+      })
+      await client.query("commit")
+      transactionOpen = false
+      return { cleanupSucceeded: true, existingKeys, kind: "cleanup-attempted" }
+    } catch {
+      await client.query("rollback")
+      transactionOpen = false
+      return { cleanupSucceeded: false, existingKeys, kind: "cleanup-attempted" }
+    }
+  } catch (cause) {
+    if (transactionOpen) {
+      try {
+        await client.query("rollback")
+      } catch {
+        // Preserve the original cleanup failure.
+      }
+    }
+    throw cause
+  } finally {
+    client.release()
+  }
+}
+
 function createReferenceCleanupPreflightFailureSummary(
   resources: readonly ExampleMaterializationProjection["resources"][number][],
   runId: string
@@ -585,7 +663,7 @@ type ReferenceAccountRecord = {
 const findUnexpectedOrganizationResourceEffect = Effect.fn(
   "examples.local.findUnexpectedReferenceOrganizationResource"
 )(function* (input: {
-  readonly dbClient: DbClientModule
+  readonly dbClient: ReferenceCleanupDbClient
   readonly memberIds: ReadonlySet<string>
   readonly organizationId: string
   readonly userIds: ReadonlySet<string>
@@ -653,7 +731,7 @@ const findUnexpectedOrganizationResourceEffect = Effect.fn(
 const findUnexpectedUserResourceEffect = Effect.fn(
   "examples.local.findUnexpectedReferenceUserResource"
 )(function* (input: {
-  readonly dbClient: DbClientModule
+  readonly dbClient: ReferenceCleanupDbClient
   readonly organizationId: string
   readonly userIds: readonly string[]
 }) {
@@ -742,7 +820,7 @@ function quotePostgresIdentifier(identifier: string): string {
 const inspectCleanupResourceAfterFailureEffect = Effect.fn(
   "examples.local.inspectReferenceCleanupResourceAfterFailure"
 )(function* (input: {
-  readonly dbClient: DbClientModule
+  readonly dbClient: ReferenceCleanupDbClient
   readonly resource: ExampleMaterializationProjection["resources"][number]
 }) {
   const table = cleanupTable(input.resource.resourceType)

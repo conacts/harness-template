@@ -710,29 +710,50 @@ describe("reference organization example DB composition", () => {
     const projection = await Effect.runPromise(
       projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
     )
-    const databaseSelection = await dbClient.pool.query<{
-      databaseName: string
-      serverAddress: string | null
-      serverPort: number | null
-    }>(
-      `select current_database() as "databaseName", inet_server_addr()::text as "serverAddress", inet_server_port() as "serverPort"`
-    )
-    const failingQuery = vi.fn<(queryText: string) => Promise<typeof databaseSelection>>(
-      (queryText) =>
-        queryText.startsWith("select current_database()")
-          ? Promise.resolve(databaseSelection)
-          : Promise.reject(new Error("simulated ownership-preflight interruption"))
-    )
     const failingDbClient: DbClientModule = {
       ...dbClient,
       pool: new Proxy(dbClient.pool, {
         get: (pool, property, receiver): unknown => {
-          if (property === "query") {
-            return failingQuery
+          if (property === "connect") {
+            return async () => {
+              const client = await pool.connect()
+
+              return new Proxy(client, {
+                get: (connectedClient, clientProperty, clientReceiver): unknown => {
+                  const value: unknown = Reflect.get(
+                    connectedClient,
+                    clientProperty,
+                    clientReceiver
+                  )
+
+                  if (clientProperty === "query" && typeof value === "function") {
+                    return (...args: unknown[]) => {
+                      const [queryText] = args
+
+                      if (
+                        typeof queryText === "string" &&
+                        queryText.startsWith(
+                          `select "id", "organization_id", "user_id" from "member"`
+                        )
+                      ) {
+                        return Promise.reject(
+                          new Error("simulated ownership-preflight interruption")
+                        )
+                      }
+
+                      const queryResult: unknown = Reflect.apply(value, connectedClient, args)
+                      return queryResult
+                    }
+                  }
+
+                  return typeof value === "function" ? value.bind(connectedClient) : value
+                },
+              })
+            }
           }
 
           const value: unknown = Reflect.get(pool, property, receiver)
-          return value
+          return typeof value === "function" ? value.bind(pool) : value
         },
       }),
     }
@@ -1006,7 +1027,68 @@ describe("reference organization example DB composition", () => {
     )
   })
 
-  it("returns ordered resource results after database cleanup fails partially", async () => {
+  it("locks reference parents across the final preflight and cleanup", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const password = `local-${crypto.randomUUID()}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    cleanupOrganizationIds.push(identity.organization.id)
+    cleanupUserIds.push(
+      identity.owner.id,
+      identity.admin.id,
+      identity.member.id,
+      identity.outsider.id
+    )
+    const materialized = await Effect.runPromise(
+      materializeReferenceOrganizationExampleEffect({
+        dbClient,
+        password,
+        runId,
+        signInUrl: "https://app.example.test/sign-in",
+        sourceResolvedExample: source.resolvedExample,
+        target,
+      })
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
+    )
+    const cleanupImplementation = dbTesting.cleanupTestDatabaseResources
+    const concurrentClient = await dbClient.pool.connect()
+    const concurrentMemberId = `member_reference_concurrent_${runId}`
+    await concurrentClient.query("set lock_timeout = '100ms'")
+    const cleanupSpy = vi
+      .spyOn(dbTesting, "cleanupTestDatabaseResources")
+      .mockImplementationOnce(async (database, cleanupInput) => {
+        await expect(
+          concurrentClient.query(
+            `insert into "member" ("id", "organization_id", "user_id", "role")
+            values ($1, $2, $3, $4)`,
+            [concurrentMemberId, identity.organization.id, identity.outsider.id, "member"]
+          )
+        ).rejects.toMatchObject({ code: "55P03" })
+        await cleanupImplementation(database, cleanupInput)
+      })
+
+    try {
+      const cleanup = await Effect.runPromise(
+        cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+      )
+
+      expect(cleanup.counts).toEqual({ deleted: 9, failed: 0, skipped: 0 })
+      await expect(
+        dbClient.pool.query<{ id: string }>(`select "id" from "member" where "id" = $1`, [
+          concurrentMemberId,
+        ])
+      ).resolves.toMatchObject({ rows: [] })
+    } finally {
+      cleanupSpy.mockRestore()
+      concurrentClient.release()
+    }
+  })
+
+  it("rolls back and returns ordered failures after database cleanup is interrupted", async () => {
     const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
     const password = `local-${crypto.randomUUID()}`
     const source = await Effect.runPromise(
@@ -1066,18 +1148,9 @@ describe("reference organization example DB composition", () => {
             : orderDifference
         })
         .map((hint) => hint.resourceKey)
-      const deletedKeys = new Set([
-        `member:${removedMember.resourceId}`,
-        `workspace:${materialized.workspaceId}`,
-      ])
-
-      expect(cleanup.counts).toEqual({ deleted: 2, failed: 7, skipped: 0 })
-      expect(cleanup.deleted.map((resource) => resource.resourceKey)).toEqual(
-        orderedResourceKeys.filter((resourceKey) => deletedKeys.has(resourceKey))
-      )
-      expect(cleanup.failed.map((resource) => resource.resourceKey)).toEqual(
-        orderedResourceKeys.filter((resourceKey) => !deletedKeys.has(resourceKey))
-      )
+      expect(cleanup.counts).toEqual({ deleted: 0, failed: 9, skipped: 0 })
+      expect(cleanup.deleted).toEqual([])
+      expect(cleanup.failed.map((resource) => resource.resourceKey)).toEqual(orderedResourceKeys)
       expect(
         cleanup.failed.every(
           (resource) =>
