@@ -123,6 +123,10 @@ Use T3 Env for typed environment variable contracts.
   that sibling live worktrees may share. Leave it unset for canonical-path
   identity derivation, or choose a unique value. Runtime setup fails instead of
   silently sharing service routes, databases, browser state, or direct ports.
+- `HARNESS_INTERNAL_WORKSPACE_SOURCE` is an internal child-process provenance
+  marker written by `pnpm harness exec`; operators should not set it. The
+  harness accepts its implicit value only while the propagated workspace still
+  matches the checkout's canonical implicit identity.
 - If root `.env.local` is absent, `pnpm runtime:setup` uses the harness built-in
   Postgres fallback and prints an advisory warning. Machines that run Postgres
   on a different local host or port should run

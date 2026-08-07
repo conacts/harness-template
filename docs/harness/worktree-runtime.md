@@ -429,6 +429,15 @@ The exact loader can evolve, but the contract should stay predictable:
 
 The final resolved output must be redacted in logs and diagnostics.
 
+`pnpm harness exec` also carries the resolved workspace identity source across
+repository-owned child commands. Its internal `HARNESS_INTERNAL_WORKSPACE_SOURCE`
+value preserves an implicit canonical-path lease when the generated
+`HARNESS_WORKSPACE` is re-exported. The marker is accepted as implicit only when
+that workspace value still equals the checkout's canonical implicit slug; a
+changed value remains an explicit operator request and continues to require a
+deliberate resource migration. Operator shells should not set the internal
+marker directly.
+
 `pnpm runtime:setup` should warn when no root `.env.local` was loaded and the
 harness is using its built-in `HARNESS_POSTGRES_URL` fallback. The warning is
 advisory only: machines may run Postgres on different local ports, and the

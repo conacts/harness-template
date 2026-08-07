@@ -188,6 +188,12 @@ processes. Use `--` before child commands that contain flags:
 pnpm harness exec -- pnpm --filter app dev:next
 ```
 
+The passthrough preserves whether the current workspace lease came from the
+canonical checkout path or an explicit operator `HARNESS_WORKSPACE`. This lets
+nested repository commands reuse an implicit lease without treating the
+generated workspace value as a new override. A changed operator value remains
+explicit and fails closed under the normal migration contract.
+
 ### Project rename
 
 Use the harness command for project identity changes:
