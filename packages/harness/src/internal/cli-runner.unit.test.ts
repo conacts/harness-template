@@ -12,7 +12,10 @@ import {
   runHarnessCliEffect,
   shouldUseHarnessRuntimeEnv,
 } from "./cli-runner.js"
-import { resolveHarnessContextEffect } from "../context.js"
+import {
+  HARNESS_INTERNAL_WORKSPACE_SOURCE_ENV_VAR,
+  resolveHarnessContextEffect,
+} from "../context.js"
 import {
   CodexExampleEnvMissingError,
   CodexLocalEnvMissingError,
@@ -21,6 +24,7 @@ import {
   HarnessUsageError,
 } from "../errors.js"
 import { writeHarnessRuntimeFilesEffect } from "../setup.js"
+import { readHarnessRuntimeEnvEffect } from "../runtime-env.js"
 
 describe("runHarnessCli", () => {
   it.effect("prints usage for help requests", () =>
@@ -319,6 +323,7 @@ describe("mergeHarnessExecEnv", () => {
         HARNESS_WORKSPACE: "shell",
         PORTLESS_STATE_DIR: "/shell/portless",
       },
+      workspaceSource: "explicit",
     })
 
     assert.strictEqual(env.DATABASE_URL, "postgres://shell/override")
@@ -327,7 +332,102 @@ describe("mergeHarnessExecEnv", () => {
     assert.strictEqual(env.HARNESS_PORTLESS_PROXY_PORT, "1355")
     assert.strictEqual(env.PORTLESS_STATE_DIR, "/generated/portless")
     assert.strictEqual(env.NODE_EXTRA_CA_CERTS, "/certs/portless-ca.pem")
+    assert.strictEqual(env[HARNESS_INTERNAL_WORKSPACE_SOURCE_ENV_VAR], "explicit")
   })
+
+  it.effect("preserves an implicit lease through the nested harness exec context", () =>
+    Effect.gen(function* () {
+      const cwd = yield* Effect.sync(() => createHarnessCliRepo())
+      const resourceRegistryPath = path.join(cwd, ".test-machine", "resource-leases.json")
+      const original = yield* resolveHarnessContextEffect({
+        cwd,
+        env: {},
+        resourceRegistryPath,
+      })
+      yield* writeHarnessRuntimeFilesEffect(original)
+      const runtimeEnv = yield* readHarnessRuntimeEnvEffect(original)
+      const childEnv = mergeHarnessExecEnv({
+        runtimeEnv,
+        shellEnv: {},
+        workspaceSource: original.workspace.source,
+      })
+      const nested = yield* resolveHarnessContextEffect({
+        cwd,
+        env: childEnv,
+        resourceRegistryPath,
+      })
+
+      assert.strictEqual(original.workspace.source, "implicit")
+      assert.strictEqual(childEnv[HARNESS_INTERNAL_WORKSPACE_SOURCE_ENV_VAR], "implicit")
+      assert.strictEqual(nested.workspace.source, "implicit")
+      assert.strictEqual(nested.workspace.slug, original.workspace.slug)
+      assert.strictEqual(nested.resourceLease.id, original.resourceLease.id)
+    })
+  )
+
+  it.effect("keeps a stable operator workspace explicit through nested harness exec", () =>
+    Effect.gen(function* () {
+      const cwd = yield* Effect.sync(() => createHarnessCliRepo())
+      const resourceRegistryPath = path.join(cwd, ".test-machine", "resource-leases.json")
+      const shellEnv = { HARNESS_WORKSPACE: "operator-workspace" }
+      const original = yield* resolveHarnessContextEffect({
+        cwd,
+        env: shellEnv,
+        resourceRegistryPath,
+      })
+      yield* writeHarnessRuntimeFilesEffect(original)
+      const runtimeEnv = yield* readHarnessRuntimeEnvEffect(original)
+      const childEnv = mergeHarnessExecEnv({
+        runtimeEnv,
+        shellEnv,
+        workspaceSource: original.workspace.source,
+      })
+      const nested = yield* resolveHarnessContextEffect({
+        cwd,
+        env: childEnv,
+        resourceRegistryPath,
+      })
+
+      assert.strictEqual(original.workspace.source, "explicit")
+      assert.strictEqual(childEnv[HARNESS_INTERNAL_WORKSPACE_SOURCE_ENV_VAR], "explicit")
+      assert.strictEqual(nested.workspace.source, "explicit")
+      assert.strictEqual(nested.workspace.slug, "operator-workspace")
+      assert.strictEqual(nested.resourceLease.id, original.resourceLease.id)
+    })
+  )
+
+  it.effect("rejects a changed operator workspace inherited from an implicit exec", () =>
+    Effect.gen(function* () {
+      const cwd = yield* Effect.sync(() => createHarnessCliRepo())
+      const resourceRegistryPath = path.join(cwd, ".test-machine", "resource-leases.json")
+      const original = yield* resolveHarnessContextEffect({
+        cwd,
+        env: {},
+        resourceRegistryPath,
+      })
+      yield* writeHarnessRuntimeFilesEffect(original)
+      const runtimeEnv = yield* readHarnessRuntimeEnvEffect(original)
+      const childEnv = mergeHarnessExecEnv({
+        runtimeEnv,
+        shellEnv: {},
+        workspaceSource: original.workspace.source,
+      })
+      const error = yield* Effect.flip(
+        resolveHarnessContextEffect({
+          cwd,
+          env: {
+            ...childEnv,
+            HARNESS_WORKSPACE: "changed-by-operator",
+          },
+          resourceRegistryPath,
+        })
+      )
+
+      assert.instanceOf(error, HarnessContextResolveError)
+      assert.include(error.message, "workspace identity differs")
+      assert.include(error.message, "Requested: changed-by-operator (explicit)")
+    })
+  )
 })
 
 describe("shouldUseHarnessRuntimeEnv", () => {
@@ -398,6 +498,17 @@ function createRenameCliRepo(): string {
     cwd: repoRoot,
     stdio: "ignore",
   })
+
+  return repoRoot
+}
+
+function createHarnessCliRepo(): string {
+  const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-cli-context-"))
+
+  fs.writeFileSync(
+    path.join(repoRoot, "harness.config.ts"),
+    "export default { projectName: 'example', postgres: { databasePrefix: 'example' } };\n"
+  )
 
   return repoRoot
 }
