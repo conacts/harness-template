@@ -64,6 +64,27 @@ describe("browser session diagnostics", () => {
     ])
   })
 
+  it("clicks exact visible text through the browser's semantic locator", async () => {
+    const calls: string[][] = []
+    const browser = createBrowserSession(env, "text-click-test", {
+      execute: async (args) => {
+        calls.push([...args])
+        return JSON.stringify({ data: {}, error: null, success: true })
+      },
+    })
+
+    await browser.clickText("Harness Reference Organization")
+
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.slice(6)).toEqual([
+      "find",
+      "text",
+      "Harness Reference Organization",
+      "click",
+      "--exact",
+    ])
+  })
+
   it("returns successful command results", () => {
     expect(
       parseAgentBrowserCommandOutput(

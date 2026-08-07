@@ -98,18 +98,7 @@ export function createBrowserSession(
 
       await run(["wait", "100"])
     },
-    clickText: async (text: string) => {
-      const clicked = await run([
-        "eval",
-        `(() => { const element = Array.from(document.querySelectorAll('[role="menuitemradio"]')).find((candidate) => candidate.textContent?.trim() === ${JSON.stringify(text)} && candidate.getClientRects().length > 0); if (!(element instanceof HTMLElement)) return false; element.click(); return true; })()`,
-      ])
-
-      if (clicked !== true) {
-        throw browserCommandFailure(["click"])
-      }
-
-      await run(["wait", "100"])
-    },
+    clickText: (text: string) => run(["find", "text", text, "click", "--exact"]),
     close: () => run(["close"]),
     fill: async (label: string, value: string) => {
       const filled = await run(["eval", createFillControlByLabelScript(label, value)])
