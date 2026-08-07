@@ -515,29 +515,24 @@ async function cleanupExistingReferenceOrganizationForReplacement(input: {
   }
 
   const membersByUserId = new Map(members.rows.map((member) => [member.user_id, member]))
+  const workspace = workspaces.rows.at(0)
   const replacementScopeIsExact =
     organizations.rows.length === 1 &&
     users.rows.length === expectedUsers.length &&
     members.rows.length === expectedMemberRoles.length &&
-    expectedMemberRoles.every(({ role, userId }) => membersByUserId.get(userId)?.role === role) &&
+    expectedMemberRoles.every(({ role, userId }) =>
+      members.rows.some((member) => member.user_id === userId && member.role === role)
+    ) &&
     workspaces.rows.length === 1 &&
-    workspaces.rows[0]?.name === "Reference Operations" &&
-    workspaces.rows[0]?.slug === `reference-operations-${input.runId}`
+    workspace !== undefined &&
+    workspace.name === "Reference Operations" &&
+    workspace.slug === `reference-operations-${input.runId}`
 
   if (!replacementScopeIsExact) {
     throw new ExampleCleanupInputError({
       code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
       message:
         "Replacement requires the exact prior reference-organization graph with no additional resources.",
-      resourceKey: `organization:${input.identity.organization.id}`,
-    })
-  }
-
-  const workspace = workspaces.rows[0]
-  if (workspace === undefined) {
-    throw new ExampleCleanupInputError({
-      code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
-      message: "Replacement could not identify the prior reference workspace.",
       resourceKey: `organization:${input.identity.organization.id}`,
     })
   }
