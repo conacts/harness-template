@@ -5,7 +5,11 @@ import {
   ExampleInputError,
   ExampleMaterializerTargetError,
 } from "../../../errors.js"
-import { createResolvedExample, type ResolvedExample } from "../../../resolved-examples/index.js"
+import {
+  createExampleResourceKey,
+  createResolvedExample,
+  type ResolvedExample,
+} from "../../../resolved-examples/index.js"
 import {
   validateArtifactWorkflowMaterializerTargetEffect,
   type ArtifactWorkflowMaterializerTarget,
@@ -69,10 +73,10 @@ async function materializeReferenceOrganization(
   })
 
   if (input.replaceExisting === true) {
-    const { cleanupTestDatabaseResources } = await import("@repo/db/testing")
-    await cleanupTestDatabaseResources(input.dbClient.pool, {
-      organizationIds: [identity.organization.id],
-      userIds: [identity.owner.id, identity.admin.id, identity.member.id, identity.outsider.id],
+    await cleanupExistingReferenceOrganizationForReplacement({
+      dbClient: input.dbClient,
+      identity,
+      runId: input.runId,
     })
   }
 
@@ -451,6 +455,155 @@ export const cleanupReferenceOrganizationExampleEffect = Effect.fn(
 
 type ReferenceCleanupDbClient = {
   readonly pool: Pick<DbClientModule["pool"], "query">
+}
+
+type ReferenceMaterializationResource = ExampleMaterializationProjection["resources"][number]
+
+async function cleanupExistingReferenceOrganizationForReplacement(input: {
+  readonly dbClient: DbClientModule
+  readonly identity: {
+    readonly admin: { readonly id: string; readonly name: string }
+    readonly member: { readonly id: string; readonly name: string }
+    readonly organization: { readonly id: string; readonly name: string }
+    readonly outsider: { readonly id: string; readonly name: string }
+    readonly owner: { readonly id: string; readonly name: string }
+  }
+  readonly runId: string
+}): Promise<void> {
+  const expectedUsers = [
+    input.identity.owner,
+    input.identity.admin,
+    input.identity.member,
+    input.identity.outsider,
+  ]
+  const expectedMemberRoles = [
+    { role: "owner", userId: input.identity.owner.id },
+    { role: "admin", userId: input.identity.admin.id },
+    { role: "member", userId: input.identity.member.id },
+  ] as const
+  const [organizations, users, members, workspaces] = await Promise.all([
+    input.dbClient.pool.query<{ id: string }>(`select "id" from "organization" where "id" = $1`, [
+      input.identity.organization.id,
+    ]),
+    input.dbClient.pool.query<{ id: string }>(
+      `select "id" from "user" where "id" = any($1::text[]) order by "id"`,
+      [expectedUsers.map((user) => user.id)]
+    ),
+    input.dbClient.pool.query<{ id: string; role: string; user_id: string }>(
+      `select "id", "role", "user_id"
+      from "member"
+      where "organization_id" = $1
+      order by "role", "user_id"`,
+      [input.identity.organization.id]
+    ),
+    input.dbClient.pool.query<{ id: string; name: string; slug: string }>(
+      `select "id", "name", "slug"
+      from "workspace"
+      where "organization_id" = $1
+      order by "id"`,
+      [input.identity.organization.id]
+    ),
+  ])
+
+  if (
+    organizations.rows.length === 0 &&
+    users.rows.length === 0 &&
+    members.rows.length === 0 &&
+    workspaces.rows.length === 0
+  ) {
+    return
+  }
+
+  const membersByUserId = new Map(members.rows.map((member) => [member.user_id, member]))
+  const replacementScopeIsExact =
+    organizations.rows.length === 1 &&
+    users.rows.length === expectedUsers.length &&
+    members.rows.length === expectedMemberRoles.length &&
+    expectedMemberRoles.every(({ role, userId }) => membersByUserId.get(userId)?.role === role) &&
+    workspaces.rows.length === 1 &&
+    workspaces.rows[0]?.name === "Reference Operations" &&
+    workspaces.rows[0]?.slug === `reference-operations-${input.runId}`
+
+  if (!replacementScopeIsExact) {
+    throw new ExampleCleanupInputError({
+      code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+      message:
+        "Replacement requires the exact prior reference-organization graph with no additional resources.",
+      resourceKey: `organization:${input.identity.organization.id}`,
+    })
+  }
+
+  const workspace = workspaces.rows[0]
+  if (workspace === undefined) {
+    throw new ExampleCleanupInputError({
+      code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+      message: "Replacement could not identify the prior reference workspace.",
+      resourceKey: `organization:${input.identity.organization.id}`,
+    })
+  }
+
+  const memberResources = expectedMemberRoles.map(({ role, userId }) => {
+    const member = membersByUserId.get(userId)
+    if (member === undefined) {
+      throw new ExampleCleanupInputError({
+        code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+        message: "Replacement could not identify the prior reference memberships.",
+        resourceKey: `organization:${input.identity.organization.id}`,
+      })
+    }
+
+    return replacementResource("@repo/auth", "member", member.id, role)
+  })
+  const workspaceResource = replacementResource(
+    "@repo/workspaces",
+    "workspace",
+    workspace.id,
+    workspace.name
+  )
+  const orderedCleanupResources = [
+    workspaceResource,
+    ...memberResources,
+    ...expectedUsers.map((user) => replacementResource("@repo/auth", "user", user.id, user.name)),
+    replacementResource(
+      "@repo/auth",
+      "organization",
+      input.identity.organization.id,
+      input.identity.organization.name
+    ),
+  ]
+  const cleanupResult = await cleanupReferenceOrganizationTransaction({
+    dbClient: input.dbClient,
+    expectedMemberUserIds: expectedMemberRoles.map(({ userId }) => userId),
+    expectedUserIds: expectedUsers.map((user) => user.id),
+    memberResources,
+    orderedCleanupResources,
+    organizationId: input.identity.organization.id,
+    workspaceResource,
+  })
+
+  if (cleanupResult.kind === "preflight-failed" || !cleanupResult.cleanupSucceeded) {
+    throw new ExampleCleanupInputError({
+      code: "EXAMPLES_CLEANUP_RESOURCE_PREFLIGHT_FAILED",
+      message: "Replacement could not safely clean the prior reference-organization graph.",
+      resourceKey: `organization:${input.identity.organization.id}`,
+    })
+  }
+}
+
+function replacementResource(
+  ownerPackage: string,
+  resourceType: string,
+  resourceId: string,
+  label: string
+): ReferenceMaterializationResource {
+  return {
+    label,
+    lifecycle: "created",
+    ownerPackage,
+    resourceId,
+    resourceKey: createExampleResourceKey(resourceType, resourceId),
+    resourceType,
+  }
 }
 
 type ReferenceCleanupTransactionResult =

@@ -229,7 +229,9 @@ silently creating sign-in accounts. The command creates Better Auth credential
 accounts through Better Auth's password endpoint, emits only actor emails and a
 canonical sign-in URL, and never returns a password, hash, session, or token.
 Use `--replace-existing` only to refresh the deterministic resources owned by
-the same run id. Cleanup validates the complete nine-resource receipt graph and
+the same run id. Replacement first requires the exact prior reference graph and
+refuses to delete it when the organization contains additional resources.
+Cleanup validates the complete nine-resource receipt graph and
 its database ownership before deleting, rejects organization-, user-, or
 reference-owned resources outside that receipt while allowing the four
 materializer-created credential accounts and non-impersonated browser sessions
