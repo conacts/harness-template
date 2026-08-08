@@ -2,10 +2,9 @@ import type { AuditService } from "@repo/audit"
 import type { AccessActorInput, AccessPermissionGrant } from "@repo/access"
 import type { Effect } from "effect"
 
-import type { BillingMetadata, BillingProvider } from "@repo/db/schema"
-
 import type { PaymentsAuditContext } from "../audit/index.js"
 import type { PaymentsServiceError } from "../errors.js"
+import type { BillingMetadata, BillingProvider } from "../schema.js"
 import type {
   BillingCheckoutSessionRecord,
   BillingCustomerRecord,
@@ -16,7 +15,7 @@ import type {
   StripeBillingProvider,
   StripeCheckoutSessionResult,
   StripeWebhookEventInput,
-} from "../providers/stripe/billing.js"
+} from "../provider.js"
 import type { RunPaymentsLifecycleTransactionEffect } from "./transactions/types.js"
 
 export type { RunPaymentsLifecycleTransactionEffect } from "./transactions/types.js"

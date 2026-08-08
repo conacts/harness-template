@@ -20,6 +20,19 @@ This package owns:
 This package does not own product plan policy, entitlements, pricing-page UI,
 invoice history, customer-portal behavior, or subscription mutation APIs.
 
+## Entry Points
+
+- `@repo/payments/core` is the provider-free contract. It exposes structural
+  billing schemas, typed errors, the Payments repository and provider ports,
+  and the Effect-returning service factory. It does not load Drizzle, the
+  database client, Stripe, or payment environment modules.
+- `@repo/payments/server` is the live server composition. Its
+  `createPaymentsService` supplies the database, Audit, and Stripe adapters.
+- `@repo/payments/testing` exposes the in-memory repository and configurable
+  fake Stripe provider for deterministic consumer tests.
+- `@repo/payments` remains the compatibility entry point and uses the live
+  server composition.
+
 ## Error Boundary
 
 Public Payments errors never retain foreign causes from Stripe, webhook
@@ -85,19 +98,29 @@ claims, provider identity attachment, and recovery remain outside.
 
 ## Smallest Provider-Free Check
 
-The zero-option service keeps database mode ready for lifecycle methods, while
-health itself performs no database or Stripe work:
+The core service requires explicit adapters for lifecycle work. Tests can use
+the public memory repository, fake provider, and Audit harness without loading
+the database, Stripe SDK, or payment environment:
 
 ```ts
-import { createPaymentsService } from "@repo/payments"
+import { createAuditTestHarness } from "@repo/audit/testing"
+import { createPaymentsService } from "@repo/payments/core"
+import {
+  createFakeStripeBillingProvider,
+  createMemoryPaymentsRepository,
+} from "@repo/payments/testing"
 import { Effect } from "effect"
 
-const service = createPaymentsService()
-const health = await Effect.runPromise(service.checkHealthEffect())
+const { auditService } = createAuditTestHarness()
+const repository = createMemoryPaymentsRepository()
+const service = createPaymentsService({
+  audit: auditService,
+  getRepository: () => repository,
+  persistenceMode: "direct",
+  stripe: createFakeStripeBillingProvider(),
+})
 
-if (!health.ok) {
-  throw new Error("Payments health check failed.")
-}
+const health = await Effect.runPromise(service.checkHealthEffect())
 ```
 
 Run Effects only at a test, process, framework, CLI, or compatibility edge.
@@ -115,6 +138,11 @@ The check compiles the same consumer against source and production conditions
 without repository ambient environment augmentation, then runs the production
 export and confirms that a missing Stripe secret still fails at the operation
 boundary.
+
+Use `pnpm --filter @repo/payments test:imports` to run the stricter core import
+closure. It denies database, Drizzle, Stripe, and Payments environment modules
+while completing an audited hosted-checkout lifecycle against the public test
+harness in both source and production conditions.
 
 ## Service Access Classification
 

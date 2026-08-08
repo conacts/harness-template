@@ -4,11 +4,19 @@ Stripe payment infrastructure lives in `packages/payments`.
 
 ## Package Boundary
 
+- `packages/payments/src/core.ts`: provider-free public contract for structural
+  billing schemas, typed errors, repository and provider ports, and the
+  Effect-returning service factory.
+- `packages/payments/src/schema.ts` and `src/provider.ts`: provider-neutral
+  billing record and external-provider vocabulary. The database billing schema
+  mirrors these structural contracts without becoming a core dependency.
 - `packages/payments/src/env.ts`: typed Stripe environment contract.
 - `packages/payments/src/providers/stripe/*`: Stripe SDK helpers and
   Stripe-specific idempotency keys.
 - `packages/payments/src/server.ts`: compatibility re-export for server-side
-  Stripe helpers.
+  Stripe helpers and the live database/Audit/Stripe service composition.
+- `packages/payments/src/testing/*`: public in-memory repository and
+  configurable fake provider for provider-free consumer tests.
 - `packages/payments/src/audit/*`: package-local billing lifecycle audit
   actions.
 - `packages/payments/src/repository.ts` and
@@ -28,6 +36,11 @@ subpath. The template owns one fixed monthly Stripe-hosted Checkout flow as a
 core paid-org-access primitive. Keep richer product lookup, plan policy,
 entitlements, and pricing-page behavior in the app or domain module that owns
 the business model.
+
+Consumers that supply their own persistence and provider adapters should import
+`@repo/payments/core`. Importing that subpath must not load `@repo/db`, Drizzle,
+Stripe, or Payments environment validation. `@repo/payments/server` and the
+root compatibility entry point deliberately select the live adapters.
 
 ## Distribution And CLI Contract
 
@@ -178,7 +191,8 @@ transaction 4: upsert billing_subscription -> audit billing.subscription.updated
 
 ### Persistence Composition Modes
 
-`createPaymentsService` uses the repository-wide persistence vocabulary:
+The live `createPaymentsService` from `@repo/payments/server` uses the
+repository-wide persistence vocabulary:
 
 | Mode | Construction | Atomicity |
 |---|---|---|
@@ -189,6 +203,13 @@ transaction 4: upsert billing_subscription -> audit billing.subscription.updated
 Repository or Audit injection never changes persistence semantics implicitly.
 Invalid or unsupported combinations throw synchronously during service
 construction, before repository, provider, or lifecycle work begins.
+
+The provider-free factory from `@repo/payments/core` uses the same options but
+does not invent live defaults. Core consumers must inject the repository,
+Audit, provider, and transaction behavior needed by the selected mode. Missing
+adapters fail at the operation boundary. Public testing helpers provide a
+faithful memory repository and configurable fake provider; they return Effects
+and never run Effects internally.
 
 Direct and custom composition must resolve one stable root Payments logical
 store. Repeated resolutions may return different adapter objects, but they must

@@ -30,3 +30,4 @@ export {
   type StripeUnhandledWebhookEvent,
   type StripeWebhookEventInput,
 } from "./providers/stripe/index.js"
+export { createPaymentsService } from "./service/runtime.js"

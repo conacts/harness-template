@@ -2,7 +2,7 @@ import type {
   StripeCheckoutSessionCompletedWebhookEvent,
   StripeSubscriptionWebhookEvent,
   StripeUnhandledWebhookEvent,
-} from "../providers/stripe/billing.js"
+} from "../provider.js"
 import type { StripeWebhookSyncResult } from "./types.js"
 
 export function createHandledWebhookResult(input: {
