@@ -561,6 +561,14 @@ connector. If readback is inconsistent, stop before further assignment and
 repair the visible partial state; otherwise continue delivery without opening
 a systemic blocker solely for the missing automation path.
 
+Linear's native editor may flatten a multiline cohort marker. When it does,
+discard the draft and preserve the marker. Record the fresh admission as a
+chained `codex-cycle-event` on the Operations Ledger instead. The event must
+name the current cycle, point back to the marker's current event, list the
+complete admitted cohort, and match exact live non-terminal membership after
+assignment. That proven event extends the derived active set for builders even
+when the description-only helper is unavailable.
+
 ## Ledger And Completion
 
 Record recoveries, promotions, cycle transitions, and blocker transitions on

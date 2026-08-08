@@ -48,6 +48,13 @@ signoff.
 
 Select at most one issue from Linear team `HAR` in `Todo` that is named in the
 active cycle's `codex-cycle-cohort` marker while that marker has `status: open`.
+For an explicitly authorized interactive velocity fallback, a later chained
+`codex-cycle-event` admission on the Operations Ledger is also authoritative
+when it names the same cycle, follows the marker's current event pointer, and
+its complete issue list exactly matches the cycle's live non-terminal
+membership. This narrow fallback exists because Linear's native cycle editor
+may normalize the multiline marker; do not rewrite or flatten the marker merely
+to make the UI accept it.
 When release-scoped program control is active, the issue must also belong to
 the marker's exact release and reach its terminal issue:
 
@@ -64,7 +71,8 @@ the single candidate selected by the ordering above.
 Skip issues that:
 
 - are not named in the active daily wave's derived active set, or the cohort marker is missing,
-  `forming`, `closing`, or inconsistent with cycle membership;
+  `forming`, `closing`, or inconsistent with cycle membership after applying
+  any valid chained interactive admission event;
 - are outside the active program release, cannot reach its terminal issue, or
   depend on an active blocker outside that release;
 - have any blocker not in `Done`;

@@ -323,6 +323,12 @@ and after every mutation, read back the current and next cycles, membership,
 and issue states through the authenticated connector. Preserve the append-only
 cohort history, keep ineligible work cycle-free, and do not leave a partially
 assigned successor. Missing cycle automation alone must not pause ready work.
+If the native editor would normalize the multiline marker, discard that edit
+and record a chained Operations Ledger admission event whose complete issue
+list exactly matches the current cycle's live non-terminal membership. That
+event is an authoritative active-cohort extension for builders until the
+description-only helper is available; it does not waive Ready Contract or
+blocker checks.
 See
 [`../automation/factory-cadence.md`](../automation/factory-cadence.md) and
 [`../automation/janitor-automation.md`](../automation/janitor-automation.md).
