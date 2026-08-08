@@ -4,6 +4,7 @@ import { PaymentsRepositoryError } from "../errors.js"
 import type {
   BillingCheckoutSessionRecord,
   BillingCustomerRecord,
+  BillingMetadata,
   BillingSubscriptionRecord,
 } from "../schema.js"
 import type {
@@ -95,11 +96,11 @@ export function createMemoryPaymentsRepository(
               input.idempotencyKey !== undefined &&
               checkoutSession.idempotencyKey === input.idempotencyKey) ||
             ((input.status ?? "pending") === "pending" &&
-              input.metadataJson?.checkoutUrlRequested === true &&
+              isHostedCheckoutUrlRequested(input.metadataJson) &&
               checkoutSession.organizationId === input.organizationId &&
               checkoutSession.status === "pending" &&
               checkoutSession.pendingHostedClaimAuthoritative &&
-              checkoutSession.metadataJson?.checkoutUrlRequested === true)
+              isHostedCheckoutUrlRequested(checkoutSession.metadataJson))
         )
 
         if (conflictingCheckoutSession) {
@@ -147,11 +148,11 @@ export function createMemoryPaymentsRepository(
               input.idempotencyKey !== undefined &&
               checkoutSession.idempotencyKey === input.idempotencyKey) ||
             ((input.status ?? "pending") === "pending" &&
-              input.metadataJson?.checkoutUrlRequested === true &&
+              isHostedCheckoutUrlRequested(input.metadataJson) &&
               checkoutSession.organizationId === input.organizationId &&
               checkoutSession.status === "pending" &&
               checkoutSession.pendingHostedClaimAuthoritative &&
-              checkoutSession.metadataJson?.checkoutUrlRequested === true)
+              isHostedCheckoutUrlRequested(checkoutSession.metadataJson))
         )
 
         if (conflictingCheckoutSession) {
@@ -508,6 +509,12 @@ function hasValidCheckoutSessionTextFields(input: CreateCheckoutSessionRecordInp
       input.providerCheckoutSessionId === undefined ||
       input.providerCheckoutSessionId.trim().length > 0)
   )
+}
+
+function isHostedCheckoutUrlRequested(metadataJson: BillingMetadata | null | undefined): boolean {
+  const value = metadataJson?.checkoutUrlRequested
+
+  return value === true || value === "true"
 }
 
 function hasMatchingBillingCustomer(

@@ -601,54 +601,63 @@ describe("Payments public testing harness", () => {
     ).resolves.toBeNull()
   })
 
-  it("rejects a second authoritative pending hosted checkout", async () => {
-    const repository = createMemoryPaymentsRepository({
-      customers: [
-        buildBillingCustomerRecord({
-          id: "billing_customer_authoritative_unique",
-          organizationId,
-        }),
-      ],
-    })
-    const checkoutSession = {
-      billingCustomerId: "billing_customer_authoritative_unique",
-      cancelUrl: "https://example.test/cancel",
-      id: "billing_checkout_authoritative_first",
-      idempotencyKey: "checkout-authoritative-first",
-      metadataJson: { checkoutUrlRequested: true },
-      mode: "subscription",
-      organizationId,
-      provider: "stripe",
-      providerCheckoutSessionId: "cs_authoritative_first",
-      successUrl: "https://example.test/success",
-    } as const
+  it("matches the durable authoritative hosted-checkout metadata predicate", async () => {
+    const metadataRepresentations = [
+      [true, "true"],
+      ["true", true],
+    ] as const
 
-    const first = await Effect.runPromise(
-      repository.createCheckoutSessionRecordEffect(checkoutSession)
-    )
-    const error = await Effect.runPromise(
-      Effect.flip(
-        repository.createCheckoutSessionRecordEffect({
-          ...checkoutSession,
-          id: "billing_checkout_authoritative_second",
-          idempotencyKey: "checkout-authoritative-second",
-          providerCheckoutSessionId: "cs_authoritative_second",
-        })
-      )
-    )
+    for (const [index, [existingValue, requestedValue]] of metadataRepresentations.entries()) {
+      const customer = buildBillingCustomerRecord({
+        id: `billing_customer_authoritative_unique_${index}`,
+        organizationId,
+      })
+      const repository = createMemoryPaymentsRepository({ customers: [customer] })
+      const checkoutSession = {
+        billingCustomerId: customer.id,
+        cancelUrl: "https://example.test/cancel",
+        id: `billing_checkout_authoritative_first_${index}`,
+        idempotencyKey: `checkout-authoritative-first-${index}`,
+        metadataJson: { checkoutUrlRequested: existingValue },
+        mode: "subscription",
+        organizationId,
+        provider: "stripe",
+        providerCheckoutSessionId: `cs_authoritative_first_${index}`,
+        successUrl: "https://example.test/success",
+      } as const
+      const conflictingCheckoutSession = {
+        ...checkoutSession,
+        id: `billing_checkout_authoritative_second_${index}`,
+        idempotencyKey: `checkout-authoritative-second-${index}`,
+        metadataJson: { checkoutUrlRequested: requestedValue },
+        providerCheckoutSessionId: `cs_authoritative_second_${index}`,
+      } as const
 
-    expect(error).toMatchObject({
-      _tag: "PaymentsRepositoryError",
-      operation: "createCheckoutSessionRecord",
-    })
-    await expect(
-      Effect.runPromise(
-        repository.findPendingCheckoutSessionByOrganizationEffect({
-          organizationId,
-          provider: "stripe",
-        })
+      const first = await Effect.runPromise(
+        repository.createCheckoutSessionRecordEffect(checkoutSession)
       )
-    ).resolves.toEqual(first)
+      const error = await Effect.runPromise(
+        Effect.flip(repository.createCheckoutSessionRecordEffect(conflictingCheckoutSession))
+      )
+
+      expect(error).toMatchObject({
+        _tag: "PaymentsRepositoryError",
+        operation: "createCheckoutSessionRecord",
+      })
+      await expect(
+        Effect.runPromise(
+          repository.claimPendingCheckoutSessionRecordEffect(conflictingCheckoutSession)
+        )
+      ).resolves.toEqual({ checkoutSession: first, created: false })
+      await expect(
+        Effect.runPromise(
+          repository.findPendingCheckoutSessionByOrganizationEffect({
+            organizationId,
+            provider: "stripe",
+          })
+        )
+      ).resolves.toEqual(first)
+    }
   })
 
   it("rejects checkout-session unique-key conflicts in pending claims", async () => {
