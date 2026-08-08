@@ -44,6 +44,7 @@ export function createFakeStripeBillingProvider(
       ((input) =>
         Effect.succeed(
           createFakeStripeSubscriptionSnapshot({
+            organizationId: null,
             providerSubscriptionId: input.providerSubscriptionId,
           })
         )),

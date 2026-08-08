@@ -1042,6 +1042,89 @@ describe("Payments public testing harness", () => {
     }
   })
 
+  it("derives default fake subscription scope from the completed checkout", async () => {
+    const scopedOrganizationId = "org_payments_default_subscription_scope"
+    const billingCustomerId = "billing_customer_default_subscription_scope"
+    const billingCheckoutSessionId = "billing_checkout_default_subscription_scope"
+    const providerCheckoutSessionId = "cs_default_subscription_scope"
+    const providerSubscriptionId = "sub_default_subscription_scope"
+    const completedAt = new Date("2026-01-02T00:00:00.000Z")
+    const repository = createMemoryPaymentsRepository({
+      checkoutSessions: [
+        buildBillingCheckoutSessionRecord({
+          billingCustomerId,
+          id: billingCheckoutSessionId,
+          organizationId: scopedOrganizationId,
+          providerCheckoutSessionId,
+        }),
+      ],
+      customers: [
+        buildBillingCustomerRecord({
+          id: billingCustomerId,
+          organizationId: scopedOrganizationId,
+          providerCustomerId: `cus_${scopedOrganizationId}`,
+        }),
+      ],
+    })
+    const { auditService } = createAuditTestHarness()
+    const stripe = createFakeStripeBillingProvider({
+      constructWebhookEventEffect: () =>
+        Effect.succeed({
+          checkoutSession: {
+            billingCheckoutSessionId,
+            billingCustomerId,
+            completedAt,
+            metadataJson: null,
+            organizationId: scopedOrganizationId,
+            providerCheckoutSessionId,
+            providerCustomerId: `cus_${scopedOrganizationId}`,
+            providerSubscriptionId,
+          },
+          eventCreatedAt: completedAt,
+          eventId: "evt_default_subscription_scope",
+          eventType: "checkout.session.completed",
+          kind: "checkout_session_completed",
+        }),
+    })
+    const service = createPaymentsService({
+      audit: auditService,
+      createSubscriptionId: () => "billing_subscription_default_scope",
+      getRepository: () => repository,
+      persistenceMode: "direct",
+      stripe,
+    })
+
+    const result = await Effect.runPromise(
+      service.syncStripeWebhookEventEffect({
+        payload: '{"id":"evt_default_subscription_scope"}',
+        signature: "stripe-signature",
+      })
+    )
+    const subscription = await Effect.runPromise(
+      repository.findBillingSubscriptionByProviderEffect({
+        provider: "stripe",
+        providerSubscriptionId,
+      })
+    )
+    const checkout = await Effect.runPromise(
+      repository.findCheckoutSessionByIdEffect({
+        checkoutSessionId: billingCheckoutSessionId,
+        organizationId: scopedOrganizationId,
+      })
+    )
+
+    expect(result.handled).toBe(true)
+    expect(subscription).toMatchObject({
+      billingCustomerId,
+      organizationId: scopedOrganizationId,
+      providerSubscriptionId,
+    })
+    expect(checkout).toMatchObject({
+      completedAt,
+      status: "completed",
+    })
+  })
+
   it("preserves the service-requested expiry with the default fake provider", async () => {
     const requestedAt = new Date("2026-05-22T12:30:00.123Z")
     const expectedExpiresAt = new Date("2026-05-23T11:30:00.000Z")
