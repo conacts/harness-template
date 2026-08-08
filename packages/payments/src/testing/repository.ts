@@ -32,10 +32,10 @@ export function createMemoryPaymentsRepository(
   return {
     createBillingCustomerRecordEffect: (input) =>
       Effect.gen(function* () {
-        if (input.providerCustomerId.trim().length === 0) {
+        if (!hasValidBillingCustomerTextFields(input)) {
           return yield* Effect.fail(
             new PaymentsRepositoryError({
-              cause: new Error("Invalid billing customer provider ID."),
+              cause: new Error("Invalid billing customer fields."),
               operation: "createBillingCustomerRecord",
             })
           )
@@ -487,6 +487,14 @@ export function createMemoryPaymentsRepository(
         return cloneBillingSubscriptionRecord(record)
       }),
   }
+}
+
+function hasValidBillingCustomerTextFields(input: CreateBillingCustomerRecordInput): boolean {
+  return (
+    input.providerCustomerId.trim().length > 0 &&
+    (input.email === null || input.email === undefined || input.email.trim().length > 0) &&
+    (input.name === null || input.name === undefined || input.name.trim().length > 0)
+  )
 }
 
 function hasValidCheckoutSessionTextFields(input: CreateCheckoutSessionRecordInput): boolean {

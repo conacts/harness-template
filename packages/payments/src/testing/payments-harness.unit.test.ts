@@ -285,6 +285,39 @@ describe("Payments public testing harness", () => {
     })
   })
 
+  it("rejects blank customer email and name fields without mutating memory state", async () => {
+    const repository = createMemoryPaymentsRepository()
+
+    for (const [suffix, email, name] of [
+      ["email_empty", "", undefined],
+      ["email_whitespace", "   ", undefined],
+      ["name_empty", undefined, ""],
+      ["name_whitespace", undefined, "   "],
+    ] as const) {
+      const billingCustomerId = `billing_customer_${suffix}`
+      const error = await Effect.runPromise(
+        Effect.flip(
+          repository.createBillingCustomerRecordEffect({
+            email,
+            id: billingCustomerId,
+            name,
+            organizationId: `org_payments_${suffix}`,
+            provider: "stripe",
+            providerCustomerId: `cus_payments_${suffix}`,
+          })
+        )
+      )
+
+      expect(error).toMatchObject({
+        _tag: "PaymentsRepositoryError",
+        operation: "createBillingCustomerRecord",
+      })
+      await expect(
+        Effect.runPromise(repository.findBillingCustomerByIdEffect({ billingCustomerId }))
+      ).resolves.toBeNull()
+    }
+  })
+
   it("selects the newest archived customer by update and creation timestamps", async () => {
     const newestTimestamp = new Date("2026-01-03T00:00:00.000Z")
     const newestArchivedCustomer = buildBillingCustomerRecord({
