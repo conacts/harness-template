@@ -339,11 +339,7 @@ export function createMemoryPaymentsRepository(
           return null
         }
 
-        if (
-          input.providerCheckoutSessionId !== null &&
-          input.providerCheckoutSessionId !== undefined &&
-          input.providerCheckoutSessionId.trim().length === 0
-        ) {
+        if (input.providerCheckoutSessionId?.trim().length === 0) {
           return yield* Effect.fail(
             new PaymentsRepositoryError({
               cause: new Error("Invalid billing checkout session provider completion."),
