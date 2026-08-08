@@ -31,6 +31,19 @@ const authorization = {
   permissionGrants: [{ permissions: ["create"], resource: "billing_checkout_session" }],
 } as const
 
+function setMetadataSourceName(
+  metadata: Readonly<Record<string, unknown>> | null,
+  name: string
+): void {
+  const source = metadata?.["source"]
+
+  if (typeof source !== "object" || source === null) {
+    throw new TypeError("Expected source metadata.")
+  }
+
+  Reflect.set(source, "name", name)
+}
+
 describe("Payments public testing harness", () => {
   it("defers memory repository reads and writes until Effect execution", async () => {
     let nowCalls = 0
@@ -113,8 +126,7 @@ describe("Payments public testing harness", () => {
 
     createdCustomer.createdAt.setUTCFullYear(2040)
     metadataJson.source.name = "mutated input"
-    const createdCustomerMetadata = createdCustomer.metadataJson as typeof metadataJson
-    createdCustomerMetadata.source.name = "mutated result"
+    setMetadataSourceName(createdCustomer.metadataJson, "mutated result")
 
     const firstRead = await Effect.runPromise(
       repository.findBillingCustomerByIdEffect({
@@ -129,8 +141,7 @@ describe("Payments public testing harness", () => {
     expect(firstRead?.createdAt).not.toBe(firstRead?.updatedAt)
 
     firstRead?.updatedAt.setUTCFullYear(2041)
-    const firstReadMetadata = firstRead?.metadataJson as typeof metadataJson
-    firstReadMetadata.source.name = "mutated read"
+    setMetadataSourceName(firstRead?.metadataJson ?? null, "mutated read")
 
     await expect(
       Effect.runPromise(
