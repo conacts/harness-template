@@ -59,6 +59,44 @@ describe("Payments public testing harness", () => {
     expect(nowCalls).toBe(1)
   })
 
+  it("isolates default repository timestamps from caller mutation", async () => {
+    const expectedTimestamp = paymentsTestDate.getTime()
+    const repository = createMemoryPaymentsRepository()
+    const firstCustomer = await Effect.runPromise(
+      repository.createBillingCustomerRecordEffect({
+        id: "billing_customer_clock_first",
+        organizationId: "org_payments_clock_first",
+        provider: "stripe",
+        providerCustomerId: "cus_payments_clock_first",
+      })
+    )
+
+    firstCustomer.createdAt.setUTCFullYear(2040)
+
+    const secondCustomer = await Effect.runPromise(
+      repository.createBillingCustomerRecordEffect({
+        id: "billing_customer_clock_second",
+        organizationId: "org_payments_clock_second",
+        provider: "stripe",
+        providerCustomerId: "cus_payments_clock_second",
+      })
+    )
+    const separateRepositoryCustomer = await Effect.runPromise(
+      createMemoryPaymentsRepository().createBillingCustomerRecordEffect({
+        id: "billing_customer_clock_separate",
+        organizationId: "org_payments_clock_separate",
+        provider: "stripe",
+        providerCustomerId: "cus_payments_clock_separate",
+      })
+    )
+
+    expect(paymentsTestDate.getTime()).toBe(expectedTimestamp)
+    expect(secondCustomer.createdAt.getTime()).toBe(expectedTimestamp)
+    expect(separateRepositoryCustomer.createdAt.getTime()).toBe(expectedTimestamp)
+    expect(secondCustomer.createdAt).not.toBe(paymentsTestDate)
+    expect(separateRepositoryCustomer.createdAt).not.toBe(paymentsTestDate)
+  })
+
   it("matches durable customer uniqueness constraints", async () => {
     const repository = createMemoryPaymentsRepository()
 

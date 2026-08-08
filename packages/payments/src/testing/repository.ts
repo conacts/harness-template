@@ -24,7 +24,7 @@ export type CreateMemoryPaymentsRepositoryOptions = {
 export function createMemoryPaymentsRepository(
   options: CreateMemoryPaymentsRepositoryOptions = {}
 ): PaymentsRepository {
-  const now = options.now ?? (() => paymentsTestDate)
+  const now = options.now ?? (() => new Date(paymentsTestDate.getTime()))
   const customers = [...(options.customers ?? [])]
   const checkoutSessions = [...(options.checkoutSessions ?? [])]
   const subscriptions = [...(options.subscriptions ?? [])]
