@@ -267,7 +267,7 @@ export function createMemoryPaymentsRepository(
       }),
     findBillingCustomerByIdEffect: (input) =>
       Effect.sync(() => {
-        const record = customers.find((record) => record.id === input.billingCustomerId)
+        const record = customers.find((candidate) => candidate.id === input.billingCustomerId)
 
         return record ? cloneBillingCustomerRecord(record) : null
       }),
