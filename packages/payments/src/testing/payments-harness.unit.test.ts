@@ -804,6 +804,42 @@ describe("Payments public testing harness", () => {
     ).resolves.toEqual(checkout)
   })
 
+  it("rejects blank provider-attempt error summaries without mutating memory state", async () => {
+    const attemptedAt = new Date("2026-01-01T01:00:00.000Z")
+
+    for (const errorSummary of ["", "   "]) {
+      const checkout = buildBillingCheckoutSessionRecord({
+        id: `billing_checkout_release_blank_${errorSummary.length}`,
+        organizationId,
+        providerAttemptStartedAt: attemptedAt,
+      })
+      const repository = createMemoryPaymentsRepository({ checkoutSessions: [checkout] })
+      const error = await Effect.runPromise(
+        Effect.flip(
+          repository.releaseCheckoutSessionProviderAttemptEffect({
+            attemptedAt,
+            checkoutSessionId: checkout.id,
+            errorSummary,
+            organizationId,
+          })
+        )
+      )
+
+      expect(error).toMatchObject({
+        _tag: "PaymentsRepositoryError",
+        operation: "releaseCheckoutSessionProviderAttempt",
+      })
+      await expect(
+        Effect.runPromise(
+          repository.findCheckoutSessionByIdEffect({
+            checkoutSessionId: checkout.id,
+            organizationId,
+          })
+        )
+      ).resolves.toEqual(checkout)
+    }
+  })
+
   it("matches durable pending-checkout selection order for preserved rows", async () => {
     const newestCreatedAt = new Date("2026-01-02T00:00:00.000Z")
     const repository = createMemoryPaymentsRepository({

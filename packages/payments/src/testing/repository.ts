@@ -385,7 +385,7 @@ export function createMemoryPaymentsRepository(
         return cloneBillingCheckoutSessionRecord(updated)
       }),
     releaseCheckoutSessionProviderAttemptEffect: (input) =>
-      Effect.sync(() => {
+      Effect.gen(function* () {
         const index = checkoutSessions.findIndex(
           (record) =>
             record.id === input.checkoutSessionId &&
@@ -398,6 +398,15 @@ export function createMemoryPaymentsRepository(
 
         if (!existing) {
           return null
+        }
+
+        if (input.errorSummary.trim().length === 0) {
+          return yield* Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("Invalid billing checkout session provider error summary."),
+              operation: "releaseCheckoutSessionProviderAttempt",
+            })
+          )
         }
 
         const updated = cloneBillingCheckoutSessionRecord({
