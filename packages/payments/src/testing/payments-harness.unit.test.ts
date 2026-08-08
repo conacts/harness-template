@@ -554,6 +554,40 @@ describe("Payments public testing harness", () => {
     expect(preserved).toEqual(secondCheckout)
   })
 
+  it("rejects blank provider checkout-session attachments", async () => {
+    const checkout = buildBillingCheckoutSessionRecord({
+      id: "billing_checkout_attach_blank",
+      organizationId,
+    })
+    const repository = createMemoryPaymentsRepository({ checkoutSessions: [checkout] })
+
+    for (const providerCheckoutSessionId of ["", "   "]) {
+      const error = await Effect.runPromise(
+        Effect.flip(
+          repository.attachCheckoutSessionProviderEffect({
+            checkoutSessionId: checkout.id,
+            organizationId,
+            providerCheckoutSessionId,
+          })
+        )
+      )
+
+      expect(error).toMatchObject({
+        _tag: "PaymentsRepositoryError",
+        operation: "attachCheckoutSessionProvider",
+      })
+    }
+
+    await expect(
+      Effect.runPromise(
+        repository.findCheckoutSessionByIdEffect({
+          checkoutSessionId: checkout.id,
+          organizationId,
+        })
+      )
+    ).resolves.toEqual(checkout)
+  })
+
   it("matches durable pending-checkout selection order for preserved rows", async () => {
     const newestCreatedAt = new Date("2026-01-02T00:00:00.000Z")
     const repository = createMemoryPaymentsRepository({

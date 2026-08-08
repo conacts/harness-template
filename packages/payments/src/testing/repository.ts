@@ -193,6 +193,15 @@ export function createMemoryPaymentsRepository(
           return null
         }
 
+        if (input.providerCheckoutSessionId.trim().length === 0) {
+          return yield* Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("Invalid billing checkout session provider attachment."),
+              operation: "attachCheckoutSessionProvider",
+            })
+          )
+        }
+
         const conflictingCheckoutSession = checkoutSessions.find(
           (checkoutSession) =>
             checkoutSession.id !== existing.id &&
