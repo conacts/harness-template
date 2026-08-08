@@ -914,6 +914,98 @@ describe("Payments public testing harness", () => {
     expect(rejected).toBeNull()
   })
 
+  it("rejects blank subscription provider identifiers without mutating memory state", async () => {
+    const invalidInputs = [
+      {
+        providerPriceId: "price_subscription_valid",
+        providerSubscriptionId: "",
+        suffix: "provider_subscription_empty",
+      },
+      {
+        providerPriceId: "price_subscription_valid",
+        providerSubscriptionId: "   ",
+        suffix: "provider_subscription_whitespace",
+      },
+      {
+        providerPriceId: "",
+        providerSubscriptionId: "sub_provider_price_empty",
+        suffix: "provider_price_empty",
+      },
+      {
+        providerPriceId: "   ",
+        providerSubscriptionId: "sub_provider_price_whitespace",
+        suffix: "provider_price_whitespace",
+      },
+    ] as const
+
+    for (const invalidInput of invalidInputs) {
+      const repository = createMemoryPaymentsRepository()
+      const id = `billing_subscription_${invalidInput.suffix}`
+      const error = await Effect.runPromise(
+        Effect.flip(
+          repository.upsertSubscriptionSnapshotEffect({
+            id,
+            organizationId,
+            provider: "stripe",
+            providerPriceId: invalidInput.providerPriceId,
+            providerSubscriptionId: invalidInput.providerSubscriptionId,
+            status: "active",
+          })
+        )
+      )
+      const validProviderSubscriptionId = `sub_${invalidInput.suffix}_valid`
+
+      expect(error).toMatchObject({
+        _tag: "PaymentsRepositoryError",
+        operation: "upsertSubscriptionSnapshot",
+      })
+      await expect(
+        Effect.runPromise(
+          repository.upsertSubscriptionSnapshotEffect({
+            id,
+            organizationId,
+            provider: "stripe",
+            providerPriceId: "price_subscription_valid",
+            providerSubscriptionId: validProviderSubscriptionId,
+            status: "active",
+          })
+        )
+      ).resolves.toMatchObject({ id, providerSubscriptionId: validProviderSubscriptionId })
+    }
+
+    const existing = buildBillingSubscriptionRecord({
+      id: "billing_subscription_provider_fields_existing",
+      organizationId,
+      providerPriceId: "price_subscription_existing",
+      providerSubscriptionId: "sub_provider_fields_existing",
+    })
+    const repository = createMemoryPaymentsRepository({ subscriptions: [existing] })
+    const updateError = await Effect.runPromise(
+      Effect.flip(
+        repository.upsertSubscriptionSnapshotEffect({
+          id: existing.id,
+          organizationId,
+          provider: "stripe",
+          providerPriceId: "   ",
+          providerSubscriptionId: existing.providerSubscriptionId,
+          status: "active",
+        })
+      )
+    )
+    const preserved = await Effect.runPromise(
+      repository.findBillingSubscriptionByProviderEffect({
+        provider: "stripe",
+        providerSubscriptionId: existing.providerSubscriptionId,
+      })
+    )
+
+    expect(updateError).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "upsertSubscriptionSnapshot",
+    })
+    expect(preserved).toEqual(existing)
+  })
+
   it("matches the durable subscription customer foreign key", async () => {
     const customer = buildBillingCustomerRecord({
       id: "billing_customer_subscription_fk",

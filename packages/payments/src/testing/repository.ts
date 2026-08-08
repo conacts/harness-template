@@ -383,6 +383,15 @@ export function createMemoryPaymentsRepository(
       }),
     upsertSubscriptionSnapshotEffect: (input) =>
       Effect.gen(function* () {
+        if (!hasValidBillingSubscriptionProviderIdentifiers(input)) {
+          return yield* Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("Invalid billing subscription provider identifiers."),
+              operation: "upsertSubscriptionSnapshot",
+            })
+          )
+        }
+
         const index = subscriptions.findIndex(
           (record) => record.providerSubscriptionId === input.providerSubscriptionId
         )
@@ -467,6 +476,17 @@ function hasBillingCustomer(
   billingCustomerId: string
 ): boolean {
   return customers.some((customer) => customer.id === billingCustomerId)
+}
+
+function hasValidBillingSubscriptionProviderIdentifiers(
+  input: UpsertSubscriptionSnapshotRecordInput
+): boolean {
+  return (
+    input.providerSubscriptionId.trim().length > 0 &&
+    (input.providerPriceId === null ||
+      input.providerPriceId === undefined ||
+      input.providerPriceId.trim().length > 0)
+  )
 }
 
 function hasValidBillingSubscriptionPeriods(record: BillingSubscriptionRecord): boolean {
