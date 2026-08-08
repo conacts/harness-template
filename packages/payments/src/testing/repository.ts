@@ -558,7 +558,8 @@ function normalizeBillingMetadataEffect(
 
   return Effect.try({
     try: () => {
-      const serialized = JSON.stringify(metadataJson)
+      const serializeJson: (value: unknown) => string | undefined = JSON.stringify
+      const serialized = serializeJson(metadataJson)
 
       if (serialized === undefined) {
         throw new TypeError("Billing metadata is not JSON serializable.")
@@ -566,14 +567,18 @@ function normalizeBillingMetadataEffect(
 
       const normalized: unknown = JSON.parse(serialized)
 
-      if (typeof normalized !== "object" || normalized === null || Array.isArray(normalized)) {
+      if (!isBillingMetadata(normalized)) {
         throw new TypeError("Billing metadata must serialize to a JSON object.")
       }
 
-      return normalized as BillingMetadata
+      return normalized
     },
     catch: (cause) => new PaymentsRepositoryError({ cause, operation }),
   })
+}
+
+function isBillingMetadata(value: unknown): value is BillingMetadata {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
 }
 
 function hasMatchingBillingCustomer(
