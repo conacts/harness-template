@@ -156,6 +156,153 @@ describe("Payments public testing harness", () => {
     })
   })
 
+  it("normalizes metadata through durable JSON serialization before writes", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const customer = await Effect.runPromise(
+      repository.createBillingCustomerRecordEffect({
+        id: "billing_customer_json_metadata",
+        metadataJson: { optional: undefined, source: "customer" },
+        organizationId,
+        provider: "stripe",
+        providerCustomerId: "cus_json_metadata",
+      })
+    )
+
+    expect(customer.metadataJson).toEqual({ source: "customer" })
+
+    const customerError = await Effect.runPromise(
+      Effect.flip(
+        repository.createBillingCustomerRecordEffect({
+          id: "billing_customer_invalid_json_metadata",
+          metadataJson: { amount: 1n },
+          organizationId: "org_payments_invalid_customer_metadata",
+          provider: "stripe",
+          providerCustomerId: "cus_invalid_json_metadata",
+        })
+      )
+    )
+
+    expect(customerError).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "createBillingCustomerRecord",
+    })
+
+    const checkoutInput = {
+      billingCustomerId: customer.id,
+      cancelUrl: "https://example.test/cancel",
+      id: "billing_checkout_json_metadata",
+      idempotencyKey: "checkout-json-metadata",
+      metadataJson: { optional: undefined, source: "checkout" },
+      mode: "subscription",
+      organizationId,
+      provider: "stripe",
+      providerCheckoutSessionId: null,
+      successUrl: "https://example.test/success",
+    } as const
+    const checkout = await Effect.runPromise(
+      repository.createCheckoutSessionRecordEffect(checkoutInput)
+    )
+
+    expect(checkout.metadataJson).toEqual({ source: "checkout" })
+
+    const claimError = await Effect.runPromise(
+      Effect.flip(
+        repository.claimPendingCheckoutSessionRecordEffect({
+          ...checkoutInput,
+          id: "billing_checkout_invalid_claim_metadata",
+          idempotencyKey: "checkout-invalid-claim-metadata",
+          metadataJson: { amount: 1n },
+        })
+      )
+    )
+
+    expect(claimError).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "claimPendingCheckoutSessionRecord",
+    })
+
+    const completedCheckout = await Effect.runPromise(
+      repository.markCheckoutSessionCompletedEffect({
+        checkoutSessionId: checkout.id,
+        completedAt: new Date("2026-01-02T00:00:00.000Z"),
+        metadataJson: { optional: undefined, source: "completed" },
+        organizationId,
+      })
+    )
+
+    expect(completedCheckout?.metadataJson).toEqual({ source: "completed" })
+
+    const pendingCheckout = await Effect.runPromise(
+      repository.createCheckoutSessionRecordEffect({
+        ...checkoutInput,
+        id: "billing_checkout_invalid_completion_metadata",
+        idempotencyKey: "checkout-invalid-completion-metadata",
+      })
+    )
+    const completionError = await Effect.runPromise(
+      Effect.flip(
+        repository.markCheckoutSessionCompletedEffect({
+          checkoutSessionId: pendingCheckout.id,
+          completedAt: new Date("2026-01-02T00:00:00.000Z"),
+          metadataJson: { amount: 1n },
+          organizationId,
+        })
+      )
+    )
+
+    expect(completionError).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "markCheckoutSessionCompleted",
+    })
+    await expect(
+      Effect.runPromise(
+        repository.findCheckoutSessionByIdEffect({
+          checkoutSessionId: pendingCheckout.id,
+          organizationId,
+        })
+      )
+    ).resolves.toMatchObject({ metadataJson: { source: "checkout" }, status: "pending" })
+
+    const subscription = await Effect.runPromise(
+      repository.upsertSubscriptionSnapshotEffect({
+        id: "billing_subscription_json_metadata",
+        metadataJson: { optional: undefined, source: "subscription" },
+        organizationId,
+        provider: "stripe",
+        providerSubscriptionId: "sub_json_metadata",
+        status: "active",
+      })
+    )
+
+    expect(subscription.metadataJson).toEqual({ source: "subscription" })
+
+    const subscriptionError = await Effect.runPromise(
+      Effect.flip(
+        repository.upsertSubscriptionSnapshotEffect({
+          id: subscription.id,
+          metadataJson: { amount: 1n },
+          organizationId,
+          provider: "stripe",
+          providerSubscriptionId: subscription.providerSubscriptionId,
+          status: "active",
+        })
+      )
+    )
+
+    expect(subscriptionError).toMatchObject({
+      _tag: "PaymentsRepositoryError",
+      operation: "upsertSubscriptionSnapshot",
+    })
+    await expect(
+      Effect.runPromise(
+        repository.findBillingSubscriptionByProviderEffect({
+          provider: "stripe",
+          providerSubscriptionId: subscription.providerSubscriptionId,
+        })
+      )
+    ).resolves.toEqual(subscription)
+  })
+
   it("isolates default fake provider timestamps from caller mutation", async () => {
     const expectedTimestamp = paymentsTestDate.getTime()
     const stripe = createFakeStripeBillingProvider()

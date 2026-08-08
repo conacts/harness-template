@@ -42,6 +42,12 @@ export function createMemoryPaymentsRepository(
           )
         }
 
+        const metadataJson = yield* normalizeBillingMetadataEffect(
+          input.metadataJson,
+          "createBillingCustomerRecord"
+        )
+        const normalizedInput = { ...input, metadataJson }
+
         const conflictingCustomer = customers.find(
           (customer) =>
             customer.id === input.id ||
@@ -60,7 +66,9 @@ export function createMemoryPaymentsRepository(
           )
         }
 
-        const record = cloneBillingCustomerRecord(createBillingCustomerRecord(input, now()))
+        const record = cloneBillingCustomerRecord(
+          createBillingCustomerRecord(normalizedInput, now())
+        )
 
         customers.push(record)
 
@@ -77,7 +85,13 @@ export function createMemoryPaymentsRepository(
           )
         }
 
-        if (!hasMatchingBillingCustomer(customers, input)) {
+        const metadataJson = yield* normalizeBillingMetadataEffect(
+          input.metadataJson,
+          "createCheckoutSessionRecord"
+        )
+        const normalizedInput = { ...input, metadataJson }
+
+        if (!hasMatchingBillingCustomer(customers, normalizedInput)) {
           return yield* Effect.fail(
             new PaymentsRepositoryError({
               cause: new Error("Invalid billing checkout session customer."),
@@ -96,8 +110,8 @@ export function createMemoryPaymentsRepository(
               input.idempotencyKey !== undefined &&
               checkoutSession.idempotencyKey === input.idempotencyKey) ||
             ((input.status ?? "pending") === "pending" &&
-              isHostedCheckoutUrlRequested(input.metadataJson) &&
-              checkoutSession.organizationId === input.organizationId &&
+              isHostedCheckoutUrlRequested(normalizedInput.metadataJson) &&
+              checkoutSession.organizationId === normalizedInput.organizationId &&
               checkoutSession.status === "pending" &&
               checkoutSession.pendingHostedClaimAuthoritative &&
               isHostedCheckoutUrlRequested(checkoutSession.metadataJson))
@@ -112,7 +126,9 @@ export function createMemoryPaymentsRepository(
           )
         }
 
-        const record = cloneBillingCheckoutSessionRecord(createCheckoutSessionRecord(input, now()))
+        const record = cloneBillingCheckoutSessionRecord(
+          createCheckoutSessionRecord(normalizedInput, now())
+        )
 
         checkoutSessions.push(record)
 
@@ -129,7 +145,13 @@ export function createMemoryPaymentsRepository(
           )
         }
 
-        if (!hasMatchingBillingCustomer(customers, input)) {
+        const metadataJson = yield* normalizeBillingMetadataEffect(
+          input.metadataJson,
+          "claimPendingCheckoutSessionRecord"
+        )
+        const normalizedInput = { ...input, metadataJson }
+
+        if (!hasMatchingBillingCustomer(customers, normalizedInput)) {
           return yield* Effect.fail(
             new PaymentsRepositoryError({
               cause: new Error("Invalid billing checkout session customer."),
@@ -148,8 +170,8 @@ export function createMemoryPaymentsRepository(
               input.idempotencyKey !== undefined &&
               checkoutSession.idempotencyKey === input.idempotencyKey) ||
             ((input.status ?? "pending") === "pending" &&
-              isHostedCheckoutUrlRequested(input.metadataJson) &&
-              checkoutSession.organizationId === input.organizationId &&
+              isHostedCheckoutUrlRequested(normalizedInput.metadataJson) &&
+              checkoutSession.organizationId === normalizedInput.organizationId &&
               checkoutSession.status === "pending" &&
               checkoutSession.pendingHostedClaimAuthoritative &&
               isHostedCheckoutUrlRequested(checkoutSession.metadataJson))
@@ -158,7 +180,7 @@ export function createMemoryPaymentsRepository(
         if (conflictingCheckoutSession) {
           const pendingCheckoutSession = findPendingCheckoutSessionForOrganization(
             checkoutSessions,
-            input
+            normalizedInput
           )
 
           if (pendingCheckoutSession) {
@@ -177,7 +199,7 @@ export function createMemoryPaymentsRepository(
         }
 
         const checkoutSession = cloneBillingCheckoutSessionRecord(
-          createCheckoutSessionRecord(input, now())
+          createCheckoutSessionRecord(normalizedInput, now())
         )
 
         checkoutSessions.push(checkoutSession)
@@ -366,12 +388,16 @@ export function createMemoryPaymentsRepository(
           )
         }
 
+        const metadataJson = yield* normalizeBillingMetadataEffect(
+          input.metadataJson,
+          "markCheckoutSessionCompleted"
+        )
+
         const updated = cloneBillingCheckoutSessionRecord({
           ...existing,
           completedAt: input.completedAt,
           errorSummary: null,
-          metadataJson:
-            input.metadataJson === undefined ? existing.metadataJson : input.metadataJson,
+          metadataJson: metadataJson === undefined ? existing.metadataJson : metadataJson,
           providerCheckoutSessionId:
             input.providerCheckoutSessionId === undefined
               ? existing.providerCheckoutSessionId
@@ -465,8 +491,14 @@ export function createMemoryPaymentsRepository(
           )
         }
 
+        const metadataJson = yield* normalizeBillingMetadataEffect(
+          input.metadataJson,
+          "upsertSubscriptionSnapshot"
+        )
+        const normalizedInput = { ...input, metadataJson }
+
         const record = cloneBillingSubscriptionRecord(
-          createBillingSubscriptionRecord(input, existing, now())
+          createBillingSubscriptionRecord(normalizedInput, existing, now())
         )
 
         if (!hasValidBillingSubscriptionPeriods(record)) {
@@ -514,6 +546,34 @@ function isHostedCheckoutUrlRequested(metadataJson: BillingMetadata | null | und
   const value = metadataJson?.checkoutUrlRequested
 
   return value === true || value === "true"
+}
+
+function normalizeBillingMetadataEffect(
+  metadataJson: BillingMetadata | null | undefined,
+  operation: string
+): Effect.Effect<BillingMetadata | null | undefined, PaymentsRepositoryError> {
+  if (metadataJson === null || metadataJson === undefined) {
+    return Effect.succeed(metadataJson)
+  }
+
+  return Effect.try({
+    try: () => {
+      const serialized = JSON.stringify(metadataJson)
+
+      if (serialized === undefined) {
+        throw new TypeError("Billing metadata is not JSON serializable.")
+      }
+
+      const normalized: unknown = JSON.parse(serialized)
+
+      if (typeof normalized !== "object" || normalized === null || Array.isArray(normalized)) {
+        throw new TypeError("Billing metadata must serialize to a JSON object.")
+      }
+
+      return normalized as BillingMetadata
+    },
+    catch: (cause) => new PaymentsRepositoryError({ cause, operation }),
+  })
 }
 
 function hasMatchingBillingCustomer(
