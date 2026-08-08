@@ -8,6 +8,7 @@ import {
   PaymentsRepositoryError,
   PaymentsWebhookVerificationError,
 } from "../errors.js"
+import type { CreateCheckoutSessionRecordInput } from "../repository/types.js"
 import { createPaymentsService } from "../service/factory.js"
 import {
   buildBillingCheckoutSessionRecord,
@@ -319,6 +320,91 @@ describe("Payments public testing harness", () => {
         _tag: "PaymentsRepositoryError",
         operation: "createCheckoutSessionRecord",
       })
+    }
+  })
+
+  it("rejects blank checkout-session fields before memory mutation", async () => {
+    const customer = buildBillingCustomerRecord({
+      id: "billing_customer_checkout_blank",
+      organizationId,
+    })
+    const checkoutSession = {
+      billingCustomerId: customer.id,
+      cancelUrl: "https://example.test/cancel",
+      id: "billing_checkout_blank",
+      idempotencyKey: "checkout-idempotency-blank",
+      mode: "subscription",
+      organizationId,
+      provider: "stripe",
+      providerCheckoutSessionId: "cs_checkout_blank",
+      successUrl: "https://example.test/success",
+    } satisfies CreateCheckoutSessionRecordInput
+    const invalidFields = [
+      ["success_url_empty", "successUrl", ""],
+      ["success_url_whitespace", "successUrl", "   "],
+      ["cancel_url_empty", "cancelUrl", ""],
+      ["cancel_url_whitespace", "cancelUrl", "   "],
+      ["idempotency_key_empty", "idempotencyKey", ""],
+      ["idempotency_key_whitespace", "idempotencyKey", "   "],
+      ["provider_id_empty", "providerCheckoutSessionId", ""],
+      ["provider_id_whitespace", "providerCheckoutSessionId", "   "],
+    ] as const satisfies ReadonlyArray<
+      readonly [
+        string,
+        keyof Pick<
+          CreateCheckoutSessionRecordInput,
+          "cancelUrl" | "idempotencyKey" | "providerCheckoutSessionId" | "successUrl"
+        >,
+        string,
+      ]
+    >
+
+    for (const [suffix, field, value] of invalidFields) {
+      const invalidInput = {
+        ...checkoutSession,
+        [field]: value,
+        id: `billing_checkout_create_${suffix}`,
+      }
+      const createRepository = createMemoryPaymentsRepository({ customers: [customer] })
+      const createError = await Effect.runPromise(
+        Effect.flip(createRepository.createCheckoutSessionRecordEffect(invalidInput))
+      )
+
+      expect(createError).toMatchObject({
+        _tag: "PaymentsRepositoryError",
+        operation: "createCheckoutSessionRecord",
+      })
+      await expect(
+        Effect.runPromise(
+          createRepository.createCheckoutSessionRecordEffect({
+            ...checkoutSession,
+            id: invalidInput.id,
+          })
+        )
+      ).resolves.toMatchObject({ id: invalidInput.id })
+
+      const claimInput = {
+        ...invalidInput,
+        id: `billing_checkout_claim_${suffix}`,
+        metadataJson: { checkoutUrlRequested: true },
+      } as const
+      const claimRepository = createMemoryPaymentsRepository({ customers: [customer] })
+      const claimError = await Effect.runPromise(
+        Effect.flip(claimRepository.claimPendingCheckoutSessionRecordEffect(claimInput))
+      )
+
+      expect(claimError).toMatchObject({
+        _tag: "PaymentsRepositoryError",
+        operation: "claimPendingCheckoutSessionRecord",
+      })
+      await expect(
+        Effect.runPromise(
+          claimRepository.createCheckoutSessionRecordEffect({
+            ...checkoutSession,
+            id: claimInput.id,
+          })
+        )
+      ).resolves.toMatchObject({ id: claimInput.id })
     }
   })
 

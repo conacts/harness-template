@@ -67,6 +67,15 @@ export function createMemoryPaymentsRepository(
       }),
     createCheckoutSessionRecordEffect: (input) =>
       Effect.gen(function* () {
+        if (!hasValidCheckoutSessionTextFields(input)) {
+          return yield* Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("Invalid billing checkout session fields."),
+              operation: "createCheckoutSessionRecord",
+            })
+          )
+        }
+
         if (!hasMatchingBillingCustomer(customers, input)) {
           return yield* Effect.fail(
             new PaymentsRepositoryError({
@@ -110,6 +119,15 @@ export function createMemoryPaymentsRepository(
       }),
     claimPendingCheckoutSessionRecordEffect: (input) =>
       Effect.gen(function* () {
+        if (!hasValidCheckoutSessionTextFields(input)) {
+          return yield* Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("Invalid billing checkout session fields."),
+              operation: "claimPendingCheckoutSessionRecord",
+            })
+          )
+        }
+
         if (!hasMatchingBillingCustomer(customers, input)) {
           return yield* Effect.fail(
             new PaymentsRepositoryError({
@@ -419,6 +437,19 @@ export function createMemoryPaymentsRepository(
         return record
       }),
   }
+}
+
+function hasValidCheckoutSessionTextFields(input: CreateCheckoutSessionRecordInput): boolean {
+  return (
+    input.successUrl.trim().length > 0 &&
+    input.cancelUrl.trim().length > 0 &&
+    (input.idempotencyKey === null ||
+      input.idempotencyKey === undefined ||
+      input.idempotencyKey.trim().length > 0) &&
+    (input.providerCheckoutSessionId === null ||
+      input.providerCheckoutSessionId === undefined ||
+      input.providerCheckoutSessionId.trim().length > 0)
+  )
 }
 
 function hasMatchingBillingCustomer(
