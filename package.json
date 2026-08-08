@@ -30,6 +30,7 @@
     "dev": "node scripts/dev-supervisor.mjs services",
     "dev:all": "node scripts/dev-supervisor.mjs all",
     "dev:cleanup": "pnpm harness cleanup-dev",
+    "dev:smoke": "pnpm runtime:smoke:loopback",
     "dev:direct": "LOGGER_DRAIN=\"${LOGGER_DRAIN:-fs}\" LOGGER_FS_DIRECTORY=\"${LOGGER_FS_DIRECTORY:-$PWD/.evlog/logs}\" turbo dev --filter=app --filter=web --filter=api",
     "dev:direct:all": "LOGGER_DRAIN=\"${LOGGER_DRAIN:-fs}\" LOGGER_FS_DIRECTORY=\"${LOGGER_FS_DIRECTORY:-$PWD/.evlog/logs}\" turbo dev --filter=app --filter=web --filter=api --filter=studio --filter=email",
     "dev:services": "pnpm portless:proxy:start && LOGGER_DRAIN=\"${LOGGER_DRAIN:-fs}\" LOGGER_FS_DIRECTORY=\"${LOGGER_FS_DIRECTORY:-$PWD/.evlog/logs}\" turbo dev:services --filter=app --filter=web --filter=api",

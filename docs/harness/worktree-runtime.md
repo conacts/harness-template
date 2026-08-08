@@ -135,6 +135,8 @@ and resource derivation continue to come from the path or explicit
   production-style local paths in sequence, verify app/web canonical and direct
   health where applicable, prove their listeners reject a non-loopback
   interface, and require both process trees to release their ports.
+- `pnpm dev:smoke`: stable repository-qualification alias for
+  `pnpm runtime:smoke:loopback`.
 - `pnpm dev:cleanup`: stop current-worktree portless service processes after an
   interrupted dev session.
 - `pnpm harness portless service <service> -- <command>`: launch one
