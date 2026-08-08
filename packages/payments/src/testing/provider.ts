@@ -15,7 +15,7 @@ export function createFakeStripeBillingProvider(
       overrides.constructWebhookEventEffect ??
       (() =>
         Effect.succeed({
-          eventCreatedAt: paymentsTestDate,
+          eventCreatedAt: new Date(paymentsTestDate.getTime()),
           eventId: "evt_payments_test_unhandled",
           eventType: "invoice.created",
           kind: "unhandled",
@@ -60,7 +60,7 @@ export function createFakeStripeSubscriptionSnapshot(
     cancelAtPeriodEnd: false,
     canceledAt: null,
     currentPeriodEnd: new Date("2026-02-01T00:00:00.000Z"),
-    currentPeriodStart: paymentsTestDate,
+    currentPeriodStart: new Date(paymentsTestDate.getTime()),
     metadataJson: null,
     organizationId: "org_payments_test",
     providerCustomerId: "cus_payments_test",

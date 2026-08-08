@@ -97,6 +97,35 @@ describe("Payments public testing harness", () => {
     expect(separateRepositoryCustomer.createdAt).not.toBe(paymentsTestDate)
   })
 
+  it("isolates default fake provider timestamps from caller mutation", async () => {
+    const expectedTimestamp = paymentsTestDate.getTime()
+    const stripe = createFakeStripeBillingProvider()
+    const firstSubscription = await Effect.runPromise(
+      stripe.retrieveSubscriptionEffect({ providerSubscriptionId: "sub_clock_first" })
+    )
+    const firstEvent = await Effect.runPromise(
+      stripe.constructWebhookEventEffect({ payload: "{}", signature: "stripe-signature" })
+    )
+
+    firstSubscription.currentPeriodStart?.setUTCFullYear(2040)
+    firstEvent.eventCreatedAt.setUTCFullYear(2041)
+
+    const secondSubscription = await Effect.runPromise(
+      stripe.retrieveSubscriptionEffect({ providerSubscriptionId: "sub_clock_second" })
+    )
+    const secondEvent = await Effect.runPromise(
+      stripe.constructWebhookEventEffect({ payload: "{}", signature: "stripe-signature" })
+    )
+
+    expect(paymentsTestDate.getTime()).toBe(expectedTimestamp)
+    expect(secondSubscription.currentPeriodStart?.getTime()).toBe(expectedTimestamp)
+    expect(secondEvent.eventCreatedAt.getTime()).toBe(expectedTimestamp)
+    expect(secondSubscription.currentPeriodStart).not.toBe(firstSubscription.currentPeriodStart)
+    expect(secondEvent.eventCreatedAt).not.toBe(firstEvent.eventCreatedAt)
+    expect(secondSubscription.currentPeriodStart).not.toBe(paymentsTestDate)
+    expect(secondEvent.eventCreatedAt).not.toBe(paymentsTestDate)
+  })
+
   it("matches durable customer uniqueness constraints", async () => {
     const repository = createMemoryPaymentsRepository()
 
