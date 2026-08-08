@@ -98,6 +98,53 @@ describe("Payments public testing harness", () => {
     expect(separateRepositoryCustomer.createdAt).not.toBe(paymentsTestDate)
   })
 
+  it("isolates stored customer records from caller mutation", async () => {
+    const repository = createMemoryPaymentsRepository()
+    const metadataJson = { source: { name: "original" } }
+    const createdCustomer = await Effect.runPromise(
+      repository.createBillingCustomerRecordEffect({
+        id: "billing_customer_record_isolation",
+        metadataJson,
+        organizationId: "org_payments_record_isolation",
+        provider: "stripe",
+        providerCustomerId: "cus_payments_record_isolation",
+      })
+    )
+
+    createdCustomer.createdAt.setUTCFullYear(2040)
+    metadataJson.source.name = "mutated input"
+    const createdCustomerMetadata = createdCustomer.metadataJson as typeof metadataJson
+    createdCustomerMetadata.source.name = "mutated result"
+
+    const firstRead = await Effect.runPromise(
+      repository.findBillingCustomerByIdEffect({
+        billingCustomerId: createdCustomer.id,
+      })
+    )
+
+    expect(firstRead?.createdAt.getTime()).toBe(paymentsTestDate.getTime())
+    expect(firstRead?.updatedAt.getTime()).toBe(paymentsTestDate.getTime())
+    expect(firstRead?.metadataJson).toEqual({ source: { name: "original" } })
+    expect(firstRead).not.toBe(createdCustomer)
+    expect(firstRead?.createdAt).not.toBe(firstRead?.updatedAt)
+
+    firstRead?.updatedAt.setUTCFullYear(2041)
+    const firstReadMetadata = firstRead?.metadataJson as typeof metadataJson
+    firstReadMetadata.source.name = "mutated read"
+
+    await expect(
+      Effect.runPromise(
+        repository.findBillingCustomerByIdEffect({
+          billingCustomerId: createdCustomer.id,
+        })
+      )
+    ).resolves.toMatchObject({
+      createdAt: paymentsTestDate,
+      metadataJson: { source: { name: "original" } },
+      updatedAt: paymentsTestDate,
+    })
+  })
+
   it("isolates default fake provider timestamps from caller mutation", async () => {
     const expectedTimestamp = paymentsTestDate.getTime()
     const stripe = createFakeStripeBillingProvider()

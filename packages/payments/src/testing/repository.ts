@@ -25,9 +25,9 @@ export function createMemoryPaymentsRepository(
   options: CreateMemoryPaymentsRepositoryOptions = {}
 ): PaymentsRepository {
   const now = options.now ?? (() => new Date(paymentsTestDate.getTime()))
-  const customers = [...(options.customers ?? [])]
-  const checkoutSessions = [...(options.checkoutSessions ?? [])]
-  const subscriptions = [...(options.subscriptions ?? [])]
+  const customers = (options.customers ?? []).map(cloneBillingCustomerRecord)
+  const checkoutSessions = (options.checkoutSessions ?? []).map(cloneBillingCheckoutSessionRecord)
+  const subscriptions = (options.subscriptions ?? []).map(cloneBillingSubscriptionRecord)
 
   return {
     createBillingCustomerRecordEffect: (input) =>
@@ -59,11 +59,11 @@ export function createMemoryPaymentsRepository(
           )
         }
 
-        const record = createBillingCustomerRecord(input, now())
+        const record = cloneBillingCustomerRecord(createBillingCustomerRecord(input, now()))
 
         customers.push(record)
 
-        return record
+        return cloneBillingCustomerRecord(record)
       }),
     createCheckoutSessionRecordEffect: (input) =>
       Effect.gen(function* () {
@@ -111,11 +111,11 @@ export function createMemoryPaymentsRepository(
           )
         }
 
-        const record = createCheckoutSessionRecord(input, now())
+        const record = cloneBillingCheckoutSessionRecord(createCheckoutSessionRecord(input, now()))
 
         checkoutSessions.push(record)
 
-        return record
+        return cloneBillingCheckoutSessionRecord(record)
       }),
     claimPendingCheckoutSessionRecordEffect: (input) =>
       Effect.gen(function* () {
@@ -161,7 +161,10 @@ export function createMemoryPaymentsRepository(
           )
 
           if (pendingCheckoutSession) {
-            return { checkoutSession: pendingCheckoutSession, created: false }
+            return {
+              checkoutSession: cloneBillingCheckoutSessionRecord(pendingCheckoutSession),
+              created: false,
+            }
           }
 
           return yield* Effect.fail(
@@ -172,11 +175,16 @@ export function createMemoryPaymentsRepository(
           )
         }
 
-        const checkoutSession = createCheckoutSessionRecord(input, now())
+        const checkoutSession = cloneBillingCheckoutSessionRecord(
+          createCheckoutSessionRecord(input, now())
+        )
 
         checkoutSessions.push(checkoutSession)
 
-        return { checkoutSession, created: true }
+        return {
+          checkoutSession: cloneBillingCheckoutSessionRecord(checkoutSession),
+          created: true,
+        }
       }),
     claimCheckoutSessionProviderAttemptEffect: (input) =>
       Effect.sync(() => {
@@ -195,16 +203,16 @@ export function createMemoryPaymentsRepository(
           return null
         }
 
-        const updated = {
+        const updated = cloneBillingCheckoutSessionRecord({
           ...existing,
           errorSummary: null,
           providerAttemptStartedAt: input.attemptedAt,
           updatedAt: now(),
-        } satisfies BillingCheckoutSessionRecord
+        } satisfies BillingCheckoutSessionRecord)
 
         checkoutSessions[index] = updated
 
-        return updated
+        return cloneBillingCheckoutSessionRecord(updated)
       }),
     attachCheckoutSessionProviderEffect: (input) =>
       Effect.gen(function* () {
@@ -244,66 +252,79 @@ export function createMemoryPaymentsRepository(
           )
         }
 
-        const updated = {
+        const updated = cloneBillingCheckoutSessionRecord({
           ...existing,
           errorSummary: null,
           expiresAt: input.expiresAt === undefined ? existing.expiresAt : input.expiresAt,
           providerAttemptStartedAt: null,
           providerCheckoutSessionId: input.providerCheckoutSessionId,
           updatedAt: now(),
-        } satisfies BillingCheckoutSessionRecord
+        } satisfies BillingCheckoutSessionRecord)
 
         checkoutSessions[index] = updated
 
-        return updated
+        return cloneBillingCheckoutSessionRecord(updated)
       }),
     findBillingCustomerByIdEffect: (input) =>
-      Effect.sync(() => customers.find((record) => record.id === input.billingCustomerId) ?? null),
+      Effect.sync(() => {
+        const record = customers.find((record) => record.id === input.billingCustomerId)
+
+        return record ? cloneBillingCustomerRecord(record) : null
+      }),
     findBillingCustomerByOrganizationEffect: (input) =>
-      Effect.sync(
-        () =>
-          customers
-            .filter(
-              (record) =>
-                record.organizationId === input.organizationId &&
-                record.status === (input.status ?? "active")
-            )
-            .sort(compareBillingCustomers)[0] ?? null
-      ),
+      Effect.sync(() => {
+        const record = customers
+          .filter(
+            (candidate) =>
+              candidate.organizationId === input.organizationId &&
+              candidate.status === (input.status ?? "active")
+          )
+          .sort(compareBillingCustomers)[0]
+
+        return record ? cloneBillingCustomerRecord(record) : null
+      }),
     findBillingCustomerByProviderEffect: (input) =>
-      Effect.sync(
-        () =>
-          customers.find(
-            (record) =>
-              record.providerCustomerId === input.providerCustomerId &&
-              record.status === (input.status ?? "active")
-          ) ?? null
-      ),
+      Effect.sync(() => {
+        const record = customers.find(
+          (candidate) =>
+            candidate.providerCustomerId === input.providerCustomerId &&
+            candidate.status === (input.status ?? "active")
+        )
+
+        return record ? cloneBillingCustomerRecord(record) : null
+      }),
     findBillingSubscriptionByOrganizationEffect: (input) =>
-      Effect.sync(
-        () =>
-          subscriptions
-            .filter((record) => record.organizationId === input.organizationId)
-            .sort(compareBillingSubscriptions)[0] ?? null
-      ),
+      Effect.sync(() => {
+        const record = subscriptions
+          .filter((candidate) => candidate.organizationId === input.organizationId)
+          .sort(compareBillingSubscriptions)[0]
+
+        return record ? cloneBillingSubscriptionRecord(record) : null
+      }),
     findBillingSubscriptionByProviderEffect: (input) =>
-      Effect.sync(
-        () =>
-          subscriptions.find(
-            (record) => record.providerSubscriptionId === input.providerSubscriptionId
-          ) ?? null
-      ),
+      Effect.sync(() => {
+        const record = subscriptions.find(
+          (candidate) => candidate.providerSubscriptionId === input.providerSubscriptionId
+        )
+
+        return record ? cloneBillingSubscriptionRecord(record) : null
+      }),
     findCheckoutSessionByIdEffect: (input) =>
-      Effect.sync(
-        () =>
-          checkoutSessions.find(
-            (record) =>
-              record.id === input.checkoutSessionId &&
-              record.organizationId === input.organizationId
-          ) ?? null
-      ),
+      Effect.sync(() => {
+        const record = checkoutSessions.find(
+          (candidate) =>
+            candidate.id === input.checkoutSessionId &&
+            candidate.organizationId === input.organizationId
+        )
+
+        return record ? cloneBillingCheckoutSessionRecord(record) : null
+      }),
     findPendingCheckoutSessionByOrganizationEffect: (input) =>
-      Effect.sync(() => findPendingCheckoutSessionForOrganization(checkoutSessions, input) ?? null),
+      Effect.sync(() => {
+        const record = findPendingCheckoutSessionForOrganization(checkoutSessions, input)
+
+        return record ? cloneBillingCheckoutSessionRecord(record) : null
+      }),
     markCheckoutSessionCompletedEffect: (input) =>
       Effect.gen(function* () {
         const index = checkoutSessions.findIndex(
@@ -335,7 +356,7 @@ export function createMemoryPaymentsRepository(
           )
         }
 
-        const updated = {
+        const updated = cloneBillingCheckoutSessionRecord({
           ...existing,
           completedAt: input.completedAt,
           errorSummary: null,
@@ -348,11 +369,11 @@ export function createMemoryPaymentsRepository(
               : input.providerCheckoutSessionId,
           status: "completed",
           updatedAt: now(),
-        } satisfies BillingCheckoutSessionRecord
+        } satisfies BillingCheckoutSessionRecord)
 
         checkoutSessions[index] = updated
 
-        return updated
+        return cloneBillingCheckoutSessionRecord(updated)
       }),
     releaseCheckoutSessionProviderAttemptEffect: (input) =>
       Effect.sync(() => {
@@ -370,16 +391,16 @@ export function createMemoryPaymentsRepository(
           return null
         }
 
-        const updated = {
+        const updated = cloneBillingCheckoutSessionRecord({
           ...existing,
           errorSummary: input.errorSummary,
           providerAttemptStartedAt: null,
           updatedAt: now(),
-        } satisfies BillingCheckoutSessionRecord
+        } satisfies BillingCheckoutSessionRecord)
 
         checkoutSessions[index] = updated
 
-        return updated
+        return cloneBillingCheckoutSessionRecord(updated)
       }),
     upsertSubscriptionSnapshotEffect: (input) =>
       Effect.gen(function* () {
@@ -426,7 +447,9 @@ export function createMemoryPaymentsRepository(
           )
         }
 
-        const record = createBillingSubscriptionRecord(input, existing, now())
+        const record = cloneBillingSubscriptionRecord(
+          createBillingSubscriptionRecord(input, existing, now())
+        )
 
         if (!hasValidBillingSubscriptionPeriods(record)) {
           return yield* Effect.fail(
@@ -443,7 +466,7 @@ export function createMemoryPaymentsRepository(
           subscriptions.push(record)
         }
 
-        return record
+        return cloneBillingSubscriptionRecord(record)
       }),
   }
 }
@@ -551,6 +574,50 @@ function findPendingCheckoutSessionForOrganization(
       (record) => record.organizationId === input.organizationId && record.status === "pending"
     )
     .sort(comparePendingCheckoutSessions)[0]
+}
+
+function cloneBillingCustomerRecord(record: BillingCustomerRecord): BillingCustomerRecord {
+  return {
+    ...structuredClone(record),
+    createdAt: cloneDate(record.createdAt),
+    updatedAt: cloneDate(record.updatedAt),
+  }
+}
+
+function cloneBillingCheckoutSessionRecord(
+  record: BillingCheckoutSessionRecord
+): BillingCheckoutSessionRecord {
+  return {
+    ...structuredClone(record),
+    completedAt: cloneNullableDate(record.completedAt),
+    createdAt: cloneDate(record.createdAt),
+    expiresAt: cloneNullableDate(record.expiresAt),
+    providerAttemptStartedAt: cloneNullableDate(record.providerAttemptStartedAt),
+    updatedAt: cloneDate(record.updatedAt),
+  }
+}
+
+function cloneBillingSubscriptionRecord(
+  record: BillingSubscriptionRecord
+): BillingSubscriptionRecord {
+  return {
+    ...structuredClone(record),
+    canceledAt: cloneNullableDate(record.canceledAt),
+    createdAt: cloneDate(record.createdAt),
+    currentPeriodEnd: cloneNullableDate(record.currentPeriodEnd),
+    currentPeriodStart: cloneNullableDate(record.currentPeriodStart),
+    trialEnd: cloneNullableDate(record.trialEnd),
+    trialStart: cloneNullableDate(record.trialStart),
+    updatedAt: cloneDate(record.updatedAt),
+  }
+}
+
+function cloneDate(date: Date): Date {
+  return new Date(date.getTime())
+}
+
+function cloneNullableDate(date: Date | null): Date | null {
+  return date === null ? null : cloneDate(date)
 }
 
 function createBillingCustomerRecord(
