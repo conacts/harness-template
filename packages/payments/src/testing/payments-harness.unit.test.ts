@@ -154,6 +154,49 @@ describe("Payments public testing harness", () => {
     })
   })
 
+  it("rejects blank customer provider IDs without mutating memory state", async () => {
+    const repository = createMemoryPaymentsRepository()
+
+    for (const [suffix, providerCustomerId] of [
+      ["empty", ""],
+      ["whitespace", "   "],
+    ] as const) {
+      const billingCustomerId = `billing_customer_${suffix}`
+      const error = await Effect.runPromise(
+        Effect.flip(
+          repository.createBillingCustomerRecordEffect({
+            id: billingCustomerId,
+            organizationId: `org_payments_${suffix}`,
+            provider: "stripe",
+            providerCustomerId,
+          })
+        )
+      )
+
+      expect(error).toMatchObject({
+        _tag: "PaymentsRepositoryError",
+        operation: "createBillingCustomerRecord",
+      })
+      await expect(
+        Effect.runPromise(repository.findBillingCustomerByIdEffect({ billingCustomerId }))
+      ).resolves.toBeNull()
+    }
+
+    await expect(
+      Effect.runPromise(
+        repository.createBillingCustomerRecordEffect({
+          id: "billing_customer_whitespace",
+          organizationId: "org_payments_whitespace",
+          provider: "stripe",
+          providerCustomerId: "cus_payments_whitespace",
+        })
+      )
+    ).resolves.toMatchObject({
+      id: "billing_customer_whitespace",
+      providerCustomerId: "cus_payments_whitespace",
+    })
+  })
+
   it("selects the newest archived customer by update and creation timestamps", async () => {
     const newestTimestamp = new Date("2026-01-03T00:00:00.000Z")
     const newestArchivedCustomer = buildBillingCustomerRecord({

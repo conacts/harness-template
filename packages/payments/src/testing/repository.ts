@@ -32,6 +32,15 @@ export function createMemoryPaymentsRepository(
   return {
     createBillingCustomerRecordEffect: (input) =>
       Effect.gen(function* () {
+        if (input.providerCustomerId.trim().length === 0) {
+          return yield* Effect.fail(
+            new PaymentsRepositoryError({
+              cause: new Error("Invalid billing customer provider ID."),
+              operation: "createBillingCustomerRecord",
+            })
+          )
+        }
+
         const conflictingCustomer = customers.find(
           (customer) =>
             customer.id === input.id ||
