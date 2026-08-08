@@ -132,6 +132,12 @@
       "maturity": "usable",
       "registry": { "eligible": false },
       "intentionallyAbsentSurfaces": ["audit", "repository", "transaction"],
+      "publicEntrypoints": {
+        "runtimeFree": [],
+        "runtimeAdapters": [".", "./env", "./instrumentation-client", "./server"],
+        "framework": ["./next-config", "./provider"],
+        "providerDependencies": ["posthog-js", "posthog-node"]
+      },
       "runtime": { "environments": ["browser", "node"], "providers": ["posthog"] }
     },
     {
@@ -152,6 +158,10 @@
       "installationStatus": "reference-only",
       "maturity": "usable",
       "registry": { "eligible": false },
+      "publicEntrypoints": {
+        "runtimeFree": [".", "./client", "./runtime"],
+        "providerDependencies": ["@repo/api"]
+      },
       "runtime": { "environments": ["browser", "node"] }
     },
     {
@@ -173,6 +183,23 @@
       "maturity": "durable",
       "registry": { "eligible": true, "itemName": "capability-auth" },
       "requiredSurfaces": ["service", "env"],
+      "publicEntrypoints": {
+        "runtimeFree": [
+          "./api-key-policy",
+          "./invitation-reference",
+          "./organization-api-key-policy",
+          "./session-policy",
+          "./trusted-ingress"
+        ],
+        "runtimeAdapters": [".", "./env", "./server", "./testing"],
+        "providerDependencies": [
+          "@better-auth/api-key",
+          "@better-auth/drizzle-adapter",
+          "@repo/db",
+          "@repo/email",
+          "@t3-oss/env-core"
+        ]
+      },
       "runtime": { "environments": ["browser", "node"], "providers": ["better-auth"] }
     },
     {
@@ -191,7 +218,33 @@
         "repository",
         "service",
         "api"
-      ]
+      ],
+      "publicEntrypoints": {
+        "runtimeFree": [".", "./actions", "./testing"],
+        "runtimeAdapters": ["./owner-validation", "./sdk"],
+        "exceptions": [
+          {
+            "dependency": "repository/default",
+            "entrypoint": ".",
+            "issue": "HAR-147",
+            "reason": "Chat's root still re-exports default repository composition after owner validation moved behind its adapter."
+          },
+          {
+            "dependency": "repository/default",
+            "entrypoint": "./testing",
+            "issue": "HAR-147",
+            "reason": "Chat testing factories still reach the default repository through the root service graph."
+          }
+        ],
+        "providerDependencies": [
+          "@chat-adapter/state-memory",
+          "@repo/documents",
+          "@repo/evidence",
+          "@repo/storage",
+          "ai",
+          "chat"
+        ]
+      }
     },
     {
       "classificationStatus": "classified",
@@ -248,6 +301,11 @@
       "maturity": "usable",
       "registry": { "eligible": false },
       "intentionallyAbsentSurfaces": ["audit", "repository", "transaction"],
+      "publicEntrypoints": {
+        "runtimeFree": ["./runtime", "./url"],
+        "runtimeAdapters": [".", "./vercel"],
+        "providerDependencies": ["@vercel/related-projects"]
+      },
       "runtime": { "environments": ["node"], "providers": ["vercel"] }
     },
     {
@@ -266,7 +324,12 @@
         "repository",
         "service",
         "api"
-      ]
+      ],
+      "publicEntrypoints": {
+        "runtimeFree": ["./actions", "./core", "./testing"],
+        "runtimeAdapters": [".", "./citation-source", "./parsers/ai-extraction"],
+        "providerDependencies": ["@repo/ai"]
+      }
     },
     {
       "classificationStatus": "classified",
@@ -278,6 +341,12 @@
       "registry": { "eligible": false },
       "requiredSurfaces": ["service", "env"],
       "intentionallyAbsentSurfaces": ["audit", "repository", "transaction"],
+      "publicEntrypoints": {
+        "runtimeFree": ["./capture", "./core"],
+        "runtimeAdapters": [".", "./delivery", "./env", "./resend", "./runtime", "./testing"],
+        "framework": ["./templates"],
+        "providerDependencies": ["@t3-oss/env-core", "resend"]
+      },
       "runtime": { "environments": ["node"], "providers": ["react-email", "resend"] },
       "exceptions": [
         {
@@ -349,6 +418,12 @@
       "maturity": "usable",
       "registry": { "eligible": false },
       "intentionallyAbsentSurfaces": ["audit", "repository", "transaction"],
+      "publicEntrypoints": {
+        "runtimeFree": [],
+        "runtimeAdapters": [".", "./adapters/posthog", "./keys"],
+        "framework": ["./access", "./components/toolbar", "./lib/create-flag", "./lib/toolbar"],
+        "providerDependencies": ["@repo/analytics", "@vercel/toolbar", "flags"]
+      },
       "runtime": { "environments": ["browser", "node"], "providers": ["vercel-flags"] }
     },
     {
@@ -413,6 +488,11 @@
         "api",
         "env"
       ],
+      "publicEntrypoints": {
+        "runtimeFree": ["./core", "./testing"],
+        "runtimeAdapters": [".", "./env", "./providers/stripe", "./server"],
+        "providerDependencies": ["@t3-oss/env-core", "stripe"]
+      },
       "runtime": { "environments": ["node"], "providers": ["stripe"] },
       "exceptions": [
         {
@@ -430,6 +510,11 @@
       "maturity": "usable",
       "registry": { "eligible": true, "itemName": "provider-vercel-queues" },
       "requiredSurfaces": ["queue", "env"],
+      "publicEntrypoints": {
+        "runtimeFree": ["./errors", "./events", "./testing", "./topics"],
+        "runtimeAdapters": [".", "./client", "./consumer", "./env", "./publisher"],
+        "providerDependencies": ["@t3-oss/env-core", "@vercel/queue"]
+      },
       "runtime": { "environments": ["node"], "providers": ["vercel-queues"] }
     },
     {
@@ -452,6 +537,11 @@
       "maturity": "durable",
       "registry": { "eligible": true, "itemName": "capability-storage" },
       "requiredSurfaces": ["repository", "service", "env"],
+      "publicEntrypoints": {
+        "runtimeFree": ["./core", "./providers/memory", "./testing"],
+        "runtimeAdapters": [".", "./client", "./env", "./providers/vercel"],
+        "providerDependencies": ["@t3-oss/env-core", "@vercel/blob", "files-sdk"]
+      },
       "runtime": { "environments": ["node"], "providers": ["vercel-blob"] }
     },
     {

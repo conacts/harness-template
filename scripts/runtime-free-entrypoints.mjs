@@ -1,0 +1,737 @@
+import { spawnSync } from "node:child_process"
+import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
+import path from "node:path"
+import { pathToFileURL } from "node:url"
+
+const sourceExtensions = new Set([".cts", ".mts", ".ts", ".tsx"])
+const violationPrefix = "RUNTIME_FREE_ENTRYPOINT_VIOLATION "
+
+/**
+ * @typedef {{
+ *   dependency: string
+ *   entrypoint: string
+ *   issue: string
+ *   reason: string
+ * }} EntrypointException
+ *
+ * @typedef {{
+ *   exceptions: EntrypointException[]
+ *   framework: string[]
+ *   providerDependencies: string[]
+ *   runtimeAdapters: string[]
+ *   runtimeFree: string[]
+ * }} PublicEntrypoints
+ *
+ * @typedef {{
+ *   entrypoint: string
+ *   exceptions: EntrypointException[]
+ *   packageDirectory: string
+ *   packageName: string
+ *   productionTarget: string
+ *   providerDependencies: string[]
+ *   runtimeAdapterTargets: string[]
+ *   sourceTarget: string
+ *   workspace: string
+ * }} EntrypointContract
+ *
+ * @typedef {{
+ *   code: string
+ *   dependency: string | null
+ *   environment: string | null
+ *   entrypoint: string | null
+ *   message: string
+ *   mode: string | null
+ *   package: string | null
+ *   workspace: string | null
+ * }} EntrypointFailure
+ *
+ * @typedef {{
+ *   dependency: string
+ *   entrypoint: string
+ *   issue: string
+ *   package: string
+ *   reason: string
+ *   workspace: string
+ * }} TrackedException
+ */
+
+/**
+ * @param {{ root: string }} options
+ * @returns {{ exceptions: object[], failures: EntrypointFailure[], probes: number, trackedExceptions: number }}
+ */
+export function checkRuntimeFreeEntrypoints(options) {
+  const classificationPath = path.join(options.root, "repository.classification.json")
+
+  if (!existsSync(classificationPath)) {
+    return { exceptions: [], failures: [], probes: 0, trackedExceptions: 0 }
+  }
+
+  /** @type {EntrypointFailure[]} */
+  const failures = []
+  const classification = readRecord(readJson(classificationPath))
+  const entries = readArray(classification?.workspaces)
+    .map((value) => readRecord(value))
+    .filter((value) => value?.publicEntrypoints !== undefined)
+  /** @type {EntrypointContract[]} */
+  const contracts = []
+
+  for (const entry of entries) {
+    const workspace = readString(entry.workspace)
+    const publicEntrypoints = readPublicEntrypoints(entry.publicEntrypoints)
+
+    if (workspace === null || publicEntrypoints === null) {
+      failures.push(
+        failure({
+          code: "PUBLIC_ENTRYPOINT_CLASSIFICATION_INVALID",
+          message: "Public entrypoint classification must use non-empty string arrays.",
+          workspace,
+        })
+      )
+      continue
+    }
+
+    const packageDirectory = path.join(options.root, workspace)
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    if (!existsSync(packageJsonPath)) {
+      failures.push(
+        failure({
+          code: "PUBLIC_ENTRYPOINT_WORKSPACE_MISSING",
+          message: "Declared public entrypoint workspace has no package.json.",
+          workspace,
+        })
+      )
+      continue
+    }
+
+    const packageJson = readJson(packageJsonPath)
+    const packageName = readString(packageJson.name)
+    const exportsMap = readRecord(packageJson.exports)
+
+    if (packageName === null || exportsMap === null) {
+      failures.push(
+        failure({
+          code: "PUBLIC_ENTRYPOINT_EXPORTS_INVALID",
+          message: "Declared public entrypoint workspace needs a package name and export map.",
+          workspace,
+        })
+      )
+      continue
+    }
+
+    const roleAssignments = createRoleAssignments(publicEntrypoints)
+
+    for (const duplicate of roleAssignments.duplicates) {
+      failures.push(
+        failure({
+          code: "PUBLIC_ENTRYPOINT_ROLE_DUPLICATE",
+          entrypoint: duplicate,
+          message: "Public entrypoint is assigned to more than one role.",
+          packageName,
+          workspace,
+        })
+      )
+    }
+
+    for (const entrypoint of roleAssignments.roles.keys()) {
+      if (exportsMap[entrypoint] === undefined) {
+        failures.push(
+          failure({
+            code: "PUBLIC_ENTRYPOINT_EXPORT_MISSING",
+            entrypoint,
+            message: "Classified public entrypoint is absent from the package export map.",
+            packageName,
+            workspace,
+          })
+        )
+      }
+    }
+
+    for (const entrypoint of Object.keys(exportsMap)) {
+      if (!roleAssignments.roles.has(entrypoint)) {
+        failures.push(
+          failure({
+            code: "PUBLIC_ENTRYPOINT_ROLE_MISSING",
+            entrypoint,
+            message: "Every public export in a participating package needs exactly one role.",
+            packageName,
+            workspace,
+          })
+        )
+      }
+    }
+
+    for (const exception of publicEntrypoints.exceptions) {
+      if (!publicEntrypoints.runtimeFree.includes(exception.entrypoint)) {
+        failures.push(
+          failure({
+            code: "PUBLIC_ENTRYPOINT_EXCEPTION_INVALID",
+            dependency: exception.dependency,
+            entrypoint: exception.entrypoint,
+            message: "A tracked exception must name a runtime-free entrypoint.",
+            packageName,
+            workspace,
+          })
+        )
+      }
+    }
+
+    for (const entrypoint of publicEntrypoints.runtimeFree) {
+      const exportValue = exportsMap[entrypoint]
+      const sourceTarget = resolveExportTarget(exportValue, "source")
+      const productionTarget = resolveExportTarget(exportValue, "production")
+
+      if (sourceTarget === null || productionTarget === null) {
+        failures.push(
+          failure({
+            code: "RUNTIME_FREE_EXPORT_CONDITIONS_MISSING",
+            entrypoint,
+            message: "Runtime-free entrypoint needs source and production default exports.",
+            packageName,
+            workspace,
+          })
+        )
+        continue
+      }
+
+      contracts.push({
+        entrypoint,
+        exceptions: publicEntrypoints.exceptions.filter(
+          (exception) => exception.entrypoint === entrypoint
+        ),
+        packageDirectory,
+        packageName,
+        productionTarget: path.resolve(packageDirectory, productionTarget),
+        providerDependencies: publicEntrypoints.providerDependencies,
+        runtimeAdapterTargets: publicEntrypoints.runtimeAdapters.flatMap((adapter) => {
+          const adapterValue = exportsMap[adapter]
+          return [
+            resolveExportTarget(adapterValue, "source"),
+            resolveExportTarget(adapterValue, "production"),
+          ]
+            .filter((target) => target !== null)
+            .map((target) => path.resolve(packageDirectory, target))
+        }),
+        sourceTarget: path.resolve(packageDirectory, sourceTarget),
+        workspace,
+      })
+    }
+  }
+
+  if (failures.length > 0) {
+    const exceptions = listTrackedExceptions(contracts)
+    return {
+      exceptions,
+      failures,
+      probes: 0,
+      trackedExceptions: exceptions.length,
+    }
+  }
+
+  const missingProductionContracts = contracts.filter(
+    (contract) => !existsSync(contract.productionTarget)
+  )
+
+  if (
+    missingProductionContracts.length > 0 &&
+    existsSync(path.join(options.root, "pnpm-workspace.yaml"))
+  ) {
+    const packageNames = [
+      ...new Set(missingProductionContracts.map((contract) => contract.packageName)),
+    ]
+    const build = spawnSync(
+      "pnpm",
+      ["exec", "turbo", "build", ...packageNames.map((name) => `--filter=${name}`)],
+      {
+        cwd: options.root,
+        encoding: "utf8",
+        stdio: ["ignore", "pipe", "pipe"],
+      }
+    )
+
+    if (build.status !== 0) {
+      failures.push(
+        failure({
+          code: "RUNTIME_FREE_PRODUCTION_BUILD_FAILED",
+          message: compactProcessFailure(build),
+        })
+      )
+      const exceptions = listTrackedExceptions(contracts)
+      return {
+        exceptions,
+        failures,
+        probes: 0,
+        trackedExceptions: exceptions.length,
+      }
+    }
+  }
+
+  const malformedEnvironment = discoverRepositoryEnvironmentKeys(options.root)
+  let probes = 0
+
+  for (const contract of contracts) {
+    /** @type {Array<["production" | "source", string]>} */
+    const targets = [
+      ["source", contract.sourceTarget],
+      ["production", contract.productionTarget],
+    ]
+
+    for (const [mode, target] of targets) {
+      if (!existsSync(target)) {
+        failures.push(
+          failure({
+            code: "RUNTIME_FREE_ENTRYPOINT_TARGET_MISSING",
+            entrypoint: contract.entrypoint,
+            message: `Resolved ${mode} target does not exist: ${relative(options.root, target)}.`,
+            mode,
+            packageName: contract.packageName,
+            workspace: contract.workspace,
+          })
+        )
+        continue
+      }
+
+      /** @type {Array<["absent-env" | "malformed-unrelated-env", NodeJS.ProcessEnv]>} */
+      const environments = [
+        ["absent-env", {}],
+        ["malformed-unrelated-env", malformedEnvironment],
+      ]
+
+      for (const [environmentMode, environment] of environments) {
+        probes += 1
+        const result = runImportProbe({
+          contract,
+          environment,
+          mode,
+          repositoryRoot: options.root,
+          target,
+        })
+
+        if (result.status !== 0) {
+          failures.push(
+            readProbeFailure(result.stderr, environmentMode) ??
+              failure({
+                code: "RUNTIME_FREE_COLD_IMPORT_FAILED",
+                environment: environmentMode,
+                entrypoint: contract.entrypoint,
+                message: `${environmentMode}: ${compactProcessFailure(result)}`,
+                mode,
+                packageName: contract.packageName,
+                workspace: contract.workspace,
+              })
+          )
+        }
+      }
+    }
+  }
+
+  const exceptions = listTrackedExceptions(contracts)
+
+  return {
+    exceptions,
+    failures,
+    probes,
+    trackedExceptions: exceptions.length,
+  }
+}
+
+/** @param {EntrypointContract[]} contracts @returns {TrackedException[]} */
+function listTrackedExceptions(contracts) {
+  return contracts.flatMap((contract) =>
+    contract.exceptions.map((exception) => ({
+      dependency: exception.dependency,
+      entrypoint: exception.entrypoint,
+      issue: exception.issue,
+      package: contract.packageName,
+      reason: exception.reason,
+      workspace: contract.workspace,
+    }))
+  )
+}
+
+/** @param {PublicEntrypoints} publicEntrypoints */
+function createRoleAssignments(publicEntrypoints) {
+  /** @type {string[]} */
+  const duplicates = []
+  /** @type {Map<string, string>} */
+  const roles = new Map()
+  /** @type {Array<[string, string[]]>} */
+  const assignments = [
+    ["runtime-free", publicEntrypoints.runtimeFree],
+    ["runtime-adapter", publicEntrypoints.runtimeAdapters],
+    ["framework", publicEntrypoints.framework],
+  ]
+
+  for (const [role, entrypoints] of assignments) {
+    for (const entrypoint of entrypoints) {
+      if (roles.has(entrypoint)) {
+        duplicates.push(entrypoint)
+      } else {
+        roles.set(entrypoint, role)
+      }
+    }
+  }
+
+  return { duplicates, roles }
+}
+
+/** @param {string} root @returns {NodeJS.ProcessEnv} */
+function discoverRepositoryEnvironmentKeys(root) {
+  /** @type {NodeJS.ProcessEnv} */
+  const environment = {}
+  const variablePattern = /process\.env\.([A-Z][A-Z0-9_]*)/g
+
+  for (const directory of [path.join(root, "apps"), path.join(root, "packages")]) {
+    for (const file of walkFiles(directory)) {
+      if (!/(?:^|\/)env\.(?:[cm]?[jt]s)$/.test(file.split(path.sep).join("/"))) {
+        continue
+      }
+
+      for (const match of readFileSync(file, "utf8").matchAll(variablePattern)) {
+        const key = match[1]
+
+        if (key !== undefined) {
+          environment[key] = "malformed-runtime-free-probe"
+        }
+      }
+    }
+  }
+
+  return environment
+}
+
+/** @param {unknown} value @returns {PublicEntrypoints | null} */
+function readPublicEntrypoints(value) {
+  const record = readRecord(value)
+
+  if (record === null) {
+    return null
+  }
+
+  const runtimeFree = readStringArray(record.runtimeFree)
+  const runtimeAdapters = readOptionalStringArray(record.runtimeAdapters)
+  const framework = readOptionalStringArray(record.framework)
+  const providerDependencies = readOptionalStringArray(record.providerDependencies)
+  const exceptions = readExceptions(record.exceptions)
+
+  if (
+    runtimeFree === null ||
+    runtimeAdapters === null ||
+    framework === null ||
+    providerDependencies === null ||
+    exceptions === null
+  ) {
+    return null
+  }
+
+  return { exceptions, framework, providerDependencies, runtimeAdapters, runtimeFree }
+}
+
+/** @param {unknown} value @returns {EntrypointException[] | null} */
+function readExceptions(value) {
+  if (value === undefined) {
+    return []
+  }
+
+  const values = readArray(value)
+  /** @type {EntrypointException[]} */
+  const exceptions = []
+
+  for (const item of values) {
+    const record = readRecord(item)
+
+    if (record === null) {
+      return null
+    }
+
+    const dependency = readString(record.dependency)
+    const entrypoint = readString(record.entrypoint)
+    const issue = readString(record.issue)
+    const reason = readString(record.reason)
+
+    if (
+      dependency === null ||
+      entrypoint === null ||
+      issue === null ||
+      !/^HAR-[1-9][0-9]*$/.test(issue) ||
+      reason === null
+    ) {
+      return null
+    }
+
+    exceptions.push({ dependency, entrypoint, issue, reason })
+  }
+
+  return exceptions
+}
+
+/**
+ * @param {unknown} exportValue
+ * @param {"production" | "source"} mode
+ * @returns {string | null}
+ */
+function resolveExportTarget(exportValue, mode) {
+  if (typeof exportValue === "string") {
+    return exportValue
+  }
+
+  const record = readRecord(exportValue)
+
+  if (record === null) {
+    return null
+  }
+
+  if (mode === "production") {
+    const production = readRecord(record.production)
+    return production === null ? null : readString(production.default)
+  }
+
+  return readString(record.default)
+}
+
+/**
+ * @param {{
+ *   contract: EntrypointContract
+ *   environment: NodeJS.ProcessEnv
+ *   mode: "production" | "source"
+ *   repositoryRoot: string
+ *   target: string
+ * }} input
+ * @returns {import("node:child_process").SpawnSyncReturns<string>}
+ */
+function runImportProbe({ contract, environment, mode, repositoryRoot, target }) {
+  const exceptions = new Set(contract.exceptions.map((exception) => exception.dependency))
+  const denyHook = createDenyHook({
+    adapterTargets: contract.runtimeAdapterTargets,
+    entrypoint: contract.entrypoint,
+    exceptions: [...exceptions],
+    mode,
+    packageDirectory: contract.packageDirectory,
+    packageName: contract.packageName,
+    providerDependencies: contract.providerDependencies,
+    repositoryRoot,
+    workspace: contract.workspace,
+  })
+  const probeSource = `await import(${JSON.stringify(pathToFileURL(target).href)})`
+  const extension = path.extname(target)
+  const args = []
+
+  if (mode === "source" && sourceExtensions.has(extension)) {
+    args.push(path.join(repositoryRoot, "packages/harness/node_modules/tsx/dist/cli.mjs"))
+  } else if (mode === "production") {
+    args.push("--conditions=production")
+  }
+
+  args.push("--import", denyHook, "--input-type=module", "--eval", probeSource)
+
+  return spawnSync(process.execPath, args, {
+    cwd: contract.packageDirectory,
+    encoding: "utf8",
+    env: environment,
+    stdio: ["ignore", "pipe", "pipe"],
+  })
+}
+
+/**
+ * @param {{
+ *   adapterTargets: string[]
+ *   entrypoint: string
+ *   exceptions: string[]
+ *   mode: "production" | "source"
+ *   packageDirectory: string
+ *   packageName: string
+ *   providerDependencies: string[]
+ *   repositoryRoot: string
+ *   workspace: string
+ * }} input
+ */
+function createDenyHook(input) {
+  const source = `
+    import { registerHooks } from "node:module"
+    import path from "node:path"
+    import { fileURLToPath } from "node:url"
+
+    const adapterTargets = new Set(${JSON.stringify(input.adapterTargets)})
+    const exceptions = new Set(${JSON.stringify(input.exceptions)})
+    const packageDirectory = ${JSON.stringify(input.packageDirectory)}
+    const providerDependencies = new Set(${JSON.stringify(input.providerDependencies)})
+
+    registerHooks({
+      resolve(specifier, context, nextResolve) {
+        const result = nextResolve(specifier, context)
+        const resolvedPath = result.url.startsWith("file:") ? fileURLToPath(result.url) : null
+        const packageRelative =
+          resolvedPath === null ? null : path.relative(packageDirectory, resolvedPath).split(path.sep).join("/")
+        const providerDependency =
+          providerDependencies.has(specifier) ||
+          [...providerDependencies].some((dependency) => specifier.startsWith(dependency + "/"))
+        const classifiedAdapter = resolvedPath !== null && adapterTargets.has(resolvedPath)
+        const localRuntimeBoundary =
+          packageRelative !== null &&
+          (/(?:^|\\/)(?:env|default-service)\\.(?:[cm]?[jt]sx?)$/.test(packageRelative) ||
+            /(?:^|\\/)repository\\/default\\.(?:[cm]?[jt]sx?)$/.test(packageRelative))
+        const dependency = providerDependency ? specifier : packageRelative
+        const dependencyKey = providerDependency
+          ? specifier
+          : packageRelative
+              ?.replace(/^(?:src|dist\\/src|dist)\\//, "")
+              .replace(/\\.(?:[cm]?[jt]sx?)$/, "")
+
+        if (
+          dependency !== null &&
+          dependencyKey !== null &&
+          dependencyKey !== undefined &&
+          !exceptions.has(dependencyKey) &&
+          (providerDependency || classifiedAdapter || localRuntimeBoundary)
+        ) {
+          const diagnostic = {
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency,
+            entrypoint: ${JSON.stringify(input.entrypoint)},
+            message: "Runtime-free entrypoint resolved a provider or runtime dependency.",
+            mode: ${JSON.stringify(input.mode)},
+            package: ${JSON.stringify(input.packageName)},
+            parent: context.parentURL ?? null,
+            resolved: result.url,
+            workspace: ${JSON.stringify(input.workspace)},
+          }
+          throw new Error(${JSON.stringify(violationPrefix)} + JSON.stringify(diagnostic))
+        }
+
+        return result
+      },
+    })
+  `
+
+  return `data:text/javascript,${encodeURIComponent(source)}`
+}
+
+/**
+ * @param {string} stderr
+ * @param {string} environment
+ * @returns {EntrypointFailure | null}
+ */
+function readProbeFailure(stderr, environment) {
+  const markerIndex = stderr.lastIndexOf(violationPrefix)
+
+  if (markerIndex < 0) {
+    return null
+  }
+
+  const source = stderr.slice(markerIndex + violationPrefix.length).split("\n", 1)[0]
+
+  try {
+    const diagnostic = readRecord(JSON.parse(source))
+
+    if (diagnostic === null) {
+      return null
+    }
+
+    return failure({
+      code: readString(diagnostic.code) ?? "RUNTIME_FREE_DEPENDENCY_EDGE",
+      dependency: readString(diagnostic.dependency),
+      environment,
+      entrypoint: readString(diagnostic.entrypoint),
+      message:
+        readString(diagnostic.message) ??
+        "Runtime-free entrypoint resolved a provider or runtime dependency.",
+      mode: readString(diagnostic.mode),
+      packageName: readString(diagnostic.package),
+      workspace: readString(diagnostic.workspace),
+    })
+  } catch {
+    return null
+  }
+}
+
+/** @param {import("node:child_process").SpawnSyncReturns<string>} result */
+function compactProcessFailure(result) {
+  const output = [result.stderr, result.stdout]
+    .filter((value) => typeof value === "string" && value.length > 0)
+    .join("\n")
+    .trim()
+  const lines = output.split("\n").filter((line) => line.length > 0)
+  if (lines.length <= 12) {
+    return lines.join("\n") || `Process exited with status ${String(result.status)}.`
+  }
+
+  return [...lines.slice(0, 6), "...", ...lines.slice(-6)].join("\n")
+}
+
+/**
+ * @param {{
+ *   code: string
+ *   dependency?: string | null
+ *   environment?: string | null
+ *   entrypoint?: string | null
+ *   message: string
+ *   mode?: string | null
+ *   packageName?: string | null
+ *   workspace?: string | null
+ * }} input
+ * @returns {EntrypointFailure}
+ */
+function failure(input) {
+  return {
+    code: input.code,
+    dependency: input.dependency ?? null,
+    environment: input.environment ?? null,
+    entrypoint: input.entrypoint ?? null,
+    message: input.message,
+    mode: input.mode ?? null,
+    package: input.packageName ?? null,
+    workspace: input.workspace ?? null,
+  }
+}
+
+/** @param {string} file @returns {unknown} */
+function readJson(file) {
+  return JSON.parse(readFileSync(file, "utf8"))
+}
+
+/** @param {unknown} value @returns {Record<string, unknown> | null} */
+function readRecord(value) {
+  return typeof value === "object" && value !== null && !Array.isArray(value) ? value : null
+}
+
+/** @param {unknown} value @returns {unknown[]} */
+function readArray(value) {
+  return Array.isArray(value) ? value : []
+}
+
+/** @param {unknown} value @returns {string | null} */
+function readString(value) {
+  return typeof value === "string" && value.length > 0 ? value : null
+}
+
+/** @param {unknown} value @returns {string[] | null} */
+function readStringArray(value) {
+  return Array.isArray(value) && value.every((item) => readString(item) !== null) ? value : null
+}
+
+/** @param {unknown} value @returns {string[] | null} */
+function readOptionalStringArray(value) {
+  return value === undefined ? [] : readStringArray(value)
+}
+
+/** @param {string} root @param {string} target */
+function relative(root, target) {
+  return path.relative(root, target).split(path.sep).join("/")
+}
+
+/** @param {string} directory @returns {string[]} */
+function walkFiles(directory) {
+  if (!existsSync(directory)) {
+    return []
+  }
+
+  return readdirSync(directory).flatMap((entry) => {
+    if (["dist", "node_modules"].includes(entry)) {
+      return []
+    }
+
+    const absolutePath = path.join(directory, entry)
+    const stat = statSync(absolutePath)
+    return stat.isDirectory() ? walkFiles(absolutePath) : [absolutePath]
+  })
+}

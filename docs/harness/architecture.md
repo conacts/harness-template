@@ -51,6 +51,38 @@ Environment contracts live with their owner. Use T3 Env in the app or package
 that consumes the variables. Raw `process.env` reads should stay inside the
 owner's `env.ts` unless wiring the strict runtime object for that contract.
 
+## Public Entrypoint Roles
+
+Architecture-sensitive packages classify every key in their package export map
+under `publicEntrypoints` in `repository.classification.json`:
+
+- `runtimeFree` is for provider-neutral core, policy, schema, fake, memory, and
+  testing surfaces that can be cold-imported without runtime configuration;
+- `runtimeAdapters` is for env modules, provider SDK adapters, default
+  repositories or services, and process-owned composition; and
+- `framework` is for framework-owned configuration, providers, components, or
+  request/runtime entrypoints.
+
+The role describes the whole transitive import graph, not the apparent purpose
+of the leaf export. A runtime-free export may accept an injected repository or
+provider interface, but it must not eagerly reach an env module, optional
+provider SDK, classified runtime adapter, default singleton, API server, or
+unrelated framework graph. Apps own default composition and import explicit
+adapter/framework entrypoints when they need those dependencies.
+
+`pnpm architecture:check` derives source and production-default targets from
+the export map. It cold-imports every declared runtime-free target with provider
+variables absent and with repository env keys set to malformed sentinel values.
+Missing production targets are built through the owning Turbo package closure.
+Each failure is a JSON diagnostic with the package, public entrypoint, source or
+production mode, env probe, and exact dependency edge; environment values are
+never included.
+
+Temporary exceptions belong beside the entrypoint declaration and must name an
+exact normalized dependency edge, a `HAR-*` issue, and a reason. The success
+report lists every tracked exception so it cannot become invisible baseline
+behavior. Remove the exception when the linked owner gap closes.
+
 Testing helpers live beside the package they support. Builders, factories, and
 scenario helpers belong in `src/testing/` and should be exported through a
 package `./testing` export when another workspace needs them.
@@ -320,6 +352,9 @@ review:
   transaction matrix;
 - registry item names must agree with registry eligibility;
 - runtime workspace dependencies must resolve to classified workspaces.
+- every export in a participating architecture-sensitive package must have one
+  public-entrypoint role, and runtime-free exports must pass the source,
+  production, and environment cold-import matrix.
 
 The invariant portion can be run alone with `pnpm invariants:check`. It prints
 advisory dependency-direction findings separately and does not fail for them.

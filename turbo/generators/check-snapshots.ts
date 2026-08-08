@@ -229,6 +229,7 @@ function checkGeneratorOutputContracts(): number {
           path: "packages/contract-incubator/README.md",
           snippets: [
             "The incubator package shape is intentionally small",
+            "The generated public exports start runtime-free: `.`",
             "package-specific constants, env contracts, templates, or documented public",
             "Scaling rule: keep the package this small",
           ],
@@ -263,6 +264,7 @@ function checkGeneratorOutputContracts(): number {
           path: "packages/contract-provider/README.md",
           snippets: [
             "This package is a provider shell",
+            "Move an export to `runtimeAdapters` in the same change",
             "package-specific constants, env contracts, templates, or documented public",
             "Scaling rule: add an Effect-backed provider service",
           ],
@@ -292,6 +294,7 @@ function checkGeneratorOutputContracts(): number {
           path: "packages/contract-durable/README.md",
           snippets: [
             "## First useful operation",
+            "and `./testing`",
             "builder -> factory -> scenario -> example -> future seed/materializer",
             "package-specific typed errors;",
             "Effect-backed service behavior;",

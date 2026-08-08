@@ -21,6 +21,10 @@ Use T3 Env for typed environment variable contracts.
 - `pnpm lint` enforces this with Oxlint's `node/no-process-env` rule plus
   documented infrastructure overrides.
 - Prefer explicit validation and clear thrown errors over optional fallbacks.
+- Keep provider-neutral public entrypoints independent of env modules. Classify
+  env-owning and default-composition exports as runtime adapters, then run
+  `pnpm architecture:check`; its cold-import matrix checks absent and malformed
+  env without printing names paired with values.
 
 ## Current Contracts
 
@@ -215,3 +219,5 @@ When adding a variable:
    worktree.
 4. Add a focused test when the variable affects resource isolation or command
    execution.
+5. Re-run `pnpm architecture:check` when an `env.ts` becomes reachable from a
+   package export; a runtime-free export must not acquire that edge.

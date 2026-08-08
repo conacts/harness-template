@@ -29,6 +29,14 @@ workspace remains visibly unclassified in `pnpm invariants:report` and fails
 describes implementation shape; it does not by itself mean the package belongs
 in the kernel or is ready for registry distribution.
 
+Generated package exports start runtime-free because the starter shapes own no
+env, provider SDK, database singleton, or framework composition. A durable
+package starts with both `.` and `./testing` in that role. The owning change
+must classify every generated export when it adds the workspace to
+`repository.classification.json`. Reclassify an export as `runtimeAdapters` or
+`framework` in the same change that introduces that boundary, and prove the
+rendered fixture with `pnpm generators:check` plus `pnpm architecture:check`.
+
 If a generated file looks complete while still needing product decisions, the
 generator is misleading. Prefer explicit rails and TODO decisions over fake
 completeness.

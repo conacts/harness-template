@@ -102,6 +102,14 @@ before implementation begins:
   network, and visual failure states; and
 - automated browser e2e for load-bearing browser flows.
 
+Public-entrypoint boundary changes need process-isolated import tests, not only
+in-process module assertions. `pnpm architecture:check` runs each declared
+runtime-free export in a fresh supported-Node process across source and built
+production conditions, once with provider variables absent and once with
+unrelated env keys malformed. Add a focused valid core/adapter fixture and an
+invalid eager-import fixture when changing the checker. A package test that has
+already populated the module cache does not prove cold-import safety.
+
 Computer or browser control is an implementation and diagnosis tool. It gives
 agents direct evidence from the running worktree, but it is not a durable test
 artifact. When a browser flow is required for feature completion, encode the
