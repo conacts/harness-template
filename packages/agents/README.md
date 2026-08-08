@@ -147,6 +147,23 @@ and outputs are not stored by default; callers may pass raw values for
 deterministic hashing and separately pass redacted JSON when a retained summary
 is safe. Failed tool summaries are sanitized before persistence.
 
+`executeAgentToolEffect` is the provider-neutral execution kernel for callers
+that need the complete invocation protocol. It preflights policy, persists the
+pending invocation, executes the typed product tool outside the lifecycle
+transaction, and updates the same `toolCallId` to `completed` or `failed`.
+Success returns both the typed product output and terminal invocation record.
+Product failures and ledger failures remain distinct typed errors; when product
+execution and failed-state persistence both fail, the ledger error preserves
+both diagnostic causes without writing either cause payload as raw tool data.
+
+The kernel hashes raw input and output through the existing invocation service
+but persists only caller-supplied redacted summaries or a presence-only default.
+An invocation left in `waiting_for_approval` never executes. After the existing
+approval contract moves that same invocation to `running`, a caller may resume
+the same `toolCallId`. The kernel does not create steps, artifacts, approval
+decisions, terminal run state, or product lifecycle audit; those remain explicit
+in their owning callers and product services.
+
 Required audit writes fail loudly. The package emits package-local actions such
 as `agent.run.started`, `agent.tool.invoked`, `agent.approval.requested`,
 `agent.approval.resolved`, `agent.run.completed`, `agent.run.failed`, and
@@ -241,7 +258,8 @@ Vercel AI SDK v7 adapter in `src/sdk/ai-sdk/`:
   run.
 - `createAgentToolsContext` builds per-tool context keyed by AI SDK tool name.
 - `createAgentAiSdkTool` wraps `@repo/tools` descriptors as AI SDK tools while
-  recording durable tool invocation outcomes keyed by AI SDK `toolCallId`.
+  delegating execution to the provider-neutral kernel and translating only AI
+  SDK context and errors. Durable outcomes stay keyed by AI SDK `toolCallId`.
 - `createAgentWorkflowAgent` and `streamAgentWorkflowEffect` isolate
   `@ai-sdk/workflow` usage at the runtime boundary.
 - `createAgentWorkflowCallbacks` records model-step lifecycle events as

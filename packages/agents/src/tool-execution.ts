@@ -1,0 +1,173 @@
+import { Effect } from "effect"
+
+import { executeToolEffect, type ToolDefinition, type ToolExecutionContext } from "@repo/tools"
+
+import type { AgentJsonObject, AgentOrganizationContext } from "./agents.js"
+import {
+  AgentsToolApprovalRequiredError,
+  AgentsToolExecutionError,
+  AgentsToolExecutionLedgerError,
+  type AgentsToolExecutionKernelError,
+} from "./errors.js"
+import type { AgentToolInvocationRecord } from "./repository.js"
+import type { AgentsService } from "./service.js"
+
+export type ExecuteAgentToolInput<TInput, TOutput, TError> = {
+  readonly agentRunId: string
+  readonly agents: AgentsService
+  readonly aiGenerationId?: string | null
+  readonly approvalRequired?: boolean
+  readonly context: AgentOrganizationContext
+  readonly definition: ToolDefinition<TInput, TOutput, TError>
+  readonly executionContext: ToolExecutionContext
+  readonly input: TInput
+  readonly now?: () => Date
+  readonly redactedInputJson?: AgentJsonObject | null
+  readonly redactedOutputJson?: AgentJsonObject | null
+  readonly toolCallId: string
+}
+
+export type ExecuteAgentToolResult<TOutput> = {
+  readonly output: TOutput
+  readonly toolInvocation: AgentToolInvocationRecord
+}
+
+export function executeAgentToolEffect<TInput, TOutput, TError>(
+  input: ExecuteAgentToolInput<TInput, TOutput, TError>
+): Effect.Effect<ExecuteAgentToolResult<TOutput>, AgentsToolExecutionKernelError> {
+  const now = input.now ?? (() => new Date())
+  const redactedInputJson =
+    input.redactedInputJson === undefined
+      ? createPresenceOnlySummary(input.definition.id, input.toolCallId, input.input)
+      : input.redactedInputJson
+
+  return Effect.gen(function* () {
+    yield* input.agents.preflightAgentToolInvocationEffect(input.context, {
+      agentRunId: input.agentRunId,
+      input: input.input,
+      toolCallId: input.toolCallId,
+      toolId: input.definition.id,
+      toolName: input.definition.toolName,
+    })
+
+    const pendingInvocation = yield* input.agents
+      .recordAgentToolInvocationEffect(input.context, {
+        agentRunId: input.agentRunId,
+        aiGenerationId: input.aiGenerationId,
+        approvalRequired: input.approvalRequired,
+        input: input.input,
+        redactedInputJson,
+        status: "pending",
+        toolCallId: input.toolCallId,
+        toolId: input.definition.id,
+        toolName: input.definition.toolName,
+      })
+      .pipe(
+        Effect.mapError(
+          (cause) =>
+            new AgentsToolExecutionLedgerError({
+              cause,
+              stage: "pending",
+              toolCallId: input.toolCallId,
+              toolId: input.definition.id,
+            })
+        )
+      )
+
+    if (pendingInvocation.status === "waiting_for_approval") {
+      return yield* Effect.fail(
+        new AgentsToolApprovalRequiredError({
+          status: "execute",
+          toolId: input.definition.id,
+        })
+      )
+    }
+
+    return yield* executeToolEffect(input.definition, {
+      context: input.executionContext,
+      input: input.input,
+    }).pipe(
+      Effect.matchEffect({
+        onFailure: (executionCause) =>
+          input.agents
+            .recordAgentToolInvocationEffect(input.context, {
+              agentRunId: input.agentRunId,
+              error: executionCause,
+              failedAt: now(),
+              status: "failed",
+              toolCallId: input.toolCallId,
+              toolId: input.definition.id,
+              toolName: input.definition.toolName,
+            })
+            .pipe(
+              Effect.matchEffect({
+                onFailure: (cause) =>
+                  Effect.fail(
+                    new AgentsToolExecutionLedgerError({
+                      cause,
+                      executionCause,
+                      stage: "failed",
+                      toolCallId: input.toolCallId,
+                      toolId: input.definition.id,
+                    })
+                  ),
+                onSuccess: (toolInvocation) =>
+                  Effect.fail(
+                    new AgentsToolExecutionError({
+                      cause: executionCause,
+                      toolCallId: input.toolCallId,
+                      toolId: input.definition.id,
+                      toolInvocationId: toolInvocation.id,
+                    })
+                  ),
+              })
+            ),
+        onSuccess: (output) =>
+          input.agents
+            .recordAgentToolInvocationEffect(input.context, {
+              agentRunId: input.agentRunId,
+              completedAt: now(),
+              output,
+              redactedOutputJson:
+                input.redactedOutputJson === undefined
+                  ? createPresenceOnlySummary(input.definition.id, input.toolCallId, output)
+                  : input.redactedOutputJson,
+              status: "completed",
+              toolCallId: input.toolCallId,
+              toolId: input.definition.id,
+              toolName: input.definition.toolName,
+            })
+            .pipe(
+              Effect.map(
+                (toolInvocation) =>
+                  ({
+                    output,
+                    toolInvocation,
+                  }) satisfies ExecuteAgentToolResult<TOutput>
+              ),
+              Effect.mapError(
+                (cause) =>
+                  new AgentsToolExecutionLedgerError({
+                    cause,
+                    stage: "completed",
+                    toolCallId: input.toolCallId,
+                    toolId: input.definition.id,
+                  })
+              )
+            ),
+      })
+    )
+  })
+}
+
+function createPresenceOnlySummary(
+  toolId: string,
+  toolCallId: string,
+  value: unknown
+): AgentJsonObject {
+  return {
+    present: value !== undefined,
+    toolCallId,
+    toolId,
+  }
+}

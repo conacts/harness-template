@@ -254,6 +254,63 @@ export class AgentsToolApprovalRequiredError extends Schema.TaggedErrorClass<Age
   }
 }
 
+export class AgentsToolExecutionError extends Schema.TaggedErrorClass<AgentsToolExecutionError>()(
+  "AgentsToolExecutionError",
+  {
+    cause: Schema.Unknown,
+    message: Schema.String,
+    toolCallId: Schema.String,
+    toolId: Schema.String,
+    toolInvocationId: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly cause: unknown
+    readonly toolCallId: string
+    readonly toolId: string
+    readonly toolInvocationId: string
+  }) {
+    super({
+      ...args,
+      message: `Agent tool execution failed: ${args.toolId}.`,
+    })
+  }
+}
+
+export class AgentsToolExecutionLedgerError extends Schema.TaggedErrorClass<AgentsToolExecutionLedgerError>()(
+  "AgentsToolExecutionLedgerError",
+  {
+    cause: Schema.Unknown,
+    executionCause: Schema.NullOr(Schema.Unknown),
+    message: Schema.String,
+    stage: Schema.Literals(["pending", "completed", "failed"]),
+    toolCallId: Schema.String,
+    toolId: Schema.String,
+  }
+) {
+  constructor(args: {
+    readonly cause: unknown
+    readonly executionCause?: unknown
+    readonly stage: "pending" | "completed" | "failed"
+    readonly toolCallId: string
+    readonly toolId: string
+  }) {
+    super({
+      cause: args.cause,
+      executionCause: args.executionCause ?? null,
+      message: `Agent tool invocation ledger update failed during ${args.stage}.`,
+      stage: args.stage,
+      toolCallId: args.toolCallId,
+      toolId: args.toolId,
+    })
+  }
+}
+
+export type AgentsToolExecutionKernelError =
+  | AgentsServiceError
+  | AgentsToolExecutionError
+  | AgentsToolExecutionLedgerError
+
 export class AgentsSdkAdapterError extends Schema.TaggedErrorClass<AgentsSdkAdapterError>()(
   "AgentsSdkAdapterError",
   {

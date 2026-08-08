@@ -1,0 +1,424 @@
+import { assert, describe, it } from "@effect/vitest"
+import { Effect } from "effect"
+import { z } from "zod/v4"
+
+import type { AccessPermissionGrant } from "@repo/access"
+import { executeAgentToolEffect } from "@repo/agents"
+import { createAuditService } from "@repo/audit"
+import { createMemoryAuditEventRepository } from "@repo/audit/testing"
+import {
+  createRegisteredTool,
+  createToolsService,
+  defineTool,
+  type ToolDefinition,
+  type ToolExecutionContext,
+} from "@repo/tools"
+
+import type { AgentOrganizationContext } from "./agents.js"
+import {
+  AgentsRepositoryError,
+  AgentsToolApprovalRequiredError,
+  AgentsToolExecutionError,
+  AgentsToolExecutionLedgerError,
+} from "./errors.js"
+import { createAgentsService, type AgentsService } from "./service.js"
+import { createMemoryAgentsRepository } from "./testing/repository.js"
+
+const testDate = new Date("2026-01-01T00:00:00.000Z")
+
+const context = {
+  actor: { id: "user_1", type: "user" },
+  authorization: {
+    actor: {
+      organizationId: "org_1",
+      type: "user",
+      userId: "user_1",
+      workspaceId: "workspace_1",
+    },
+    permissionGrants: createPermissionGrants(),
+  },
+  organizationId: "org_1",
+  workspaceId: "workspace_1",
+} satisfies AgentOrganizationContext
+
+const executionContext = {
+  actor: { id: "agent_run_1", type: "agent" },
+  agentRunId: "agent_run_1",
+  organizationId: "org_1",
+  workspaceId: "workspace_1",
+} satisfies ToolExecutionContext
+
+describe("executeAgentToolEffect", () => {
+  it.effect("persists pending before product execution and completes the same invocation", () =>
+    Effect.gen(function* () {
+      let statusDuringExecution: string | null = null
+      let readInvocationStatus: () => string | null = () => null
+      const productAuditRepository = createMemoryAuditEventRepository({ now: () => testDate })
+      const productAudit = createAuditService({
+        createId: createSequenceIdFactory("product_audit"),
+        getRepository: () => productAuditRepository,
+        now: () => testDate,
+      })
+      const definition = createDefinition(() =>
+        Effect.gen(function* () {
+          statusDuringExecution = readInvocationStatus()
+          yield* productAudit.recordAuditEventEffect({
+            action: "product.export.created",
+            actor: context.actor,
+            organizationId: context.organizationId,
+            outcome: "success",
+            resource: { id: "export_1", type: "export_artifact" },
+          })
+          return { exportId: "export_1" }
+        })
+      )
+      const fixture = yield* createFixtureEffect(definition)
+      readInvocationStatus = () => fixture.repository.listToolInvocations()[0]?.status ?? null
+      const result = yield* executeAgentToolEffect({
+        agentRunId: fixture.runId,
+        agents: fixture.service,
+        context,
+        definition,
+        executionContext,
+        input: { title: "Evidence Packet" },
+        now: () => testDate,
+        toolCallId: "tool_call_1",
+      })
+      const invocations = fixture.repository.listToolInvocations()
+      const auditEvents = yield* fixture.audit.listAuditEventsEffect({
+        limit: 20,
+        organizationId: context.organizationId,
+      })
+      const productAuditEvents = yield* productAudit.listAuditEventsEffect({
+        limit: 20,
+        organizationId: context.organizationId,
+      })
+
+      assert.strictEqual(statusDuringExecution, "pending")
+      assert.strictEqual(invocations.length, 1)
+      assert.strictEqual(result.toolInvocation.id, invocations[0]?.id)
+      assert.strictEqual(result.toolInvocation.toolCallId, "tool_call_1")
+      assert.strictEqual(result.toolInvocation.status, "completed")
+      assert.strictEqual(result.toolInvocation.inputHash?.startsWith("sha256:"), true)
+      assert.strictEqual(result.toolInvocation.outputHash?.startsWith("sha256:"), true)
+      assert.deepStrictEqual(result.output, { exportId: "export_1" })
+      assert.deepStrictEqual(result.toolInvocation.redactedInputJson, {
+        present: true,
+        toolCallId: "tool_call_1",
+        toolId: "test.create_export",
+      })
+      assert.deepStrictEqual(result.toolInvocation.redactedOutputJson, {
+        present: true,
+        toolCallId: "tool_call_1",
+        toolId: "test.create_export",
+      })
+      assert.strictEqual(
+        auditEvents.filter(({ action }) => action === "agent.tool.invoked").length,
+        2
+      )
+      assert.strictEqual(
+        auditEvents.filter(({ action }) => action === "product.export.created").length,
+        0
+      )
+      assert.strictEqual(
+        productAuditEvents.filter(({ action }) => action === "product.export.created").length,
+        1
+      )
+      assert.strictEqual(fixture.repository.listSteps().length, 0)
+      assert.strictEqual(fixture.repository.listArtifacts().length, 0)
+      assert.strictEqual(fixture.repository.listRuns()[0]?.status, "running")
+    })
+  )
+
+  it.effect("persists only explicit redacted summaries when callers provide them", () =>
+    Effect.gen(function* () {
+      const definition = createDefinition(() => Effect.succeed({ exportId: "export_secret" }))
+      const fixture = yield* createFixtureEffect(definition)
+      const result = yield* executeAgentToolEffect({
+        agentRunId: fixture.runId,
+        agents: fixture.service,
+        context,
+        definition,
+        executionContext,
+        input: { title: "raw-secret-title" },
+        redactedInputJson: { fields: ["title"] },
+        redactedOutputJson: { resourceType: "export_artifact" },
+        toolCallId: "tool_call_redacted",
+      })
+      const persisted = JSON.stringify({
+        input: result.toolInvocation.redactedInputJson,
+        output: result.toolInvocation.redactedOutputJson,
+      })
+
+      assert.deepStrictEqual(result.toolInvocation.redactedInputJson, { fields: ["title"] })
+      assert.deepStrictEqual(result.toolInvocation.redactedOutputJson, {
+        resourceType: "export_artifact",
+      })
+      assert.notInclude(persisted, "raw-secret-title")
+      assert.notInclude(persisted, "export_secret")
+    })
+  )
+
+  it.effect("records a sanitized failure and surfaces the product cause", () =>
+    Effect.gen(function* () {
+      const productError = new Error("provider rejected sk_test_super_secret")
+      const definition = createDefinition(() => Effect.fail(productError))
+      const fixture = yield* createFixtureEffect(definition)
+      const error = yield* Effect.flip(
+        executeAgentToolEffect({
+          agentRunId: fixture.runId,
+          agents: fixture.service,
+          context,
+          definition,
+          executionContext,
+          input: { title: "Evidence Packet" },
+          now: () => testDate,
+          toolCallId: "tool_call_failure",
+        })
+      )
+      const invocation = fixture.repository.listToolInvocations()[0]
+
+      assert.instanceOf(error, AgentsToolExecutionError)
+      assert.strictEqual(error.cause, productError)
+      assert.strictEqual(error.toolInvocationId, invocation?.id)
+      assert.strictEqual(invocation?.status, "failed")
+      assert.strictEqual(invocation?.toolCallId, "tool_call_failure")
+      assert.notInclude(invocation?.errorMessage ?? "", "sk_test_super_secret")
+    })
+  )
+
+  it.effect("fails before product execution when the pending write fails", () =>
+    Effect.gen(function* () {
+      let executionCount = 0
+      const definition = createDefinition(() =>
+        Effect.sync(() => {
+          executionCount += 1
+          return { exportId: "export_1" }
+        })
+      )
+      const fixture = yield* createFixtureEffect(definition)
+      const agents = failRecordCall(fixture.service, 1)
+      const error = yield* Effect.flip(
+        executeAgentToolEffect({
+          agentRunId: fixture.runId,
+          agents,
+          context,
+          definition,
+          executionContext,
+          input: { title: "Evidence Packet" },
+          toolCallId: "tool_call_pending_failure",
+        })
+      )
+
+      assert.instanceOf(error, AgentsToolExecutionLedgerError)
+      assert.strictEqual(error.stage, "pending")
+      assert.isNull(error.executionCause)
+      assert.strictEqual(executionCount, 0)
+      assert.strictEqual(fixture.repository.listToolInvocations().length, 0)
+    })
+  )
+
+  it.effect("preserves both causes when failure recording also fails", () =>
+    Effect.gen(function* () {
+      const productError = new Error("product failed")
+      const definition = createDefinition(() => Effect.fail(productError))
+      const fixture = yield* createFixtureEffect(definition)
+      const error = yield* Effect.flip(
+        executeAgentToolEffect({
+          agentRunId: fixture.runId,
+          agents: failRecordCall(fixture.service, 2),
+          context,
+          definition,
+          executionContext,
+          input: { title: "Evidence Packet" },
+          toolCallId: "tool_call_double_failure",
+        })
+      )
+
+      assert.instanceOf(error, AgentsToolExecutionLedgerError)
+      assert.strictEqual(error.stage, "failed")
+      assert.strictEqual(error.executionCause, productError)
+      assert.strictEqual(fixture.repository.listToolInvocations()[0]?.status, "pending")
+    })
+  )
+
+  it.effect("fails loud when completed-state persistence fails", () =>
+    Effect.gen(function* () {
+      let executionCount = 0
+      const definition = createDefinition(() =>
+        Effect.sync(() => {
+          executionCount += 1
+          return { exportId: "export_1" }
+        })
+      )
+      const fixture = yield* createFixtureEffect(definition)
+      const error = yield* Effect.flip(
+        executeAgentToolEffect({
+          agentRunId: fixture.runId,
+          agents: failRecordCall(fixture.service, 2),
+          context,
+          definition,
+          executionContext,
+          input: { title: "Evidence Packet" },
+          toolCallId: "tool_call_completed_failure",
+        })
+      )
+
+      assert.instanceOf(error, AgentsToolExecutionLedgerError)
+      assert.strictEqual(error.stage, "completed")
+      assert.isNull(error.executionCause)
+      assert.strictEqual(executionCount, 1)
+      assert.strictEqual(fixture.repository.listToolInvocations()[0]?.status, "pending")
+    })
+  )
+
+  it.effect("blocks unresolved approval and resumes the same approved call", () =>
+    Effect.gen(function* () {
+      let executionCount = 0
+      const definition = createDefinition(
+        () =>
+          Effect.sync(() => {
+            executionCount += 1
+            return { exportId: "export_approved" }
+          }),
+        true
+      )
+      const fixture = yield* createFixtureEffect(definition)
+      const firstError = yield* Effect.flip(
+        executeAgentToolEffect({
+          agentRunId: fixture.runId,
+          agents: fixture.service,
+          approvalRequired: true,
+          context,
+          definition,
+          executionContext,
+          input: { title: "Approved Packet" },
+          toolCallId: "tool_call_approval",
+        })
+      )
+      const requested = yield* fixture.service.requestAgentToolApprovalEffect(context, {
+        agentRunId: fixture.runId,
+        input: { title: "Approved Packet" },
+        reason: "Test approval is required.",
+        toolCallId: "tool_call_approval",
+        toolId: definition.id,
+        toolName: definition.toolName,
+      })
+
+      yield* fixture.service.resolveAgentApprovalEffect(context, {
+        approvalRequestId: requested.approval.id,
+        status: "approved",
+      })
+
+      const result = yield* executeAgentToolEffect({
+        agentRunId: fixture.runId,
+        agents: fixture.service,
+        approvalRequired: true,
+        context,
+        definition,
+        executionContext,
+        input: { title: "Approved Packet" },
+        toolCallId: "tool_call_approval",
+      })
+
+      assert.instanceOf(firstError, AgentsToolApprovalRequiredError)
+      assert.strictEqual(executionCount, 1)
+      assert.strictEqual(result.toolInvocation.id, requested.toolInvocation.id)
+      assert.strictEqual(result.toolInvocation.status, "completed")
+      assert.strictEqual(fixture.repository.listToolInvocations().length, 1)
+    })
+  )
+})
+
+function createDefinition<TError>(
+  execute: () => Effect.Effect<{ readonly exportId: string }, TError>,
+  needsApproval = false
+) {
+  return defineTool({
+    executeEffect: execute,
+    id: "test.create_export",
+    inputSchema: z.object({ title: z.string() }),
+    needsApproval,
+    outputSchema: z.object({ exportId: z.string() }),
+    requiredPermissions: [{ permissions: ["create"], resource: "test_export" }],
+    strict: true,
+  })
+}
+
+function createFixtureEffect<TError>(
+  definition: ToolDefinition<{ title: string }, { exportId: string }, TError>
+) {
+  return Effect.gen(function* () {
+    const repository = createMemoryAgentsRepository({ now: () => testDate })
+    const auditRepository = createMemoryAuditEventRepository({ now: () => testDate })
+    const audit = createAuditService({
+      createId: createSequenceIdFactory("audit"),
+      getRepository: () => auditRepository,
+      now: () => testDate,
+    })
+    const service = createAgentsService({
+      audit,
+      createApprovalRequestId: createSequenceIdFactory("agent_approval"),
+      createPermissionSnapshotId: createSequenceIdFactory("agent_permission"),
+      createRunId: createSequenceIdFactory("agent_run"),
+      createToolInvocationId: createSequenceIdFactory("agent_tool"),
+      getRepository: () => repository,
+      now: () => testDate,
+      persistenceMode: "direct",
+      tools: createToolsService({ tools: [createRegisteredTool(definition)] }),
+    })
+    const started = yield* service.startAgentRunEffect(context, {
+      allowedToolIds: [definition.id],
+      modelProfile: "fast",
+      objective: "Create a product export through the test tool.",
+      origin: "api",
+      permissions: ["test_export:create"],
+      workspaceId: "workspace_1",
+    })
+
+    return {
+      audit,
+      repository,
+      runId: started.run.id,
+      service,
+    }
+  })
+}
+
+function failRecordCall(service: AgentsService, failingCall: number): AgentsService {
+  let callCount = 0
+
+  return {
+    ...service,
+    recordAgentToolInvocationEffect: (recordContext, input) => {
+      callCount += 1
+
+      return callCount === failingCall
+        ? Effect.fail(
+            new AgentsRepositoryError({
+              cause: new Error("ledger unavailable"),
+              operation: "recordAgentToolInvocation",
+            })
+          )
+        : service.recordAgentToolInvocationEffect(recordContext, input)
+    },
+  }
+}
+
+function createPermissionGrants(): readonly AccessPermissionGrant[] {
+  return [
+    { permissions: ["create", "update"], resource: "agent_approval" },
+    { permissions: ["create", "read", "update"], resource: "agent_run" },
+    { permissions: ["invoke"], resource: "agent_tool" },
+    { permissions: ["create"], resource: "test_export" },
+  ]
+}
+
+function createSequenceIdFactory(prefix: string) {
+  let sequence = 0
+
+  return () => {
+    sequence += 1
+    return `${prefix}_${sequence}`
+  }
+}

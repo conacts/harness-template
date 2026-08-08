@@ -6,16 +6,12 @@ import {
   type ToolApprovalResponse,
 } from "ai"
 
-import {
-  executeToolEffect,
-  type ToolApprovalInput,
-  type ToolDefinition,
-  type ToolExecutionContext,
-} from "@repo/tools"
+import type { ToolApprovalInput, ToolDefinition } from "@repo/tools"
 
 import type { AgentJsonObject, AgentOrganizationContext } from "../../agents.js"
 import { AgentsSdkAdapterError } from "../../errors.js"
 import type { AgentsService } from "../../service/index.js"
+import { executeAgentToolEffect } from "../../tool-execution.js"
 import {
   agentWorkflowToolContextSchema,
   createAgentWorkflowServiceContext,
@@ -72,7 +68,16 @@ export function createAgentAiSdkTool<TInput, TOutput, TError>(
             executionContext,
             input,
             toolCallId: executionOptions.toolCallId,
-          })
+          }).pipe(
+            Effect.map(({ output }) => output),
+            Effect.mapError(
+              (cause) =>
+                new AgentsSdkAdapterError({
+                  cause,
+                  operation: "executeAiSdkTool",
+                })
+            )
+          )
         )
       },
     }),
@@ -139,88 +144,6 @@ export function createAgentAiSdkToolApproval<TInput, TOutput, TError>(
 
     return true
   }
-}
-
-function executeAgentToolEffect<TInput, TOutput, TError>(input: {
-  readonly agentRunId: string
-  readonly agents: AgentsService
-  readonly context: AgentOrganizationContext
-  readonly definition: ToolDefinition<TInput, TOutput, TError>
-  readonly executionContext: ToolExecutionContext
-  readonly input: TInput
-  readonly toolCallId: string
-}) {
-  return Effect.gen(function* () {
-    yield* input.agents.preflightAgentToolInvocationEffect(input.context, {
-      agentRunId: input.agentRunId,
-      input: input.input,
-      toolCallId: input.toolCallId,
-      toolId: input.definition.id,
-      toolName: input.definition.toolName,
-    })
-
-    const output = yield* executeToolEffect(input.definition, {
-      context: input.executionContext,
-      input: input.input,
-    }).pipe(
-      Effect.catch((cause) =>
-        input.agents
-          .recordAgentToolInvocationEffect(input.context, {
-            agentRunId: input.agentRunId,
-            error: cause,
-            failedAt: new Date(),
-            input: input.input,
-            redactedInputJson: createToolRedactionSummary(
-              input.definition.id,
-              input.toolCallId,
-              input.input
-            ),
-            status: "failed",
-            toolCallId: input.toolCallId,
-            toolId: input.definition.id,
-            toolName: input.definition.toolName,
-          })
-          .pipe(
-            Effect.flatMap(() =>
-              Effect.fail(
-                new AgentsSdkAdapterError({
-                  cause,
-                  operation: "executeAiSdkTool",
-                })
-              )
-            )
-          )
-      )
-    )
-
-    yield* input.agents.recordAgentToolInvocationEffect(input.context, {
-      agentRunId: input.agentRunId,
-      completedAt: new Date(),
-      input: input.input,
-      output,
-      redactedInputJson: createToolRedactionSummary(
-        input.definition.id,
-        input.toolCallId,
-        input.input
-      ),
-      redactedOutputJson: createToolRedactionSummary(input.definition.id, input.toolCallId, output),
-      status: "completed",
-      toolCallId: input.toolCallId,
-      toolId: input.definition.id,
-      toolName: input.definition.toolName,
-    })
-
-    return output
-  }).pipe(
-    Effect.mapError((cause) =>
-      cause instanceof AgentsSdkAdapterError
-        ? cause
-        : new AgentsSdkAdapterError({
-            cause,
-            operation: "executeAiSdkTool",
-          })
-    )
-  )
 }
 
 export function createAgentToolApprovalId(toolCallId: string): string {
