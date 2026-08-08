@@ -29,7 +29,6 @@ const violationPrefix = "RUNTIME_FREE_ENTRYPOINT_VIOLATION "
  *   packageName: string
  *   productionTarget: string
  *   providerDependencies: string[]
- *   runtimeAdapterTargets: string[]
  *   sourceTarget: string
  *   workspace: string
  * }} EntrypointContract
@@ -74,6 +73,8 @@ export function checkRuntimeFreeEntrypoints(options) {
     .filter((value) => value?.publicEntrypoints !== undefined)
   /** @type {EntrypointContract[]} */
   const contracts = []
+  /** @type {string[]} */
+  const nonRuntimeFreeTargets = []
 
   for (const entry of entries) {
     const workspace = readString(entry.workspace)
@@ -176,6 +177,22 @@ export function checkRuntimeFreeEntrypoints(options) {
       }
     }
 
+    for (const entrypoint of [
+      ...publicEntrypoints.runtimeAdapters,
+      ...publicEntrypoints.framework,
+    ]) {
+      const exportValue = exportsMap[entrypoint]
+
+      for (const target of [
+        resolveExportTarget(exportValue, "source"),
+        resolveExportTarget(exportValue, "production"),
+      ]) {
+        if (target !== null) {
+          nonRuntimeFreeTargets.push(path.resolve(packageDirectory, target))
+        }
+      }
+    }
+
     for (const entrypoint of publicEntrypoints.runtimeFree) {
       const exportValue = exportsMap[entrypoint]
       const sourceTarget = resolveExportTarget(exportValue, "source")
@@ -203,15 +220,6 @@ export function checkRuntimeFreeEntrypoints(options) {
         packageName,
         productionTarget: path.resolve(packageDirectory, productionTarget),
         providerDependencies: publicEntrypoints.providerDependencies,
-        runtimeAdapterTargets: publicEntrypoints.runtimeAdapters.flatMap((adapter) => {
-          const adapterValue = exportsMap[adapter]
-          return [
-            resolveExportTarget(adapterValue, "source"),
-            resolveExportTarget(adapterValue, "production"),
-          ]
-            .filter((target) => target !== null)
-            .map((target) => path.resolve(packageDirectory, target))
-        }),
         sourceTarget: path.resolve(packageDirectory, sourceTarget),
         workspace,
       })
@@ -266,6 +274,7 @@ export function checkRuntimeFreeEntrypoints(options) {
     }
   }
 
+  const classifiedNonRuntimeFreeTargets = [...new Set(nonRuntimeFreeTargets)]
   const malformedEnvironment = discoverRepositoryEnvironmentKeys(options.root)
   let probes = 0
 
@@ -300,6 +309,7 @@ export function checkRuntimeFreeEntrypoints(options) {
       for (const [environmentMode, environment] of environments) {
         probes += 1
         const result = runImportProbe({
+          classifiedNonRuntimeFreeTargets,
           contract,
           environment,
           mode,
@@ -491,6 +501,7 @@ function resolveExportTarget(exportValue, mode) {
 
 /**
  * @param {{
+ *   classifiedNonRuntimeFreeTargets: string[]
  *   contract: EntrypointContract
  *   environment: NodeJS.ProcessEnv
  *   mode: "production" | "source"
@@ -499,10 +510,17 @@ function resolveExportTarget(exportValue, mode) {
  * }} input
  * @returns {import("node:child_process").SpawnSyncReturns<string>}
  */
-function runImportProbe({ contract, environment, mode, repositoryRoot, target }) {
+function runImportProbe({
+  classifiedNonRuntimeFreeTargets,
+  contract,
+  environment,
+  mode,
+  repositoryRoot,
+  target,
+}) {
   const exceptions = new Set(contract.exceptions.map((exception) => exception.dependency))
   const denyHook = createDenyHook({
-    adapterTargets: contract.runtimeAdapterTargets,
+    classifiedNonRuntimeFreeTargets,
     entrypoint: contract.entrypoint,
     exceptions: [...exceptions],
     mode,
@@ -534,7 +552,7 @@ function runImportProbe({ contract, environment, mode, repositoryRoot, target })
 
 /**
  * @param {{
- *   adapterTargets: string[]
+ *   classifiedNonRuntimeFreeTargets: string[]
  *   entrypoint: string
  *   exceptions: string[]
  *   mode: "production" | "source"
@@ -551,7 +569,7 @@ function createDenyHook(input) {
     import path from "node:path"
     import { fileURLToPath } from "node:url"
 
-    const adapterTargets = new Set(${JSON.stringify(input.adapterTargets)})
+    const classifiedNonRuntimeFreeTargets = new Set(${JSON.stringify(input.classifiedNonRuntimeFreeTargets)})
     const exceptions = new Set(${JSON.stringify(input.exceptions)})
     const packageDirectory = ${JSON.stringify(input.packageDirectory)}
     const providerDependencies = new Set(${JSON.stringify(input.providerDependencies)})
@@ -565,7 +583,8 @@ function createDenyHook(input) {
         const providerDependency =
           providerDependencies.has(specifier) ||
           [...providerDependencies].some((dependency) => specifier.startsWith(dependency + "/"))
-        const classifiedAdapter = resolvedPath !== null && adapterTargets.has(resolvedPath)
+        const classifiedRuntimeBoundary =
+          resolvedPath !== null && classifiedNonRuntimeFreeTargets.has(resolvedPath)
         const localRuntimeBoundary =
           packageRelative !== null &&
           (/(?:^|\\/)(?:env|default-service)\\.(?:[cm]?[jt]sx?)$/.test(packageRelative) ||
@@ -582,7 +601,7 @@ function createDenyHook(input) {
           dependencyKey !== null &&
           dependencyKey !== undefined &&
           !exceptions.has(dependencyKey) &&
-          (providerDependency || classifiedAdapter || localRuntimeBoundary)
+          (providerDependency || classifiedRuntimeBoundary || localRuntimeBoundary)
         ) {
           const diagnostic = {
             code: "RUNTIME_FREE_DEPENDENCY_EDGE",

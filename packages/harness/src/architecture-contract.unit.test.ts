@@ -51,7 +51,7 @@ describe("architecture contract checker", () => {
   })
 
   it("cold-imports a runtime-free export across source, production, and env modes", () => {
-    const tempRoot = createEntrypointFixture({ eagerRuntimeImport: false })
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
 
     try {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
@@ -64,7 +64,7 @@ describe("architecture contract checker", () => {
   })
 
   it("reports a newly eager runtime-adapter import with exact machine diagnostics", () => {
-    const tempRoot = createEntrypointFixture({ eagerRuntimeImport: true })
+    const tempRoot = createEntrypointFixture({ eagerImport: "local-runtime-adapter" })
 
     try {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
@@ -96,17 +96,91 @@ describe("architecture contract checker", () => {
       fs.rmSync(tempRoot, { force: true, recursive: true })
     }
   })
+
+  it.each([
+    {
+      eagerImport: "local-framework" as const,
+      productionDependency: "dist/framework.mjs",
+      sourceDependency: "src/framework.mjs",
+    },
+    {
+      eagerImport: "cross-workspace-runtime-adapter" as const,
+      productionDependency: "../provider/dist/runtime.mjs",
+      sourceDependency: "../provider/src/runtime.mjs",
+    },
+  ])(
+    "rejects a classified $eagerImport target",
+    ({ eagerImport, productionDependency, sourceDependency }) => {
+      const tempRoot = createEntrypointFixture({ eagerImport })
+
+      try {
+        const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+        expect(report.failures).toHaveLength(4)
+        expect(report.failures).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+              dependency: sourceDependency,
+              entrypoint: ".",
+              mode: "source",
+              package: "@fixture/contract",
+            }),
+            expect.objectContaining({
+              code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+              dependency: productionDependency,
+              entrypoint: ".",
+              mode: "production",
+              package: "@fixture/contract",
+            }),
+          ])
+        )
+      } finally {
+        fs.rmSync(tempRoot, { force: true, recursive: true })
+      }
+    }
+  )
 })
 
-function createEntrypointFixture(input: { readonly eagerRuntimeImport: boolean }): string {
+type EagerImport =
+  | "cross-workspace-runtime-adapter"
+  | "local-framework"
+  | "local-runtime-adapter"
+  | "none"
+
+function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): string {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "runtime-free-entrypoint-"))
   const packageDirectory = path.join(tempRoot, "packages/contract")
-  const coreSource = input.eagerRuntimeImport
-    ? 'import "./runtime.mjs"\nexport const contract = true\n'
-    : "export const contract = true\n"
+  const providerDirectory = path.join(tempRoot, "packages/provider")
+  const imports = {
+    "cross-workspace-runtime-adapter": {
+      production: "../../provider/dist/runtime.mjs",
+      source: "../../provider/src/runtime.mjs",
+    },
+    "local-framework": {
+      production: "./framework.mjs",
+      source: "./framework.mjs",
+    },
+    "local-runtime-adapter": {
+      production: "./runtime.mjs",
+      source: "./runtime.mjs",
+    },
+    none: null,
+  } satisfies Record<EagerImport, { readonly production: string; readonly source: string } | null>
+  const selectedImport = imports[input.eagerImport]
+  const coreSource =
+    selectedImport === null
+      ? "export const contract = true\n"
+      : `import ${JSON.stringify(selectedImport.source)}\nexport const contract = true\n`
+  const coreProduction =
+    selectedImport === null
+      ? "export const contract = true\n"
+      : `import ${JSON.stringify(selectedImport.production)}\nexport const contract = true\n`
 
   fs.mkdirSync(path.join(packageDirectory, "src"), { recursive: true })
   fs.mkdirSync(path.join(packageDirectory, "dist"), { recursive: true })
+  fs.mkdirSync(path.join(providerDirectory, "src"), { recursive: true })
+  fs.mkdirSync(path.join(providerDirectory, "dist"), { recursive: true })
   fs.writeFileSync(
     path.join(tempRoot, "repository.classification.json"),
     JSON.stringify({
@@ -116,9 +190,17 @@ function createEntrypointFixture(input: { readonly eagerRuntimeImport: boolean }
           publicEntrypoints: {
             providerDependencies: ["provider-sdk"],
             runtimeAdapters: ["./runtime"],
+            framework: ["./framework"],
             runtimeFree: ["."],
           },
           workspace: "packages/contract",
+        },
+        {
+          publicEntrypoints: {
+            runtimeAdapters: ["./runtime"],
+            runtimeFree: [],
+          },
+          workspace: "packages/provider",
         },
       ],
     })
@@ -135,15 +217,45 @@ function createEntrypointFixture(input: { readonly eagerRuntimeImport: boolean }
           default: "./src/runtime.mjs",
           production: { default: "./dist/runtime.mjs" },
         },
+        "./framework": {
+          default: "./src/framework.mjs",
+          production: { default: "./dist/framework.mjs" },
+        },
       },
       name: "@fixture/contract",
       type: "module",
     })
   )
+  fs.writeFileSync(
+    path.join(providerDirectory, "package.json"),
+    JSON.stringify({
+      exports: {
+        "./runtime": {
+          default: "./src/runtime.mjs",
+          production: { default: "./dist/runtime.mjs" },
+        },
+      },
+      name: "@fixture/provider",
+      type: "module",
+    })
+  )
   fs.writeFileSync(path.join(packageDirectory, "src/core.mjs"), coreSource)
   fs.writeFileSync(path.join(packageDirectory, "src/runtime.mjs"), "export const runtime = true\n")
-  fs.writeFileSync(path.join(packageDirectory, "dist/core.mjs"), coreSource)
+  fs.writeFileSync(
+    path.join(packageDirectory, "src/framework.mjs"),
+    "export const framework = true\n"
+  )
+  fs.writeFileSync(path.join(packageDirectory, "dist/core.mjs"), coreProduction)
   fs.writeFileSync(path.join(packageDirectory, "dist/runtime.mjs"), "export const runtime = true\n")
+  fs.writeFileSync(
+    path.join(packageDirectory, "dist/framework.mjs"),
+    "export const framework = true\n"
+  )
+  fs.writeFileSync(path.join(providerDirectory, "src/runtime.mjs"), "export const runtime = true\n")
+  fs.writeFileSync(
+    path.join(providerDirectory, "dist/runtime.mjs"),
+    "export const runtime = true\n"
+  )
 
   return tempRoot
 }
