@@ -1331,6 +1331,33 @@ describe("Payments public testing harness", () => {
     })
   })
 
+  it("preserves provider-attempt state when completing a recovered checkout", async () => {
+    const completedAt = new Date("2026-01-02T00:00:00.000Z")
+    const providerAttemptStartedAt = new Date("2026-01-01T01:00:00.000Z")
+    const checkoutSession = buildBillingCheckoutSessionRecord({
+      id: "billing_checkout_completion_recovered_attempt",
+      organizationId,
+      providerAttemptStartedAt,
+    })
+    const repository = createMemoryPaymentsRepository({ checkoutSessions: [checkoutSession] })
+
+    const completed = await Effect.runPromise(
+      repository.markCheckoutSessionCompletedEffect({
+        checkoutSessionId: checkoutSession.id,
+        completedAt,
+        organizationId: checkoutSession.organizationId,
+        providerCheckoutSessionId: "cs_completion_recovered_attempt",
+      })
+    )
+
+    expect(completed).toMatchObject({
+      completedAt,
+      providerAttemptStartedAt,
+      providerCheckoutSessionId: "cs_completion_recovered_attempt",
+      status: "completed",
+    })
+  })
+
   it("rejects blank provider checkout-session IDs during completion", async () => {
     for (const [suffix, providerCheckoutSessionId] of [
       ["empty", ""],

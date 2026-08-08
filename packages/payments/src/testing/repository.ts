@@ -372,7 +372,6 @@ export function createMemoryPaymentsRepository(
           errorSummary: null,
           metadataJson:
             input.metadataJson === undefined ? existing.metadataJson : input.metadataJson,
-          providerAttemptStartedAt: null,
           providerCheckoutSessionId:
             input.providerCheckoutSessionId === undefined
               ? existing.providerCheckoutSessionId
