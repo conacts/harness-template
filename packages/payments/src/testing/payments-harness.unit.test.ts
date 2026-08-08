@@ -1253,6 +1253,42 @@ describe("Payments public testing harness", () => {
     })
   })
 
+  it("rejects blank provider checkout-session IDs during completion", async () => {
+    for (const [suffix, providerCheckoutSessionId] of [
+      ["empty", ""],
+      ["whitespace", "   "],
+    ] as const) {
+      const checkoutSession = buildBillingCheckoutSessionRecord({
+        id: `billing_checkout_completion_${suffix}`,
+        organizationId,
+      })
+      const repository = createMemoryPaymentsRepository({ checkoutSessions: [checkoutSession] })
+
+      const error = await Effect.runPromise(
+        Effect.flip(
+          repository.markCheckoutSessionCompletedEffect({
+            checkoutSessionId: checkoutSession.id,
+            completedAt: new Date("2026-01-02T00:00:00.000Z"),
+            organizationId: checkoutSession.organizationId,
+            providerCheckoutSessionId,
+          })
+        )
+      )
+      const preserved = await Effect.runPromise(
+        repository.findCheckoutSessionByIdEffect({
+          checkoutSessionId: checkoutSession.id,
+          organizationId: checkoutSession.organizationId,
+        })
+      )
+
+      expect(error).toMatchObject({
+        _tag: "PaymentsRepositoryError",
+        operation: "markCheckoutSessionCompleted",
+      })
+      expect(preserved).toEqual(checkoutSession)
+    }
+  })
+
   it("rejects duplicate provider checkout-session IDs during completion", async () => {
     const attachedCheckout = buildBillingCheckoutSessionRecord({
       id: "billing_checkout_completed_provider_owner",
