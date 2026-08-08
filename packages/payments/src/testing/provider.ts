@@ -26,7 +26,7 @@ export function createFakeStripeBillingProvider(
         const providerCheckoutSessionId = `cs_${input.billingCheckoutSessionId}`
 
         return Effect.succeed({
-          expiresAt: new Date("2026-01-01T23:00:00.000Z"),
+          expiresAt: input.expiresAt,
           providerCheckoutSessionId,
           providerSubscriptionId: null,
           url: `https://checkout.stripe.test/${encodeURIComponent(providerCheckoutSessionId)}`,

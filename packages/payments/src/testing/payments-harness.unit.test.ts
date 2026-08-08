@@ -1008,6 +1008,34 @@ describe("Payments public testing harness", () => {
     }
   })
 
+  it("preserves the service-requested expiry with the default fake provider", async () => {
+    const requestedAt = new Date("2026-05-22T12:30:00.123Z")
+    const expectedExpiresAt = new Date("2026-05-23T11:30:00.000Z")
+    const repository = createMemoryPaymentsRepository({ now: () => new Date(requestedAt) })
+    const { auditService } = createAuditTestHarness({ now: () => new Date(requestedAt) })
+    const service = createPaymentsService({
+      audit: auditService,
+      createCheckoutSessionId: () => "billing_checkout_requested_expiry",
+      createCustomerId: () => "billing_customer_requested_expiry",
+      getRepository: () => repository,
+      now: () => new Date(requestedAt),
+      persistenceMode: "direct",
+      stripe: createFakeStripeBillingProvider(),
+    })
+
+    const result = await Effect.runPromise(
+      service.createHostedCheckoutSessionEffect({
+        authorization,
+        cancelUrl: "https://example.test/cancel",
+        organizationId,
+        successUrl: "https://example.test/success",
+      })
+    )
+
+    expect(result.provider.expiresAt).toEqual(expectedExpiresAt)
+    expect(result.checkoutSession.expiresAt).toEqual(expectedExpiresAt)
+  })
+
   it("fails through the provider error channel when hosted checkout omits the provider", async () => {
     const customer = buildBillingCustomerRecord({
       id: "billing_customer_missing_provider",
