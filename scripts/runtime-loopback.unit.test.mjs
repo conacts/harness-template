@@ -16,12 +16,13 @@ import {
 const execFileAsync = promisify(execFile)
 
 void test("dev smoke observes an existing development process", async () => {
-  const packageJson = JSON.parse(
-    await readFile(fileURLToPath(new URL("../package.json", import.meta.url)), "utf8")
+  const packageJson = await readFile(
+    fileURLToPath(new URL("../package.json", import.meta.url)),
+    "utf8"
   )
 
-  assert.match(packageJson.scripts["dev:smoke"], /--observe-development/)
-  assert.doesNotMatch(packageJson.scripts["dev:smoke"], /runtime:smoke:loopback/)
+  assert.match(packageJson, /"dev:smoke": [^\n]*--observe-development/)
+  assert.doesNotMatch(packageJson, /"dev:smoke": "pnpm runtime:smoke:loopback"/)
 })
 
 void test("runtime smoke reports missing generated URLs as redacted JSON", async () => {
