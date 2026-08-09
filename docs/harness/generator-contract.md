@@ -91,6 +91,19 @@ wrapper identifies its summary by the expected root proof task, so an unrelated
 concurrent Turbo run cannot make a successful proof ambiguous; multiple
 matching proof summaries still fail closed.
 
+The generated-workspace install is cache-first, not cache-only. Its cold pass
+uses pnpm's preferred-offline mode so a fresh worktree may resolve missing
+registry metadata for the exact declared versions. Its immediate warm pass
+uses strict offline mode against the same isolated state, proving that no
+second network request is required. Every pnpm command uses fixture-local home,
+cache, config, data, store, and empty user/global npm config paths under an
+allowlisted environment. The allowlist retains only basic process settings and
+standard proxy and certificate routing; npm registry credentials and ambient
+npm configuration remain excluded. Source-checkout `node_modules/.bin` entries
+are removed from the fixture `PATH`, while system and Corepack paths remain
+available. The fixture still ignores dependency lifecycle scripts and never
+reuses parent-checkout `node_modules`, npm credentials, or runtime state.
+
 ### 2. Status
 
 Generated packages and modules must state their role in a local README or
