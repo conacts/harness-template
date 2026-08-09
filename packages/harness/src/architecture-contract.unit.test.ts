@@ -736,15 +736,32 @@ fs.copyFileSync(
     const packageJsonPath = path.join(packageDirectory, "package.json")
 
     try {
-      const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8")) as {
-        imports: Record<string, unknown>
+      const packageJson: unknown = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"))
+
+      if (
+        typeof packageJson !== "object" ||
+        packageJson === null ||
+        !("imports" in packageJson) ||
+        typeof packageJson.imports !== "object" ||
+        packageJson.imports === null ||
+        Array.isArray(packageJson.imports)
+      ) {
+        throw new Error("Fixture package imports are missing.")
       }
 
-      packageJson.imports["#runtime-internal"] = {
-        production: "./dist/runtime-internal.mjs",
-        default: "./src/runtime-internal.mjs",
-      }
-      fs.writeFileSync(packageJsonPath, JSON.stringify(packageJson))
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          imports: {
+            ...packageJson.imports,
+            "#runtime-internal": {
+              production: "./dist/runtime-internal.mjs",
+              default: "./src/runtime-internal.mjs",
+            },
+          },
+        })
+      )
 
       for (const mode of ["src", "dist"]) {
         fs.writeFileSync(
