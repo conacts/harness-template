@@ -44,6 +44,11 @@ export type ChildProcessResult = {
   readonly exitCode: number
 }
 
+export type HarnessProcessGroup = {
+  readonly id: number
+  readonly leaderCommand: string
+}
+
 const SIGNAL_EXIT_CODES: Partial<Record<NodeJS.Signals, number>> = {
   SIGHUP: 129,
   SIGINT: 130,
@@ -166,7 +171,9 @@ export class HarnessProcess extends Context.Service<
     readonly readListeningProcessIds: (
       port: number
     ) => Effect.Effect<readonly number[], HarnessCommandError>
-    readonly readProcessGroupId: (pid: number) => Effect.Effect<number, HarnessCommandError>
+    readonly readProcessGroup: (
+      pid: number
+    ) => Effect.Effect<HarnessProcessGroup, HarnessCommandError>
     readonly readProcessList: () => Effect.Effect<string, HarnessCommandError>
     readonly spawnInherited: (
       options: SpawnInheritedProcessOptions
@@ -386,25 +393,34 @@ const HarnessProcessLive = Layer.succeed(HarnessProcess)({
         .filter((pid) => Number.isInteger(pid))
     }
   ),
-  readProcessGroupId: Effect.fn("harness.platform.process.readProcessGroupId")(function* (pid) {
+  readProcessGroup: Effect.fn("harness.platform.process.readProcessGroup")(function* (pid) {
     return yield* Effect.try({
       try: () => {
-        const output = execFileSync("ps", ["-o", "pgid=", "-p", String(pid)], {
+        const groupOutput = execFileSync("ps", ["-o", "pgid=", "-p", String(pid)], {
           encoding: "utf8",
           stdio: ["ignore", "pipe", "pipe"],
         })
-        const processGroupId = Number(output.trim())
+        const processGroupId = Number(groupOutput.trim())
 
         if (!Number.isSafeInteger(processGroupId) || processGroupId <= 0) {
           throw new Error("process group is unavailable")
         }
 
-        return processGroupId
+        const leaderCommand = execFileSync("ps", ["-o", "command=", "-p", String(processGroupId)], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+        }).trim()
+
+        if (leaderCommand.length === 0) {
+          throw new Error("process group leader is unavailable")
+        }
+
+        return { id: processGroupId, leaderCommand }
       },
       catch: (cause) =>
         new HarnessCommandError({
           cause,
-          command: `ps -o pgid= -p ${String(pid)}`,
+          command: `ps -o pgid= -p ${String(pid)} && ps -o command= -p <pgid>`,
         }),
     })
   }),

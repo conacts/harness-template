@@ -14,18 +14,39 @@ describe("selectDevProcessKillTargets", () => {
       selectDevProcessKillTargets({
         currentProcessGroupId: 90,
         processGroupsByPid: new Map([
-          [11, 100],
-          [12, 100],
-          [13, 90],
+          [
+            11,
+            {
+              id: 100,
+              leaderCommand: "/node /repo/scripts/dev-supervisor.mjs service-group dev:services",
+            },
+          ],
+          [
+            12,
+            {
+              id: 100,
+              leaderCommand: "/node /repo/scripts/dev-supervisor.mjs service-group dev:services",
+            },
+          ],
+          [
+            13,
+            {
+              id: 90,
+              leaderCommand: "/node /repo/scripts/dev-supervisor.mjs service-group dev:services",
+            },
+          ],
+          [14, { id: 110, leaderCommand: "sh -c pnpm dev:services" }],
         ]),
         processes: [
           { command: "app", pid: 11 },
           { command: "web", pid: 12 },
           { command: "proxy", pid: 13 },
           { command: "api", pid: 14 },
+          { command: "email", pid: 15 },
         ],
+        repoRoot: "/repo",
       })
-    ).toEqual([-100, 13, 14])
+    ).toEqual([-100, 13, 14, 15])
   })
 })
 

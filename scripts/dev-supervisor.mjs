@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process"
+import { fileURLToPath } from "node:url"
 
 import { parsePositiveInteger, summarizeProcessTree } from "./dev-supervisor-processes.mjs"
 
@@ -16,7 +17,15 @@ const signalExitCodes = {
 const supportedSignals = ["SIGHUP", "SIGINT", "SIGTERM"]
 const mode = process.argv[2]
 
-if (mode !== "services" && mode !== "all") {
+if (mode === "service-group") {
+  const serviceScript = process.argv[3]
+  if (serviceScript !== "dev:services" && serviceScript !== "dev:services:all") {
+    process.stderr.write("Invalid supervised service script.\n")
+    process.exitCode = 2
+  } else {
+    runServiceGroup(serviceScript)
+  }
+} else if (mode !== "services" && mode !== "all") {
   process.stderr.write("Usage: node scripts/dev-supervisor.mjs <services|all>\n")
   process.exitCode = 2
 } else {
@@ -38,11 +47,15 @@ async function run(selectedMode) {
     defaultMaxPostcssWorkers
   )
   const serviceScript = selectedMode === "all" ? "dev:services:all" : "dev:services"
-  const child = spawn("pnpm", ["harness", "exec", "--", "pnpm", serviceScript], {
-    detached: process.platform !== "win32",
-    env: process.env,
-    stdio: "inherit",
-  })
+  const child = spawn(
+    process.execPath,
+    [fileURLToPath(import.meta.url), "service-group", serviceScript],
+    {
+      detached: process.platform !== "win32",
+      env: process.env,
+      stdio: "inherit",
+    }
+  )
 
   /** @type {NodeJS.Signals | undefined} */
   let forwardedSignal
@@ -164,6 +177,22 @@ async function run(selectedMode) {
           ? cleanupExitCode
           : childExitCode
   }
+}
+
+/** @param {"dev:services" | "dev:services:all"} serviceScript */
+function runServiceGroup(serviceScript) {
+  const child = spawn("pnpm", ["harness", "exec", "--", "pnpm", serviceScript], {
+    env: process.env,
+    stdio: "inherit",
+  })
+
+  child.on("error", (error) => {
+    process.stderr.write(`Unable to start supervised dev services: ${error.message}\n`)
+    process.exitCode = 1
+  })
+  child.on("close", (code, signal) => {
+    process.exitCode = signal ? (signalExitCodes[signal] ?? 1) : (code ?? 1)
+  })
 }
 
 /**

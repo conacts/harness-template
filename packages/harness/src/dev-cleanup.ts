@@ -6,6 +6,7 @@ import type { HarnessContext } from "./context.js"
 import {
   HarnessFileSystem,
   HarnessProcess,
+  type HarnessProcessGroup,
   type HarnessProcessService,
   provideHarnessPlatform,
 } from "./platform.js"
@@ -49,13 +50,13 @@ const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesse
     })
     const processes = uniqueProcessMatches([...portlessProcesses, ...portListenerProcesses])
     const currentProcessGroup = yield* processService
-      .readProcessGroupId(process.pid)
+      .readProcessGroup(process.pid)
       .pipe(Effect.option)
-    const processGroupsByPid = new Map<number, number>()
+    const processGroupsByPid = new Map<number, HarnessProcessGroup>()
 
     for (const processMatch of processes) {
       const processGroup = yield* processService
-        .readProcessGroupId(processMatch.pid)
+        .readProcessGroup(processMatch.pid)
         .pipe(Effect.option)
 
       if (processGroup._tag === "Some") {
@@ -65,9 +66,10 @@ const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesse
 
     for (const target of selectDevProcessKillTargets({
       currentProcessGroupId:
-        currentProcessGroup._tag === "Some" ? currentProcessGroup.value : undefined,
+        currentProcessGroup._tag === "Some" ? currentProcessGroup.value.id : undefined,
       processGroupsByPid,
       processes,
+      repoRoot: context.repoRoot,
     })) {
       yield* processService.kill(target)
     }
@@ -92,21 +94,32 @@ const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesse
 
 export function selectDevProcessKillTargets(options: {
   currentProcessGroupId?: number
-  processGroupsByPid: ReadonlyMap<number, number>
+  processGroupsByPid: ReadonlyMap<number, HarnessProcessGroup>
   processes: readonly DevProcessMatch[]
+  repoRoot: string
 }): number[] {
   const targets = new Set<number>()
 
   for (const processMatch of options.processes) {
-    const processGroupId = options.processGroupsByPid.get(processMatch.pid)
+    const processGroup = options.processGroupsByPid.get(processMatch.pid)
     targets.add(
-      processGroupId !== undefined && processGroupId !== options.currentProcessGroupId
-        ? -processGroupId
+      processGroup !== undefined &&
+        processGroup.id !== options.currentProcessGroupId &&
+        isOwnedSupervisorGroup(processGroup, options.repoRoot)
+        ? -processGroup.id
         : processMatch.pid
     )
   }
 
   return [...targets]
+}
+
+function isOwnedSupervisorGroup(processGroup: HarnessProcessGroup, repoRoot: string): boolean {
+  const supervisorPath = path.join(repoRoot, "scripts", "dev-supervisor.mjs")
+  return (
+    processGroup.leaderCommand.includes(supervisorPath) &&
+    /\sservice-group\sdev:services(?::all)?(?:\s|$)/.test(processGroup.leaderCommand)
+  )
 }
 
 export function getHarnessDevCleanupPorts(context: {
