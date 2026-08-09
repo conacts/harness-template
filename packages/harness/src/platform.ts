@@ -50,6 +50,16 @@ export type HarnessProcessGroup = {
   readonly leaderOpenFiles: readonly string[]
 }
 
+export function parseNullDelimitedArgv(commandLine: Buffer): readonly string[] | null {
+  const argv = commandLine.toString("utf8").split("\0")
+
+  if (argv.at(-1) === "") {
+    argv.pop()
+  }
+
+  return argv.length > 0 ? argv : null
+}
+
 const SIGNAL_EXIT_CODES: Partial<Record<NodeJS.Signals, number>> = {
   SIGHUP: 129,
   SIGINT: 130,
@@ -417,12 +427,7 @@ const HarnessProcessLive = Layer.succeed(HarnessProcess)({
         if (process.platform === "linux") {
           try {
             const commandLine = fs.readFileSync(`/proc/${String(processGroupId)}/cmdline`)
-            const argv = commandLine
-              .toString("utf8")
-              .split("\0")
-              .filter((argument) => argument.length > 0)
-
-            leaderArgv = argv.length > 0 ? argv : null
+            leaderArgv = parseNullDelimitedArgv(commandLine)
           } catch {
             // Exact argv is optional. Callers must fail closed when it is unavailable.
           }

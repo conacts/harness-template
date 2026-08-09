@@ -1,8 +1,20 @@
 import assert from "node:assert/strict"
+import {
+  closeSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import test from "node:test"
 
 import {
   getSupervisorOwnershipRecordName,
+  openSupervisorOwnershipRecord,
   parsePositiveInteger,
   summarizeProcessTree,
 } from "./dev-supervisor-processes.mjs"
@@ -17,6 +29,49 @@ void test("maps only supported service scripts to ownership records", () => {
     "dev-supervisor-dev-services-all.owner"
   )
   assert.equal(getSupervisorOwnershipRecordName("dev:custom"), null)
+})
+
+void test("opens a private regular ownership record without following symlinks", () => {
+  const fixtureRoot = mkdtempSync(join(tmpdir(), "harness-dev-supervisor-"))
+
+  try {
+    const fileDescriptor = openSupervisorOwnershipRecord(fixtureRoot, "dev:services")
+    closeSync(fileDescriptor)
+
+    const recordPath = join(fixtureRoot, ".harness", "private", "dev-supervisor-dev-services.owner")
+    assert.equal(statSync(recordPath).mode & 0o777, 0o600)
+
+    rmSync(recordPath)
+    const externalTarget = join(fixtureRoot, "external-target")
+    writeFileSync(externalTarget, "unchanged")
+    const externalMode = statSync(externalTarget).mode & 0o777
+    symlinkSync(externalTarget, recordPath)
+
+    assert.throws(
+      () => openSupervisorOwnershipRecord(fixtureRoot, "dev:services"),
+      /ELOOP|symbolic link|too many levels/i
+    )
+    assert.equal(statSync(externalTarget).mode & 0o777, externalMode)
+  } finally {
+    rmSync(fixtureRoot, { force: true, recursive: true })
+  }
+})
+
+void test("rejects a symbolic-link private directory", () => {
+  const fixtureRoot = mkdtempSync(join(tmpdir(), "harness-dev-supervisor-"))
+
+  try {
+    const externalDirectory = join(fixtureRoot, "external")
+    mkdirSync(externalDirectory)
+    symlinkSync(externalDirectory, join(fixtureRoot, ".harness"))
+
+    assert.throws(
+      () => openSupervisorOwnershipRecord(fixtureRoot, "dev:services"),
+      /ELOOP|ENOTDIR|symbolic link|too many levels|not a directory/i
+    )
+  } finally {
+    rmSync(fixtureRoot, { force: true, recursive: true })
+  }
 })
 
 void test("parsePositiveInteger accepts positive integers and rejects unsafe limits", () => {

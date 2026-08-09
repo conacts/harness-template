@@ -1,10 +1,10 @@
 import { spawn } from "node:child_process"
-import { chmodSync, closeSync, mkdirSync, openSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { closeSync } from "node:fs"
+import { dirname } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import {
-  getSupervisorOwnershipRecordName,
+  openSupervisorOwnershipRecord,
   parsePositiveInteger,
   summarizeProcessTree,
 } from "./dev-supervisor-processes.mjs"
@@ -49,20 +49,8 @@ if (mode === "service-group") {
 
 /** @param {"dev:services" | "dev:services:all"} serviceScript */
 function openServiceGroupOwnershipRecord(serviceScript) {
-  const recordName = getSupervisorOwnershipRecordName(serviceScript)
-
-  if (recordName === null) {
-    throw new Error("unsupported supervised service script")
-  }
-
   const supervisorPath = fileURLToPath(import.meta.url)
-  const privateDirectory = join(dirname(dirname(supervisorPath)), ".harness", "private")
-  const recordPath = join(privateDirectory, recordName)
-  mkdirSync(privateDirectory, { mode: 0o700, recursive: true })
-  chmodSync(privateDirectory, 0o700)
-  const fileDescriptor = openSync(recordPath, "a", 0o600)
-  chmodSync(recordPath, 0o600)
-  return fileDescriptor
+  return openSupervisorOwnershipRecord(dirname(dirname(supervisorPath)), serviceScript)
 }
 
 /** @param {"services" | "all"} selectedMode */

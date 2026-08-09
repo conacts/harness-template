@@ -7,7 +7,7 @@ import { Effect } from "effect"
 
 import { HarnessFileSystemError } from "./errors.js"
 import { repairPrivateFileSync } from "./platform-private-files.js"
-import { HarnessFileSystem, provideHarnessPlatform } from "./platform.js"
+import { HarnessFileSystem, parseNullDelimitedArgv, provideHarnessPlatform } from "./platform.js"
 
 describe("private path permissions", () => {
   it("uses a verified Windows ACL instead of relying on POSIX chmod", () => {
@@ -127,6 +127,23 @@ describe("HarnessFileSystem.removePrivateFile", () => {
       assert.strictEqual(fs.readFileSync(fixture.harnessPath, "utf8"), "not-a-directory\n")
     })
   )
+})
+
+describe("parseNullDelimitedArgv", () => {
+  it("removes only the procfs terminator and preserves empty arguments", () => {
+    assert.deepStrictEqual(
+      parseNullDelimitedArgv(
+        Buffer.from(
+          "/usr/bin/node\0/repo/scripts/dev-supervisor.mjs\0service-group\0dev:services\0\0"
+        )
+      ),
+      ["/usr/bin/node", "/repo/scripts/dev-supervisor.mjs", "service-group", "dev:services", ""]
+    )
+  })
+
+  it("returns null for an empty procfs command line", () => {
+    assert.isNull(parseNullDelimitedArgv(Buffer.alloc(0)))
+  })
 })
 
 function createPrivateFileFixture(): { readonly filePath: string; readonly repoRoot: string } {

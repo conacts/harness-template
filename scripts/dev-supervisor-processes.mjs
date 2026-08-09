@@ -1,3 +1,9 @@
+import { closeSync, constants, fchmodSync, fstatSync, mkdirSync, openSync } from "node:fs"
+import { join } from "node:path"
+
+const privateDirectoryMode = 0o700
+const privateFileMode = 0o600
+
 /**
  * @param {string | undefined} value
  * @param {number} fallback
@@ -18,6 +24,80 @@ export function getSupervisorOwnershipRecordName(serviceScript) {
   }
 
   return null
+}
+
+/**
+ * @param {string} repoRoot
+ * @param {string} serviceScript
+ */
+export function openSupervisorOwnershipRecord(repoRoot, serviceScript) {
+  const recordName = getSupervisorOwnershipRecordName(serviceScript)
+
+  if (recordName === null) {
+    throw new Error("unsupported supervised service script")
+  }
+
+  const harnessDirectory = join(repoRoot, ".harness")
+  const privateDirectory = join(harnessDirectory, "private")
+  ensurePrivateDirectory(harnessDirectory)
+  ensurePrivateDirectory(privateDirectory)
+
+  const fileDescriptor = openSync(
+    join(privateDirectory, recordName),
+    constants.O_APPEND |
+      constants.O_CREAT |
+      constants.O_RDWR |
+      constants.O_NONBLOCK |
+      constants.O_NOFOLLOW,
+    privateFileMode
+  )
+
+  try {
+    if (!fstatSync(fileDescriptor).isFile()) {
+      throw new Error("supervisor ownership record must be a regular file")
+    }
+
+    fchmodSync(fileDescriptor, privateFileMode)
+    return fileDescriptor
+  } catch (error) {
+    closeSync(fileDescriptor)
+    throw error
+  }
+}
+
+/** @param {string} directoryPath */
+function ensurePrivateDirectory(directoryPath) {
+  try {
+    mkdirSync(directoryPath, { mode: privateDirectoryMode })
+  } catch (error) {
+    if (readErrorCode(error) !== "EEXIST") {
+      throw error
+    }
+  }
+
+  const fileDescriptor = openSync(
+    directoryPath,
+    constants.O_RDONLY | constants.O_DIRECTORY | constants.O_NOFOLLOW
+  )
+
+  try {
+    if (!fstatSync(fileDescriptor).isDirectory()) {
+      throw new Error("supervisor ownership parent must be a directory")
+    }
+
+    fchmodSync(fileDescriptor, privateDirectoryMode)
+  } finally {
+    closeSync(fileDescriptor)
+  }
+}
+
+/** @param {unknown} error */
+function readErrorCode(error) {
+  if (typeof error !== "object" || error === null || !("code" in error)) {
+    return undefined
+  }
+
+  return typeof error.code === "string" ? error.code : undefined
 }
 
 /**
