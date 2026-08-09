@@ -10,10 +10,17 @@ type CommandResult = {
   readonly stdout: string
 }
 
+type FixtureRuntime = {
+  readonly environment: NodeJS.ProcessEnv
+  readonly pnpmConfigArgs: readonly string[]
+}
+
 const repositoryRoot = path.resolve(import.meta.dirname, "../..")
 const commandTimeoutMs = 300_000
 const generatorFailureDiagnostic = "No success status was recorded."
 
+const fixtureRuntimeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-generator-runtime-"))
+const fixtureRuntime = createFixtureRuntime(fixtureRuntimeRoot)
 const fixtureRoot = createFixture()
 
 try {
@@ -21,6 +28,7 @@ try {
   checkPreflightFailures(fixtureRoot)
   checkNamedGeneratorSuccesses(fixtureRoot)
   prepareGeneratedWorkspace(fixtureRoot)
+  installGeneratedWorkspace(fixtureRoot)
   checkGeneratedWorkspace(fixtureRoot)
   checkPostActionFailures(fixtureRoot)
 
@@ -40,6 +48,8 @@ try {
         "tool-comma-description",
         "tool-symbol-collision",
         "collision",
+        "cold-generated-install",
+        "warm-generated-install",
         "generated-package",
         "generated-product-domain",
         "generated-api",
@@ -55,6 +65,63 @@ try {
   )
 } finally {
   fs.rmSync(fixtureRoot, { force: true, recursive: true })
+  fs.rmSync(fixtureRuntimeRoot, { force: true, recursive: true })
+}
+
+function createFixtureRuntime(root: string): FixtureRuntime {
+  const home = path.join(root, "home")
+  const cache = path.join(root, "cache")
+  const config = path.join(root, "config")
+  const data = path.join(root, "data")
+  const store = path.join(root, "store")
+  const pnpmHome = path.join(root, "pnpm")
+  const userConfig = path.join(config, "user.npmrc")
+  const globalConfig = path.join(config, "global.npmrc")
+
+  for (const directory of [home, cache, config, data, store, pnpmHome]) {
+    fs.mkdirSync(directory, { recursive: true })
+  }
+  fs.writeFileSync(userConfig, "")
+  fs.writeFileSync(globalConfig, "")
+
+  const environment: NodeJS.ProcessEnv = {}
+  for (const name of [
+    "LANG",
+    "LC_ALL",
+    "NO_COLOR",
+    "PATH",
+    "SSL_CERT_DIR",
+    "SSL_CERT_FILE",
+    "TERM",
+  ]) {
+    if (process.env[name] !== undefined) {
+      environment[name] = process.env[name]
+    }
+  }
+  if (!environment.PATH) {
+    throw new Error("PATH is required for the generator process proof.")
+  }
+
+  return {
+    environment: {
+      ...environment,
+      CI: "1",
+      COREPACK_HOME: path.join(cache, "corepack"),
+      HOME: home,
+      NPM_CONFIG_CACHE: path.join(cache, "npm"),
+      NPM_CONFIG_STORE_DIR: store,
+      NPM_CONFIG_USERCONFIG: userConfig,
+      PNPM_HOME: pnpmHome,
+      XDG_CACHE_HOME: cache,
+      XDG_CONFIG_HOME: config,
+      XDG_DATA_HOME: data,
+    },
+    pnpmConfigArgs: [
+      `--config.globalconfig=${globalConfig}`,
+      `--config.store-dir=${store}`,
+      `--config.userconfig=${userConfig}`,
+    ],
+  }
 }
 
 function checkHelpContract(root: string): void {
@@ -231,6 +298,10 @@ function checkNamedGeneratorSuccesses(root: string): void {
 
 function prepareGeneratedWorkspace(root: string): void {
   removeGeneratorRuntimeLinks(root)
+  installGeneratedWorkspace(root)
+}
+
+function installGeneratedWorkspace(root: string): void {
   assertSuccess(
     runPnpm(root, ["install", "--prefer-offline", "--ignore-scripts", "--no-frozen-lockfile"])
   )
@@ -444,10 +515,11 @@ function assertPathExists(root: string, relativePath: string): void {
 }
 
 function runPnpm(root: string, args: readonly string[]): CommandResult {
-  const command = ["pnpm", ...args]
-  const result = spawnSync("pnpm", [...args], {
+  const command = ["pnpm", ...fixtureRuntime.pnpmConfigArgs, ...args]
+  const result = spawnSync("pnpm", [...fixtureRuntime.pnpmConfigArgs, ...args], {
     cwd: root,
     encoding: "utf8",
+    env: fixtureRuntime.environment,
     maxBuffer: 50 * 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],
     timeout: commandTimeoutMs,

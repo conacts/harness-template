@@ -94,8 +94,12 @@ matching proof summaries still fail closed.
 The generated-workspace install is cache-first, not cache-only. It uses pnpm's
 preferred-offline mode so a warm isolated cache remains network-free while a
 fresh worktree may resolve missing registry metadata for the exact declared
-versions. The fixture still ignores dependency lifecycle scripts and never
-reuses parent-checkout `node_modules`, credentials, or runtime state.
+versions. Every pnpm command uses fixture-local home, cache, config, data,
+store, and empty user/global npm config paths under an allowlisted environment.
+The proof installs once from that initially empty state and immediately repeats
+the install against the same fixture-local state to cover both cold and warm
+paths. The fixture still ignores dependency lifecycle scripts and never reuses
+parent-checkout `node_modules`, credentials, or runtime state.
 
 ### 2. Status
 
