@@ -18,24 +18,39 @@ describe("selectDevProcessKillTargets", () => {
             11,
             {
               id: 100,
-              leaderCommand: "/node /repo/scripts/dev-supervisor.mjs service-group dev:services",
+              leaderArgv: [
+                process.execPath,
+                "/repo/scripts/dev-supervisor.mjs",
+                "service-group",
+                "dev:services",
+              ],
             },
           ],
           [
             12,
             {
               id: 100,
-              leaderCommand: "/node /repo/scripts/dev-supervisor.mjs service-group dev:services",
+              leaderArgv: [
+                process.execPath,
+                "/repo/scripts/dev-supervisor.mjs",
+                "service-group",
+                "dev:services",
+              ],
             },
           ],
           [
             13,
             {
               id: 90,
-              leaderCommand: "/node /repo/scripts/dev-supervisor.mjs service-group dev:services",
+              leaderArgv: [
+                process.execPath,
+                "/repo/scripts/dev-supervisor.mjs",
+                "service-group",
+                "dev:services",
+              ],
             },
           ],
-          [14, { id: 110, leaderCommand: "sh -c pnpm dev:services" }],
+          [14, { id: 110, leaderArgv: ["sh", "-c", "pnpm dev:services"] }],
         ]),
         processes: [
           { command: "app", pid: 11 },
@@ -47,6 +62,46 @@ describe("selectDevProcessKillTargets", () => {
         repoRoot: "/repo",
       })
     ).toEqual([-100, 13, 14, 15])
+  })
+
+  it("falls back to leaf processes when exact supervisor argv is unavailable or wrapped", () => {
+    expect(
+      selectDevProcessKillTargets({
+        processGroupsByPid: new Map([
+          [11, { id: 100, leaderArgv: null }],
+          [
+            12,
+            {
+              id: 110,
+              leaderArgv: [
+                "bash",
+                "-c",
+                `${process.execPath} /repo/scripts/dev-supervisor.mjs service-group dev:services; wait`,
+              ],
+            },
+          ],
+          [
+            13,
+            {
+              id: 120,
+              leaderArgv: [
+                process.execPath,
+                "/repo/scripts/dev-supervisor.mjs",
+                "service-group",
+                "dev:services",
+                "unexpected",
+              ],
+            },
+          ],
+        ]),
+        processes: [
+          { command: "app", pid: 11 },
+          { command: "web", pid: 12 },
+          { command: "api", pid: 13 },
+        ],
+        repoRoot: "/repo",
+      })
+    ).toEqual([11, 12, 13])
   })
 })
 

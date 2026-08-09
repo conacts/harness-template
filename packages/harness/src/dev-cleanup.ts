@@ -116,9 +116,14 @@ export function selectDevProcessKillTargets(options: {
 
 function isOwnedSupervisorGroup(processGroup: HarnessProcessGroup, repoRoot: string): boolean {
   const supervisorPath = path.join(repoRoot, "scripts", "dev-supervisor.mjs")
+  const argv = processGroup.leaderArgv
+
   return (
-    processGroup.leaderCommand.includes(supervisorPath) &&
-    /\sservice-group\sdev:services(?::all)?(?:\s|$)/.test(processGroup.leaderCommand)
+    argv?.length === 4 &&
+    argv[0] === process.execPath &&
+    argv[1] === supervisorPath &&
+    argv[2] === "service-group" &&
+    (argv[3] === "dev:services" || argv[3] === "dev:services:all")
   )
 }
 

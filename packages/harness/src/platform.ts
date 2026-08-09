@@ -46,7 +46,7 @@ export type ChildProcessResult = {
 
 export type HarnessProcessGroup = {
   readonly id: number
-  readonly leaderCommand: string
+  readonly leaderArgv: readonly string[] | null
 }
 
 const SIGNAL_EXIT_CODES: Partial<Record<NodeJS.Signals, number>> = {
@@ -406,21 +406,28 @@ const HarnessProcessLive = Layer.succeed(HarnessProcess)({
           throw new Error("process group is unavailable")
         }
 
-        const leaderCommand = execFileSync("ps", ["-o", "command=", "-p", String(processGroupId)], {
-          encoding: "utf8",
-          stdio: ["ignore", "pipe", "pipe"],
-        }).trim()
+        let leaderArgv: readonly string[] | null = null
 
-        if (leaderCommand.length === 0) {
-          throw new Error("process group leader is unavailable")
+        if (process.platform === "linux") {
+          try {
+            const commandLine = fs.readFileSync(`/proc/${String(processGroupId)}/cmdline`)
+            const argv = commandLine
+              .toString("utf8")
+              .split("\0")
+              .filter((argument) => argument.length > 0)
+
+            leaderArgv = argv.length > 0 ? argv : null
+          } catch {
+            // Exact argv is optional. Callers must fail closed when it is unavailable.
+          }
         }
 
-        return { id: processGroupId, leaderCommand }
+        return { id: processGroupId, leaderArgv }
       },
       catch: (cause) =>
         new HarnessCommandError({
           cause,
-          command: `ps -o pgid= -p ${String(pid)} && ps -o command= -p <pgid>`,
+          command: `ps -o pgid= -p ${String(pid)}`,
         }),
     })
   }),
