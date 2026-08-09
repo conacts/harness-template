@@ -97,7 +97,7 @@ for (const terminationSignal of smokeTerminationSignals) {
       const child = execFile(
         process.execPath,
         [fileURLToPath(new URL("./smoke-existing-development.mjs", import.meta.url))],
-        { env: environment }
+        { detached: true, env: environment }
       )
       /** @type {Promise<{ code: number | null, signal: NodeJS.Signals | null }>} */
       const closed = new Promise((resolve) => {
