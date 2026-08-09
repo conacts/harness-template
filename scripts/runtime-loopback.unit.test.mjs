@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { execFile } from "node:child_process"
-import { readFile } from "node:fs/promises"
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import test from "node:test"
 import { promisify } from "node:util"
@@ -21,9 +23,144 @@ void test("dev smoke observes an existing development process", async () => {
     "utf8"
   )
 
-  assert.match(packageJson, /"dev:smoke": [^\n]*--observe-development/)
+  assert.match(packageJson, /"dev:smoke": [^\n]*smoke-existing-development\.mjs/)
   assert.doesNotMatch(packageJson, /"dev:smoke": "pnpm runtime:smoke:loopback"/)
 })
+
+void test("dev smoke waits for the worktree Portless CA", async () => {
+  const portlessStateDirectory = await mkdtemp(join(tmpdir(), "harness-portless-ca-"))
+  const environment = { ...process.env, PORTLESS_STATE_DIR: portlessStateDirectory }
+  delete environment.NODE_EXTRA_CA_CERTS
+  for (const name of [
+    "HARNESS_APP_URL",
+    "HARNESS_APP_DIRECT_URL",
+    "HARNESS_WEB_URL",
+    "HARNESS_WEB_DIRECT_URL",
+  ]) {
+    delete environment[name]
+  }
+
+  const smoke = execFileAsync(
+    process.execPath,
+    [fileURLToPath(new URL("./smoke-existing-development.mjs", import.meta.url))],
+    { detached: true, env: environment }
+  )
+  let settled = false
+  void smoke.then(
+    () => {
+      settled = true
+      return undefined
+    },
+    () => {
+      settled = true
+      return undefined
+    }
+  )
+  await new Promise((resolve) => {
+    setTimeout(resolve, 150)
+  })
+  assert.equal(settled, false)
+  await writeFile(join(portlessStateDirectory, "ca.pem"), "")
+
+  try {
+    await assert.rejects(smoke, (error) => {
+      assert.ok(isExecFileError(error))
+      assert.equal(error.code, 1)
+      assert.match(error.stderr, /Missing HARNESS_APP_URL/)
+      return true
+    })
+  } finally {
+    await rm(portlessStateDirectory, { force: true, recursive: true })
+  }
+})
+
+/** @type {readonly NodeJS.Signals[]} */
+const smokeTerminationSignals = ["SIGHUP", "SIGTERM"]
+
+for (const terminationSignal of smokeTerminationSignals) {
+  void test(
+    `dev smoke forwards ${terminationSignal} to its observer`,
+    { skip: process.platform === "win32" },
+    async () => {
+      const portlessStateDirectory = await mkdtemp(join(tmpdir(), "harness-portless-ca-"))
+      const caPath = join(portlessStateDirectory, "ca.pem")
+      await writeFile(caPath, "")
+      const environment = {
+        ...process.env,
+        HARNESS_APP_DIRECT_URL: "http://127.0.0.1:1",
+        HARNESS_APP_URL: "http://127.0.0.1:1",
+        HARNESS_WEB_DIRECT_URL: "http://127.0.0.1:1",
+        HARNESS_WEB_URL: "http://127.0.0.1:1",
+        PORTLESS_STATE_DIR: portlessStateDirectory,
+      }
+      delete environment.NODE_EXTRA_CA_CERTS
+      const child = execFile(
+        process.execPath,
+        [fileURLToPath(new URL("./smoke-existing-development.mjs", import.meta.url))],
+        { detached: true, env: environment }
+      )
+      /** @type {Promise<{ code: number | null, signal: NodeJS.Signals | null }>} */
+      const closed = new Promise((resolve) => {
+        child.once("close", (code, signal) => {
+          resolve({ code, signal })
+        })
+      })
+
+      try {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 500)
+        })
+        assert.equal(child.exitCode, null)
+        child.kill(terminationSignal)
+        /** @type {Promise<"timeout">} */
+        const timedOut = new Promise((resolve) => {
+          setTimeout(() => {
+            resolve("timeout")
+          }, 2_000)
+        })
+        const result = await Promise.race([closed, timedOut])
+        assert.notEqual(result, "timeout")
+        assert.deepEqual(result, { code: null, signal: terminationSignal })
+      } finally {
+        if (child.exitCode === null && child.signalCode === null) {
+          child.kill("SIGTERM")
+        }
+        if (!(await settlesWithin(closed, 1_000)) && child.pid !== undefined) {
+          try {
+            process.kill(-child.pid, "SIGKILL")
+          } catch (error) {
+            assert.ok(error instanceof Error && "code" in error && error.code === "ESRCH")
+          }
+          await closed
+        }
+        await rm(portlessStateDirectory, { force: true, recursive: true })
+      }
+    }
+  )
+}
+
+/**
+ * @param {Promise<unknown>} promise
+ * @param {number} timeoutMs
+ * @returns {Promise<boolean>}
+ */
+async function settlesWithin(promise, timeoutMs) {
+  /** @type {NodeJS.Timeout | undefined} */
+  let timer
+  /** @type {Promise<boolean>} */
+  const settled = promise.then(() => true)
+  /** @type {Promise<boolean>} */
+  const timedOut = new Promise((resolve) => {
+    timer = setTimeout(() => {
+      resolve(false)
+    }, timeoutMs)
+  })
+  const result = await Promise.race([settled, timedOut])
+  if (timer !== undefined) {
+    clearTimeout(timer)
+  }
+  return result
+}
 
 void test("runtime smoke reports missing generated URLs as redacted JSON", async () => {
   const env = { ...process.env }

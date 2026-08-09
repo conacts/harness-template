@@ -136,7 +136,9 @@ and resource derivation continue to come from the path or explicit
   health where applicable, prove their listeners reject a non-loopback
   interface, and require both process trees to release their ports.
 - `pnpm dev:smoke`: verify the already-running development services for the
-  current worktree without starting, stopping, or cleaning up that process.
+  current worktree without starting, stopping, or cleaning up that process. It
+  waits briefly for the worktree-local Portless CA before starting HTTPS
+  readiness probes, so a concurrent `pnpm dev` cannot race certificate setup.
 - `pnpm dev:cleanup`: stop current-worktree portless service processes after an
   interrupted dev session.
 - `pnpm harness portless service <service> -- <command>`: launch one
