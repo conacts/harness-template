@@ -730,6 +730,59 @@ fs.copyFileSync(
     }
   })
 
+  it("rejects package-import aliases inside a classified runtime-adapter graph", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8")) as {
+        imports: Record<string, unknown>
+      }
+
+      packageJson.imports["#runtime-internal"] = {
+        production: "./dist/runtime-internal.mjs",
+        default: "./src/runtime-internal.mjs",
+      }
+      fs.writeFileSync(packageJsonPath, JSON.stringify(packageJson))
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "#runtime-internal"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime.mjs"),
+          'import "#runtime-internal"\nexport const runtime = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime-internal.mjs"),
+          "export const internal = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "src/runtime-internal.mjs",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "dist/runtime-internal.mjs",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("rejects every condition-specific classified runtime target", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const contractDirectory = path.join(tempRoot, "packages/contract")

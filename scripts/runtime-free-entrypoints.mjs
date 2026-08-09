@@ -648,9 +648,64 @@ function listRuntimeImportSpecifiers(file) {
  * @returns {string[]}
  */
 function resolveRepositoryImport(input) {
+  return resolveRepositoryImportWithAliases(input, new Set())
+}
+
+/**
+ * @param {{
+ *   importer: string
+ *   specifier: string
+ *   workspacePackageDirectories: Map<string, string>
+ * }} input
+ * @param {Set<string>} seenAliases
+ * @returns {string[]}
+ */
+function resolveRepositoryImportWithAliases(input, seenAliases) {
   if (input.specifier.startsWith(".")) {
     const target = resolveModuleFile(path.resolve(path.dirname(input.importer), input.specifier))
     return target === null ? [] : [target]
+  }
+
+  if (input.specifier.startsWith("#")) {
+    const packageDirectory = findOwningWorkspaceDirectory(
+      input.importer,
+      input.workspacePackageDirectories
+    )
+
+    if (packageDirectory === null) {
+      return []
+    }
+
+    const aliasKey = `${packageDirectory}\0${input.specifier}`
+
+    if (seenAliases.has(aliasKey)) {
+      return []
+    }
+
+    const packageJson = readRecord(readJson(path.join(packageDirectory, "package.json")))
+    const importsMap = readRecord(packageJson?.imports)
+    const resolvedImport = resolvePackageImport(importsMap, input.specifier)
+
+    if (resolvedImport === null) {
+      return []
+    }
+
+    const nextSeenAliases = new Set(seenAliases).add(aliasKey)
+
+    return listExportTargets(resolvedImport.value).flatMap((target) => {
+      const substitutedTarget =
+        resolvedImport.pattern === null ? target : target.replaceAll("*", resolvedImport.pattern)
+
+      if (substitutedTarget.startsWith(".")) {
+        const resolved = resolveModuleFile(path.resolve(packageDirectory, substitutedTarget))
+        return resolved === null ? [] : [resolved]
+      }
+
+      return resolveRepositoryImportWithAliases(
+        { ...input, specifier: substitutedTarget },
+        nextSeenAliases
+      )
+    })
   }
 
   const packageName = packageSpecifierName(input.specifier)
@@ -671,6 +726,62 @@ function resolveRepositoryImport(input) {
     const resolved = resolveModuleFile(path.resolve(packageDirectory, target))
     return resolved === null ? [] : [resolved]
   })
+}
+
+/**
+ * @param {string} importer
+ * @param {Map<string, string>} workspacePackageDirectories
+ * @returns {string | null}
+ */
+function findOwningWorkspaceDirectory(importer, workspacePackageDirectories) {
+  const candidates = [...new Set(workspacePackageDirectories.values())].filter((directory) => {
+    const relativeImporter = path.relative(directory, importer)
+    return (
+      relativeImporter !== "" &&
+      !relativeImporter.startsWith(`..${path.sep}`) &&
+      !path.isAbsolute(relativeImporter)
+    )
+  })
+
+  return candidates.sort((left, right) => right.length - left.length)[0] ?? null
+}
+
+/**
+ * @param {Record<string, unknown> | null} importsMap
+ * @param {string} specifier
+ * @returns {{ pattern: string | null, value: unknown } | null}
+ */
+function resolvePackageImport(importsMap, specifier) {
+  if (importsMap === null) {
+    return null
+  }
+
+  if (Object.hasOwn(importsMap, specifier)) {
+    return { pattern: null, value: importsMap[specifier] }
+  }
+
+  const matches = Object.entries(importsMap)
+    .flatMap(([key, value]) => {
+      const wildcardIndex = key.indexOf("*")
+
+      if (wildcardIndex === -1 || key.indexOf("*", wildcardIndex + 1) !== -1) {
+        return []
+      }
+
+      const prefix = key.slice(0, wildcardIndex)
+      const suffix = key.slice(wildcardIndex + 1)
+
+      if (!specifier.startsWith(prefix) || !specifier.endsWith(suffix)) {
+        return []
+      }
+
+      const pattern = specifier.slice(prefix.length, specifier.length - suffix.length)
+      return [{ key, pattern, value }]
+    })
+    .sort((left, right) => right.key.length - left.key.length)
+
+  const match = matches[0]
+  return match === undefined ? null : { pattern: match.pattern, value: match.value }
 }
 
 /** @param {string} target @returns {string | null} */

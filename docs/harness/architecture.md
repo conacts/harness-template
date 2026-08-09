@@ -88,7 +88,8 @@ Every source, production, and condition-specific target declared by a
 classified adapter or framework export, plus its transitive repository module
 graph, enters the repository-wide deny set. A runtime-free export therefore
 cannot bypass the boundary by importing an internal child of a classified
-entrypoint directly or by selecting a non-default Node export branch.
+entrypoint directly, by reaching that child through the owning package's
+`imports` aliases, or by selecting a non-default Node export branch.
 Production probes retain the absent and malformed provider-variable cases while
 setting `NODE_ENV=production` so production-only dependency edges are exercised.
 Production targets are rebuilt through the owning Turbo package closure before
