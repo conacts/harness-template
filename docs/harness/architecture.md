@@ -70,6 +70,9 @@ provider SDK, classified runtime adapter, default singleton, API server
 (including internal `server.ts` or `server/*` modules), or unrelated framework
 graph. Apps own default composition and import explicit adapter/framework
 entrypoints when they need those dependencies.
+Source and production targets cannot be shared between `runtimeFree` and an
+adapter or framework role; the checker rejects that incompatible classification
+instead of subtracting the shared target from its deny graph.
 
 `pnpm architecture:check` derives source and production-default targets from
 the export map, then cold-imports each declared runtime-free public specifier so

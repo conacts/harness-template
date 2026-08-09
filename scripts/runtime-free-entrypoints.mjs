@@ -247,6 +247,34 @@ export function checkRuntimeFreeEntrypoints(options) {
     }
   }
 
+  const nonRuntimeFreeTargetSet = new Set(nonRuntimeFreeTargets)
+
+  for (const contract of contracts) {
+    /** @type {Array<["production" | "source", string]>} */
+    const targets = [
+      ["source", contract.sourceTarget],
+      ["production", contract.productionTarget],
+    ]
+
+    for (const [mode, target] of targets) {
+      if (!nonRuntimeFreeTargetSet.has(target)) {
+        continue
+      }
+
+      failures.push(
+        failure({
+          code: "PUBLIC_ENTRYPOINT_TARGET_ROLE_CONFLICT",
+          dependency: relative(options.root, target),
+          entrypoint: contract.entrypoint,
+          message: `Runtime-free ${mode} target is also assigned to a runtime-adapter or framework role.`,
+          mode,
+          packageName: contract.packageName,
+          workspace: contract.workspace,
+        })
+      )
+    }
+  }
+
   if (failures.length > 0) {
     const exceptions = listTrackedExceptions(contracts)
     return {
@@ -295,9 +323,7 @@ export function checkRuntimeFreeEntrypoints(options) {
     rootTargets: nonRuntimeFreeTargets,
     workspacePackageDirectories,
   }).filter((target) => !runtimeFreeTargets.has(target))
-  const classifiedNonRuntimeFreeRootTargets = [...new Set(nonRuntimeFreeTargets)].filter(
-    (target) => !runtimeFreeTargets.has(target)
-  )
+  const classifiedNonRuntimeFreeRootTargets = [...new Set(nonRuntimeFreeTargets)]
   const repositoryProviderDependencies = [...new Set(providerDependencies)].filter(
     (dependency) => !workspacePackageNames.has(packageSpecifierName(dependency))
   )

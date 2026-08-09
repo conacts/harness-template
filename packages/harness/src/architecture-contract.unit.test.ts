@@ -617,6 +617,61 @@ fs.copyFileSync(
     }
   })
 
+  it("rejects targets shared by runtime-free and runtime roles", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageJsonPath = path.join(tempRoot, "packages/contract/package.json")
+
+    try {
+      const packageJson: unknown = JSON.parse(fs.readFileSync(packageJsonPath, "utf8"))
+
+      if (
+        typeof packageJson !== "object" ||
+        packageJson === null ||
+        !("exports" in packageJson) ||
+        typeof packageJson.exports !== "object" ||
+        packageJson.exports === null ||
+        !("." in packageJson.exports)
+      ) {
+        throw new Error("Fixture package exports are missing.")
+      }
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          exports: {
+            ...packageJson.exports,
+            "./runtime": packageJson.exports["."],
+          },
+        })
+      )
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.probes).toBe(0)
+      expect(report.failures).toEqual([
+        expect.objectContaining({
+          code: "PUBLIC_ENTRYPOINT_TARGET_ROLE_CONFLICT",
+          dependency: "packages/contract/src/core.mjs",
+          entrypoint: ".",
+          mode: "source",
+          package: "@fixture/contract",
+          workspace: "packages/contract",
+        }),
+        expect.objectContaining({
+          code: "PUBLIC_ENTRYPOINT_TARGET_ROLE_CONFLICT",
+          dependency: "packages/contract/dist/core.mjs",
+          entrypoint: ".",
+          mode: "production",
+          package: "@fixture/contract",
+          workspace: "packages/contract",
+        }),
+      ])
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it.each([
     {
       eagerImport: "local-framework" as const,
