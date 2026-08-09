@@ -71,6 +71,9 @@ if [ "${AMBIENT_PNPM_MODE:-working}" = "working" ]; then
     printf '10.33.4\n'
     exit 0
   fi
+  if [ "${1:-}" = "skills:install" ] && [ -n "${SKILLS_LOCK_PATH:-}" ]; then
+    printf '{"skills":{"changed":{"computedHash":"generated"}}}\n' >"$SKILLS_LOCK_PATH"
+  fi
   printf '%s\n' "$*" >>"$SETUP_LOG"
   exit 0
 fi
@@ -309,6 +312,44 @@ run_node_unavailable_case() {
   fi
 }
 
+run_skills_lock_preservation_case() {
+  case_worktree="$fixture_dir/worktree-skills-lock"
+  case_log="$fixture_dir/pnpm-skills-lock.log"
+  git_log="$fixture_dir/git-skills-lock.log"
+  health_record_log="$fixture_dir/health-skills-lock.log"
+  expected_lock="$fixture_dir/expected-skills-lock.json"
+  mkdir -p "$case_worktree/.codex"
+  cp "$repository_root/.codex/setup-worktree.sh" \
+    "$case_worktree/.codex/setup-worktree.sh"
+  printf '24.15.0\n' >"$case_worktree/.nvmrc"
+  printf '{\n  "packageManager": "pnpm@10.33.4"\n}\n' \
+    >"$case_worktree/package.json"
+  printf '{"skills":{"tracked":{"computedHash":"reviewed"}}}\n' \
+    >"$case_worktree/skills-lock.json"
+  cp "$case_worktree/skills-lock.json" "$expected_lock"
+
+  (
+    cd "$case_worktree"
+    env -i \
+      AMBIENT_NODE_VERSION="24.15.0" \
+      AMBIENT_PNPM_MODE="working" \
+      GIT_LOG="$git_log" \
+      HEALTH_RECORD_LOG="$health_record_log" \
+      HOME="$fixture_dir/home" \
+      NVM_DIR="$fixture_dir/home/.nvm" \
+      PATH="$fixture_dir/bin:/usr/bin:/bin" \
+      SETUP_LOG="$case_log" \
+      SETUP_NODE_24_BIN="$fixture_dir/node-24/bin" \
+      SKILLS_LOCK_PATH="$case_worktree/skills-lock.json" \
+      sh "$case_worktree/.codex/setup-worktree.sh"
+  )
+
+  if ! cmp -s "$expected_lock" "$case_worktree/skills-lock.json"; then
+    printf 'Expected setup to preserve the tracked skills lock bytes\n' >&2
+    exit 1
+  fi
+}
+
 run_setup_case "direct-node24" "24.15.0" "working" "broken" ""
 run_setup_case "older-node24" "24.14.1" "working" "broken" "sourced"
 run_setup_case "ambient-pnpm" "26.5.0" "working" "broken" "sourced"
@@ -318,5 +359,6 @@ run_setup_case "legacy-entrypoint" "24.15.0" "working" "broken" "" \
   "$repository_root/scripts/codex/setup-worktree.sh"
 run_partial_effect_checkout_case
 run_node_unavailable_case
+run_skills_lock_preservation_case
 
 printf 'setup-worktree Node and pnpm selection regressions passed\n'

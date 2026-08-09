@@ -77,6 +77,31 @@ run_timed_step() {
   current_step_started_ms=""
 }
 
+skills_lock_path="$repository_root/skills-lock.json"
+skills_lock_snapshot=""
+
+restore_skills_lock() {
+  if [ -z "$skills_lock_snapshot" ]; then
+    return
+  fi
+
+  if ! cmp -s "$skills_lock_snapshot" "$skills_lock_path"; then
+    cp -p "$skills_lock_snapshot" "$skills_lock_path"
+  fi
+  rm -f "$skills_lock_snapshot"
+  skills_lock_snapshot=""
+}
+
+install_skills_without_lock_drift() {
+  skills_lock_snapshot="$(mktemp "${TMPDIR:-/tmp}/harness-skills-lock.XXXXXX")"
+  cp -p "$skills_lock_path" "$skills_lock_snapshot"
+
+  skills_install_exit_code=0
+  "$pnpm_executable" skills:install || skills_install_exit_code="$?"
+  restore_skills_lock
+  return "$skills_install_exit_code"
+}
+
 checkout_effect_source() {
   effect_repo_dir=".repos/effect"
 
@@ -105,6 +130,11 @@ checkout_effect_source() {
 record_setup_health() {
   setup_exit_code="$?"
   trap - 0
+
+  if ! restore_skills_lock; then
+    setup_exit_code="1"
+    current_step="skills-lock-restore"
+  fi
   setup_finished_ms="$(now_ms)"
   setup_total_ms="$((setup_finished_ms - setup_started_ms))"
 
@@ -146,7 +176,7 @@ trap record_setup_health 0
 run_timed_step install "$pnpm_executable" install --frozen-lockfile
 install_ms="$step_duration_ms"
 
-run_timed_step skills-install "$pnpm_executable" skills:install
+run_timed_step skills-install install_skills_without_lock_drift
 skills_install_ms="$step_duration_ms"
 
 run_timed_step effect-source checkout_effect_source

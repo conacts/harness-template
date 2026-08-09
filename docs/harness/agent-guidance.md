@@ -187,7 +187,9 @@ document for the change and the complete rule set that applies.
   hashes from the tracked skill sources. Generated payload drift is not a
   delivery blocker. Commit `skills-lock.json` changes only when intentionally
   adding, removing, or updating a skill package, source, ref, or path, or when
-  refreshing the baseline alongside a Skills CLI/tooling update.
+  refreshing the baseline alongside a Skills CLI/tooling update. Worktree setup
+  restores the pre-install lock bytes after refreshing ignored skill payloads,
+  so routine upstream hash drift does not dirty a prepared checkout.
 - Use `pnpm` and Turbo for workspace commands.
 - Run `pnpm workspace:check` after changing workspace package scripts,
   dependency versions, `pnpm-workspace.yaml`, `pnpm-lock.yaml`, `turbo.json`,
