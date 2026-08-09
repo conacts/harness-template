@@ -66,9 +66,10 @@ under `publicEntrypoints` in `repository.classification.json`:
 The role describes the whole transitive import graph, not the apparent purpose
 of the leaf export. A runtime-free export may accept an injected repository or
 provider interface, but it must not eagerly reach an env module, optional
-provider SDK, classified runtime adapter, default singleton, API server, or
-unrelated framework graph. Apps own default composition and import explicit
-adapter/framework entrypoints when they need those dependencies.
+provider SDK, classified runtime adapter, default singleton, API server
+(including internal `server.ts` or `server/*` modules), or unrelated framework
+graph. Apps own default composition and import explicit adapter/framework
+entrypoints when they need those dependencies.
 
 `pnpm architecture:check` derives source and production-default targets from
 the export map, then cold-imports each declared runtime-free public specifier so

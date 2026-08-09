@@ -774,6 +774,7 @@ function createDenyHook(input) {
         const localRuntimeBoundary =
           packageRelative !== null &&
           (/(?:^|\\/)(?:env|default-service)\\.(?:[cm]?[jt]sx?)$/.test(packageRelative) ||
+            /(?:^|\\/)server(?:\\/[^/]+)*\\.(?:[cm]?[jt]sx?)$/.test(packageRelative) ||
             /(?:^|\\/)repository\\/default\\.(?:[cm]?[jt]sx?)$/.test(packageRelative))
         const dependency = providerDependency ?? packageRelative
         const dependencyKey =

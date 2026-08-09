@@ -316,6 +316,46 @@ fs.copyFileSync(
     }
   })
 
+  it("reports an internal server module reached through a directory entrypoint", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+
+    try {
+      for (const mode of ["src", "dist"]) {
+        const serverDirectory = path.join(packageDirectory, mode, "server")
+
+        fs.mkdirSync(serverDirectory)
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./server/index.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(path.join(serverDirectory, "index.mjs"), "export const server = true\n")
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "src/server/index.mjs",
+            environment: "absent-env",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "dist/server/index.mjs",
+            environment: "malformed-unrelated-env",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("reports a denied runtime import even when the entrypoint catches it", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "caught-provider-dependency" })
 
