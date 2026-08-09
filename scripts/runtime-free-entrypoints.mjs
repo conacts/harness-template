@@ -318,14 +318,11 @@ export function checkRuntimeFreeEntrypoints(options) {
     }
   }
 
-  const runtimeFreeTargets = new Set(
-    contracts.flatMap((contract) => [contract.sourceTarget, contract.productionTarget])
-  )
   const classifiedNonRuntimeFreeTargets = collectClassifiedRuntimeGraphTargets({
     repositoryRoot: options.root,
     rootTargets: nonRuntimeFreeTargets,
     workspacePackageDirectories,
-  }).filter((target) => !runtimeFreeTargets.has(target))
+  })
   const classifiedNonRuntimeFreeSpecifiers = [...new Set(nonRuntimeFreeSpecifiers)]
   const classifiedNonRuntimeFreeRootTargets = [...new Set(nonRuntimeFreeTargets)]
   const repositoryProviderDependencies = [...new Set(providerDependencies)].filter(

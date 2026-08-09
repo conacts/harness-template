@@ -201,9 +201,27 @@
           },
           {
             "dependency": "runtime-graph",
+            "entrypoint": "./invitation-reference",
+            "issue": "HAR-223",
+            "reason": "The invitation reference still shares internal modules with the Auth runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./organization-api-key-policy",
+            "issue": "HAR-223",
+            "reason": "The organization API-key policy still shares internal modules with the Auth runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
             "entrypoint": "./session-policy",
             "issue": "HAR-223",
             "reason": "The session policy still shares internal modules with the Auth runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./trusted-ingress",
+            "issue": "HAR-223",
+            "reason": "Trusted ingress still shares internal modules with the Auth runtime-adapter graph."
           }
         ],
         "providerDependencies": [
@@ -336,6 +354,20 @@
       "publicEntrypoints": {
         "runtimeFree": ["./runtime", "./url"],
         "runtimeAdapters": [".", "./vercel"],
+        "exceptions": [
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./runtime",
+            "issue": "HAR-223",
+            "reason": "Deployment runtime still shares internal modules with the Deployment runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./url",
+            "issue": "HAR-223",
+            "reason": "Deployment URL helpers still share internal modules with the Deployment runtime-adapter graph."
+          }
+        ],
         "providerDependencies": ["@vercel/related-projects"]
       },
       "runtime": { "environments": ["node"], "providers": ["vercel"] }
@@ -593,6 +625,32 @@
       "publicEntrypoints": {
         "runtimeFree": ["./errors", "./events", "./testing", "./topics"],
         "runtimeAdapters": [".", "./client", "./consumer", "./env", "./publisher"],
+        "exceptions": [
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./errors",
+            "issue": "HAR-223",
+            "reason": "Queue errors still share internal modules with the Queues runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./events",
+            "issue": "HAR-223",
+            "reason": "Queue events still share internal modules with the Queues runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Queues testing still shares internal modules with the Queues runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./topics",
+            "issue": "HAR-223",
+            "reason": "Queue topics still share internal modules with the Queues runtime-adapter graph."
+          }
+        ],
         "providerDependencies": ["@t3-oss/env-core", "@vercel/queue"]
       },
       "runtime": { "environments": ["node"], "providers": ["vercel-queues"] }

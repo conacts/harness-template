@@ -815,6 +815,64 @@ fs.copyFileSync(
     }
   })
 
+  it("rejects runtime-free targets inside a classified runtime-adapter graph", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+    const classificationPath = path.join(tempRoot, "repository.classification.json")
+
+    try {
+      const packageJsonSource = fs.readFileSync(packageJsonPath, "utf8")
+      const extendedPackageJson = packageJsonSource.replace(
+        '"./runtime":',
+        '"./shared":{"production":{"default":"./dist/shared.mjs"},"default":"./src/shared.mjs"},"./runtime":'
+      )
+      const classificationSource = fs.readFileSync(classificationPath, "utf8")
+      const extendedClassification = classificationSource.replace(
+        '"runtimeFree":["."]',
+        '"runtimeFree":[".","./shared"]'
+      )
+
+      expect(extendedPackageJson).not.toBe(packageJsonSource)
+      expect(extendedClassification).not.toBe(classificationSource)
+      fs.writeFileSync(packageJsonPath, extendedPackageJson)
+      fs.writeFileSync(classificationPath, extendedClassification)
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime.mjs"),
+          'export * from "./shared.mjs"\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "shared.mjs"),
+          "export const shared = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "src/shared.mjs",
+            entrypoint: "./shared",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "dist/shared.mjs",
+            entrypoint: "./shared",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it.each([
     {
       loader: "dynamic import",
