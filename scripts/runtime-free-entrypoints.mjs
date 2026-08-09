@@ -73,20 +73,26 @@ export function checkRuntimeFreeEntrypoints(options) {
     readRecord(value)
   )
   const entries = classificationEntries.filter((value) => value?.publicEntrypoints !== undefined)
-  const workspacePackageNames = new Set(
-    classificationEntries.flatMap((entry) => {
-      const workspace = readString(entry?.workspace)
-      const packageJsonPath =
-        workspace === null ? null : path.join(options.root, workspace, "package.json")
+  /** @type {Map<string, string>} */
+  const workspacePackageDirectories = new Map()
 
-      if (packageJsonPath === null || !existsSync(packageJsonPath)) {
-        return []
-      }
+  for (const entry of classificationEntries) {
+    const workspace = readString(entry?.workspace)
+    const packageJsonPath =
+      workspace === null ? null : path.join(options.root, workspace, "package.json")
 
-      const packageName = readString(readJson(packageJsonPath).name)
-      return packageName === null ? [] : [packageName]
-    })
-  )
+    if (packageJsonPath === null || !existsSync(packageJsonPath)) {
+      continue
+    }
+
+    const packageName = readString(readJson(packageJsonPath).name)
+
+    if (packageName !== null) {
+      workspacePackageDirectories.set(packageName, path.resolve(options.root, workspace))
+    }
+  }
+
+  const workspacePackageNames = new Set(workspacePackageDirectories.keys())
   /** @type {EntrypointContract[]} */
   const contracts = []
   /** @type {string[]} */
@@ -290,6 +296,13 @@ export function checkRuntimeFreeEntrypoints(options) {
   let probes = 0
 
   for (const contract of contracts) {
+    const probeProviderDependencies = [
+      ...new Set([...repositoryProviderDependencies, ...contract.providerDependencies]),
+    ]
+    const providerDependencyRoots = probeProviderDependencies.flatMap((dependency) => {
+      const root = workspacePackageDirectories.get(packageSpecifierName(dependency))
+      return root === undefined ? [] : [{ dependency, root }]
+    })
     /** @type {Array<["production" | "source", string]>} */
     const targets = [
       ["source", contract.sourceTarget],
@@ -328,9 +341,8 @@ export function checkRuntimeFreeEntrypoints(options) {
           contract,
           environment,
           mode,
-          providerDependencies: [
-            ...new Set([...repositoryProviderDependencies, ...contract.providerDependencies]),
-          ],
+          providerDependencies: probeProviderDependencies,
+          providerDependencyRoots,
           probeTimeoutMs,
           repositoryRoot: options.root,
           target,
@@ -557,6 +569,7 @@ function listExportTargets(exportValue) {
  *   mode: "production" | "source"
  *   probeTimeoutMs: number
  *   providerDependencies: string[]
+ *   providerDependencyRoots: Array<{ dependency: string, root: string }>
  *   repositoryRoot: string
  *   target: string
  * }} input
@@ -569,6 +582,7 @@ function runImportProbe({
   mode,
   probeTimeoutMs,
   providerDependencies,
+  providerDependencyRoots,
   repositoryRoot,
   target,
 }) {
@@ -586,6 +600,7 @@ function runImportProbe({
       packageDirectory: contract.packageDirectory,
       packageName: contract.packageName,
       providerDependencies,
+      providerDependencyRoots,
       repositoryRoot,
       violationFile,
       workspace: contract.workspace,
@@ -690,6 +705,7 @@ function readProbeTerminationFailure(result, input) {
  *   packageDirectory: string
  *   packageName: string
  *   providerDependencies: string[]
+ *   providerDependencyRoots: Array<{ dependency: string, root: string }>
  *   repositoryRoot: string
  *   violationFile: string
  *   workspace: string
@@ -706,6 +722,7 @@ function createDenyHook(input) {
     const exceptions = new Set(${JSON.stringify(input.exceptions)})
     const packageDirectory = ${JSON.stringify(input.packageDirectory)}
     const providerDependencies = new Set(${JSON.stringify(input.providerDependencies)})
+    const providerDependencyRoots = ${JSON.stringify(input.providerDependencyRoots)}
     const violationFile = ${JSON.stringify(input.violationFile)}
 
     registerHooks({
@@ -742,7 +759,11 @@ function createDenyHook(input) {
             ? null
             : ([...providerDependencies].find((dependency) =>
                 normalizedResolvedPath.includes("/node_modules/" + dependency + "/")
-              ) ?? null)
+              ) ??
+              providerDependencyRoots.find(
+                ({ root }) => resolvedPath === root || resolvedPath.startsWith(root + path.sep)
+              )?.dependency ??
+              null)
         const providerDependency = directProviderDependency
           ? specifier
           : resolvedProviderDependency

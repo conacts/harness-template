@@ -80,8 +80,9 @@ External provider package specifiers declared by any participating workspace
 form one repository-wide deny set. Repository-owned cross-owner edges remain
 scoped to their declaring workspace, and tracked exceptions remain scoped to
 their named runtime-free entrypoint.
-Resolved files are also checked against that provider ownership, so a package
-`imports` alias cannot hide a denied provider behind an internal specifier.
+Resolved files are also checked against both installed dependency paths and
+realpathed repository package roots, so a package `imports` alias cannot hide a
+denied external or workspace provider behind an internal specifier.
 Every source, production, and condition-specific target declared by a
 classified adapter or framework export also enters the repository-wide deny
 set, so a non-default Node export branch cannot bypass the boundary.

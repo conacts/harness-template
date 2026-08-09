@@ -372,6 +372,36 @@ fs.copyFileSync(
     }
   })
 
+  it("reports a workspace provider reached through a package import alias", () => {
+    const tempRoot = createEntrypointFixture({
+      eagerImport: "caught-workspace-provider-import-alias",
+    })
+
+    try {
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "@fixture/workspace-provider",
+            environment: "absent-env",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "@fixture/workspace-provider",
+            environment: "malformed-unrelated-env",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("reports an absent denied provider before a caught resolution failure", () => {
     const tempRoot = createEntrypointFixture({
       eagerImport: "caught-missing-provider-dependency",
@@ -664,6 +694,7 @@ type EagerImport =
   | "caught-missing-provider-dependency"
   | "caught-provider-dependency"
   | "caught-provider-import-alias"
+  | "caught-workspace-provider-import-alias"
   | "cross-workspace-provider-dependency"
   | "cross-workspace-runtime-adapter"
   | "development-caught-provider-dependency"
@@ -680,6 +711,7 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "runtime-free-entrypoint-"))
   const packageDirectory = path.join(tempRoot, "packages/contract")
   const providerDirectory = path.join(tempRoot, "packages/provider")
+  const workspaceProviderDirectory = path.join(tempRoot, "packages/workspace-provider")
   const imports = {
     "caught-missing-provider-dependency": {
       production: "missing-provider",
@@ -692,6 +724,10 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
     "caught-provider-import-alias": {
       production: "#provider",
       source: "#provider",
+    },
+    "caught-workspace-provider-import-alias": {
+      production: "#workspace-provider",
+      source: "#workspace-provider",
     },
     "cross-workspace-provider-dependency": {
       production: "cross-provider-sdk",
@@ -728,6 +764,7 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
     input.eagerImport === "caught-missing-provider-dependency" ||
     input.eagerImport === "caught-provider-dependency" ||
     input.eagerImport === "caught-provider-import-alias" ||
+    input.eagerImport === "caught-workspace-provider-import-alias" ||
     input.eagerImport === "cross-workspace-provider-dependency" ||
     input.eagerImport === "development-caught-provider-dependency" ||
     input.eagerImport === "production-caught-provider-dependency"
@@ -766,6 +803,7 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
   fs.mkdirSync(path.join(packageDirectory, "dist"), { recursive: true })
   fs.mkdirSync(path.join(providerDirectory, "src"), { recursive: true })
   fs.mkdirSync(path.join(providerDirectory, "dist"), { recursive: true })
+  fs.mkdirSync(workspaceProviderDirectory, { recursive: true })
   fs.mkdirSync(path.join(packageDirectory, "node_modules/provider-sdk"), { recursive: true })
   fs.writeFileSync(
     path.join(tempRoot, "repository.classification.json"),
@@ -774,7 +812,11 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
       workspaces: [
         {
           publicEntrypoints: {
-            providerDependencies: ["missing-provider", "provider-sdk"],
+            providerDependencies: [
+              "@fixture/workspace-provider",
+              "missing-provider",
+              "provider-sdk",
+            ],
             runtimeAdapters: ["./runtime"],
             framework: ["./framework"],
             runtimeFree: ["."],
@@ -788,6 +830,9 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
             runtimeFree: [],
           },
           workspace: "packages/provider",
+        },
+        {
+          workspace: "packages/workspace-provider",
         },
       ],
     })
@@ -809,7 +854,10 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
           default: "./src/framework.mjs",
         },
       },
-      imports: { "#provider": "provider-sdk" },
+      imports: {
+        "#provider": "provider-sdk",
+        "#workspace-provider": "@fixture/workspace-provider/runtime",
+      },
       name: "@fixture/contract",
       type: "module",
     })
@@ -828,12 +876,26 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
     })
   )
   fs.writeFileSync(
+    path.join(workspaceProviderDirectory, "package.json"),
+    JSON.stringify({
+      exports: { "./runtime": "./runtime.mjs" },
+      name: "@fixture/workspace-provider",
+      type: "module",
+    })
+  )
+  fs.writeFileSync(
     path.join(packageDirectory, "node_modules/provider-sdk/package.json"),
     JSON.stringify({ exports: "./index.mjs", name: "provider-sdk", type: "module" })
   )
   fs.writeFileSync(
     path.join(packageDirectory, "node_modules/provider-sdk/index.mjs"),
     "export const provider = true\n"
+  )
+  fs.mkdirSync(path.join(packageDirectory, "node_modules/@fixture"), { recursive: true })
+  fs.symlinkSync(
+    workspaceProviderDirectory,
+    path.join(packageDirectory, "node_modules/@fixture/workspace-provider"),
+    "dir"
   )
   fs.writeFileSync(path.join(packageDirectory, "src/core.mjs"), coreSource)
   fs.writeFileSync(path.join(packageDirectory, "src/runtime.mjs"), "export const runtime = true\n")
@@ -850,6 +912,10 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
   fs.writeFileSync(path.join(providerDirectory, "src/runtime.mjs"), "export const runtime = true\n")
   fs.writeFileSync(
     path.join(providerDirectory, "dist/runtime.mjs"),
+    "export const runtime = true\n"
+  )
+  fs.writeFileSync(
+    path.join(workspaceProviderDirectory, "runtime.mjs"),
     "export const runtime = true\n"
   )
 
