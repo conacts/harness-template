@@ -4,6 +4,8 @@ import { executeToolEffect, type ToolDefinition, type ToolExecutionContext } fro
 
 import type { AgentJsonObject, AgentOrganizationContext } from "./agents.js"
 import {
+  AgentsLinkMismatchError,
+  AgentsScopeMismatchError,
   AgentsToolApprovalRequiredError,
   AgentsToolExecutionError,
   AgentsToolExecutionLedgerError,
@@ -42,6 +44,12 @@ export function executeAgentToolEffect<TInput, TOutput, TError>(
       : input.redactedInputJson
 
   return Effect.gen(function* () {
+    yield* assertToolExecutionScopeEffect({
+      agentRunId: input.agentRunId,
+      context: input.context,
+      executionContext: input.executionContext,
+    })
+
     yield* input.agents.preflightAgentToolInvocationEffect(input.context, {
       agentRunId: input.agentRunId,
       input: input.input,
@@ -84,7 +92,7 @@ export function executeAgentToolEffect<TInput, TOutput, TError>(
     }
 
     return yield* executeToolEffect(input.definition, {
-      context: input.executionContext,
+      context: createAuthorizedToolExecutionContext(input),
       input: input.input,
     }).pipe(
       Effect.matchEffect({
@@ -158,6 +166,56 @@ export function executeAgentToolEffect<TInput, TOutput, TError>(
       })
     )
   })
+}
+
+function assertToolExecutionScopeEffect(input: {
+  readonly agentRunId: string
+  readonly context: AgentOrganizationContext
+  readonly executionContext: ToolExecutionContext
+}) {
+  const expectedWorkspaceId = input.context.workspaceId ?? null
+  const actualWorkspaceId = input.executionContext.workspaceId ?? null
+
+  if (
+    input.executionContext.organizationId !== input.context.organizationId ||
+    actualWorkspaceId !== expectedWorkspaceId
+  ) {
+    return Effect.fail(
+      new AgentsScopeMismatchError({
+        actualOrganizationId: input.executionContext.organizationId,
+        actualWorkspaceId,
+        expectedOrganizationId: input.context.organizationId,
+        expectedWorkspaceId,
+        resourceId: input.agentRunId,
+        resourceType: "tool execution context",
+      })
+    )
+  }
+
+  if (input.executionContext.agentRunId !== input.agentRunId) {
+    return Effect.fail(
+      new AgentsLinkMismatchError({
+        leftResourceId: input.executionContext.agentRunId ?? "missing",
+        leftResourceType: "tool execution context agent run",
+        rightResourceId: input.agentRunId,
+        rightResourceType: "authorized agent run",
+      })
+    )
+  }
+
+  return Effect.void
+}
+
+function createAuthorizedToolExecutionContext<TInput, TOutput, TError>(
+  input: ExecuteAgentToolInput<TInput, TOutput, TError>
+): ToolExecutionContext {
+  return {
+    ...input.executionContext,
+    agentRunId: input.agentRunId,
+    authorization: input.context.authorization,
+    organizationId: input.context.organizationId,
+    workspaceId: input.context.workspaceId ?? null,
+  }
 }
 
 function createPresenceOnlySummary(

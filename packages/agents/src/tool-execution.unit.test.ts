@@ -12,6 +12,7 @@ import {
   defineTool,
   type ToolDefinition,
   type ToolExecutionContext,
+  type ToolExecutionRequest,
 } from "@repo/tools"
 
 import type { AgentOrganizationContext } from "./agents.js"
@@ -52,6 +53,7 @@ describe("executeAgentToolEffect", () => {
   it.effect("persists pending before product execution and completes the same invocation", () =>
     Effect.gen(function* () {
       let statusDuringExecution: string | null = null
+      let authorizationDuringExecution: ToolExecutionContext["authorization"]
       let readInvocationStatus: () => string | null = () => null
       const productAuditRepository = createMemoryAuditEventRepository({ now: () => testDate })
       const productAudit = createAuditService({
@@ -59,8 +61,9 @@ describe("executeAgentToolEffect", () => {
         getRepository: () => productAuditRepository,
         now: () => testDate,
       })
-      const definition = createDefinition(() =>
+      const definition = createDefinition((request) =>
         Effect.gen(function* () {
+          authorizationDuringExecution = request.context.authorization
           statusDuringExecution = readInvocationStatus()
           yield* productAudit.recordAuditEventEffect({
             action: "product.export.created",
@@ -95,6 +98,7 @@ describe("executeAgentToolEffect", () => {
       })
 
       assert.strictEqual(statusDuringExecution, "pending")
+      assert.strictEqual(authorizationDuringExecution, context.authorization)
       assert.strictEqual(invocations.length, 1)
       assert.strictEqual(result.toolInvocation.id, invocations[0]?.id)
       assert.strictEqual(result.toolInvocation.toolCallId, "tool_call_1")
@@ -156,6 +160,64 @@ describe("executeAgentToolEffect", () => {
       })
       assert.notInclude(persisted, "raw-secret-title")
       assert.notInclude(persisted, "export_secret")
+    })
+  )
+
+  it.effect("rejects execution scope mismatches before ledger or product writes", () =>
+    Effect.gen(function* () {
+      let executionCount = 0
+      const definition = createDefinition(() =>
+        Effect.sync(() => {
+          executionCount += 1
+          return { exportId: "export_1" }
+        })
+      )
+      const cases = [
+        {
+          context,
+          executionContext: { ...executionContext, organizationId: "org_2" },
+          errorTag: "AgentsScopeMismatchError",
+          name: "organization",
+        },
+        {
+          context,
+          executionContext: { ...executionContext, workspaceId: null },
+          errorTag: "AgentsScopeMismatchError",
+          name: "workspace value to null",
+        },
+        {
+          context: { ...context, workspaceId: null },
+          executionContext,
+          errorTag: "AgentsScopeMismatchError",
+          name: "workspace null to value",
+        },
+        {
+          context,
+          executionContext: { ...executionContext, agentRunId: "agent_run_other" },
+          errorTag: "AgentsLinkMismatchError",
+          name: "agent run",
+        },
+      ] as const
+
+      for (const mismatch of cases) {
+        const fixture = yield* createFixtureEffect(definition)
+        const error = yield* Effect.flip(
+          executeAgentToolEffect({
+            agentRunId: fixture.runId,
+            agents: fixture.service,
+            context: mismatch.context,
+            definition,
+            executionContext: mismatch.executionContext,
+            input: { title: "Evidence Packet" },
+            toolCallId: `tool_call_${mismatch.name}`,
+          })
+        )
+
+        assert.strictEqual(error._tag, mismatch.errorTag)
+        assert.strictEqual(fixture.repository.listToolInvocations().length, 0)
+      }
+
+      assert.strictEqual(executionCount, 0)
     })
   )
 
@@ -331,7 +393,9 @@ describe("executeAgentToolEffect", () => {
 })
 
 function createDefinition<TError>(
-  execute: () => Effect.Effect<{ readonly exportId: string }, TError>,
+  execute: (
+    request: ToolExecutionRequest<{ readonly title: string }>
+  ) => Effect.Effect<{ readonly exportId: string }, TError>,
   needsApproval = false
 ) {
   return defineTool({
