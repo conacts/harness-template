@@ -108,7 +108,18 @@ describe("architecture contract checker", () => {
               root: ${JSON.stringify(tempRoot)},
               probeTimeoutMs: 1_000,
             })
-            process.stdout.write(JSON.stringify(report))
+            const [failure] = report.failures
+            process.stdout.write(JSON.stringify({
+              code: failure?.code,
+              dependency: failure?.dependency,
+              entrypoint: failure?.entrypoint,
+              environment: failure?.environment,
+              failures: report.failures.length,
+              message: failure?.message,
+              mode: failure?.mode,
+              package: failure?.package,
+              workspace: failure?.workspace,
+            }))
           `,
         ],
         {
@@ -118,23 +129,23 @@ describe("architecture contract checker", () => {
         }
       )
 
-      expect(result.status, result.error?.message ?? result.stderr).toBe(0)
+      if (result.status !== 0) {
+        throw new Error(result.error?.message ?? result.stderr)
+      }
       expect(Date.now() - startedAt).toBeLessThan(5_000)
-
-      const report = JSON.parse(result.stdout) as ReturnType<typeof checkRuntimeFreeEntrypoints>
-
-      expect(report.failures).toEqual([
-        expect.objectContaining({
+      expect(result.stdout).toBe(
+        JSON.stringify({
           code: "RUNTIME_FREE_COLD_IMPORT_TIMED_OUT",
           dependency: null,
           entrypoint: ".",
           environment: "development-env",
+          failures: 1,
           message: "Cold import exceeded the 1000 ms timeout.",
           mode: "source",
           package: "@fixture/contract",
           workspace: "packages/contract",
-        }),
-      ])
+        })
+      )
     } finally {
       fs.rmSync(tempRoot, { force: true, recursive: true })
     }
