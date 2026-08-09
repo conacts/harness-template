@@ -91,6 +91,10 @@ local `dist` output.
 Each cold-import child has a ten-second timeout. A child that exceeds that
 limit or terminates by signal produces the same secret-free, machine-readable
 entrypoint diagnostic instead of hanging the architecture gate.
+After the awaited public import returns, the child also writes an out-of-band
+completion marker. A status-zero exit without that marker produces a
+machine-readable incomplete-import diagnostic instead of being accepted as a
+successful probe.
 Each failure is a JSON diagnostic with the package, public entrypoint, source or
 production mode, env probe, and exact dependency edge; environment values are
 never included.

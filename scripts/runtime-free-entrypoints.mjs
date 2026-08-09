@@ -343,11 +343,17 @@ export function checkRuntimeFreeEntrypoints(options) {
           mode,
           probeTimeoutMs,
         })
+        const completionFailure = readProbeCompletionFailure(result, {
+          contract,
+          environment: environmentMode,
+          mode,
+        })
 
-        if (probeFailure !== null || result.status !== 0) {
+        if (probeFailure !== null || completionFailure !== null || result.status !== 0) {
           failures.push(
             probeFailure ??
               terminationFailure ??
+              completionFailure ??
               failure({
                 code: "RUNTIME_FREE_COLD_IMPORT_FAILED",
                 environment: environmentMode,
@@ -554,7 +560,7 @@ function listExportTargets(exportValue) {
  *   repositoryRoot: string
  *   target: string
  * }} input
- * @returns {import("node:child_process").SpawnSyncReturns<string>}
+ * @returns {import("node:child_process").SpawnSyncReturns<string> & { completed: boolean }}
  */
 function runImportProbe({
   classifiedNonRuntimeFreeTargets,
@@ -567,6 +573,7 @@ function runImportProbe({
   target,
 }) {
   const violationDirectory = mkdtempSync(path.join(tmpdir(), "runtime-free-probe-"))
+  const completionFile = path.join(violationDirectory, "completed")
   const violationFile = path.join(violationDirectory, "violations.jsonl")
 
   try {
@@ -583,9 +590,11 @@ function runImportProbe({
       violationFile,
       workspace: contract.workspace,
     })
-    const probeSource = `await import(${JSON.stringify(
-      entrypointSpecifier(contract.packageName, contract.entrypoint)
-    )})`
+    const probeSource = `
+      await import(${JSON.stringify(entrypointSpecifier(contract.packageName, contract.entrypoint))})
+      const { writeFileSync } = await import("node:fs")
+      writeFileSync(${JSON.stringify(completionFile)}, "completed\\n", "utf8")
+    `
     const extension = path.extname(target)
     const args = []
 
@@ -609,10 +618,35 @@ function runImportProbe({
       .filter((value) => value.length > 0)
       .join("\n")
 
-    return { ...result, stderr }
+    return { ...result, completed: existsSync(completionFile), stderr }
   } finally {
     rmSync(violationDirectory, { force: true, recursive: true })
   }
+}
+
+/**
+ * @param {import("node:child_process").SpawnSyncReturns<string> & { completed: boolean }} result
+ * @param {{
+ *   contract: EntrypointContract
+ *   environment: string
+ *   mode: "production" | "source"
+ * }} input
+ * @returns {EntrypointFailure | null}
+ */
+function readProbeCompletionFailure(result, input) {
+  if (result.status !== 0 || result.completed) {
+    return null
+  }
+
+  return failure({
+    code: "RUNTIME_FREE_COLD_IMPORT_INCOMPLETE",
+    environment: input.environment,
+    entrypoint: input.contract.entrypoint,
+    message: "Cold import process exited successfully before the entrypoint import completed.",
+    mode: input.mode,
+    packageName: input.contract.packageName,
+    workspace: input.contract.workspace,
+  })
 }
 
 /**

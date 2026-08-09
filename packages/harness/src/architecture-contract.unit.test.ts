@@ -115,6 +115,63 @@ describe("architecture contract checker", () => {
     }
   })
 
+  it("rejects status-zero children that exit before the import completes", () => {
+    const tempRoot = createEntrypointFixture({
+      eagerImport: "zero-exit-before-import-completion",
+    })
+
+    try {
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(
+        report.failures.map(({ code, environment, message, mode }) => ({
+          code,
+          environment,
+          message,
+          mode,
+        }))
+      ).toEqual([
+        {
+          code: "RUNTIME_FREE_COLD_IMPORT_INCOMPLETE",
+          environment: "absent-env",
+          message:
+            "Cold import process exited successfully before the entrypoint import completed.",
+          mode: "source",
+        },
+        {
+          code: "RUNTIME_FREE_COLD_IMPORT_INCOMPLETE",
+          environment: "malformed-unrelated-env",
+          message:
+            "Cold import process exited successfully before the entrypoint import completed.",
+          mode: "source",
+        },
+        {
+          code: "RUNTIME_FREE_COLD_IMPORT_INCOMPLETE",
+          environment: "development-env",
+          message:
+            "Cold import process exited successfully before the entrypoint import completed.",
+          mode: "source",
+        },
+        {
+          code: "RUNTIME_FREE_COLD_IMPORT_INCOMPLETE",
+          environment: "absent-env",
+          message:
+            "Cold import process exited successfully before the entrypoint import completed.",
+          mode: "production",
+        },
+        {
+          code: "RUNTIME_FREE_COLD_IMPORT_INCOMPLETE",
+          environment: "malformed-unrelated-env",
+          message:
+            "Cold import process exited successfully before the entrypoint import completed.",
+          mode: "production",
+        },
+      ])
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("rebuilds existing production targets before probing them", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const fakeBin = path.join(tempRoot, "fake-bin")
@@ -526,6 +583,7 @@ type EagerImport =
   | "local-runtime-adapter"
   | "none"
   | "production-caught-provider-dependency"
+  | "zero-exit-before-import-completion"
 
 function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): string {
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), "runtime-free-entrypoint-"))
@@ -567,6 +625,7 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
       production: "provider-sdk",
       source: "provider-sdk",
     },
+    "zero-exit-before-import-completion": null,
   } satisfies Record<EagerImport, { readonly production: string; readonly source: string } | null>
   const selectedImport = imports[input.eagerImport]
   const catchesImport =
@@ -584,21 +643,25 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
         ? `if (process.env.NODE_ENV === "production") {\n  try { await import(${JSON.stringify(specifier)}) } catch {}\n}\nexport const contract = true\n`
         : `try { await import(${JSON.stringify(specifier)}) } catch {}\nexport const contract = true\n`
   const coreSource =
-    input.eagerImport === "development-persistent-handle"
-      ? 'if (process.env.NODE_ENV === "development") {\n  setInterval(() => {}, 1_000)\n}\nexport const contract = true\n'
-      : input.eagerImport === "development-signal-termination"
-        ? 'if (process.env.NODE_ENV === "development") {\n  process.kill(process.pid, "SIGTERM")\n}\nexport const contract = true\n'
-        : selectedImport === null
-          ? "export const contract = true\n"
-          : catchesImport
-            ? renderCaughtImport(selectedImport.source)
-            : `import ${JSON.stringify(selectedImport.source)}\nexport const contract = true\n`
+    input.eagerImport === "zero-exit-before-import-completion"
+      ? "process.exit(0)\n"
+      : input.eagerImport === "development-persistent-handle"
+        ? 'if (process.env.NODE_ENV === "development") {\n  setInterval(() => {}, 1_000)\n}\nexport const contract = true\n'
+        : input.eagerImport === "development-signal-termination"
+          ? 'if (process.env.NODE_ENV === "development") {\n  process.kill(process.pid, "SIGTERM")\n}\nexport const contract = true\n'
+          : selectedImport === null
+            ? "export const contract = true\n"
+            : catchesImport
+              ? renderCaughtImport(selectedImport.source)
+              : `import ${JSON.stringify(selectedImport.source)}\nexport const contract = true\n`
   const coreProduction =
-    selectedImport === null
-      ? "export const contract = true\n"
-      : catchesImport
-        ? renderCaughtImport(selectedImport.production)
-        : `import ${JSON.stringify(selectedImport.production)}\nexport const contract = true\n`
+    input.eagerImport === "zero-exit-before-import-completion"
+      ? "process.exit(0)\n"
+      : selectedImport === null
+        ? "export const contract = true\n"
+        : catchesImport
+          ? renderCaughtImport(selectedImport.production)
+          : `import ${JSON.stringify(selectedImport.production)}\nexport const contract = true\n`
 
   fs.mkdirSync(path.join(packageDirectory, "src"), { recursive: true })
   fs.mkdirSync(path.join(packageDirectory, "dist"), { recursive: true })
