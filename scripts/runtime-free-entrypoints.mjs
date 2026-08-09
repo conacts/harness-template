@@ -588,13 +588,34 @@ function createDenyHook(input) {
 
     registerHooks({
       resolve(specifier, context, nextResolve) {
+        const providerDependency =
+          providerDependencies.has(specifier) ||
+          [...providerDependencies].some((dependency) => specifier.startsWith(dependency + "/"))
+
+        if (providerDependency && !exceptions.has(specifier)) {
+          const diagnostic = {
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: specifier,
+            entrypoint: ${JSON.stringify(input.entrypoint)},
+            message: "Runtime-free entrypoint resolved a provider or runtime dependency.",
+            mode: ${JSON.stringify(input.mode)},
+            package: ${JSON.stringify(input.packageName)},
+            parent: context.parentURL ?? null,
+            resolved: null,
+            workspace: ${JSON.stringify(input.workspace)},
+          }
+          appendFileSync(
+            violationFile,
+            ${JSON.stringify(violationPrefix)} + JSON.stringify(diagnostic) + "\\n",
+            "utf8"
+          )
+          throw new Error(${JSON.stringify(violationPrefix)} + JSON.stringify(diagnostic))
+        }
+
         const result = nextResolve(specifier, context)
         const resolvedPath = result.url.startsWith("file:") ? fileURLToPath(result.url) : null
         const packageRelative =
           resolvedPath === null ? null : path.relative(packageDirectory, resolvedPath).split(path.sep).join("/")
-        const providerDependency =
-          providerDependencies.has(specifier) ||
-          [...providerDependencies].some((dependency) => specifier.startsWith(dependency + "/"))
         const classifiedRuntimeBoundary =
           resolvedPath !== null && classifiedNonRuntimeFreeTargets.has(resolvedPath)
         const localRuntimeBoundary =

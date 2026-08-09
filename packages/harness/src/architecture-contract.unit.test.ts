@@ -174,6 +174,36 @@ fs.copyFileSync(
     }
   })
 
+  it("reports an absent denied provider before a caught resolution failure", () => {
+    const tempRoot = createEntrypointFixture({
+      eagerImport: "caught-missing-provider-dependency",
+    })
+
+    try {
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(4)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "missing-provider",
+            environment: "absent-env",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "missing-provider",
+            environment: "malformed-unrelated-env",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it.each([
     {
       eagerImport: "local-framework" as const,
@@ -220,6 +250,7 @@ fs.copyFileSync(
 })
 
 type EagerImport =
+  | "caught-missing-provider-dependency"
   | "caught-provider-dependency"
   | "cross-workspace-runtime-adapter"
   | "local-framework"
@@ -231,6 +262,10 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
   const packageDirectory = path.join(tempRoot, "packages/contract")
   const providerDirectory = path.join(tempRoot, "packages/provider")
   const imports = {
+    "caught-missing-provider-dependency": {
+      production: "missing-provider",
+      source: "missing-provider",
+    },
     "caught-provider-dependency": {
       production: "provider-sdk",
       source: "provider-sdk",
@@ -250,7 +285,9 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
     none: null,
   } satisfies Record<EagerImport, { readonly production: string; readonly source: string } | null>
   const selectedImport = imports[input.eagerImport]
-  const catchesImport = input.eagerImport === "caught-provider-dependency"
+  const catchesImport =
+    input.eagerImport === "caught-missing-provider-dependency" ||
+    input.eagerImport === "caught-provider-dependency"
   const coreSource =
     selectedImport === null
       ? "export const contract = true\n"
@@ -276,7 +313,7 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
       workspaces: [
         {
           publicEntrypoints: {
-            providerDependencies: ["provider-sdk"],
+            providerDependencies: ["missing-provider", "provider-sdk"],
             runtimeAdapters: ["./runtime"],
             framework: ["./framework"],
             runtimeFree: ["."],
