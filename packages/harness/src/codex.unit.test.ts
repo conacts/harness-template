@@ -14,11 +14,13 @@ describe("setupCodexLocalEnv", () => {
       const repoRoot = yield* Effect.sync(() => createTempRepo())
 
       const codexDir = path.join(repoRoot, ".codex")
+      const configPath = path.join(codexDir, "config.toml")
 
       fs.mkdirSync(codexDir)
       fs.chmodSync(codexDir, 0o755)
       fs.writeFileSync(path.join(codexDir, ".env.example"), "RESEND_API_KEY=\n")
-      fs.writeFileSync(path.join(codexDir, "config.toml"), "enabled = false\n")
+      fs.writeFileSync(configPath, "enabled = false\n")
+      fs.chmodSync(configPath, 0o644)
 
       const result = yield* setupCodexLocalEnvEffect({ repoRoot })
 
@@ -28,7 +30,7 @@ describe("setupCodexLocalEnv", () => {
         "RESEND_API_KEY=\n"
       )
       assert.strictEqual(fileMode(codexDir), 0o755)
-      assert.strictEqual(fileMode(path.join(codexDir, "config.toml")), 0o644)
+      assert.strictEqual(fileMode(configPath), 0o644)
       assert.strictEqual(fileMode(path.join(repoRoot, ".codex", ".env.local")), 0o600)
     })
   )
