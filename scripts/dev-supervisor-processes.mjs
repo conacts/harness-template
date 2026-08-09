@@ -1,4 +1,13 @@
-import { closeSync, constants, fchmodSync, fstatSync, mkdirSync, openSync } from "node:fs"
+import {
+  closeSync,
+  constants,
+  fchmodSync,
+  fstatSync,
+  ftruncateSync,
+  mkdirSync,
+  openSync,
+  writeSync,
+} from "node:fs"
 import { join } from "node:path"
 
 const privateDirectoryMode = 0o700
@@ -68,6 +77,8 @@ export function openSupervisorOwnershipRecord(repoRoot, serviceScript) {
     }
 
     fchmodSync(fileDescriptor, privateFileMode)
+    ftruncateSync(fileDescriptor, 0)
+    writeSync(fileDescriptor, `${String(process.pid)}\n`)
     return fileDescriptor
   } catch (error) {
     closeSync(fileDescriptor)

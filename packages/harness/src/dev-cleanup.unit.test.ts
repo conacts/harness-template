@@ -138,6 +138,30 @@ describe("selectDevProcessKillTargets", () => {
       })
     ).toEqual([-100, 12])
   })
+
+  it("stops a recorded supervisor group when Portless uses a nested process group", () => {
+    expect(
+      selectDevProcessKillTargets({
+        processGroupsByPid: new Map([
+          [11, { id: 200, leaderArgv: ["portless", "service"], leaderOpenFiles: [] }],
+        ]),
+        processes: [{ command: "portless app", pid: 11 }],
+        recordedSupervisorGroups: [
+          {
+            id: 100,
+            leaderArgv: [
+              process.execPath,
+              "/repo/scripts/dev-supervisor.mjs",
+              "service-group",
+              "dev:services",
+            ],
+            leaderOpenFiles: [],
+          },
+        ],
+        repoRoot: "/repo",
+      })
+    ).toEqual([-100, 11])
+  })
 })
 
 describe("getHarnessDevCleanupPorts", () => {

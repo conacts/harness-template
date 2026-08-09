@@ -403,9 +403,11 @@ process group, while final current-worktree cleanup still runs.
 Interrupted-session cleanup sends a process-group signal only when the group
 leader is proven to be the current repository's supervisor. Linux uses exact
 NUL-delimited argv; macOS uses a private, mode-specific ownership record held
-open by the isolated group leader. Unavailable or unverifiable ownership falls
-back to the already guarded leaf-process cleanup. Display-command substring
-matching is not an ownership proof.
+open by the isolated group leader. The record contains only that leader's PID,
+allowing cleanup to revalidate and stop the supervisor group even when Portless
+places a matched listener in a nested process group. A stale, malformed, reused,
+or unverifiable record is ignored, and cleanup falls back to the already guarded
+leaf-process path. Display-command substring matching is not an ownership proof.
 
 Service scripts should use `exec` when they introduce a shell wrapper so
 termination signals have a direct path to the long-running process. Root dev

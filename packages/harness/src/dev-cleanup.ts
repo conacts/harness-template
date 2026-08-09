@@ -27,6 +27,7 @@ export const cleanupHarnessDevProcessesEffect = Effect.fn("harness.cleanup.devPr
 
 const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesses.program")(
   function* (context: HarnessContext) {
+    const fileSystem = yield* HarnessFileSystem
     const processService = yield* HarnessProcess
     const serviceNames = HARNESS_SERVICE_KEYS.map(
       (serviceKey) => context.resources.services[serviceKey].serviceName
@@ -54,6 +55,30 @@ const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesse
       .pipe(Effect.option)
     const processGroupsByPid = new Map<number, HarnessProcessGroup>()
     const supervisorOwnershipRecords = getSupervisorOwnershipRecordPaths(context.repoRoot)
+    const recordedSupervisorGroups: HarnessProcessGroup[] = []
+
+    for (const recordPath of supervisorOwnershipRecords) {
+      const contents = yield* fileSystem
+        .readText(recordPath, { operation: "Reading dev supervisor ownership" })
+        .pipe(Effect.option)
+      const ownerPid = contents._tag === "Some" ? parseSupervisorOwnerPid(contents.value) : null
+
+      if (ownerPid === null) {
+        continue
+      }
+
+      const processGroup = yield* processService
+        .readProcessGroup(ownerPid, supervisorOwnershipRecords)
+        .pipe(Effect.option)
+
+      if (
+        processGroup._tag === "Some" &&
+        processGroup.value.id === ownerPid &&
+        isOwnedSupervisorGroup(processGroup.value, context.repoRoot)
+      ) {
+        recordedSupervisorGroups.push(processGroup.value)
+      }
+    }
 
     for (const processMatch of processes) {
       const processGroup = yield* processService
@@ -70,6 +95,7 @@ const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesse
         currentProcessGroup._tag === "Some" ? currentProcessGroup.value.id : undefined,
       processGroupsByPid,
       processes,
+      recordedSupervisorGroups,
       repoRoot: context.repoRoot,
     })) {
       yield* processService.kill(target)
@@ -97,9 +123,19 @@ export function selectDevProcessKillTargets(options: {
   currentProcessGroupId?: number
   processGroupsByPid: ReadonlyMap<number, HarnessProcessGroup>
   processes: readonly DevProcessMatch[]
+  recordedSupervisorGroups?: readonly HarnessProcessGroup[]
   repoRoot: string
 }): number[] {
   const targets = new Set<number>()
+
+  for (const processGroup of options.recordedSupervisorGroups ?? []) {
+    if (
+      processGroup.id !== options.currentProcessGroupId &&
+      isOwnedSupervisorGroup(processGroup, options.repoRoot)
+    ) {
+      targets.add(-processGroup.id)
+    }
+  }
 
   for (const processMatch of options.processes) {
     const processGroup = options.processGroupsByPid.get(processMatch.pid)
@@ -113,6 +149,15 @@ export function selectDevProcessKillTargets(options: {
   }
 
   return [...targets]
+}
+
+function parseSupervisorOwnerPid(value: string): number | null {
+  const normalized = value.trim()
+  if (!/^\d+$/.test(normalized)) {
+    return null
+  }
+  const pid = Number(normalized)
+  return Number.isSafeInteger(pid) && pid > 0 ? pid : null
 }
 
 function isOwnedSupervisorGroup(processGroup: HarnessProcessGroup, repoRoot: string): boolean {

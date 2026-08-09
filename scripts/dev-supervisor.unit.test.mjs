@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { EventEmitter } from "node:events"
 import {
   closeSync,
+  readFileSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -42,6 +43,11 @@ void test("opens a private regular ownership record without following symlinks",
 
     const recordPath = join(fixtureRoot, ".harness", "private", "dev-supervisor-dev-services.owner")
     assert.equal(statSync(recordPath).mode & 0o777, 0o600)
+    assert.equal(readFileSync(recordPath, "utf8"), `${String(process.pid)}\n`)
+
+    writeFileSync(recordPath, "999999999999\n")
+    closeSync(openSupervisorOwnershipRecord(fixtureRoot, "dev:services"))
+    assert.equal(readFileSync(recordPath, "utf8"), `${String(process.pid)}\n`)
 
     rmSync(recordPath)
     const externalTarget = join(fixtureRoot, "external-target")
