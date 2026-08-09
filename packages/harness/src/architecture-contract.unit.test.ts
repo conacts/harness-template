@@ -472,6 +472,36 @@ fs.copyFileSync(
     }
   })
 
+  it("reports an unavailable classified public specifier before resolution", () => {
+    const tempRoot = createEntrypointFixture({
+      eagerImport: "caught-missing-runtime-adapter",
+    })
+
+    try {
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "@fixture/provider/runtime",
+            environment: "absent-env",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "@fixture/provider/runtime",
+            environment: "malformed-unrelated-env",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("aggregates denied providers across participating workspaces", () => {
     const tempRoot = createEntrypointFixture({
       eagerImport: "cross-workspace-provider-dependency",
@@ -1010,11 +1040,11 @@ fs.copyFileSync(
       )
       fs.writeFileSync(
         path.join(contractDirectory, "src/core.mjs"),
-        'import "@fixture/provider/runtime"\nexport const contract = true\n'
+        'import "#runtime"\nexport const contract = true\n'
       )
       fs.writeFileSync(
         path.join(contractDirectory, "dist/core.mjs"),
-        'import "@fixture/provider/runtime"\nexport const contract = true\n'
+        'import "#runtime"\nexport const contract = true\n'
       )
       fs.writeFileSync(
         path.join(providerDirectory, "src/node-runtime.mjs"),
@@ -1056,6 +1086,7 @@ fs.copyFileSync(
 
 type EagerImport =
   | "caught-missing-provider-dependency"
+  | "caught-missing-runtime-adapter"
   | "caught-provider-dependency"
   | "caught-provider-import-alias"
   | "caught-workspace-provider-import-alias"
@@ -1080,6 +1111,10 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
     "caught-missing-provider-dependency": {
       production: "missing-provider",
       source: "missing-provider",
+    },
+    "caught-missing-runtime-adapter": {
+      production: "@fixture/provider/runtime",
+      source: "@fixture/provider/runtime",
     },
     "caught-provider-dependency": {
       production: "provider-sdk",
@@ -1126,6 +1161,7 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
   const selectedImport = imports[input.eagerImport]
   const catchesImport =
     input.eagerImport === "caught-missing-provider-dependency" ||
+    input.eagerImport === "caught-missing-runtime-adapter" ||
     input.eagerImport === "caught-provider-dependency" ||
     input.eagerImport === "caught-provider-import-alias" ||
     input.eagerImport === "caught-workspace-provider-import-alias" ||
@@ -1135,11 +1171,13 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
   const developmentOnly = input.eagerImport === "development-caught-provider-dependency"
   const productionOnly = input.eagerImport === "production-caught-provider-dependency"
   const renderCaughtImport = (specifier: string) =>
-    developmentOnly
-      ? `if (process.env.NODE_ENV === "development") {\n  try { await import(${JSON.stringify(specifier)}) } catch {}\n}\nexport const contract = true\n`
-      : productionOnly
-        ? `if (process.env.NODE_ENV === "production") {\n  try { await import(${JSON.stringify(specifier)}) } catch {}\n}\nexport const contract = true\n`
-        : `try { await import(${JSON.stringify(specifier)}) } catch {}\nexport const contract = true\n`
+    input.eagerImport === "caught-missing-runtime-adapter"
+      ? `const adapterSpecifier = ${JSON.stringify(specifier)}\ntry { await import(adapterSpecifier) } catch {}\nexport const contract = true\n`
+      : developmentOnly
+        ? `if (process.env.NODE_ENV === "development") {\n  try { await import(${JSON.stringify(specifier)}) } catch {}\n}\nexport const contract = true\n`
+        : productionOnly
+          ? `if (process.env.NODE_ENV === "production") {\n  try { await import(${JSON.stringify(specifier)}) } catch {}\n}\nexport const contract = true\n`
+          : `try { await import(${JSON.stringify(specifier)}) } catch {}\nexport const contract = true\n`
   const coreSource =
     input.eagerImport === "zero-exit-before-import-completion"
       ? "process.exit(0)\n"
@@ -1220,6 +1258,7 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
       },
       imports: {
         "#provider": "provider-sdk",
+        "#runtime": "@fixture/provider/runtime",
         "#workspace-provider": "@fixture/workspace-provider/runtime",
       },
       name: "@fixture/contract",

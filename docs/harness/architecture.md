@@ -93,6 +93,9 @@ graph, enters the repository-wide deny set. A runtime-free export therefore
 cannot bypass the boundary by importing an internal child of a classified
 entrypoint directly, by reaching that child through the owning package's
 `imports` aliases, or by selecting a non-default Node export branch.
+Classified adapter and framework public specifiers are also denied before Node
+resolution, so a caught import of an unavailable adapter cannot hide the
+declared dependency edge.
 Production probes retain the absent and malformed provider-variable cases while
 setting `NODE_ENV=production` so production-only dependency edges are exercised.
 Production targets are rebuilt through the owning Turbo package closure before

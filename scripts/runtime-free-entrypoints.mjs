@@ -96,6 +96,8 @@ export function checkRuntimeFreeEntrypoints(options) {
   /** @type {EntrypointContract[]} */
   const contracts = []
   /** @type {string[]} */
+  const nonRuntimeFreeSpecifiers = []
+  /** @type {string[]} */
   const nonRuntimeFreeTargets = []
   /** @type {string[]} */
   const providerDependencies = []
@@ -207,6 +209,7 @@ export function checkRuntimeFreeEntrypoints(options) {
       ...publicEntrypoints.runtimeAdapters,
       ...publicEntrypoints.framework,
     ]) {
+      nonRuntimeFreeSpecifiers.push(entrypointSpecifier(packageName, entrypoint))
       const exportValue = exportsMap[entrypoint]
 
       for (const target of listExportTargets(exportValue)) {
@@ -323,6 +326,7 @@ export function checkRuntimeFreeEntrypoints(options) {
     rootTargets: nonRuntimeFreeTargets,
     workspacePackageDirectories,
   }).filter((target) => !runtimeFreeTargets.has(target))
+  const classifiedNonRuntimeFreeSpecifiers = [...new Set(nonRuntimeFreeSpecifiers)]
   const classifiedNonRuntimeFreeRootTargets = [...new Set(nonRuntimeFreeTargets)]
   const repositoryProviderDependencies = [...new Set(providerDependencies)].filter(
     (dependency) => !workspacePackageNames.has(packageSpecifierName(dependency))
@@ -373,6 +377,7 @@ export function checkRuntimeFreeEntrypoints(options) {
       for (const [environmentMode, environment] of environments) {
         probes += 1
         const result = runImportProbe({
+          classifiedNonRuntimeFreeSpecifiers,
           classifiedNonRuntimeFreeRootTargets,
           classifiedNonRuntimeFreeTargets,
           contract,
@@ -863,6 +868,7 @@ function isRepositoryModule(repositoryRoot, target) {
 
 /**
  * @param {{
+ *   classifiedNonRuntimeFreeSpecifiers: string[]
  *   classifiedNonRuntimeFreeRootTargets: string[]
  *   classifiedNonRuntimeFreeTargets: string[]
  *   contract: EntrypointContract
@@ -877,6 +883,7 @@ function isRepositoryModule(repositoryRoot, target) {
  * @returns {import("node:child_process").SpawnSyncReturns<string> & { completed: boolean }}
  */
 function runImportProbe({
+  classifiedNonRuntimeFreeSpecifiers,
   classifiedNonRuntimeFreeRootTargets,
   classifiedNonRuntimeFreeTargets,
   contract,
@@ -895,6 +902,7 @@ function runImportProbe({
   try {
     const exceptions = new Set(contract.exceptions.map((exception) => exception.dependency))
     const denyHook = createDenyHook({
+      classifiedNonRuntimeFreeSpecifiers,
       classifiedNonRuntimeFreeRootTargets,
       classifiedNonRuntimeFreeTargets,
       entrypoint: contract.entrypoint,
@@ -1001,6 +1009,7 @@ function readProbeTerminationFailure(result, input) {
 
 /**
  * @param {{
+ *   classifiedNonRuntimeFreeSpecifiers: string[]
  *   classifiedNonRuntimeFreeRootTargets: string[]
  *   classifiedNonRuntimeFreeTargets: string[]
  *   entrypoint: string
@@ -1022,6 +1031,7 @@ function createDenyHook(input) {
     import path from "node:path"
     import { fileURLToPath } from "node:url"
 
+    const classifiedNonRuntimeFreeSpecifiers = ${JSON.stringify(input.classifiedNonRuntimeFreeSpecifiers)}
     const classifiedNonRuntimeFreeRootTargets = new Set(${JSON.stringify(input.classifiedNonRuntimeFreeRootTargets)})
     const classifiedNonRuntimeFreeTargets = new Set(${JSON.stringify(input.classifiedNonRuntimeFreeTargets)})
     const exceptions = new Set(${JSON.stringify(input.exceptions)})
@@ -1032,11 +1042,30 @@ function createDenyHook(input) {
 
     registerHooks({
       resolve(specifier, context, nextResolve) {
+        const classifiedPublicSpecifier = classifiedNonRuntimeFreeSpecifiers.some((candidate) => {
+          if (candidate === specifier) {
+            return true
+          }
+
+          const wildcardIndex = candidate.indexOf("*")
+
+          if (wildcardIndex === -1 || candidate.indexOf("*", wildcardIndex + 1) !== -1) {
+            return false
+          }
+
+          const prefix = candidate.slice(0, wildcardIndex)
+          const suffix = candidate.slice(wildcardIndex + 1)
+          return (
+            specifier.length >= prefix.length + suffix.length &&
+            specifier.startsWith(prefix) &&
+            specifier.endsWith(suffix)
+          )
+        })
         const directProviderDependency =
           providerDependencies.has(specifier) ||
           [...providerDependencies].some((dependency) => specifier.startsWith(dependency + "/"))
 
-        if (directProviderDependency && !exceptions.has(specifier)) {
+        if ((classifiedPublicSpecifier || directProviderDependency) && !exceptions.has(specifier)) {
           const diagnostic = {
             code: "RUNTIME_FREE_DEPENDENCY_EDGE",
             dependency: specifier,
