@@ -82,3 +82,21 @@ The disposable `pnpm rename:check` fixture performs this sequence with a test
 identity, exercises the root alias and check-mode JSON/exit contract, accepts a
 zero-result Git scan, keeps its Turbo cache inside the disposable checkout, and
 verifies ignored runtime state remains unchanged.
+
+## Disposable Dependency Closure
+
+The disposable fixture never copies `node_modules` or ignored runtime state
+from the source checkout. It first installs the frozen lockfile with pnpm's
+strict offline mode. A complete store therefore keeps the proof network-free.
+
+When that attempt fails specifically because pnpm reports
+`ERR_PNPM_NO_OFFLINE_TARBALL`, the check records the closure gap, performs one
+explicit `pnpm fetch` inside the disposable fixture, and retries the strict
+offline install once. That bounded preparation may read missing packages from
+the configured registry; it does not reuse parent-checkout modules or production
+credentials. Other install failures are not retried or misclassified as rename
+failures.
+
+The final JSON reports `dependencyPreparation` as `offline-store` or
+`registry-repair`. Failure messages name either dependency preparation or the
+later rename-contract operation, so agents can repair the correct boundary.
