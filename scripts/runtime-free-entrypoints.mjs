@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs"
+import { tmpdir } from "node:os"
 import path from "node:path"
 import { pathToFileURL } from "node:url"
 
@@ -317,9 +318,11 @@ export function checkRuntimeFreeEntrypoints(options) {
           target,
         })
 
-        if (result.status !== 0) {
+        const probeFailure = readProbeFailure(result.stderr, environmentMode)
+
+        if (probeFailure !== null || result.status !== 0) {
           failures.push(
-            readProbeFailure(result.stderr, environmentMode) ??
+            probeFailure ??
               failure({
                 code: "RUNTIME_FREE_COLD_IMPORT_FAILED",
                 environment: environmentMode,
@@ -518,36 +521,50 @@ function runImportProbe({
   repositoryRoot,
   target,
 }) {
-  const exceptions = new Set(contract.exceptions.map((exception) => exception.dependency))
-  const denyHook = createDenyHook({
-    classifiedNonRuntimeFreeTargets,
-    entrypoint: contract.entrypoint,
-    exceptions: [...exceptions],
-    mode,
-    packageDirectory: contract.packageDirectory,
-    packageName: contract.packageName,
-    providerDependencies: contract.providerDependencies,
-    repositoryRoot,
-    workspace: contract.workspace,
-  })
-  const probeSource = `await import(${JSON.stringify(pathToFileURL(target).href)})`
-  const extension = path.extname(target)
-  const args = []
+  const violationDirectory = mkdtempSync(path.join(tmpdir(), "runtime-free-probe-"))
+  const violationFile = path.join(violationDirectory, "violations.jsonl")
 
-  if (mode === "source" && sourceExtensions.has(extension)) {
-    args.push(path.join(repositoryRoot, "packages/harness/node_modules/tsx/dist/cli.mjs"))
-  } else if (mode === "production") {
-    args.push("--conditions=production")
+  try {
+    const exceptions = new Set(contract.exceptions.map((exception) => exception.dependency))
+    const denyHook = createDenyHook({
+      classifiedNonRuntimeFreeTargets,
+      entrypoint: contract.entrypoint,
+      exceptions: [...exceptions],
+      mode,
+      packageDirectory: contract.packageDirectory,
+      packageName: contract.packageName,
+      providerDependencies: contract.providerDependencies,
+      repositoryRoot,
+      violationFile,
+      workspace: contract.workspace,
+    })
+    const probeSource = `await import(${JSON.stringify(pathToFileURL(target).href)})`
+    const extension = path.extname(target)
+    const args = []
+
+    if (mode === "source" && sourceExtensions.has(extension)) {
+      args.push(path.join(repositoryRoot, "packages/harness/node_modules/tsx/dist/cli.mjs"))
+    } else if (mode === "production") {
+      args.push("--conditions=production")
+    }
+
+    args.push("--import", denyHook, "--input-type=module", "--eval", probeSource)
+
+    const result = spawnSync(process.execPath, args, {
+      cwd: contract.packageDirectory,
+      encoding: "utf8",
+      env: environment,
+      stdio: ["ignore", "pipe", "pipe"],
+    })
+    const recordedViolations = existsSync(violationFile) ? readFileSync(violationFile, "utf8") : ""
+    const stderr = [result.stderr, recordedViolations]
+      .filter((value) => value.length > 0)
+      .join("\n")
+
+    return { ...result, stderr }
+  } finally {
+    rmSync(violationDirectory, { force: true, recursive: true })
   }
-
-  args.push("--import", denyHook, "--input-type=module", "--eval", probeSource)
-
-  return spawnSync(process.execPath, args, {
-    cwd: contract.packageDirectory,
-    encoding: "utf8",
-    env: environment,
-    stdio: ["ignore", "pipe", "pipe"],
-  })
 }
 
 /**
@@ -560,11 +577,13 @@ function runImportProbe({
  *   packageName: string
  *   providerDependencies: string[]
  *   repositoryRoot: string
+ *   violationFile: string
  *   workspace: string
  * }} input
  */
 function createDenyHook(input) {
   const source = `
+    import { appendFileSync } from "node:fs"
     import { registerHooks } from "node:module"
     import path from "node:path"
     import { fileURLToPath } from "node:url"
@@ -573,6 +592,7 @@ function createDenyHook(input) {
     const exceptions = new Set(${JSON.stringify(input.exceptions)})
     const packageDirectory = ${JSON.stringify(input.packageDirectory)}
     const providerDependencies = new Set(${JSON.stringify(input.providerDependencies)})
+    const violationFile = ${JSON.stringify(input.violationFile)}
 
     registerHooks({
       resolve(specifier, context, nextResolve) {
@@ -614,6 +634,11 @@ function createDenyHook(input) {
             resolved: result.url,
             workspace: ${JSON.stringify(input.workspace)},
           }
+          appendFileSync(
+            violationFile,
+            ${JSON.stringify(violationPrefix)} + JSON.stringify(diagnostic) + "\\n",
+            "utf8"
+          )
           throw new Error(${JSON.stringify(violationPrefix)} + JSON.stringify(diagnostic))
         }
 

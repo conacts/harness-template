@@ -97,6 +97,34 @@ describe("architecture contract checker", () => {
     }
   })
 
+  it("reports a denied runtime import even when the entrypoint catches it", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "caught-provider-dependency" })
+
+    try {
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(4)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "provider-sdk",
+            environment: "absent-env",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "provider-sdk",
+            environment: "malformed-unrelated-env",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it.each([
     {
       eagerImport: "local-framework" as const,
@@ -143,6 +171,7 @@ describe("architecture contract checker", () => {
 })
 
 type EagerImport =
+  | "caught-provider-dependency"
   | "cross-workspace-runtime-adapter"
   | "local-framework"
   | "local-runtime-adapter"
@@ -153,6 +182,10 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
   const packageDirectory = path.join(tempRoot, "packages/contract")
   const providerDirectory = path.join(tempRoot, "packages/provider")
   const imports = {
+    "caught-provider-dependency": {
+      production: "provider-sdk",
+      source: "provider-sdk",
+    },
     "cross-workspace-runtime-adapter": {
       production: "../../provider/dist/runtime.mjs",
       source: "../../provider/src/runtime.mjs",
@@ -168,19 +201,25 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
     none: null,
   } satisfies Record<EagerImport, { readonly production: string; readonly source: string } | null>
   const selectedImport = imports[input.eagerImport]
+  const catchesImport = input.eagerImport === "caught-provider-dependency"
   const coreSource =
     selectedImport === null
       ? "export const contract = true\n"
-      : `import ${JSON.stringify(selectedImport.source)}\nexport const contract = true\n`
+      : catchesImport
+        ? `try { await import(${JSON.stringify(selectedImport.source)}) } catch {}\nexport const contract = true\n`
+        : `import ${JSON.stringify(selectedImport.source)}\nexport const contract = true\n`
   const coreProduction =
     selectedImport === null
       ? "export const contract = true\n"
-      : `import ${JSON.stringify(selectedImport.production)}\nexport const contract = true\n`
+      : catchesImport
+        ? `try { await import(${JSON.stringify(selectedImport.production)}) } catch {}\nexport const contract = true\n`
+        : `import ${JSON.stringify(selectedImport.production)}\nexport const contract = true\n`
 
   fs.mkdirSync(path.join(packageDirectory, "src"), { recursive: true })
   fs.mkdirSync(path.join(packageDirectory, "dist"), { recursive: true })
   fs.mkdirSync(path.join(providerDirectory, "src"), { recursive: true })
   fs.mkdirSync(path.join(providerDirectory, "dist"), { recursive: true })
+  fs.mkdirSync(path.join(packageDirectory, "node_modules/provider-sdk"), { recursive: true })
   fs.writeFileSync(
     path.join(tempRoot, "repository.classification.json"),
     JSON.stringify({
@@ -238,6 +277,14 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
       name: "@fixture/provider",
       type: "module",
     })
+  )
+  fs.writeFileSync(
+    path.join(packageDirectory, "node_modules/provider-sdk/package.json"),
+    JSON.stringify({ exports: "./index.mjs", name: "provider-sdk", type: "module" })
+  )
+  fs.writeFileSync(
+    path.join(packageDirectory, "node_modules/provider-sdk/index.mjs"),
+    "export const provider = true\n"
   )
   fs.writeFileSync(path.join(packageDirectory, "src/core.mjs"), coreSource)
   fs.writeFileSync(path.join(packageDirectory, "src/runtime.mjs"), "export const runtime = true\n")
