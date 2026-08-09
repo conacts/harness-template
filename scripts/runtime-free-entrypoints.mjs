@@ -202,13 +202,8 @@ export function checkRuntimeFreeEntrypoints(options) {
     ]) {
       const exportValue = exportsMap[entrypoint]
 
-      for (const target of [
-        resolveExportTarget(exportValue, "source"),
-        resolveExportTarget(exportValue, "production"),
-      ]) {
-        if (target !== null) {
-          nonRuntimeFreeTargets.push(path.resolve(packageDirectory, target))
-        }
+      for (const target of listExportTargets(exportValue)) {
+        nonRuntimeFreeTargets.push(path.resolve(packageDirectory, target))
       }
     }
 
@@ -520,6 +515,22 @@ function resolveExportTarget(exportValue, mode) {
   }
 
   return readString(record.default)
+}
+
+/** @param {unknown} exportValue @returns {string[]} */
+function listExportTargets(exportValue) {
+  const target = readString(exportValue)
+
+  if (target !== null) {
+    return [target]
+  }
+
+  if (Array.isArray(exportValue)) {
+    return exportValue.flatMap((value) => listExportTargets(value))
+  }
+
+  const record = readRecord(exportValue)
+  return record === null ? [] : Object.values(record).flatMap((value) => listExportTargets(value))
 }
 
 /**

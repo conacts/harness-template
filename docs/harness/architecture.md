@@ -80,6 +80,9 @@ External provider package specifiers declared by any participating workspace
 form one repository-wide deny set. Repository-owned cross-owner edges remain
 scoped to their declaring workspace, and tracked exceptions remain scoped to
 their named runtime-free entrypoint.
+Every source, production, and condition-specific target declared by a
+classified adapter or framework export also enters the repository-wide deny
+set, so a non-default Node export branch cannot bypass the boundary.
 Production probes retain the absent and malformed provider-variable cases while
 setting `NODE_ENV=production` so production-only dependency edges are exercised.
 Production targets are rebuilt through the owning Turbo package closure before

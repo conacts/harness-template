@@ -392,6 +392,74 @@ fs.copyFileSync(
       }
     }
   )
+
+  it("rejects every condition-specific classified runtime target", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const contractDirectory = path.join(tempRoot, "packages/contract")
+    const providerDirectory = path.join(tempRoot, "packages/provider")
+
+    try {
+      fs.writeFileSync(
+        path.join(providerDirectory, "package.json"),
+        JSON.stringify({
+          exports: {
+            "./runtime": {
+              production: {
+                node: "./dist/node-runtime.mjs",
+                default: "./dist/runtime.mjs",
+              },
+              node: "./src/node-runtime.mjs",
+              default: "./src/runtime.mjs",
+            },
+          },
+          name: "@fixture/provider",
+          type: "module",
+        })
+      )
+      fs.writeFileSync(
+        path.join(contractDirectory, "src/core.mjs"),
+        'import "@fixture/provider/runtime"\nexport const contract = true\n'
+      )
+      fs.writeFileSync(
+        path.join(contractDirectory, "dist/core.mjs"),
+        'import "@fixture/provider/runtime"\nexport const contract = true\n'
+      )
+      fs.writeFileSync(
+        path.join(providerDirectory, "src/node-runtime.mjs"),
+        "export const runtime = true\n"
+      )
+      fs.writeFileSync(
+        path.join(providerDirectory, "dist/node-runtime.mjs"),
+        "export const runtime = true\n"
+      )
+      fs.mkdirSync(path.join(contractDirectory, "node_modules/@fixture"), { recursive: true })
+      fs.symlinkSync(
+        providerDirectory,
+        path.join(contractDirectory, "node_modules/@fixture/provider"),
+        "dir"
+      )
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "../provider/src/node-runtime.mjs",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "../provider/dist/node-runtime.mjs",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
 })
 
 type EagerImport =
