@@ -57,7 +57,7 @@ describe("architecture contract checker", () => {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
       expect(report.failures).toEqual([])
-      expect(report.probes).toBe(4)
+      expect(report.probes).toBe(5)
     } finally {
       fs.rmSync(tempRoot, { force: true, recursive: true })
     }
@@ -101,7 +101,7 @@ fs.copyFileSync(
         "--filter=@fixture/contract",
       ])
       expect(report.failures).toEqual([])
-      expect(report.probes).toBe(4)
+      expect(report.probes).toBe(5)
     } finally {
       if (previousPath === undefined) {
         delete process.env.PATH
@@ -118,7 +118,7 @@ fs.copyFileSync(
     try {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(4)
+      expect(report.failures).toHaveLength(5)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -152,7 +152,7 @@ fs.copyFileSync(
     try {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(4)
+      expect(report.failures).toHaveLength(5)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -182,7 +182,7 @@ fs.copyFileSync(
     try {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(4)
+      expect(report.failures).toHaveLength(5)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -212,7 +212,7 @@ fs.copyFileSync(
     try {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(4)
+      expect(report.failures).toHaveLength(5)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -264,6 +264,27 @@ fs.copyFileSync(
     }
   })
 
+  it("sets the development environment for source probes", () => {
+    const tempRoot = createEntrypointFixture({
+      eagerImport: "development-caught-provider-dependency",
+    })
+
+    try {
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([
+        expect.objectContaining({
+          code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+          dependency: "provider-sdk",
+          environment: "development-env",
+          mode: "source",
+        }),
+      ])
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("resolves condition-specific runtime-free export targets", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
@@ -306,7 +327,7 @@ fs.copyFileSync(
 
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(4)
+      expect(report.failures).toHaveLength(5)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -347,7 +368,7 @@ fs.copyFileSync(
       try {
         const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-        expect(report.failures).toHaveLength(4)
+        expect(report.failures).toHaveLength(5)
         expect(report.failures).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
@@ -378,6 +399,7 @@ type EagerImport =
   | "caught-provider-dependency"
   | "cross-workspace-provider-dependency"
   | "cross-workspace-runtime-adapter"
+  | "development-caught-provider-dependency"
   | "local-framework"
   | "local-runtime-adapter"
   | "none"
@@ -404,6 +426,10 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
       production: "../../provider/dist/runtime.mjs",
       source: "../../provider/src/runtime.mjs",
     },
+    "development-caught-provider-dependency": {
+      production: "provider-sdk",
+      source: "provider-sdk",
+    },
     "local-framework": {
       production: "./framework.mjs",
       source: "./framework.mjs",
@@ -423,12 +449,16 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
     input.eagerImport === "caught-missing-provider-dependency" ||
     input.eagerImport === "caught-provider-dependency" ||
     input.eagerImport === "cross-workspace-provider-dependency" ||
+    input.eagerImport === "development-caught-provider-dependency" ||
     input.eagerImport === "production-caught-provider-dependency"
+  const developmentOnly = input.eagerImport === "development-caught-provider-dependency"
   const productionOnly = input.eagerImport === "production-caught-provider-dependency"
   const renderCaughtImport = (specifier: string) =>
-    productionOnly
-      ? `if (process.env.NODE_ENV === "production") {\n  try { await import(${JSON.stringify(specifier)}) } catch {}\n}\nexport const contract = true\n`
-      : `try { await import(${JSON.stringify(specifier)}) } catch {}\nexport const contract = true\n`
+    developmentOnly
+      ? `if (process.env.NODE_ENV === "development") {\n  try { await import(${JSON.stringify(specifier)}) } catch {}\n}\nexport const contract = true\n`
+      : productionOnly
+        ? `if (process.env.NODE_ENV === "production") {\n  try { await import(${JSON.stringify(specifier)}) } catch {}\n}\nexport const contract = true\n`
+        : `try { await import(${JSON.stringify(specifier)}) } catch {}\nexport const contract = true\n`
   const coreSource =
     selectedImport === null
       ? "export const contract = true\n"

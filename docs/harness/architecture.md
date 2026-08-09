@@ -72,15 +72,16 @@ adapter/framework entrypoints when they need those dependencies.
 
 `pnpm architecture:check` derives source and production-default targets from
 the export map, then cold-imports each declared runtime-free public specifier so
-Node resolves any applicable condition-specific branch normally. It runs those
-imports with provider variables absent and with repository env keys set to
-malformed sentinel values.
+Node resolves any applicable condition-specific branch normally. It runs source
+imports with provider variables absent, with repository env keys set to
+malformed sentinel values, and with `NODE_ENV=development` while provider
+variables remain absent.
 External provider package specifiers declared by any participating workspace
 form one repository-wide deny set. Repository-owned cross-owner edges remain
 scoped to their declaring workspace, and tracked exceptions remain scoped to
 their named runtime-free entrypoint.
-Production probes also set `NODE_ENV=production` so production-only dependency
-edges are exercised without weakening either provider-variable case.
+Production probes retain the absent and malformed provider-variable cases while
+setting `NODE_ENV=production` so production-only dependency edges are exercised.
 Production targets are rebuilt through the owning Turbo package closure before
 every probe, allowing Turbo to reuse valid cache entries without trusting stale
 local `dist` output.

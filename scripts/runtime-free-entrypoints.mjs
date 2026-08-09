@@ -314,11 +314,15 @@ export function checkRuntimeFreeEntrypoints(options) {
         continue
       }
 
-      /** @type {Array<["absent-env" | "malformed-unrelated-env", NodeJS.ProcessEnv]>} */
+      /** @type {Array<["absent-env" | "development-env" | "malformed-unrelated-env", NodeJS.ProcessEnv]>} */
       const environments = [
         ["absent-env", {}],
         ["malformed-unrelated-env", malformedEnvironment],
       ]
+
+      if (mode === "source") {
+        environments.push(["development-env", { NODE_ENV: "development" }])
+      }
 
       for (const [environmentMode, environment] of environments) {
         probes += 1
