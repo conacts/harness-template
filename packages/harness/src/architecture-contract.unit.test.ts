@@ -866,11 +866,13 @@ fs.copyFileSync(
         throw new Error("Fixture workspace classification is missing.")
       }
 
+      const workspaces = classification.workspaces as unknown[]
+
       fs.writeFileSync(
         classificationPath,
         JSON.stringify({
           ...classification,
-          workspaces: [...classification.workspaces, { workspace: "packages/shared" }],
+          workspaces: [...workspaces, { workspace: "packages/shared" }],
         })
       )
       fs.mkdirSync(sharedDirectory, { recursive: true })
