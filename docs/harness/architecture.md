@@ -71,8 +71,10 @@ unrelated framework graph. Apps own default composition and import explicit
 adapter/framework entrypoints when they need those dependencies.
 
 `pnpm architecture:check` derives source and production-default targets from
-the export map. It cold-imports every declared runtime-free target with provider
-variables absent and with repository env keys set to malformed sentinel values.
+the export map, then cold-imports each declared runtime-free public specifier so
+Node resolves any applicable condition-specific branch normally. It runs those
+imports with provider variables absent and with repository env keys set to
+malformed sentinel values.
 Production probes also set `NODE_ENV=production` so production-only dependency
 edges are exercised without weakening either provider-variable case.
 Production targets are rebuilt through the owning Turbo package closure before

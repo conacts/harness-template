@@ -2,7 +2,6 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { pathToFileURL } from "node:url"
 
 const sourceExtensions = new Set([".cts", ".mts", ".ts", ".tsx"])
 const violationPrefix = "RUNTIME_FREE_ENTRYPOINT_VIOLATION "
@@ -530,7 +529,9 @@ function runImportProbe({
       violationFile,
       workspace: contract.workspace,
     })
-    const probeSource = `await import(${JSON.stringify(pathToFileURL(target).href)})`
+    const probeSource = `await import(${JSON.stringify(
+      entrypointSpecifier(contract.packageName, contract.entrypoint)
+    )})`
     const extension = path.extname(target)
     const args = []
 
@@ -769,6 +770,11 @@ function readStringArray(value) {
 /** @param {unknown} value @returns {string[] | null} */
 function readOptionalStringArray(value) {
   return value === undefined ? [] : readStringArray(value)
+}
+
+/** @param {string} packageName @param {string} entrypoint */
+function entrypointSpecifier(packageName, entrypoint) {
+  return entrypoint === "." ? packageName : `${packageName}${entrypoint.slice(1)}`
 }
 
 /** @param {string} root @param {string} target */

@@ -234,6 +234,57 @@ fs.copyFileSync(
     }
   })
 
+  it("resolves condition-specific runtime-free export targets", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8")) as {
+        exports: Record<string, unknown>
+      }
+      packageJson.exports["."] = {
+        production: {
+          node: "./dist/node-core.mjs",
+          default: "./dist/core.mjs",
+        },
+        node: "./src/node-core.mjs",
+        default: "./src/core.mjs",
+      }
+      fs.writeFileSync(packageJsonPath, JSON.stringify(packageJson))
+      fs.writeFileSync(
+        path.join(packageDirectory, "src/node-core.mjs"),
+        'try { await import("provider-sdk") } catch {}\nexport const contract = true\n'
+      )
+      fs.writeFileSync(
+        path.join(packageDirectory, "dist/node-core.mjs"),
+        'try { await import("provider-sdk") } catch {}\nexport const contract = true\n'
+      )
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(4)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "provider-sdk",
+            environment: "absent-env",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "provider-sdk",
+            environment: "malformed-unrelated-env",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it.each([
     {
       eagerImport: "local-framework" as const,
@@ -376,16 +427,16 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
     JSON.stringify({
       exports: {
         ".": {
-          default: "./src/core.mjs",
           production: { default: "./dist/core.mjs" },
+          default: "./src/core.mjs",
         },
         "./runtime": {
-          default: "./src/runtime.mjs",
           production: { default: "./dist/runtime.mjs" },
+          default: "./src/runtime.mjs",
         },
         "./framework": {
-          default: "./src/framework.mjs",
           production: { default: "./dist/framework.mjs" },
+          default: "./src/framework.mjs",
         },
       },
       name: "@fixture/contract",
@@ -397,8 +448,8 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
     JSON.stringify({
       exports: {
         "./runtime": {
-          default: "./src/runtime.mjs",
           production: { default: "./dist/runtime.mjs" },
+          default: "./src/runtime.mjs",
         },
       },
       name: "@fixture/provider",
