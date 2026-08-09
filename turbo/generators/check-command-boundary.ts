@@ -91,6 +91,7 @@ function createFixtureRuntime(root: string): FixtureRuntime {
     "LANG",
     "LC_ALL",
     "NO_COLOR",
+    "NODE_EXTRA_CA_CERTS",
     "PATH",
     "SSL_CERT_DIR",
     "SSL_CERT_FILE",
