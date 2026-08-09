@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
-import { parse } from "yaml"
+import { parseDocument } from "yaml"
 import { describe, expect, it } from "vitest"
 
 const composePath = fileURLToPath(new URL("../../../deploy/dokploy/compose.yml", import.meta.url))
@@ -16,7 +16,7 @@ const packagePath = fileURLToPath(new URL("../../../package.json", import.meta.u
 
 const composeSource = readFileSync(composePath, "utf8")
 const composeTestSource = readFileSync(composeTestPath, "utf8")
-const composeDocument: unknown = parse(composeSource, { merge: true })
+const composeDocument: unknown = parseDocument(composeSource, { merge: true }).toJS()
 const compose = requireRecord(composeDocument, "Compose document")
 const services = requireRecord(compose.services, "Compose services")
 
