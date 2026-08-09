@@ -624,6 +624,7 @@ function listRuntimeImportSpecifiers(file) {
     /\bimport\s+(?!type\b)(?:[^"'`;]+?\s+from\s+)?(["'])([^"']+)\1/g,
     /\bexport\s+(?!type\b)(?:\*[^"'`;]*|\{[^}]*\})\s+from\s+(["'])([^"']+)\1/g,
     /\b(?:import|require)\s*\(\s*(["'])([^"']+)\1\s*\)/g,
+    /\b(?:import|require)\s*\(\s*(`)((?:(?!\$\{)[^`\r\n])+)\1\s*\)/g,
   ]
 
   for (const pattern of patterns) {
