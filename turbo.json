@@ -68,6 +68,8 @@
     "NODE_EXTRA_CA_CERTS",
     "POSTHOG_LOGS_API_KEY",
     "POSTHOG_LOGS_HOST",
+    "SSL_CERT_DIR",
+    "SSL_CERT_FILE",
     "all_proxy",
     "http_proxy",
     "https_proxy",

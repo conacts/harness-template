@@ -99,9 +99,10 @@ second network request is required. Every pnpm command uses fixture-local home,
 cache, config, data, store, and empty user/global npm config paths under an
 allowlisted environment. The allowlist retains only basic process settings and
 standard proxy and certificate routing; npm registry credentials and ambient
-npm configuration remain excluded. The fixture still ignores dependency
-lifecycle scripts and never reuses parent-checkout `node_modules`, npm
-credentials, or runtime state.
+npm configuration remain excluded. Source-checkout `node_modules/.bin` entries
+are removed from the fixture `PATH`, while system and Corepack paths remain
+available. The fixture still ignores dependency lifecycle scripts and never
+reuses parent-checkout `node_modules`, npm credentials, or runtime state.
 
 ### 2. Status
 

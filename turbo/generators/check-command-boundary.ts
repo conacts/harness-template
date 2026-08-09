@@ -112,6 +112,7 @@ function createFixtureRuntime(root: string): FixtureRuntime {
   if (environment.PATH === undefined || environment.PATH.length === 0) {
     throw new Error("PATH is required for the generator process proof.")
   }
+  environment.PATH = withoutRepositoryBins(environment.PATH)
 
   return {
     environment: {
@@ -133,6 +134,30 @@ function createFixtureRuntime(root: string): FixtureRuntime {
       `--config.userconfig=${userConfig}`,
     ],
   }
+}
+
+function withoutRepositoryBins(value: string): string {
+  const repositoryPrefix = `${repositoryRoot}${path.sep}`
+  const entries = value.split(path.delimiter).filter((entry) => {
+    if (entry.length === 0) {
+      return false
+    }
+
+    const absoluteEntry = path.resolve(entry)
+    const isRepositoryEntry =
+      absoluteEntry === repositoryRoot || absoluteEntry.startsWith(repositoryPrefix)
+    const isDependencyBin =
+      path.basename(absoluteEntry) === ".bin" &&
+      path.basename(path.dirname(absoluteEntry)) === "node_modules"
+
+    return !(isRepositoryEntry && isDependencyBin)
+  })
+
+  if (entries.length === 0) {
+    throw new Error("PATH has no entries outside repository dependency bins.")
+  }
+
+  return entries.join(path.delimiter)
 }
 
 function checkHelpContract(root: string): void {
