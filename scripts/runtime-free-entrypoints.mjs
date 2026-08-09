@@ -570,18 +570,47 @@ function resolveExportTarget(exportValue, mode) {
     return exportValue
   }
 
+  if (Array.isArray(exportValue)) {
+    for (const fallback of exportValue) {
+      const target = resolveExportTarget(fallback, mode)
+
+      if (target !== null) {
+        return target
+      }
+    }
+
+    return null
+  }
+
   const record = readRecord(exportValue)
 
   if (record === null) {
     return null
   }
 
-  if (mode === "production") {
-    const production = readRecord(record.production)
-    return production === null ? null : readString(production.default)
+  return resolveDefaultExportTarget(mode === "production" ? record.production : record.default)
+}
+
+/** @param {unknown} exportValue @returns {string | null} */
+function resolveDefaultExportTarget(exportValue) {
+  if (typeof exportValue === "string") {
+    return exportValue
   }
 
-  return readString(record.default)
+  if (Array.isArray(exportValue)) {
+    for (const fallback of exportValue) {
+      const target = resolveDefaultExportTarget(fallback)
+
+      if (target !== null) {
+        return target
+      }
+    }
+
+    return null
+  }
+
+  const record = readRecord(exportValue)
+  return record === null ? null : resolveDefaultExportTarget(record.default)
 }
 
 /** @param {unknown} exportValue @returns {string[]} */

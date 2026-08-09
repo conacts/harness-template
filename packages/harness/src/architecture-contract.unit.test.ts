@@ -647,6 +647,49 @@ fs.copyFileSync(
     }
   })
 
+  it("resolves array-form runtime-free export targets", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          exports: {
+            ".": [
+              { browser: "./src/browser-only.mjs" },
+              {
+                production: [
+                  { browser: "./dist/browser-only.mjs" },
+                  { default: "./dist/core.mjs" },
+                ],
+                default: [{ browser: "./src/browser-only.mjs" }, "./src/core.mjs"],
+              },
+            ],
+            "./runtime": {
+              production: { default: "./dist/runtime.mjs" },
+              default: "./src/runtime.mjs",
+            },
+            "./framework": {
+              production: { default: "./dist/framework.mjs" },
+              default: "./src/framework.mjs",
+            },
+          },
+          name: "@fixture/contract",
+          type: "module",
+        })
+      )
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(5)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("rejects targets shared by runtime-free and runtime roles", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageJsonPath = path.join(tempRoot, "packages/contract/package.json")
