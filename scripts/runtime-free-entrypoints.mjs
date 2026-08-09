@@ -610,6 +610,7 @@ function runImportProbe({
       cwd: contract.packageDirectory,
       encoding: "utf8",
       env: mode === "production" ? { ...environment, NODE_ENV: "production" } : environment,
+      killSignal: "SIGKILL",
       stdio: ["ignore", "pipe", "pipe"],
       timeout: probeTimeoutMs,
     })

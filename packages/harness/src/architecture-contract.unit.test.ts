@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
+import { fileURLToPath, pathToFileURL } from "node:url"
 
 import { describe, expect, it } from "vitest"
 
@@ -73,6 +73,56 @@ describe("architecture contract checker", () => {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot, probeTimeoutMs: 1_000 })
 
       expect(Date.now() - startedAt).toBeLessThan(5_000)
+      expect(report.failures).toEqual([
+        expect.objectContaining({
+          code: "RUNTIME_FREE_COLD_IMPORT_TIMED_OUT",
+          dependency: null,
+          entrypoint: ".",
+          environment: "development-env",
+          message: "Cold import exceeded the 1000 ms timeout.",
+          mode: "source",
+          package: "@fixture/contract",
+          workspace: "packages/contract",
+        }),
+      ])
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  }, 10_000)
+
+  it("forcibly bounds a cold import that ignores SIGTERM", () => {
+    const tempRoot = createEntrypointFixture({
+      eagerImport: "development-sigterm-resistant-handle",
+    })
+    const startedAt = Date.now()
+
+    try {
+      const result = spawnSync(
+        process.execPath,
+        [
+          "--input-type=module",
+          "--eval",
+          `
+            import { checkRuntimeFreeEntrypoints } from ${JSON.stringify(pathToFileURL(runtimeFreeScriptPath).href)}
+            const report = checkRuntimeFreeEntrypoints({
+              root: ${JSON.stringify(tempRoot)},
+              probeTimeoutMs: 1_000,
+            })
+            process.stdout.write(JSON.stringify(report))
+          `,
+        ],
+        {
+          encoding: "utf8",
+          killSignal: "SIGKILL",
+          timeout: 5_000,
+        }
+      )
+
+      expect(result.status, result.error?.message ?? result.stderr).toBe(0)
+      expect(Date.now() - startedAt).toBeLessThan(5_000)
+
+      const report = JSON.parse(result.stdout) as ReturnType<typeof checkRuntimeFreeEntrypoints>
+
       expect(report.failures).toEqual([
         expect.objectContaining({
           code: "RUNTIME_FREE_COLD_IMPORT_TIMED_OUT",
@@ -607,6 +657,7 @@ type EagerImport =
   | "cross-workspace-runtime-adapter"
   | "development-caught-provider-dependency"
   | "development-persistent-handle"
+  | "development-sigterm-resistant-handle"
   | "development-signal-termination"
   | "local-framework"
   | "local-runtime-adapter"
@@ -644,6 +695,7 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
       source: "provider-sdk",
     },
     "development-persistent-handle": null,
+    "development-sigterm-resistant-handle": null,
     "development-signal-termination": null,
     "local-framework": {
       production: "./framework.mjs",
@@ -681,13 +733,15 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
       ? "process.exit(0)\n"
       : input.eagerImport === "development-persistent-handle"
         ? 'if (process.env.NODE_ENV === "development") {\n  setInterval(() => {}, 1_000)\n}\nexport const contract = true\n'
-        : input.eagerImport === "development-signal-termination"
-          ? 'if (process.env.NODE_ENV === "development") {\n  process.kill(process.pid, "SIGTERM")\n}\nexport const contract = true\n'
-          : selectedImport === null
-            ? "export const contract = true\n"
-            : catchesImport
-              ? renderCaughtImport(selectedImport.source)
-              : `import ${JSON.stringify(selectedImport.source)}\nexport const contract = true\n`
+        : input.eagerImport === "development-sigterm-resistant-handle"
+          ? 'if (process.env.NODE_ENV === "development") {\n  process.on("SIGTERM", () => {})\n  setInterval(() => {}, 1_000)\n}\nexport const contract = true\n'
+          : input.eagerImport === "development-signal-termination"
+            ? 'if (process.env.NODE_ENV === "development") {\n  process.kill(process.pid, "SIGTERM")\n}\nexport const contract = true\n'
+            : selectedImport === null
+              ? "export const contract = true\n"
+              : catchesImport
+                ? renderCaughtImport(selectedImport.source)
+                : `import ${JSON.stringify(selectedImport.source)}\nexport const contract = true\n`
   const coreProduction =
     input.eagerImport === "zero-exit-before-import-completion"
       ? "process.exit(0)\n"

@@ -91,8 +91,9 @@ Production targets are rebuilt through the owning Turbo package closure before
 every probe, allowing Turbo to reuse valid cache entries without trusting stale
 local `dist` output.
 Each cold-import child has a ten-second timeout. A child that exceeds that
-limit or terminates by signal produces the same secret-free, machine-readable
-entrypoint diagnostic instead of hanging the architecture gate.
+limit is terminated with an uncatchable signal, and a child that times out or
+terminates by signal produces the same secret-free, machine-readable entrypoint
+diagnostic instead of hanging the architecture gate.
 After the awaited public import returns, the child also writes an out-of-band
 completion marker. A status-zero exit without that marker produces a
 machine-readable incomplete-import diagnostic instead of being accepted as a
