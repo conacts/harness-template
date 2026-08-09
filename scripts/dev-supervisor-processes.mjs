@@ -113,9 +113,14 @@ function readErrorCode(error) {
 /**
  * @param {import("node:child_process").ChildProcess} child
  * @param {Pick<NodeJS.Process, "off" | "on">} [signalSource]
+ * @param {boolean} [shouldForwardSignals]
  * @returns {Promise<number>}
  */
-export function superviseServiceGroupChild(child, signalSource = process) {
+export function superviseServiceGroupChild(
+  child,
+  signalSource = process,
+  shouldForwardSignals = process.platform === "win32"
+) {
   return new Promise((resolve, reject) => {
     /** @type {NodeJS.Signals | undefined} */
     let forwardedSignal
@@ -124,6 +129,10 @@ export function superviseServiceGroupChild(child, signalSource = process) {
         signal,
         () => {
           forwardedSignal ??= signal
+
+          if (!shouldForwardSignals) {
+            return
+          }
 
           try {
             child.kill(signal)

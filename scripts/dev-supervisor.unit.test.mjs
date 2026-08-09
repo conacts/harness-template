@@ -76,7 +76,7 @@ void test("rejects a symbolic-link private directory", () => {
   }
 })
 
-void test("the service-group leader forwards termination and waits for its child", async () => {
+void test("the service-group leader traps termination without duplicating a group signal", async () => {
   const signalSource = new EventEmitter()
   const child = new EventEmitter()
   const forwardedSignals = []
@@ -96,7 +96,7 @@ void test("the service-group leader forwards termination and waits for its child
     setImmediate(resolve)
   })
 
-  assert.deepEqual(forwardedSignals, ["SIGTERM"])
+  assert.deepEqual(forwardedSignals, [])
   assert.equal(settled, false)
   assert.equal(signalSource.listenerCount("SIGTERM"), 1)
 
@@ -104,6 +104,23 @@ void test("the service-group leader forwards termination and waits for its child
 
   assert.equal(await exit, 143)
   assert.equal(signalSource.listenerCount("SIGTERM"), 0)
+})
+
+void test("the service-group leader forwards termination when group signals are unavailable", async () => {
+  const signalSource = new EventEmitter()
+  const child = new EventEmitter()
+  const forwardedSignals = []
+  child.kill = (signal) => {
+    forwardedSignals.push(signal)
+    return true
+  }
+
+  const exit = superviseServiceGroupChild(child, signalSource, true)
+  signalSource.emit("SIGTERM")
+  child.emit("close", null, "SIGTERM")
+
+  assert.deepEqual(forwardedSignals, ["SIGTERM"])
+  assert.equal(await exit, 143)
 })
 
 void test("parsePositiveInteger accepts positive integers and rejects unsafe limits", () => {
