@@ -36,7 +36,8 @@ if (process.exitCode === undefined) {
   )
   /** @type {NodeJS.Signals | undefined} */
   let forwardedSignal
-  const terminationSignals = ["SIGINT", "SIGTERM"]
+  /** @type {readonly NodeJS.Signals[]} */
+  const terminationSignals = ["SIGHUP", "SIGINT", "SIGTERM"]
   /** @param {NodeJS.Signals} signal */
   const forwardTermination = (signal) => {
     forwardedSignal = signal

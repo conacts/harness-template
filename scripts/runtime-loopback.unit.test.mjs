@@ -74,57 +74,62 @@ void test("dev smoke waits for the worktree Portless CA", async () => {
   }
 })
 
-void test(
-  "dev smoke forwards termination to its observer",
-  { skip: process.platform === "win32" },
-  async () => {
-    const portlessStateDirectory = await mkdtemp(join(tmpdir(), "harness-portless-ca-"))
-    const caPath = join(portlessStateDirectory, "ca.pem")
-    await writeFile(caPath, "")
-    const environment = {
-      ...process.env,
-      HARNESS_APP_DIRECT_URL: "http://127.0.0.1:1",
-      HARNESS_APP_URL: "http://127.0.0.1:1",
-      HARNESS_WEB_DIRECT_URL: "http://127.0.0.1:1",
-      HARNESS_WEB_URL: "http://127.0.0.1:1",
-      PORTLESS_STATE_DIR: portlessStateDirectory,
-    }
-    delete environment.NODE_EXTRA_CA_CERTS
-    const child = execFile(
-      process.execPath,
-      [fileURLToPath(new URL("./smoke-existing-development.mjs", import.meta.url))],
-      { env: environment }
-    )
-    /** @type {Promise<{ code: number | null, signal: NodeJS.Signals | null }>} */
-    const closed = new Promise((resolve) => {
-      child.once("close", (code, signal) => {
-        resolve({ code, signal })
-      })
-    })
+/** @type {readonly NodeJS.Signals[]} */
+const smokeTerminationSignals = ["SIGHUP", "SIGTERM"]
 
-    try {
-      await new Promise((resolve) => {
-        setTimeout(resolve, 500)
-      })
-      assert.equal(child.exitCode, null)
-      child.kill("SIGTERM")
-      /** @type {Promise<"timeout">} */
-      const timedOut = new Promise((resolve) => {
-        setTimeout(() => {
-          resolve("timeout")
-        }, 2_000)
-      })
-      const result = await Promise.race([closed, timedOut])
-      assert.notEqual(result, "timeout")
-      assert.deepEqual(result, { code: null, signal: "SIGTERM" })
-    } finally {
-      if (child.exitCode === null && child.signalCode === null) {
-        child.kill("SIGKILL")
+for (const terminationSignal of smokeTerminationSignals) {
+  void test(
+    `dev smoke forwards ${terminationSignal} to its observer`,
+    { skip: process.platform === "win32" },
+    async () => {
+      const portlessStateDirectory = await mkdtemp(join(tmpdir(), "harness-portless-ca-"))
+      const caPath = join(portlessStateDirectory, "ca.pem")
+      await writeFile(caPath, "")
+      const environment = {
+        ...process.env,
+        HARNESS_APP_DIRECT_URL: "http://127.0.0.1:1",
+        HARNESS_APP_URL: "http://127.0.0.1:1",
+        HARNESS_WEB_DIRECT_URL: "http://127.0.0.1:1",
+        HARNESS_WEB_URL: "http://127.0.0.1:1",
+        PORTLESS_STATE_DIR: portlessStateDirectory,
       }
-      await rm(portlessStateDirectory, { force: true, recursive: true })
+      delete environment.NODE_EXTRA_CA_CERTS
+      const child = execFile(
+        process.execPath,
+        [fileURLToPath(new URL("./smoke-existing-development.mjs", import.meta.url))],
+        { env: environment }
+      )
+      /** @type {Promise<{ code: number | null, signal: NodeJS.Signals | null }>} */
+      const closed = new Promise((resolve) => {
+        child.once("close", (code, signal) => {
+          resolve({ code, signal })
+        })
+      })
+
+      try {
+        await new Promise((resolve) => {
+          setTimeout(resolve, 500)
+        })
+        assert.equal(child.exitCode, null)
+        child.kill(terminationSignal)
+        /** @type {Promise<"timeout">} */
+        const timedOut = new Promise((resolve) => {
+          setTimeout(() => {
+            resolve("timeout")
+          }, 2_000)
+        })
+        const result = await Promise.race([closed, timedOut])
+        assert.notEqual(result, "timeout")
+        assert.deepEqual(result, { code: null, signal: terminationSignal })
+      } finally {
+        if (child.exitCode === null && child.signalCode === null) {
+          child.kill("SIGKILL")
+        }
+        await rm(portlessStateDirectory, { force: true, recursive: true })
+      }
     }
-  }
-)
+  )
+}
 
 void test("runtime smoke reports missing generated URLs as redacted JSON", async () => {
   const env = { ...process.env }
