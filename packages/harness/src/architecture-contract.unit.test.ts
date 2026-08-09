@@ -63,6 +63,58 @@ describe("architecture contract checker", () => {
     }
   })
 
+  it("bounds a cold import that retains an event-loop handle", () => {
+    const tempRoot = createEntrypointFixture({
+      eagerImport: "development-persistent-handle",
+    })
+    const startedAt = Date.now()
+
+    try {
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot, probeTimeoutMs: 1_000 })
+
+      expect(Date.now() - startedAt).toBeLessThan(5_000)
+      expect(report.failures).toEqual([
+        expect.objectContaining({
+          code: "RUNTIME_FREE_COLD_IMPORT_TIMED_OUT",
+          dependency: null,
+          entrypoint: ".",
+          environment: "development-env",
+          message: "Cold import exceeded the 1000 ms timeout.",
+          mode: "source",
+          package: "@fixture/contract",
+          workspace: "packages/contract",
+        }),
+      ])
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  }, 10_000)
+
+  it("reports a signal-terminated cold import", () => {
+    const tempRoot = createEntrypointFixture({
+      eagerImport: "development-signal-termination",
+    })
+
+    try {
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([
+        expect.objectContaining({
+          code: "RUNTIME_FREE_COLD_IMPORT_TERMINATED",
+          dependency: null,
+          entrypoint: ".",
+          environment: "development-env",
+          message: "Cold import terminated by signal SIGTERM.",
+          mode: "source",
+          package: "@fixture/contract",
+          workspace: "packages/contract",
+        }),
+      ])
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("rebuilds existing production targets before probing them", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const fakeBin = path.join(tempRoot, "fake-bin")
@@ -468,6 +520,8 @@ type EagerImport =
   | "cross-workspace-provider-dependency"
   | "cross-workspace-runtime-adapter"
   | "development-caught-provider-dependency"
+  | "development-persistent-handle"
+  | "development-signal-termination"
   | "local-framework"
   | "local-runtime-adapter"
   | "none"
@@ -498,6 +552,8 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
       production: "provider-sdk",
       source: "provider-sdk",
     },
+    "development-persistent-handle": null,
+    "development-signal-termination": null,
     "local-framework": {
       production: "./framework.mjs",
       source: "./framework.mjs",
@@ -528,11 +584,15 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
         ? `if (process.env.NODE_ENV === "production") {\n  try { await import(${JSON.stringify(specifier)}) } catch {}\n}\nexport const contract = true\n`
         : `try { await import(${JSON.stringify(specifier)}) } catch {}\nexport const contract = true\n`
   const coreSource =
-    selectedImport === null
-      ? "export const contract = true\n"
-      : catchesImport
-        ? renderCaughtImport(selectedImport.source)
-        : `import ${JSON.stringify(selectedImport.source)}\nexport const contract = true\n`
+    input.eagerImport === "development-persistent-handle"
+      ? 'if (process.env.NODE_ENV === "development") {\n  setInterval(() => {}, 1_000)\n}\nexport const contract = true\n'
+      : input.eagerImport === "development-signal-termination"
+        ? 'if (process.env.NODE_ENV === "development") {\n  process.kill(process.pid, "SIGTERM")\n}\nexport const contract = true\n'
+        : selectedImport === null
+          ? "export const contract = true\n"
+          : catchesImport
+            ? renderCaughtImport(selectedImport.source)
+            : `import ${JSON.stringify(selectedImport.source)}\nexport const contract = true\n`
   const coreProduction =
     selectedImport === null
       ? "export const contract = true\n"

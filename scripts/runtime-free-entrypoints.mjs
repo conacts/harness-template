@@ -5,6 +5,7 @@ import path from "node:path"
 
 const sourceExtensions = new Set([".cts", ".mts", ".ts", ".tsx"])
 const violationPrefix = "RUNTIME_FREE_ENTRYPOINT_VIOLATION "
+const defaultProbeTimeoutMs = 10_000
 
 /**
  * @typedef {{
@@ -55,7 +56,7 @@ const violationPrefix = "RUNTIME_FREE_ENTRYPOINT_VIOLATION "
  */
 
 /**
- * @param {{ root: string }} options
+ * @param {{ probeTimeoutMs?: number, root: string }} options
  * @returns {{ exceptions: object[], failures: EntrypointFailure[], probes: number, trackedExceptions: number }}
  */
 export function checkRuntimeFreeEntrypoints(options) {
@@ -285,6 +286,7 @@ export function checkRuntimeFreeEntrypoints(options) {
     (dependency) => !workspacePackageNames.has(packageSpecifierName(dependency))
   )
   const malformedEnvironment = discoverRepositoryEnvironmentKeys(options.root)
+  const probeTimeoutMs = options.probeTimeoutMs ?? defaultProbeTimeoutMs
   let probes = 0
 
   for (const contract of contracts) {
@@ -329,15 +331,23 @@ export function checkRuntimeFreeEntrypoints(options) {
           providerDependencies: [
             ...new Set([...repositoryProviderDependencies, ...contract.providerDependencies]),
           ],
+          probeTimeoutMs,
           repositoryRoot: options.root,
           target,
         })
 
         const probeFailure = readProbeFailure(result.stderr, environmentMode)
+        const terminationFailure = readProbeTerminationFailure(result, {
+          contract,
+          environment: environmentMode,
+          mode,
+          probeTimeoutMs,
+        })
 
         if (probeFailure !== null || result.status !== 0) {
           failures.push(
             probeFailure ??
+              terminationFailure ??
               failure({
                 code: "RUNTIME_FREE_COLD_IMPORT_FAILED",
                 environment: environmentMode,
@@ -539,6 +549,7 @@ function listExportTargets(exportValue) {
  *   contract: EntrypointContract
  *   environment: NodeJS.ProcessEnv
  *   mode: "production" | "source"
+ *   probeTimeoutMs: number
  *   providerDependencies: string[]
  *   repositoryRoot: string
  *   target: string
@@ -550,6 +561,7 @@ function runImportProbe({
   contract,
   environment,
   mode,
+  probeTimeoutMs,
   providerDependencies,
   repositoryRoot,
   target,
@@ -590,6 +602,7 @@ function runImportProbe({
       encoding: "utf8",
       env: mode === "production" ? { ...environment, NODE_ENV: "production" } : environment,
       stdio: ["ignore", "pipe", "pipe"],
+      timeout: probeTimeoutMs,
     })
     const recordedViolations = existsSync(violationFile) ? readFileSync(violationFile, "utf8") : ""
     const stderr = [result.stderr, recordedViolations]
@@ -600,6 +613,37 @@ function runImportProbe({
   } finally {
     rmSync(violationDirectory, { force: true, recursive: true })
   }
+}
+
+/**
+ * @param {import("node:child_process").SpawnSyncReturns<string>} result
+ * @param {{
+ *   contract: EntrypointContract
+ *   environment: string
+ *   mode: "production" | "source"
+ *   probeTimeoutMs: number
+ * }} input
+ * @returns {EntrypointFailure | null}
+ */
+function readProbeTerminationFailure(result, input) {
+  const error = readRecord(result.error)
+  const timedOut = readString(error?.code) === "ETIMEDOUT"
+
+  if (!timedOut && result.signal === null) {
+    return null
+  }
+
+  return failure({
+    code: timedOut ? "RUNTIME_FREE_COLD_IMPORT_TIMED_OUT" : "RUNTIME_FREE_COLD_IMPORT_TERMINATED",
+    environment: input.environment,
+    entrypoint: input.contract.entrypoint,
+    message: timedOut
+      ? `Cold import exceeded the ${String(input.probeTimeoutMs)} ms timeout.`
+      : `Cold import terminated by signal ${String(result.signal)}.`,
+    mode: input.mode,
+    packageName: input.contract.packageName,
+    workspace: input.contract.workspace,
+  })
 }
 
 /**

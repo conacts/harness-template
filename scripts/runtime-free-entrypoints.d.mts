@@ -24,5 +24,6 @@ export interface RuntimeFreeEntrypointReport {
 }
 
 export function checkRuntimeFreeEntrypoints(options: {
+  readonly probeTimeoutMs?: number
   readonly root: string
 }): RuntimeFreeEntrypointReport

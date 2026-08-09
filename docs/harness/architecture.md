@@ -88,6 +88,9 @@ setting `NODE_ENV=production` so production-only dependency edges are exercised.
 Production targets are rebuilt through the owning Turbo package closure before
 every probe, allowing Turbo to reuse valid cache entries without trusting stale
 local `dist` output.
+Each cold-import child has a ten-second timeout. A child that exceeds that
+limit or terminates by signal produces the same secret-free, machine-readable
+entrypoint diagnostic instead of hanging the architecture gate.
 Each failure is a JSON diagnostic with the package, public entrypoint, source or
 production mode, env probe, and exact dependency edge; environment values are
 never included.
