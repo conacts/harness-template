@@ -545,7 +545,7 @@ function runImportProbe({
     const result = spawnSync(process.execPath, args, {
       cwd: contract.packageDirectory,
       encoding: "utf8",
-      env: environment,
+      env: mode === "production" ? { ...environment, NODE_ENV: "production" } : environment,
       stdio: ["ignore", "pipe", "pipe"],
     })
     const recordedViolations = existsSync(violationFile) ? readFileSync(violationFile, "utf8") : ""
