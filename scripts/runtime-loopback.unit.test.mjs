@@ -1,5 +1,6 @@
 import assert from "node:assert/strict"
 import { execFile } from "node:child_process"
+import { readFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
 import test from "node:test"
 import { promisify } from "node:util"
@@ -13,6 +14,15 @@ import {
 } from "./runtime-loopback.mjs"
 
 const execFileAsync = promisify(execFile)
+
+void test("dev smoke observes an existing development process", async () => {
+  const packageJson = JSON.parse(
+    await readFile(fileURLToPath(new URL("../package.json", import.meta.url)), "utf8")
+  )
+
+  assert.match(packageJson.scripts["dev:smoke"], /--observe-development/)
+  assert.doesNotMatch(packageJson.scripts["dev:smoke"], /runtime:smoke:loopback/)
+})
 
 void test("runtime smoke reports missing generated URLs as redacted JSON", async () => {
   const env = { ...process.env }
