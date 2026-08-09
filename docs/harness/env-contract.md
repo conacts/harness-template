@@ -126,7 +126,8 @@ can affect task behavior.
 - Use `globalEnv` for variables whose values should affect task hashes or that
   must be available under strict environment mode.
 - Use `globalPassThroughEnv` only for values that need to be present but should
-  not affect task output hashing, such as `NODE_EXTRA_CA_CERTS`.
+  not affect task output hashing, such as `NODE_EXTRA_CA_CERTS` and standard
+  proxy-routing variables.
 - Add `.env*` files to task inputs when local file changes should invalidate a
   task. Build already includes `.env*`.
 
