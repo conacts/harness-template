@@ -1,6 +1,8 @@
 import assert from "node:assert/strict"
 import { execFile } from "node:child_process"
-import { readFile } from "node:fs/promises"
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import test from "node:test"
 import { promisify } from "node:util"
@@ -21,8 +23,45 @@ void test("dev smoke observes an existing development process", async () => {
     "utf8"
   )
 
-  assert.match(packageJson, /"dev:smoke": [^\n]*--observe-development/)
+  assert.match(packageJson, /"dev:smoke": [^\n]*smoke-existing-development\.mjs/)
   assert.doesNotMatch(packageJson, /"dev:smoke": "pnpm runtime:smoke:loopback"/)
+})
+
+void test("dev smoke waits for the worktree Portless CA", async () => {
+  const portlessStateDirectory = await mkdtemp(join(tmpdir(), "harness-portless-ca-"))
+  const environment = { ...process.env, PORTLESS_STATE_DIR: portlessStateDirectory }
+  delete environment.NODE_EXTRA_CA_CERTS
+  for (const name of [
+    "HARNESS_APP_URL",
+    "HARNESS_APP_DIRECT_URL",
+    "HARNESS_WEB_URL",
+    "HARNESS_WEB_DIRECT_URL",
+  ]) {
+    delete environment[name]
+  }
+
+  const startedAt = Date.now()
+  const smoke = execFileAsync(
+    process.execPath,
+    [fileURLToPath(new URL("./smoke-existing-development.mjs", import.meta.url))],
+    { env: environment }
+  )
+  await new Promise((resolve) => {
+    setTimeout(resolve, 150)
+  })
+  await writeFile(join(portlessStateDirectory, "ca.pem"), "")
+
+  try {
+    await assert.rejects(smoke, (error) => {
+      assert.ok(isExecFileError(error))
+      assert.equal(error.code, 1)
+      assert.match(error.stderr, /Missing HARNESS_APP_URL/)
+      return true
+    })
+    assert.ok(Date.now() - startedAt >= 100)
+  } finally {
+    await rm(portlessStateDirectory, { force: true, recursive: true })
+  }
 })
 
 void test("runtime smoke reports missing generated URLs as redacted JSON", async () => {
