@@ -176,6 +176,11 @@ describe("hasMatchingRegularOpenFile", () => {
   it("rejects malformed descriptor identity fields", () => {
     assert.isFalse(hasMatchingRegularOpenFile("f11\ntREG\nDnot-a-device\ni42\n", 0x100000en, 42n))
   })
+
+  it("rejects identity fields that are not attached to a descriptor", () => {
+    assert.isFalse(hasMatchingRegularOpenFile("tREG\nD0x100000e\ni42\n", 0x100000en, 42n))
+    assert.isFalse(hasMatchingRegularOpenFile("f\ntREG\nD0x100000e\ni42\n", 0x100000en, 42n))
+  })
 })
 
 function createPrivateFileFixture(): { readonly filePath: string; readonly repoRoot: string } {

@@ -65,12 +65,13 @@ export function hasMatchingRegularOpenFile(
   expectedDevice: bigint,
   expectedInode: bigint
 ): boolean {
+  let descriptorSeen = false
   let device: bigint | null = null
   let inode: bigint | null = null
   let regular = false
 
   const matchesCurrentDescriptor = () =>
-    regular && device === expectedDevice && inode === expectedInode
+    descriptorSeen && regular && device === expectedDevice && inode === expectedInode
 
   for (const line of lsofOutput.split("\n")) {
     if (line.startsWith("f")) {
@@ -78,9 +79,12 @@ export function hasMatchingRegularOpenFile(
         return true
       }
 
+      descriptorSeen = line.length > 1
       device = null
       inode = null
       regular = false
+    } else if (!descriptorSeen) {
+      continue
     } else if (line.startsWith("t")) {
       regular = line === "tREG"
     } else if (line.startsWith("D")) {
