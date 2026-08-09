@@ -1,4 +1,5 @@
 import assert from "node:assert/strict"
+import { EventEmitter } from "node:events"
 import {
   closeSync,
   mkdirSync,
@@ -16,6 +17,7 @@ import {
   getSupervisorOwnershipRecordName,
   openSupervisorOwnershipRecord,
   parsePositiveInteger,
+  superviseServiceGroupChild,
   summarizeProcessTree,
 } from "./dev-supervisor-processes.mjs"
 
@@ -72,6 +74,36 @@ void test("rejects a symbolic-link private directory", () => {
   } finally {
     rmSync(fixtureRoot, { force: true, recursive: true })
   }
+})
+
+void test("the service-group leader forwards termination and waits for its child", async () => {
+  const signalSource = new EventEmitter()
+  const child = new EventEmitter()
+  const forwardedSignals = []
+  child.kill = (signal) => {
+    forwardedSignals.push(signal)
+    return true
+  }
+
+  const exit = superviseServiceGroupChild(child, signalSource)
+  let settled = false
+  void exit.finally(() => {
+    settled = true
+  })
+
+  signalSource.emit("SIGTERM")
+  await new Promise((resolve) => {
+    setImmediate(resolve)
+  })
+
+  assert.deepEqual(forwardedSignals, ["SIGTERM"])
+  assert.equal(settled, false)
+  assert.equal(signalSource.listenerCount("SIGTERM"), 1)
+
+  child.emit("close", 0, null)
+
+  assert.equal(await exit, 143)
+  assert.equal(signalSource.listenerCount("SIGTERM"), 0)
 })
 
 void test("parsePositiveInteger accepts positive integers and rejects unsafe limits", () => {

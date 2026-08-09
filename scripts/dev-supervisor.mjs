@@ -6,21 +6,16 @@ import { fileURLToPath } from "node:url"
 import {
   openSupervisorOwnershipRecord,
   parsePositiveInteger,
+  superviseServiceGroupChild,
+  supervisorSignalExitCodes,
   summarizeProcessTree,
+  supportedSupervisorSignals,
 } from "./dev-supervisor-processes.mjs"
 
 const defaultMaxRssMb = 8_192
 const defaultMaxPostcssWorkers = 32
 const monitorIntervalMs = 1_000
 
-/** @type {Partial<Record<NodeJS.Signals, number>>} */
-const signalExitCodes = {
-  SIGHUP: 129,
-  SIGINT: 130,
-  SIGTERM: 143,
-}
-/** @type {readonly NodeJS.Signals[]} */
-const supportedSignals = ["SIGHUP", "SIGINT", "SIGTERM"]
 const mode = process.argv[2]
 
 if (mode === "service-group") {
@@ -34,7 +29,7 @@ if (mode === "service-group") {
       process.once("exit", () => {
         closeSync(ownershipFileDescriptor)
       })
-      runServiceGroup(serviceScript)
+      void runServiceGroup(serviceScript)
     } catch (error) {
       process.stderr.write(`Unable to establish dev supervisor ownership: ${formatError(error)}\n`)
       process.exitCode = 1
@@ -89,7 +84,7 @@ async function run(selectedMode) {
   let peakPostcssWorkers = 0
   let finalizing = false
   const signalHandlers = new Map(
-    supportedSignals.map((signal) => [
+    supportedSupervisorSignals.map((signal) => [
       signal,
       () => {
         forwardSignal(signal)
@@ -124,7 +119,7 @@ async function run(selectedMode) {
   })
 
   child.on("close", (code, signal) => {
-    const childExitCode = signal ? (signalExitCodes[signal] ?? 1) : (code ?? 1)
+    const childExitCode = signal ? (supervisorSignalExitCodes[signal] ?? 1) : (code ?? 1)
     void finalize(guardExitCode ?? childExitCode)
   })
 
@@ -193,7 +188,7 @@ async function run(selectedMode) {
     const cleanupExitCode = await runCleanup()
     process.exitCode =
       forwardedSignal !== undefined
-        ? signalExitCodes[forwardedSignal]
+        ? supervisorSignalExitCodes[forwardedSignal]
         : childExitCode === 0
           ? cleanupExitCode
           : childExitCode
@@ -201,19 +196,18 @@ async function run(selectedMode) {
 }
 
 /** @param {"dev:services" | "dev:services:all"} serviceScript */
-function runServiceGroup(serviceScript) {
-  const child = spawn("pnpm", ["harness", "exec", "--", "pnpm", serviceScript], {
-    env: process.env,
-    stdio: "inherit",
-  })
+async function runServiceGroup(serviceScript) {
+  try {
+    const child = spawn("pnpm", ["harness", "exec", "--", "pnpm", serviceScript], {
+      env: process.env,
+      stdio: "inherit",
+    })
 
-  child.on("error", (error) => {
-    process.stderr.write(`Unable to start supervised dev services: ${error.message}\n`)
+    process.exitCode = await superviseServiceGroupChild(child)
+  } catch (error) {
+    process.stderr.write(`Unable to start supervised dev services: ${formatError(error)}\n`)
     process.exitCode = 1
-  })
-  child.on("close", (code, signal) => {
-    process.exitCode = signal ? (signalExitCodes[signal] ?? 1) : (code ?? 1)
-  })
+  }
 }
 
 /**

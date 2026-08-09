@@ -4,6 +4,16 @@ import { join } from "node:path"
 const privateDirectoryMode = 0o700
 const privateFileMode = 0o600
 
+/** @type {Partial<Record<NodeJS.Signals, number>>} */
+export const supervisorSignalExitCodes = {
+  SIGHUP: 129,
+  SIGINT: 130,
+  SIGTERM: 143,
+}
+
+/** @type {readonly NodeJS.Signals[]} */
+export const supportedSupervisorSignals = ["SIGHUP", "SIGINT", "SIGTERM"]
+
 /**
  * @param {string | undefined} value
  * @param {number} fallback
@@ -98,6 +108,62 @@ function readErrorCode(error) {
   }
 
   return typeof error.code === "string" ? error.code : undefined
+}
+
+/**
+ * @param {import("node:child_process").ChildProcess} child
+ * @param {Pick<NodeJS.Process, "off" | "on">} [signalSource]
+ * @returns {Promise<number>}
+ */
+export function superviseServiceGroupChild(child, signalSource = process) {
+  return new Promise((resolve, reject) => {
+    /** @type {NodeJS.Signals | undefined} */
+    let forwardedSignal
+    const signalHandlers = new Map(
+      supportedSupervisorSignals.map((signal) => [
+        signal,
+        () => {
+          forwardedSignal ??= signal
+
+          try {
+            child.kill(signal)
+          } catch {
+            // The child may have exited between the group signal and this forward.
+          }
+        },
+      ])
+    )
+
+    const cleanup = () => {
+      for (const [signal, handler] of signalHandlers) {
+        signalSource.off(signal, handler)
+      }
+
+      child.off("error", onError)
+      child.off("close", onClose)
+    }
+    /** @param {Error} error */
+    const onError = (error) => {
+      cleanup()
+      reject(error)
+    }
+    /**
+     * @param {number | null} code
+     * @param {NodeJS.Signals | null} signal
+     */
+    const onClose = (code, signal) => {
+      cleanup()
+      const exitSignal = forwardedSignal ?? signal ?? undefined
+      resolve(exitSignal ? (supervisorSignalExitCodes[exitSignal] ?? 1) : (code ?? 1))
+    }
+
+    for (const [signal, handler] of signalHandlers) {
+      signalSource.on(signal, handler)
+    }
+
+    child.once("error", onError)
+    child.once("close", onClose)
+  })
 }
 
 /**
