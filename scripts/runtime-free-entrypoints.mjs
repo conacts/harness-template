@@ -685,7 +685,7 @@ function resolveRepositoryImportWithAliases(input, seenAliases) {
 
     const packageJson = readRecord(readJson(path.join(packageDirectory, "package.json")))
     const importsMap = readRecord(packageJson?.imports)
-    const resolvedImport = resolvePackageImport(importsMap, input.specifier)
+    const resolvedImport = resolvePackageMapping(importsMap, input.specifier)
 
     if (resolvedImport === null) {
       return []
@@ -721,10 +721,17 @@ function resolveRepositoryImportWithAliases(input, seenAliases) {
   const exportsMap = readRecord(packageJson?.exports)
   const suffix = input.specifier.slice(packageName.length)
   const entrypoint = suffix.length === 0 ? "." : `.${suffix}`
-  const exportValue = exportsMap?.[entrypoint]
 
-  return listExportTargets(exportValue).flatMap((target) => {
-    const resolved = resolveModuleFile(path.resolve(packageDirectory, target))
+  const resolvedExport = resolvePackageMapping(exportsMap, entrypoint)
+
+  if (resolvedExport === null) {
+    return []
+  }
+
+  return listExportTargets(resolvedExport.value).flatMap((target) => {
+    const substitutedTarget =
+      resolvedExport.pattern === null ? target : target.replaceAll("*", resolvedExport.pattern)
+    const resolved = resolveModuleFile(path.resolve(packageDirectory, substitutedTarget))
     return resolved === null ? [] : [resolved]
   })
 }
@@ -748,20 +755,20 @@ function findOwningWorkspaceDirectory(importer, workspacePackageDirectories) {
 }
 
 /**
- * @param {Record<string, unknown> | null} importsMap
+ * @param {Record<string, unknown> | null} map
  * @param {string} specifier
  * @returns {{ pattern: string | null, value: unknown } | null}
  */
-function resolvePackageImport(importsMap, specifier) {
-  if (importsMap === null) {
+function resolvePackageMapping(map, specifier) {
+  if (map === null) {
     return null
   }
 
-  if (Object.hasOwn(importsMap, specifier)) {
-    return { pattern: null, value: importsMap[specifier] }
+  if (Object.hasOwn(map, specifier)) {
+    return { pattern: null, value: map[specifier] }
   }
 
-  const matches = Object.entries(importsMap)
+  const matches = Object.entries(map)
     .flatMap(([key, value]) => {
       const wildcardIndex = key.indexOf("*")
 

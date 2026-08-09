@@ -848,6 +848,86 @@ fs.copyFileSync(
     }
   })
 
+  it("resolves wildcard workspace exports inside a classified runtime-adapter graph", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const contractDirectory = path.join(tempRoot, "packages/contract")
+    const sharedDirectory = path.join(tempRoot, "packages/shared")
+
+    try {
+      const classificationPath = path.join(tempRoot, "repository.classification.json")
+      const classification: unknown = JSON.parse(fs.readFileSync(classificationPath, "utf8"))
+
+      if (
+        typeof classification !== "object" ||
+        classification === null ||
+        !("workspaces" in classification) ||
+        !Array.isArray(classification.workspaces)
+      ) {
+        throw new Error("Fixture workspace classification is missing.")
+      }
+
+      fs.writeFileSync(
+        classificationPath,
+        JSON.stringify({
+          ...classification,
+          workspaces: [...classification.workspaces, { workspace: "packages/shared" }],
+        })
+      )
+      fs.mkdirSync(sharedDirectory, { recursive: true })
+      fs.writeFileSync(
+        path.join(sharedDirectory, "package.json"),
+        JSON.stringify({
+          exports: {
+            "./*": {
+              production: { default: "./dist/*.mjs" },
+              default: "./src/*.mjs",
+            },
+          },
+          name: "@fixture/shared",
+          type: "module",
+        })
+      )
+
+      for (const mode of ["src", "dist"]) {
+        fs.mkdirSync(path.join(sharedDirectory, mode), { recursive: true })
+        fs.writeFileSync(
+          path.join(contractDirectory, mode, "core.mjs"),
+          'import "@fixture/shared/item"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(contractDirectory, mode, "runtime.mjs"),
+          'import "@fixture/shared/item"\nexport const runtime = true\n'
+        )
+        fs.writeFileSync(path.join(sharedDirectory, mode, "item.mjs"), "export const item = true\n")
+      }
+      fs.symlinkSync(
+        sharedDirectory,
+        path.join(contractDirectory, "node_modules/@fixture/shared"),
+        "dir"
+      )
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "../shared/src/item.mjs",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "../shared/dist/item.mjs",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("rejects every condition-specific classified runtime target", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const contractDirectory = path.join(tempRoot, "packages/contract")
