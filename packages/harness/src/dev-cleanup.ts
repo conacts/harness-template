@@ -48,9 +48,28 @@ const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesse
       repoRoot: context.repoRoot,
     })
     const processes = uniqueProcessMatches([...portlessProcesses, ...portListenerProcesses])
+    const currentProcessGroup = yield* processService
+      .readProcessGroupId(process.pid)
+      .pipe(Effect.option)
+    const processGroupsByPid = new Map<number, number>()
 
     for (const processMatch of processes) {
-      yield* processService.kill(processMatch.pid)
+      const processGroup = yield* processService
+        .readProcessGroupId(processMatch.pid)
+        .pipe(Effect.option)
+
+      if (processGroup._tag === "Some") {
+        processGroupsByPid.set(processMatch.pid, processGroup.value)
+      }
+    }
+
+    for (const target of selectDevProcessKillTargets({
+      currentProcessGroupId:
+        currentProcessGroup._tag === "Some" ? currentProcessGroup.value : undefined,
+      processGroupsByPid,
+      processes,
+    })) {
+      yield* processService.kill(target)
     }
 
     yield* prunePortlessStateEffect(
@@ -70,6 +89,25 @@ const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesse
     }
   }
 )
+
+export function selectDevProcessKillTargets(options: {
+  currentProcessGroupId?: number
+  processGroupsByPid: ReadonlyMap<number, number>
+  processes: readonly DevProcessMatch[]
+}): number[] {
+  const targets = new Set<number>()
+
+  for (const processMatch of options.processes) {
+    const processGroupId = options.processGroupsByPid.get(processMatch.pid)
+    targets.add(
+      processGroupId !== undefined && processGroupId !== options.currentProcessGroupId
+        ? -processGroupId
+        : processMatch.pid
+    )
+  }
+
+  return [...targets]
+}
 
 export function getHarnessDevCleanupPorts(context: {
   resources: {

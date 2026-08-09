@@ -166,6 +166,7 @@ export class HarnessProcess extends Context.Service<
     readonly readListeningProcessIds: (
       port: number
     ) => Effect.Effect<readonly number[], HarnessCommandError>
+    readonly readProcessGroupId: (pid: number) => Effect.Effect<number, HarnessCommandError>
     readonly readProcessList: () => Effect.Effect<string, HarnessCommandError>
     readonly spawnInherited: (
       options: SpawnInheritedProcessOptions
@@ -385,6 +386,28 @@ const HarnessProcessLive = Layer.succeed(HarnessProcess)({
         .filter((pid) => Number.isInteger(pid))
     }
   ),
+  readProcessGroupId: Effect.fn("harness.platform.process.readProcessGroupId")(function* (pid) {
+    return yield* Effect.try({
+      try: () => {
+        const output = execFileSync("ps", ["-o", "pgid=", "-p", String(pid)], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+        })
+        const processGroupId = Number(output.trim())
+
+        if (!Number.isSafeInteger(processGroupId) || processGroupId <= 0) {
+          throw new Error("process group is unavailable")
+        }
+
+        return processGroupId
+      },
+      catch: (cause) =>
+        new HarnessCommandError({
+          cause,
+          command: `ps -o pgid= -p ${String(pid)}`,
+        }),
+    })
+  }),
   readProcessList: Effect.fn("harness.platform.process.readProcessList")(function* () {
     return yield* Effect.try({
       try: () =>

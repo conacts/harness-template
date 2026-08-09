@@ -5,7 +5,29 @@ import {
   findPortlessDevProcesses,
   findStaleProjectPortlessAliases,
   getHarnessDevCleanupPorts,
+  selectDevProcessKillTargets,
 } from "./dev-cleanup.js"
+
+describe("selectDevProcessKillTargets", () => {
+  it("stops each owned supervisor group once without signaling the cleanup group", () => {
+    expect(
+      selectDevProcessKillTargets({
+        currentProcessGroupId: 90,
+        processGroupsByPid: new Map([
+          [11, 100],
+          [12, 100],
+          [13, 90],
+        ]),
+        processes: [
+          { command: "app", pid: 11 },
+          { command: "web", pid: 12 },
+          { command: "proxy", pid: 13 },
+          { command: "api", pid: 14 },
+        ],
+      })
+    ).toEqual([-100, 13, 14])
+  })
+})
 
 describe("getHarnessDevCleanupPorts", () => {
   it("includes the isolated Portless proxy and Studio bridge ports", () => {
