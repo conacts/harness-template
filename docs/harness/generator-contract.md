@@ -91,6 +91,12 @@ wrapper identifies its summary by the expected root proof task, so an unrelated
 concurrent Turbo run cannot make a successful proof ambiguous; multiple
 matching proof summaries still fail closed.
 
+The generated-workspace install is cache-first, not cache-only. It uses pnpm's
+preferred-offline mode so a warm isolated cache remains network-free while a
+fresh worktree may resolve missing registry metadata for the exact declared
+versions. The fixture still ignores dependency lifecycle scripts and never
+reuses parent-checkout `node_modules`, credentials, or runtime state.
+
 ### 2. Status
 
 Generated packages and modules must state their role in a local README or

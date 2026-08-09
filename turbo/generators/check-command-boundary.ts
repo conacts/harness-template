@@ -231,7 +231,9 @@ function checkNamedGeneratorSuccesses(root: string): void {
 
 function prepareGeneratedWorkspace(root: string): void {
   removeGeneratorRuntimeLinks(root)
-  assertSuccess(runPnpm(root, ["install", "--offline", "--ignore-scripts", "--no-frozen-lockfile"]))
+  assertSuccess(
+    runPnpm(root, ["install", "--prefer-offline", "--ignore-scripts", "--no-frozen-lockfile"])
+  )
 }
 
 function checkGeneratedWorkspace(root: string): void {
