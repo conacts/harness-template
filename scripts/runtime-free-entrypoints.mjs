@@ -237,17 +237,9 @@ export function checkRuntimeFreeEntrypoints(options) {
     }
   }
 
-  const missingProductionContracts = contracts.filter(
-    (contract) => !existsSync(contract.productionTarget)
-  )
+  const packageNames = [...new Set(contracts.map((contract) => contract.packageName))]
 
-  if (
-    missingProductionContracts.length > 0 &&
-    existsSync(path.join(options.root, "pnpm-workspace.yaml"))
-  ) {
-    const packageNames = [
-      ...new Set(missingProductionContracts.map((contract) => contract.packageName)),
-    ]
+  if (packageNames.length > 0 && existsSync(path.join(options.root, "pnpm-workspace.yaml"))) {
     const build = spawnSync(
       "pnpm",
       ["exec", "turbo", "build", ...packageNames.map((name) => `--filter=${name}`)],

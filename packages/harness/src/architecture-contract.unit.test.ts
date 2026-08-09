@@ -63,6 +63,55 @@ describe("architecture contract checker", () => {
     }
   })
 
+  it("rebuilds existing production targets before probing them", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const fakeBin = path.join(tempRoot, "fake-bin")
+    const buildInvocation = path.join(tempRoot, "build-invocation.json")
+    const previousPath = process.env.PATH
+
+    try {
+      fs.writeFileSync(path.join(tempRoot, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n")
+      fs.writeFileSync(
+        path.join(tempRoot, "packages/contract/dist/core.mjs"),
+        'import "./runtime.mjs"\nexport const contract = true\n'
+      )
+      fs.mkdirSync(fakeBin)
+      fs.writeFileSync(
+        path.join(fakeBin, "pnpm"),
+        `#!/usr/bin/env node
+const fs = require("node:fs")
+const path = require("node:path")
+const root = process.cwd()
+fs.writeFileSync(path.join(root, "build-invocation.json"), JSON.stringify(process.argv.slice(2)))
+fs.copyFileSync(
+  path.join(root, "packages/contract/src/core.mjs"),
+  path.join(root, "packages/contract/dist/core.mjs")
+)
+`
+      )
+      fs.chmodSync(path.join(fakeBin, "pnpm"), 0o755)
+      process.env.PATH = `${fakeBin}${path.delimiter}${previousPath ?? ""}`
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(JSON.parse(fs.readFileSync(buildInvocation, "utf8"))).toEqual([
+        "exec",
+        "turbo",
+        "build",
+        "--filter=@fixture/contract",
+      ])
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(4)
+    } finally {
+      if (previousPath === undefined) {
+        delete process.env.PATH
+      } else {
+        process.env.PATH = previousPath
+      }
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("reports a newly eager runtime-adapter import with exact machine diagnostics", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "local-runtime-adapter" })
 
