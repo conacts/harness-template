@@ -287,7 +287,17 @@ export function checkRuntimeFreeEntrypoints(options) {
     }
   }
 
-  const classifiedNonRuntimeFreeTargets = [...new Set(nonRuntimeFreeTargets)]
+  const runtimeFreeTargets = new Set(
+    contracts.flatMap((contract) => [contract.sourceTarget, contract.productionTarget])
+  )
+  const classifiedNonRuntimeFreeTargets = collectClassifiedRuntimeGraphTargets({
+    repositoryRoot: options.root,
+    rootTargets: nonRuntimeFreeTargets,
+    workspacePackageDirectories,
+  }).filter((target) => !runtimeFreeTargets.has(target))
+  const classifiedNonRuntimeFreeRootTargets = [...new Set(nonRuntimeFreeTargets)].filter(
+    (target) => !runtimeFreeTargets.has(target)
+  )
   const repositoryProviderDependencies = [...new Set(providerDependencies)].filter(
     (dependency) => !workspacePackageNames.has(packageSpecifierName(dependency))
   )
@@ -337,6 +347,7 @@ export function checkRuntimeFreeEntrypoints(options) {
       for (const [environmentMode, environment] of environments) {
         probes += 1
         const result = runImportProbe({
+          classifiedNonRuntimeFreeRootTargets,
           classifiedNonRuntimeFreeTargets,
           contract,
           environment,
@@ -563,6 +574,149 @@ function listExportTargets(exportValue) {
 
 /**
  * @param {{
+ *   repositoryRoot: string
+ *   rootTargets: string[]
+ *   workspacePackageDirectories: Map<string, string>
+ * }} input
+ * @returns {string[]}
+ */
+function collectClassifiedRuntimeGraphTargets(input) {
+  const repositoryRoot = path.resolve(input.repositoryRoot)
+  const pending = [...input.rootTargets]
+  const targets = new Set()
+
+  while (pending.length > 0) {
+    const target = pending.pop()
+
+    if (
+      target === undefined ||
+      targets.has(target) ||
+      !isRepositoryModule(repositoryRoot, target)
+    ) {
+      continue
+    }
+
+    targets.add(target)
+
+    for (const specifier of listRuntimeImportSpecifiers(target)) {
+      for (const dependency of resolveRepositoryImport({
+        importer: target,
+        specifier,
+        workspacePackageDirectories: input.workspacePackageDirectories,
+      })) {
+        if (!targets.has(dependency)) {
+          pending.push(dependency)
+        }
+      }
+    }
+  }
+
+  return [...targets]
+}
+
+/** @param {string} file @returns {string[]} */
+function listRuntimeImportSpecifiers(file) {
+  const source = readFileSync(file, "utf8")
+  const specifiers = new Set()
+  const patterns = [
+    /\bimport\s+(?!type\b)(?:[^"'`;]+?\s+from\s+)?(["'])([^"']+)\1/g,
+    /\bexport\s+(?!type\b)(?:\*[^"'`;]*|\{[^}]*\})\s+from\s+(["'])([^"']+)\1/g,
+    /\b(?:import|require)\s*\(\s*(["'])([^"']+)\1\s*\)/g,
+  ]
+
+  for (const pattern of patterns) {
+    for (const match of source.matchAll(pattern)) {
+      const specifier = match[2]
+
+      if (specifier !== undefined) {
+        specifiers.add(specifier)
+      }
+    }
+  }
+
+  return [...specifiers]
+}
+
+/**
+ * @param {{
+ *   importer: string
+ *   specifier: string
+ *   workspacePackageDirectories: Map<string, string>
+ * }} input
+ * @returns {string[]}
+ */
+function resolveRepositoryImport(input) {
+  if (input.specifier.startsWith(".")) {
+    const target = resolveModuleFile(path.resolve(path.dirname(input.importer), input.specifier))
+    return target === null ? [] : [target]
+  }
+
+  const packageName = packageSpecifierName(input.specifier)
+  const packageDirectory = input.workspacePackageDirectories.get(packageName)
+
+  if (packageDirectory === undefined) {
+    return []
+  }
+
+  const packageJsonPath = path.join(packageDirectory, "package.json")
+  const packageJson = readRecord(readJson(packageJsonPath))
+  const exportsMap = readRecord(packageJson?.exports)
+  const suffix = input.specifier.slice(packageName.length)
+  const entrypoint = suffix.length === 0 ? "." : `.${suffix}`
+  const exportValue = exportsMap?.[entrypoint]
+
+  return listExportTargets(exportValue).flatMap((target) => {
+    const resolved = resolveModuleFile(path.resolve(packageDirectory, target))
+    return resolved === null ? [] : [resolved]
+  })
+}
+
+/** @param {string} target @returns {string | null} */
+function resolveModuleFile(target) {
+  const extension = path.extname(target)
+  const alternateExtensions =
+    extension === ".js"
+      ? [".ts", ".tsx"]
+      : extension === ".mjs"
+        ? [".mts"]
+        : extension === ".cjs"
+          ? [".cts"]
+          : []
+  const candidates = [
+    target,
+    ...alternateExtensions.map((candidate) => target.slice(0, -extension.length) + candidate),
+    ...[".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".jsx", ".tsx"].flatMap((candidate) => [
+      target + candidate,
+      path.join(target, `index${candidate}`),
+    ]),
+  ]
+
+  for (const candidate of candidates) {
+    if (existsSync(candidate) && statSync(candidate).isFile()) {
+      return path.resolve(candidate)
+    }
+  }
+
+  return null
+}
+
+/** @param {string} repositoryRoot @param {string} target */
+function isRepositoryModule(repositoryRoot, target) {
+  if (!existsSync(target) || !statSync(target).isFile()) {
+    return false
+  }
+
+  const relativeTarget = path.relative(repositoryRoot, target)
+  return (
+    relativeTarget !== "" &&
+    !relativeTarget.startsWith(`..${path.sep}`) &&
+    !path.isAbsolute(relativeTarget)
+  )
+}
+
+/**
+ * @param {{
+ *   classifiedNonRuntimeFreeRootTargets: string[]
  *   classifiedNonRuntimeFreeTargets: string[]
  *   contract: EntrypointContract
  *   environment: NodeJS.ProcessEnv
@@ -576,6 +730,7 @@ function listExportTargets(exportValue) {
  * @returns {import("node:child_process").SpawnSyncReturns<string> & { completed: boolean }}
  */
 function runImportProbe({
+  classifiedNonRuntimeFreeRootTargets,
   classifiedNonRuntimeFreeTargets,
   contract,
   environment,
@@ -593,6 +748,7 @@ function runImportProbe({
   try {
     const exceptions = new Set(contract.exceptions.map((exception) => exception.dependency))
     const denyHook = createDenyHook({
+      classifiedNonRuntimeFreeRootTargets,
       classifiedNonRuntimeFreeTargets,
       entrypoint: contract.entrypoint,
       exceptions: [...exceptions],
@@ -698,6 +854,7 @@ function readProbeTerminationFailure(result, input) {
 
 /**
  * @param {{
+ *   classifiedNonRuntimeFreeRootTargets: string[]
  *   classifiedNonRuntimeFreeTargets: string[]
  *   entrypoint: string
  *   exceptions: string[]
@@ -718,6 +875,7 @@ function createDenyHook(input) {
     import path from "node:path"
     import { fileURLToPath } from "node:url"
 
+    const classifiedNonRuntimeFreeRootTargets = new Set(${JSON.stringify(input.classifiedNonRuntimeFreeRootTargets)})
     const classifiedNonRuntimeFreeTargets = new Set(${JSON.stringify(input.classifiedNonRuntimeFreeTargets)})
     const exceptions = new Set(${JSON.stringify(input.exceptions)})
     const packageDirectory = ${JSON.stringify(input.packageDirectory)}
@@ -770,7 +928,10 @@ function createDenyHook(input) {
         const packageRelative =
           resolvedPath === null ? null : path.relative(packageDirectory, resolvedPath).split(path.sep).join("/")
         const classifiedRuntimeBoundary =
-          resolvedPath !== null && classifiedNonRuntimeFreeTargets.has(resolvedPath)
+          resolvedPath !== null &&
+          (classifiedNonRuntimeFreeRootTargets.has(resolvedPath) ||
+            (classifiedNonRuntimeFreeTargets.has(resolvedPath) &&
+              !exceptions.has("runtime-graph")))
         const localRuntimeBoundary =
           packageRelative !== null &&
           (/(?:^|\\/)(?:env|default-service)\\.(?:[cm]?[jt]sx?)$/.test(packageRelative) ||

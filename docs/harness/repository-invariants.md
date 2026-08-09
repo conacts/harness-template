@@ -77,7 +77,10 @@ exactly once in `runtimeFree`, `runtimeAdapters`, or `framework`.
 `providerDependencies` names non-derivable optional provider or cross-owner
 runtime edges that a runtime-free graph must not resolve. A temporary
 `publicEntrypoints.exceptions` record names the entrypoint, normalized local
-dependency or package specifier, linked `HAR-*` issue, and reason. The
+dependency or package specifier, linked `HAR-*` issue, and reason. The reserved
+`runtime-graph` dependency is an entrypoint-scoped exception only for a
+pre-existing transitive adapter/framework graph overlap owned by its linked
+issue; it does not exempt provider, local-boundary, or exact target checks. The
 architecture success record includes those exceptions as machine-readable
 debt; they are not silent allowlists.
 

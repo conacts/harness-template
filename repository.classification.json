@@ -192,6 +192,20 @@
           "./trusted-ingress"
         ],
         "runtimeAdapters": [".", "./env", "./server", "./testing"],
+        "exceptions": [
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./api-key-policy",
+            "issue": "HAR-223",
+            "reason": "The API-key policy still shares internal modules with the Auth runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./session-policy",
+            "issue": "HAR-223",
+            "reason": "The session policy still shares internal modules with the Auth runtime-adapter graph."
+          }
+        ],
         "providerDependencies": [
           "@better-auth/api-key",
           "@better-auth/drizzle-adapter",
@@ -234,6 +248,24 @@
             "entrypoint": "./testing",
             "issue": "HAR-147",
             "reason": "Chat testing factories still reach the default repository through the root service graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": ".",
+            "issue": "HAR-223",
+            "reason": "Chat's root still shares internal modules with the owner-validation adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./actions",
+            "issue": "HAR-223",
+            "reason": "Chat actions still share cross-workspace modules with a classified adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Chat testing still shares internal modules with the owner-validation adapter graph."
           }
         ],
         "providerDependencies": [
@@ -328,6 +360,26 @@
       "publicEntrypoints": {
         "runtimeFree": ["./actions", "./core", "./testing"],
         "runtimeAdapters": [".", "./citation-source", "./parsers/ai-extraction"],
+        "exceptions": [
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./actions",
+            "issue": "HAR-223",
+            "reason": "Document actions still share internal modules with the runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Document core still shares internal modules with the runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Document testing still shares internal modules with the parser adapter graph."
+          }
+        ],
         "providerDependencies": ["@repo/ai"]
       }
     },
@@ -345,6 +397,20 @@
         "runtimeFree": ["./capture", "./core"],
         "runtimeAdapters": [".", "./delivery", "./env", "./resend", "./runtime", "./testing"],
         "framework": ["./templates"],
+        "exceptions": [
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./capture",
+            "issue": "HAR-223",
+            "reason": "The capture entrypoint still shares internal modules with the default email runtime graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Email core still shares internal modules with the runtime-adapter graph."
+          }
+        ],
         "providerDependencies": ["@t3-oss/env-core", "resend"]
       },
       "runtime": { "environments": ["node"], "providers": ["react-email", "resend"] },
@@ -491,6 +557,20 @@
       "publicEntrypoints": {
         "runtimeFree": ["./core", "./testing"],
         "runtimeAdapters": [".", "./env", "./providers/stripe", "./server"],
+        "exceptions": [
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Payments core still shares internal modules with the runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Payments testing still shares internal modules with the runtime-adapter graph."
+          }
+        ],
         "providerDependencies": ["@t3-oss/env-core", "stripe"]
       },
       "runtime": { "environments": ["node"], "providers": ["stripe"] },
@@ -540,6 +620,26 @@
       "publicEntrypoints": {
         "runtimeFree": ["./core", "./providers/memory", "./testing"],
         "runtimeAdapters": [".", "./client", "./env", "./providers/vercel"],
+        "exceptions": [
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Storage core still shares internal modules with the runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./providers/memory",
+            "issue": "HAR-223",
+            "reason": "The memory entrypoint still shares internal modules with the storage runtime graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Storage testing still shares internal modules with the runtime-adapter graph."
+          }
+        ],
         "providerDependencies": ["@t3-oss/env-core", "@vercel/blob", "files-sdk"]
       },
       "runtime": { "environments": ["node"], "providers": ["vercel-blob"] }

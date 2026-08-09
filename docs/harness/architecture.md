@@ -85,8 +85,10 @@ Resolved files are also checked against both installed dependency paths and
 realpathed repository package roots, so a package `imports` alias cannot hide a
 denied external or workspace provider behind an internal specifier.
 Every source, production, and condition-specific target declared by a
-classified adapter or framework export also enters the repository-wide deny
-set, so a non-default Node export branch cannot bypass the boundary.
+classified adapter or framework export, plus its transitive repository module
+graph, enters the repository-wide deny set. A runtime-free export therefore
+cannot bypass the boundary by importing an internal child of a classified
+entrypoint directly or by selecting a non-default Node export branch.
 Production probes retain the absent and malformed provider-variable cases while
 setting `NODE_ENV=production` so production-only dependency edges are exercised.
 Production targets are rebuilt through the owning Turbo package closure before
@@ -107,7 +109,11 @@ never included.
 Temporary exceptions belong beside the entrypoint declaration and must name an
 exact normalized dependency edge, a `HAR-*` issue, and a reason. The success
 report lists every tracked exception so it cannot become invisible baseline
-behavior. Remove the exception when the linked owner gap closes.
+behavior. The reserved `runtime-graph` dependency temporarily exempts only the
+transitive classified-graph check for one named runtime-free entrypoint; use it
+only when a linked issue owns splitting an already-shared module graph. Provider,
+local runtime-boundary, and exact classified-target checks remain active. Remove
+the exception when the linked owner gap closes.
 
 Testing helpers live beside the package they support. Builders, factories, and
 scenario helpers belong in `src/testing/` and should be exported through a

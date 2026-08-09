@@ -661,6 +661,75 @@ fs.copyFileSync(
     }
   )
 
+  it("rejects modules inside a classified runtime-adapter graph", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+
+    try {
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./runtime-internal.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime.mjs"),
+          'import "./runtime-internal.mjs"\nexport const runtime = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime-internal.mjs"),
+          "export const internal = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "src/runtime-internal.mjs",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "dist/runtime-internal.mjs",
+            mode: "production",
+          }),
+        ])
+      )
+
+      const classificationPath = path.join(tempRoot, "repository.classification.json")
+      const classificationSource = fs.readFileSync(classificationPath, "utf8")
+      const exception = {
+        dependency: "runtime-graph",
+        entrypoint: ".",
+        issue: "HAR-223",
+        reason: "The fixture intentionally proves an issue-linked existing graph overlap.",
+      }
+      const exceptedClassification = classificationSource.replace(
+        '"runtimeFree":["."]',
+        `"exceptions":[${JSON.stringify(exception)}],"runtimeFree":["."]`
+      )
+
+      expect(exceptedClassification).not.toBe(classificationSource)
+      fs.writeFileSync(classificationPath, exceptedClassification)
+
+      const exceptedReport = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(exceptedReport.failures).toEqual([])
+      expect(exceptedReport.exceptions).toContainEqual(
+        expect.objectContaining({
+          dependency: "runtime-graph",
+          entrypoint: ".",
+          issue: "HAR-223",
+        })
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("rejects every condition-specific classified runtime target", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const contractDirectory = path.join(tempRoot, "packages/contract")
