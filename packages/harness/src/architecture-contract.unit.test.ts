@@ -240,18 +240,31 @@ fs.copyFileSync(
     const packageJsonPath = path.join(packageDirectory, "package.json")
 
     try {
-      const packageJson = JSON.parse(fs.readFileSync(packageJsonPath, "utf8")) as {
-        exports: Record<string, unknown>
-      }
-      packageJson.exports["."] = {
-        production: {
-          node: "./dist/node-core.mjs",
-          default: "./dist/core.mjs",
-        },
-        node: "./src/node-core.mjs",
-        default: "./src/core.mjs",
-      }
-      fs.writeFileSync(packageJsonPath, JSON.stringify(packageJson))
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          exports: {
+            ".": {
+              production: {
+                node: "./dist/node-core.mjs",
+                default: "./dist/core.mjs",
+              },
+              node: "./src/node-core.mjs",
+              default: "./src/core.mjs",
+            },
+            "./runtime": {
+              production: { default: "./dist/runtime.mjs" },
+              default: "./src/runtime.mjs",
+            },
+            "./framework": {
+              production: { default: "./dist/framework.mjs" },
+              default: "./src/framework.mjs",
+            },
+          },
+          name: "@fixture/contract",
+          type: "module",
+        })
+      )
       fs.writeFileSync(
         path.join(packageDirectory, "src/node-core.mjs"),
         'try { await import("provider-sdk") } catch {}\nexport const contract = true\n'
