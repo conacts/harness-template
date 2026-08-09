@@ -68,13 +68,30 @@ export function checkRuntimeFreeEntrypoints(options) {
   /** @type {EntrypointFailure[]} */
   const failures = []
   const classification = readRecord(readJson(classificationPath))
-  const entries = readArray(classification?.workspaces)
-    .map((value) => readRecord(value))
-    .filter((value) => value?.publicEntrypoints !== undefined)
+  const classificationEntries = readArray(classification?.workspaces).map((value) =>
+    readRecord(value)
+  )
+  const entries = classificationEntries.filter((value) => value?.publicEntrypoints !== undefined)
+  const workspacePackageNames = new Set(
+    classificationEntries.flatMap((entry) => {
+      const workspace = readString(entry?.workspace)
+      const packageJsonPath =
+        workspace === null ? null : path.join(options.root, workspace, "package.json")
+
+      if (packageJsonPath === null || !existsSync(packageJsonPath)) {
+        return []
+      }
+
+      const packageName = readString(readJson(packageJsonPath).name)
+      return packageName === null ? [] : [packageName]
+    })
+  )
   /** @type {EntrypointContract[]} */
   const contracts = []
   /** @type {string[]} */
   const nonRuntimeFreeTargets = []
+  /** @type {string[]} */
+  const providerDependencies = []
 
   for (const entry of entries) {
     const workspace = readString(entry.workspace)
@@ -90,6 +107,8 @@ export function checkRuntimeFreeEntrypoints(options) {
       )
       continue
     }
+
+    providerDependencies.push(...publicEntrypoints.providerDependencies)
 
     const packageDirectory = path.join(options.root, workspace)
     const packageJsonPath = path.join(packageDirectory, "package.json")
@@ -267,6 +286,9 @@ export function checkRuntimeFreeEntrypoints(options) {
   }
 
   const classifiedNonRuntimeFreeTargets = [...new Set(nonRuntimeFreeTargets)]
+  const repositoryProviderDependencies = [...new Set(providerDependencies)].filter(
+    (dependency) => !workspacePackageNames.has(packageSpecifierName(dependency))
+  )
   const malformedEnvironment = discoverRepositoryEnvironmentKeys(options.root)
   let probes = 0
 
@@ -305,6 +327,9 @@ export function checkRuntimeFreeEntrypoints(options) {
           contract,
           environment,
           mode,
+          providerDependencies: [
+            ...new Set([...repositoryProviderDependencies, ...contract.providerDependencies]),
+          ],
           repositoryRoot: options.root,
           target,
         })
@@ -499,6 +524,7 @@ function resolveExportTarget(exportValue, mode) {
  *   contract: EntrypointContract
  *   environment: NodeJS.ProcessEnv
  *   mode: "production" | "source"
+ *   providerDependencies: string[]
  *   repositoryRoot: string
  *   target: string
  * }} input
@@ -509,6 +535,7 @@ function runImportProbe({
   contract,
   environment,
   mode,
+  providerDependencies,
   repositoryRoot,
   target,
 }) {
@@ -524,7 +551,7 @@ function runImportProbe({
       mode,
       packageDirectory: contract.packageDirectory,
       packageName: contract.packageName,
-      providerDependencies: contract.providerDependencies,
+      providerDependencies,
       repositoryRoot,
       violationFile,
       workspace: contract.workspace,
@@ -775,6 +802,12 @@ function readOptionalStringArray(value) {
 /** @param {string} packageName @param {string} entrypoint */
 function entrypointSpecifier(packageName, entrypoint) {
   return entrypoint === "." ? packageName : `${packageName}${entrypoint.slice(1)}`
+}
+
+/** @param {string} specifier */
+function packageSpecifierName(specifier) {
+  const segments = specifier.split("/")
+  return specifier.startsWith("@") ? segments.slice(0, 2).join("/") : (segments[0] ?? specifier)
 }
 
 /** @param {string} root @param {string} target */

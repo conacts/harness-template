@@ -204,6 +204,36 @@ fs.copyFileSync(
     }
   })
 
+  it("aggregates denied providers across participating workspaces", () => {
+    const tempRoot = createEntrypointFixture({
+      eagerImport: "cross-workspace-provider-dependency",
+    })
+
+    try {
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(4)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "cross-provider-sdk",
+            environment: "absent-env",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "cross-provider-sdk",
+            environment: "malformed-unrelated-env",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("sets the production environment while preserving provider env probes", () => {
     const tempRoot = createEntrypointFixture({
       eagerImport: "production-caught-provider-dependency",
@@ -346,6 +376,7 @@ fs.copyFileSync(
 type EagerImport =
   | "caught-missing-provider-dependency"
   | "caught-provider-dependency"
+  | "cross-workspace-provider-dependency"
   | "cross-workspace-runtime-adapter"
   | "local-framework"
   | "local-runtime-adapter"
@@ -364,6 +395,10 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
     "caught-provider-dependency": {
       production: "provider-sdk",
       source: "provider-sdk",
+    },
+    "cross-workspace-provider-dependency": {
+      production: "cross-provider-sdk",
+      source: "cross-provider-sdk",
     },
     "cross-workspace-runtime-adapter": {
       production: "../../provider/dist/runtime.mjs",
@@ -387,6 +422,7 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
   const catchesImport =
     input.eagerImport === "caught-missing-provider-dependency" ||
     input.eagerImport === "caught-provider-dependency" ||
+    input.eagerImport === "cross-workspace-provider-dependency" ||
     input.eagerImport === "production-caught-provider-dependency"
   const productionOnly = input.eagerImport === "production-caught-provider-dependency"
   const renderCaughtImport = (specifier: string) =>
@@ -427,6 +463,7 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
         },
         {
           publicEntrypoints: {
+            providerDependencies: ["cross-provider-sdk"],
             runtimeAdapters: ["./runtime"],
             runtimeFree: [],
           },

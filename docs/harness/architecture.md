@@ -75,6 +75,10 @@ the export map, then cold-imports each declared runtime-free public specifier so
 Node resolves any applicable condition-specific branch normally. It runs those
 imports with provider variables absent and with repository env keys set to
 malformed sentinel values.
+External provider package specifiers declared by any participating workspace
+form one repository-wide deny set. Repository-owned cross-owner edges remain
+scoped to their declaring workspace, and tracked exceptions remain scoped to
+their named runtime-free entrypoint.
 Production probes also set `NODE_ENV=production` so production-only dependency
 edges are exercised without weakening either provider-variable case.
 Production targets are rebuilt through the owning Turbo package closure before
