@@ -43,7 +43,7 @@ void test("dev smoke waits for the worktree Portless CA", async () => {
   const smoke = execFileAsync(
     process.execPath,
     [fileURLToPath(new URL("./smoke-existing-development.mjs", import.meta.url))],
-    { env: environment }
+    { detached: true, env: environment }
   )
   let settled = false
   void smoke.then(
@@ -123,12 +123,43 @@ for (const terminationSignal of smokeTerminationSignals) {
         assert.deepEqual(result, { code: null, signal: terminationSignal })
       } finally {
         if (child.exitCode === null && child.signalCode === null) {
-          child.kill("SIGKILL")
+          child.kill("SIGTERM")
+        }
+        if (!(await settlesWithin(closed, 1_000)) && child.pid !== undefined) {
+          try {
+            process.kill(-child.pid, "SIGKILL")
+          } catch (error) {
+            assert.ok(error instanceof Error && "code" in error && error.code === "ESRCH")
+          }
+          await closed
         }
         await rm(portlessStateDirectory, { force: true, recursive: true })
       }
     }
   )
+}
+
+/**
+ * @param {Promise<unknown>} promise
+ * @param {number} timeoutMs
+ * @returns {Promise<boolean>}
+ */
+async function settlesWithin(promise, timeoutMs) {
+  /** @type {NodeJS.Timeout | undefined} */
+  let timer
+  /** @type {Promise<boolean>} */
+  const settled = promise.then(() => true)
+  /** @type {Promise<boolean>} */
+  const timedOut = new Promise((resolve) => {
+    timer = setTimeout(() => {
+      resolve(false)
+    }, timeoutMs)
+  })
+  const result = await Promise.race([settled, timedOut])
+  if (timer !== undefined) {
+    clearTimeout(timer)
+  }
+  return result
 }
 
 void test("runtime smoke reports missing generated URLs as redacted JSON", async () => {
