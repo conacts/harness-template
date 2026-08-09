@@ -30,7 +30,7 @@ try {
   checkPreflightFailures(fixtureRoot)
   checkNamedGeneratorSuccesses(fixtureRoot)
   prepareGeneratedWorkspace(fixtureRoot)
-  installGeneratedWorkspace(fixtureRoot)
+  installGeneratedWorkspace(fixtureRoot, "--offline")
   checkGeneratedWorkspace(fixtureRoot)
   checkPostActionFailures(fixtureRoot)
 
@@ -88,14 +88,22 @@ function createFixtureRuntime(root: string): FixtureRuntime {
 
   const environment: NodeJS.ProcessEnv = {}
   for (const name of [
+    "ALL_PROXY",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
     "LANG",
     "LC_ALL",
     "NO_COLOR",
+    "NO_PROXY",
     "NODE_EXTRA_CA_CERTS",
     "PATH",
     "SSL_CERT_DIR",
     "SSL_CERT_FILE",
     "TERM",
+    "all_proxy",
+    "http_proxy",
+    "https_proxy",
+    "no_proxy",
   ]) {
     if (processEnvironment[name] !== undefined) {
       environment[name] = processEnvironment[name]
@@ -301,13 +309,14 @@ function checkNamedGeneratorSuccesses(root: string): void {
 
 function prepareGeneratedWorkspace(root: string): void {
   removeGeneratorRuntimeLinks(root)
-  installGeneratedWorkspace(root)
+  installGeneratedWorkspace(root, "--prefer-offline")
 }
 
-function installGeneratedWorkspace(root: string): void {
-  assertSuccess(
-    runPnpm(root, ["install", "--prefer-offline", "--ignore-scripts", "--no-frozen-lockfile"])
-  )
+function installGeneratedWorkspace(
+  root: string,
+  networkMode: "--offline" | "--prefer-offline"
+): void {
+  assertSuccess(runPnpm(root, ["install", networkMode, "--ignore-scripts", "--no-frozen-lockfile"]))
 }
 
 function checkGeneratedWorkspace(root: string): void {
