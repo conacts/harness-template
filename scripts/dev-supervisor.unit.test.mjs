@@ -85,7 +85,7 @@ void test("the service-group leader traps termination without duplicating a grou
     return true
   }
 
-  const exit = superviseServiceGroupChild(child, signalSource)
+  const exit = superviseServiceGroupChild(child, signalSource, false)
   let settled = false
   void exit.finally(() => {
     settled = true
