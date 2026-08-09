@@ -709,11 +709,11 @@ function createDenyHook(input) {
 
     registerHooks({
       resolve(specifier, context, nextResolve) {
-        const providerDependency =
+        const directProviderDependency =
           providerDependencies.has(specifier) ||
           [...providerDependencies].some((dependency) => specifier.startsWith(dependency + "/"))
 
-        if (providerDependency && !exceptions.has(specifier)) {
+        if (directProviderDependency && !exceptions.has(specifier)) {
           const diagnostic = {
             code: "RUNTIME_FREE_DEPENDENCY_EDGE",
             dependency: specifier,
@@ -735,6 +735,16 @@ function createDenyHook(input) {
 
         const result = nextResolve(specifier, context)
         const resolvedPath = result.url.startsWith("file:") ? fileURLToPath(result.url) : null
+        const normalizedResolvedPath = resolvedPath?.split(path.sep).join("/") ?? null
+        const resolvedProviderDependency =
+          normalizedResolvedPath === null
+            ? null
+            : ([...providerDependencies].find((dependency) =>
+                normalizedResolvedPath.includes("/node_modules/" + dependency + "/")
+              ) ?? null)
+        const providerDependency = directProviderDependency
+          ? specifier
+          : resolvedProviderDependency
         const packageRelative =
           resolvedPath === null ? null : path.relative(packageDirectory, resolvedPath).split(path.sep).join("/")
         const classifiedRuntimeBoundary =
@@ -743,19 +753,19 @@ function createDenyHook(input) {
           packageRelative !== null &&
           (/(?:^|\\/)(?:env|default-service)\\.(?:[cm]?[jt]sx?)$/.test(packageRelative) ||
             /(?:^|\\/)repository\\/default\\.(?:[cm]?[jt]sx?)$/.test(packageRelative))
-        const dependency = providerDependency ? specifier : packageRelative
-        const dependencyKey = providerDependency
-          ? specifier
-          : packageRelative
-              ?.replace(/^(?:src|dist\\/src|dist)\\//, "")
-              .replace(/\\.(?:[cm]?[jt]sx?)$/, "")
+        const dependency = providerDependency ?? packageRelative
+        const dependencyKey =
+          providerDependency ??
+          packageRelative
+            ?.replace(/^(?:src|dist\\/src|dist)\\//, "")
+            .replace(/\\.(?:[cm]?[jt]sx?)$/, "")
 
         if (
           dependency !== null &&
           dependencyKey !== null &&
           dependencyKey !== undefined &&
           !exceptions.has(dependencyKey) &&
-          (providerDependency || classifiedRuntimeBoundary || localRuntimeBoundary)
+          (providerDependency !== null || classifiedRuntimeBoundary || localRuntimeBoundary)
         ) {
           const diagnostic = {
             code: "RUNTIME_FREE_DEPENDENCY_EDGE",

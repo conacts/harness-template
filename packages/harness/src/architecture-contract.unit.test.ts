@@ -283,6 +283,34 @@ fs.copyFileSync(
     }
   })
 
+  it("reports a provider reached through a package import alias", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "caught-provider-import-alias" })
+
+    try {
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "provider-sdk",
+            environment: "absent-env",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "provider-sdk",
+            environment: "malformed-unrelated-env",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("reports an absent denied provider before a caught resolution failure", () => {
     const tempRoot = createEntrypointFixture({
       eagerImport: "caught-missing-provider-dependency",
@@ -574,6 +602,7 @@ fs.copyFileSync(
 type EagerImport =
   | "caught-missing-provider-dependency"
   | "caught-provider-dependency"
+  | "caught-provider-import-alias"
   | "cross-workspace-provider-dependency"
   | "cross-workspace-runtime-adapter"
   | "development-caught-provider-dependency"
@@ -597,6 +626,10 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
     "caught-provider-dependency": {
       production: "provider-sdk",
       source: "provider-sdk",
+    },
+    "caught-provider-import-alias": {
+      production: "#provider",
+      source: "#provider",
     },
     "cross-workspace-provider-dependency": {
       production: "cross-provider-sdk",
@@ -631,6 +664,7 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
   const catchesImport =
     input.eagerImport === "caught-missing-provider-dependency" ||
     input.eagerImport === "caught-provider-dependency" ||
+    input.eagerImport === "caught-provider-import-alias" ||
     input.eagerImport === "cross-workspace-provider-dependency" ||
     input.eagerImport === "development-caught-provider-dependency" ||
     input.eagerImport === "production-caught-provider-dependency"
@@ -710,6 +744,7 @@ function createEntrypointFixture(input: { readonly eagerImport: EagerImport }): 
           default: "./src/framework.mjs",
         },
       },
+      imports: { "#provider": "provider-sdk" },
       name: "@fixture/contract",
       type: "module",
     })
