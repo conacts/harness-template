@@ -18,6 +18,8 @@ type FixtureRuntime = {
 const repositoryRoot = path.resolve(import.meta.dirname, "../..")
 const commandTimeoutMs = 300_000
 const generatorFailureDiagnostic = "No success status was recorded."
+// oxlint-disable-next-line node/no-process-env -- this process proof is the environment boundary.
+const processEnvironment: NodeJS.ProcessEnv = process.env
 
 const fixtureRuntimeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-generator-runtime-"))
 const fixtureRuntime = createFixtureRuntime(fixtureRuntimeRoot)
@@ -94,11 +96,11 @@ function createFixtureRuntime(root: string): FixtureRuntime {
     "SSL_CERT_FILE",
     "TERM",
   ]) {
-    if (process.env[name] !== undefined) {
-      environment[name] = process.env[name]
+    if (processEnvironment[name] !== undefined) {
+      environment[name] = processEnvironment[name]
     }
   }
-  if (!environment.PATH) {
+  if (environment.PATH === undefined || environment.PATH.length === 0) {
     throw new Error("PATH is required for the generator process proof.")
   }
 
