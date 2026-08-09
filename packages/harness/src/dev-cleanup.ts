@@ -53,10 +53,11 @@ const cleanupHarnessDevProcessesProgram = Effect.fn("harness.cleanup.devProcesse
       .readProcessGroup(process.pid)
       .pipe(Effect.option)
     const processGroupsByPid = new Map<number, HarnessProcessGroup>()
+    const supervisorOwnershipRecords = getSupervisorOwnershipRecordPaths(context.repoRoot)
 
     for (const processMatch of processes) {
       const processGroup = yield* processService
-        .readProcessGroup(processMatch.pid)
+        .readProcessGroup(processMatch.pid, supervisorOwnershipRecords)
         .pipe(Effect.option)
 
       if (processGroup._tag === "Some") {
@@ -118,13 +119,27 @@ function isOwnedSupervisorGroup(processGroup: HarnessProcessGroup, repoRoot: str
   const supervisorPath = path.join(repoRoot, "scripts", "dev-supervisor.mjs")
   const argv = processGroup.leaderArgv
 
-  return (
+  const exactArgv =
     argv?.length === 4 &&
     argv[0] === process.execPath &&
     argv[1] === supervisorPath &&
     argv[2] === "service-group" &&
     (argv[3] === "dev:services" || argv[3] === "dev:services:all")
+
+  return (
+    exactArgv ||
+    getSupervisorOwnershipRecordPaths(repoRoot).some((recordPath) =>
+      processGroup.leaderOpenFiles.includes(recordPath)
+    )
   )
+}
+
+function getSupervisorOwnershipRecordPaths(repoRoot: string): readonly string[] {
+  const privateDirectory = path.join(repoRoot, ".harness", "private")
+  return [
+    path.join(privateDirectory, "dev-supervisor-dev-services.owner"),
+    path.join(privateDirectory, "dev-supervisor-dev-services-all.owner"),
+  ]
 }
 
 export function getHarnessDevCleanupPorts(context: {

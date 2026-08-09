@@ -24,6 +24,7 @@ describe("selectDevProcessKillTargets", () => {
                 "service-group",
                 "dev:services",
               ],
+              leaderOpenFiles: [],
             },
           ],
           [
@@ -36,6 +37,7 @@ describe("selectDevProcessKillTargets", () => {
                 "service-group",
                 "dev:services",
               ],
+              leaderOpenFiles: [],
             },
           ],
           [
@@ -48,9 +50,10 @@ describe("selectDevProcessKillTargets", () => {
                 "service-group",
                 "dev:services",
               ],
+              leaderOpenFiles: [],
             },
           ],
-          [14, { id: 110, leaderArgv: ["sh", "-c", "pnpm dev:services"] }],
+          [14, { id: 110, leaderArgv: ["sh", "-c", "pnpm dev:services"], leaderOpenFiles: [] }],
         ]),
         processes: [
           { command: "app", pid: 11 },
@@ -68,7 +71,7 @@ describe("selectDevProcessKillTargets", () => {
     expect(
       selectDevProcessKillTargets({
         processGroupsByPid: new Map([
-          [11, { id: 100, leaderArgv: null }],
+          [11, { id: 100, leaderArgv: null, leaderOpenFiles: [] }],
           [
             12,
             {
@@ -78,6 +81,7 @@ describe("selectDevProcessKillTargets", () => {
                 "-c",
                 `${process.execPath} /repo/scripts/dev-supervisor.mjs service-group dev:services; wait`,
               ],
+              leaderOpenFiles: [],
             },
           ],
           [
@@ -91,6 +95,7 @@ describe("selectDevProcessKillTargets", () => {
                 "dev:services",
                 "unexpected",
               ],
+              leaderOpenFiles: [],
             },
           ],
         ]),
@@ -102,6 +107,36 @@ describe("selectDevProcessKillTargets", () => {
         repoRoot: "/repo",
       })
     ).toEqual([11, 12, 13])
+  })
+
+  it("accepts only a current-repository supervisor record held by the group leader", () => {
+    expect(
+      selectDevProcessKillTargets({
+        processGroupsByPid: new Map([
+          [
+            11,
+            {
+              id: 100,
+              leaderArgv: null,
+              leaderOpenFiles: ["/repo/.harness/private/dev-supervisor-dev-services.owner"],
+            },
+          ],
+          [
+            12,
+            {
+              id: 110,
+              leaderArgv: null,
+              leaderOpenFiles: ["/other/.harness/private/dev-supervisor-dev-services.owner"],
+            },
+          ],
+        ]),
+        processes: [
+          { command: "app", pid: 11 },
+          { command: "web", pid: 12 },
+        ],
+        repoRoot: "/repo",
+      })
+    ).toEqual([-100, 12])
   })
 })
 

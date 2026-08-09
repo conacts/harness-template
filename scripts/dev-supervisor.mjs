@@ -1,7 +1,13 @@
 import { spawn } from "node:child_process"
+import { chmodSync, closeSync, mkdirSync, openSync } from "node:fs"
+import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { parsePositiveInteger, summarizeProcessTree } from "./dev-supervisor-processes.mjs"
+import {
+  getSupervisorOwnershipRecordName,
+  parsePositiveInteger,
+  summarizeProcessTree,
+} from "./dev-supervisor-processes.mjs"
 
 const defaultMaxRssMb = 8_192
 const defaultMaxPostcssWorkers = 32
@@ -23,13 +29,40 @@ if (mode === "service-group") {
     process.stderr.write("Invalid supervised service script.\n")
     process.exitCode = 2
   } else {
-    runServiceGroup(serviceScript)
+    try {
+      const ownershipFileDescriptor = openServiceGroupOwnershipRecord(serviceScript)
+      process.once("exit", () => {
+        closeSync(ownershipFileDescriptor)
+      })
+      runServiceGroup(serviceScript)
+    } catch (error) {
+      process.stderr.write(`Unable to establish dev supervisor ownership: ${formatError(error)}\n`)
+      process.exitCode = 1
+    }
   }
 } else if (mode !== "services" && mode !== "all") {
   process.stderr.write("Usage: node scripts/dev-supervisor.mjs <services|all>\n")
   process.exitCode = 2
 } else {
   void run(mode)
+}
+
+/** @param {"dev:services" | "dev:services:all"} serviceScript */
+function openServiceGroupOwnershipRecord(serviceScript) {
+  const recordName = getSupervisorOwnershipRecordName(serviceScript)
+
+  if (recordName === null) {
+    throw new Error("unsupported supervised service script")
+  }
+
+  const supervisorPath = fileURLToPath(import.meta.url)
+  const privateDirectory = join(dirname(dirname(supervisorPath)), ".harness", "private")
+  const recordPath = join(privateDirectory, recordName)
+  mkdirSync(privateDirectory, { mode: 0o700, recursive: true })
+  chmodSync(privateDirectory, 0o700)
+  const fileDescriptor = openSync(recordPath, "a", 0o600)
+  chmodSync(recordPath, 0o600)
+  return fileDescriptor
 }
 
 /** @param {"services" | "all"} selectedMode */

@@ -47,6 +47,7 @@ export type ChildProcessResult = {
 export type HarnessProcessGroup = {
   readonly id: number
   readonly leaderArgv: readonly string[] | null
+  readonly leaderOpenFiles: readonly string[]
 }
 
 const SIGNAL_EXIT_CODES: Partial<Record<NodeJS.Signals, number>> = {
@@ -172,7 +173,8 @@ export class HarnessProcess extends Context.Service<
       port: number
     ) => Effect.Effect<readonly number[], HarnessCommandError>
     readonly readProcessGroup: (
-      pid: number
+      pid: number,
+      expectedLeaderOpenFiles?: readonly string[]
     ) => Effect.Effect<HarnessProcessGroup, HarnessCommandError>
     readonly readProcessList: () => Effect.Effect<string, HarnessCommandError>
     readonly spawnInherited: (
@@ -393,7 +395,10 @@ const HarnessProcessLive = Layer.succeed(HarnessProcess)({
         .filter((pid) => Number.isInteger(pid))
     }
   ),
-  readProcessGroup: Effect.fn("harness.platform.process.readProcessGroup")(function* (pid) {
+  readProcessGroup: Effect.fn("harness.platform.process.readProcessGroup")(function* (
+    pid,
+    expectedLeaderOpenFiles = []
+  ) {
     return yield* Effect.try({
       try: () => {
         const groupOutput = execFileSync("ps", ["-o", "pgid=", "-p", String(pid)], {
@@ -407,6 +412,7 @@ const HarnessProcessLive = Layer.succeed(HarnessProcess)({
         }
 
         let leaderArgv: readonly string[] | null = null
+        let leaderOpenFiles: readonly string[] = []
 
         if (process.platform === "linux") {
           try {
@@ -422,7 +428,32 @@ const HarnessProcessLive = Layer.succeed(HarnessProcess)({
           }
         }
 
-        return { id: processGroupId, leaderArgv }
+        if (process.platform === "darwin" && expectedLeaderOpenFiles.length > 0) {
+          const openFiles: string[] = []
+
+          for (const expectedPath of expectedLeaderOpenFiles) {
+            try {
+              const output = execFileSync(
+                "lsof",
+                ["-a", "-p", String(processGroupId), "-Fn", "--", expectedPath],
+                {
+                  encoding: "utf8",
+                  stdio: ["ignore", "pipe", "pipe"],
+                }
+              )
+
+              if (output.split("\n").includes(`n${expectedPath}`)) {
+                openFiles.push(expectedPath)
+              }
+            } catch {
+              // A leader that does not hold this record is not supervisor-owned by it.
+            }
+          }
+
+          leaderOpenFiles = openFiles
+        }
+
+        return { id: processGroupId, leaderArgv, leaderOpenFiles }
       },
       catch: (cause) =>
         new HarnessCommandError({

@@ -1,7 +1,23 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { parsePositiveInteger, summarizeProcessTree } from "./dev-supervisor-processes.mjs"
+import {
+  getSupervisorOwnershipRecordName,
+  parsePositiveInteger,
+  summarizeProcessTree,
+} from "./dev-supervisor-processes.mjs"
+
+void test("maps only supported service scripts to ownership records", () => {
+  assert.equal(
+    getSupervisorOwnershipRecordName("dev:services"),
+    "dev-supervisor-dev-services.owner"
+  )
+  assert.equal(
+    getSupervisorOwnershipRecordName("dev:services:all"),
+    "dev-supervisor-dev-services-all.owner"
+  )
+  assert.equal(getSupervisorOwnershipRecordName("dev:custom"), null)
+})
 
 void test("parsePositiveInteger accepts positive integers and rejects unsafe limits", () => {
   assert.equal(parsePositiveInteger("4096", 8192), 4096)

@@ -7,6 +7,19 @@ export function parsePositiveInteger(value, fallback) {
   return Number.isInteger(parsed) && parsed > 0 ? parsed : fallback
 }
 
+/** @param {string} serviceScript */
+export function getSupervisorOwnershipRecordName(serviceScript) {
+  if (serviceScript === "dev:services") {
+    return "dev-supervisor-dev-services.owner"
+  }
+
+  if (serviceScript === "dev:services:all") {
+    return "dev-supervisor-dev-services-all.owner"
+  }
+
+  return null
+}
+
 /**
  * @param {string} output
  * @param {number} rootPid

@@ -400,12 +400,12 @@ and `SIGHUP`, waits for the process tree to finish, and then runs
 monorepo siblings such as API and web. A repeated signal force-kills the service
 process group, while final current-worktree cleanup still runs.
 
-Interrupted-session cleanup sends a process-group signal only when the operating
-system exposes the group leader's exact argv and it matches the current
-repository's supervisor script, `service-group` mode, and supported service
-script exactly. Unavailable or unverifiable leader argv falls back to the
-already guarded leaf-process cleanup. Display-command substring matching is not
-an ownership proof.
+Interrupted-session cleanup sends a process-group signal only when the group
+leader is proven to be the current repository's supervisor. Linux uses exact
+NUL-delimited argv; macOS uses a private, mode-specific ownership record held
+open by the isolated group leader. Unavailable or unverifiable ownership falls
+back to the already guarded leaf-process cleanup. Display-command substring
+matching is not an ownership proof.
 
 Service scripts should use `exec` when they introduce a shell wrapper so
 termination signals have a direct path to the long-running process. Root dev
