@@ -875,14 +875,19 @@ fs.copyFileSync(
 
   it.each([
     {
-      loader: "dynamic import",
+      loader: "option-bearing dynamic import",
+      runtimeSource:
+        'await import("./runtime-internal.mjs", { with: {} })\nexport const runtime = true\n',
+    },
+    {
+      loader: "template-literal dynamic import",
       runtimeSource: "await import(`./runtime-internal.mjs`)\nexport const runtime = true\n",
     },
     {
-      loader: "require",
+      loader: "template-literal require",
       runtimeSource: "require(`./runtime-internal.mjs`)\nexport const runtime = true\n",
     },
-  ])("rejects static template-literal $loader edges in a runtime graph", ({ runtimeSource }) => {
+  ])("rejects static $loader edges in a runtime graph", ({ runtimeSource }) => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
 
