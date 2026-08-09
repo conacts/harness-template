@@ -7,7 +7,12 @@ import { Effect } from "effect"
 
 import { HarnessFileSystemError } from "./errors.js"
 import { repairPrivateFileSync } from "./platform-private-files.js"
-import { HarnessFileSystem, parseNullDelimitedArgv, provideHarnessPlatform } from "./platform.js"
+import {
+  HarnessFileSystem,
+  hasMatchingRegularOpenFile,
+  parseNullDelimitedArgv,
+  provideHarnessPlatform,
+} from "./platform.js"
 
 describe("private path permissions", () => {
   it("uses a verified Windows ACL instead of relying on POSIX chmod", () => {
@@ -143,6 +148,33 @@ describe("parseNullDelimitedArgv", () => {
 
   it("returns null for an empty procfs command line", () => {
     assert.isNull(parseNullDelimitedArgv(Buffer.alloc(0)))
+  })
+})
+
+describe("hasMatchingRegularOpenFile", () => {
+  it("requires one descriptor to match regular type, device, and inode", () => {
+    const output = [
+      "p123",
+      "f10",
+      "tFIFO",
+      "D0x100000e",
+      "i41",
+      "n/repo/.harness/private/marker",
+      "f11",
+      "tREG",
+      "D0x100000e",
+      "i42",
+      "n/repo/.harness/private/marker",
+      "",
+    ].join("\n")
+
+    assert.isTrue(hasMatchingRegularOpenFile(output, 0x100000en, 42n))
+    assert.isFalse(hasMatchingRegularOpenFile(output, 0x100000en, 41n))
+    assert.isFalse(hasMatchingRegularOpenFile(output, 0x100000fn, 42n))
+  })
+
+  it("rejects malformed descriptor identity fields", () => {
+    assert.isFalse(hasMatchingRegularOpenFile("f11\ntREG\nDnot-a-device\ni42\n", 0x100000en, 42n))
   })
 })
 

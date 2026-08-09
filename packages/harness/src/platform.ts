@@ -60,6 +60,47 @@ export function parseNullDelimitedArgv(commandLine: Buffer): readonly string[] |
   return argv.length > 0 ? argv : null
 }
 
+export function hasMatchingRegularOpenFile(
+  lsofOutput: string,
+  expectedDevice: bigint,
+  expectedInode: bigint
+): boolean {
+  let device: bigint | null = null
+  let inode: bigint | null = null
+  let regular = false
+
+  const matchesCurrentDescriptor = () =>
+    regular && device === expectedDevice && inode === expectedInode
+
+  for (const line of lsofOutput.split("\n")) {
+    if (line.startsWith("f")) {
+      if (matchesCurrentDescriptor()) {
+        return true
+      }
+
+      device = null
+      inode = null
+      regular = false
+    } else if (line.startsWith("t")) {
+      regular = line === "tREG"
+    } else if (line.startsWith("D")) {
+      device = parseBigInt(line.slice(1))
+    } else if (line.startsWith("i")) {
+      inode = parseBigInt(line.slice(1))
+    }
+  }
+
+  return matchesCurrentDescriptor()
+}
+
+function parseBigInt(value: string): bigint | null {
+  try {
+    return BigInt(value)
+  } catch {
+    return null
+  }
+}
+
 const SIGNAL_EXIT_CODES: Partial<Record<NodeJS.Signals, number>> = {
   SIGHUP: 129,
   SIGINT: 130,
@@ -438,16 +479,22 @@ const HarnessProcessLive = Layer.succeed(HarnessProcess)({
 
           for (const expectedPath of expectedLeaderOpenFiles) {
             try {
+              const expectedFile = fs.lstatSync(expectedPath, { bigint: true })
+
+              if (!expectedFile.isFile()) {
+                continue
+              }
+
               const output = execFileSync(
                 "lsof",
-                ["-a", "-p", String(processGroupId), "-Fn", "--", expectedPath],
+                ["-a", "-p", String(processGroupId), "-FftDin", "--", expectedPath],
                 {
                   encoding: "utf8",
                   stdio: ["ignore", "pipe", "pipe"],
                 }
               )
 
-              if (output.split("\n").includes(`n${expectedPath}`)) {
+              if (hasMatchingRegularOpenFile(output, expectedFile.dev, expectedFile.ino)) {
                 openFiles.push(expectedPath)
               }
             } catch {
