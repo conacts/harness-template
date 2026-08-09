@@ -583,6 +583,7 @@ function listExportTargets(exportValue) {
 function collectClassifiedRuntimeGraphTargets(input) {
   const repositoryRoot = path.resolve(input.repositoryRoot)
   const pending = [...input.rootTargets]
+  /** @type {Set<string>} */
   const targets = new Set()
 
   while (pending.length > 0) {
@@ -617,6 +618,7 @@ function collectClassifiedRuntimeGraphTargets(input) {
 /** @param {string} file @returns {string[]} */
 function listRuntimeImportSpecifiers(file) {
   const source = readFileSync(file, "utf8")
+  /** @type {Set<string>} */
   const specifiers = new Set()
   const patterns = [
     /\bimport\s+(?!type\b)(?:[^"'`;]+?\s+from\s+)?(["'])([^"']+)\1/g,
