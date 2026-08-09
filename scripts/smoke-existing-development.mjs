@@ -34,11 +34,33 @@ if (process.exitCode === undefined) {
       stdio: "inherit",
     }
   )
+  /** @type {NodeJS.Signals | undefined} */
+  let forwardedSignal
+  const terminationSignals = ["SIGINT", "SIGTERM"]
+  /** @param {NodeJS.Signals} signal */
+  const forwardTermination = (signal) => {
+    forwardedSignal = signal
+    child.kill(signal)
+  }
+  const removeTerminationHandlers = () => {
+    for (const signal of terminationSignals) {
+      process.off(signal, forwardTermination)
+    }
+  }
+  for (const signal of terminationSignals) {
+    process.once(signal, forwardTermination)
+  }
 
   child.once("error", (error) => {
+    removeTerminationHandlers()
     fail(error.message)
   })
   child.once("exit", (code, signal) => {
+    removeTerminationHandlers()
+    if (forwardedSignal !== undefined) {
+      process.kill(process.pid, forwardedSignal)
+      return
+    }
     process.exitCode = signal === null && typeof code === "number" ? code : 1
   })
 }
