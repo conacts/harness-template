@@ -37,10 +37,13 @@ const defaultProbeTimeoutMs = 10_000
  *   conditionSets: string[][]
  *   entrypoint: string
  *   exceptions: EntrypointException[]
+ *   exportValue: unknown
  *   packageDirectory: string
  *   packageName: string
+ *   productionRequireTarget: string | null
  *   productionTarget: string
  *   providerDependencies: string[]
+ *   sourceRequireTarget: string | null
  *   sourceTarget: string
  *   workspace: string
  * }} EntrypointContract
@@ -273,6 +276,20 @@ export function checkRuntimeFreeEntrypoints(options) {
         []) {
         const sourceTarget = resolveExportTarget(exportValue, "source", packageDirectory)
         const productionTarget = resolveExportTarget(exportValue, "production", packageDirectory)
+        const sourceRequireTarget = resolveExportTarget(
+          exportValue,
+          "source",
+          packageDirectory,
+          [],
+          "require"
+        )
+        const productionRequireTarget = resolveExportTarget(
+          exportValue,
+          "production",
+          packageDirectory,
+          [],
+          "require"
+        )
 
         if (sourceTarget === null || productionTarget === null) {
           failures.push(
@@ -293,10 +310,19 @@ export function checkRuntimeFreeEntrypoints(options) {
           exceptions: publicEntrypoints.exceptions
             .filter((exception) => exception.entrypoint === classifiedEntrypoint)
             .map((exception) => ({ ...exception, entrypoint })),
+          exportValue,
           packageDirectory,
           packageName,
+          productionRequireTarget:
+            productionRequireTarget === null || productionRequireTarget === productionTarget
+              ? null
+              : resolvePackageExportTarget(packageDirectory, productionRequireTarget),
           productionTarget: resolvePackageExportTarget(packageDirectory, productionTarget),
           providerDependencies: publicEntrypoints.providerDependencies,
+          sourceRequireTarget:
+            sourceRequireTarget === null || sourceRequireTarget === sourceTarget
+              ? null
+              : resolvePackageExportTarget(packageDirectory, sourceRequireTarget),
           sourceTarget: resolvePackageExportTarget(packageDirectory, sourceTarget),
           workspace,
         })
@@ -307,13 +333,19 @@ export function checkRuntimeFreeEntrypoints(options) {
   const nonRuntimeFreeTargetSet = new Set(nonRuntimeFreeTargets)
 
   for (const contract of contracts) {
-    /** @type {Array<["production" | "source", string]>} */
+    /** @type {Array<["production" | "source", "import" | "require", string]>} */
     const targets = [
-      ["source", contract.sourceTarget],
-      ["production", contract.productionTarget],
+      ["source", "import", contract.sourceTarget],
+      ["production", "import", contract.productionTarget],
+      ...(contract.sourceRequireTarget === null
+        ? []
+        : /** @type {const} */ [["source", "require", contract.sourceRequireTarget]]),
+      ...(contract.productionRequireTarget === null
+        ? []
+        : /** @type {const} */ [["production", "require", contract.productionRequireTarget]]),
     ]
 
-    for (const [mode, target] of targets) {
+    for (const [mode, moduleKind, target] of targets) {
       if (!nonRuntimeFreeTargetSet.has(target)) {
         continue
       }
@@ -321,9 +353,10 @@ export function checkRuntimeFreeEntrypoints(options) {
       failures.push(
         failure({
           code: "PUBLIC_ENTRYPOINT_TARGET_ROLE_CONFLICT",
+          condition: moduleKind === "require" ? "require" : null,
           dependency: relative(options.root, target),
           entrypoint: contract.entrypoint,
-          message: `Runtime-free ${mode} target is also assigned to a runtime-adapter or framework role.`,
+          message: `Runtime-free ${mode} ${moduleKind} target is also assigned to a runtime-adapter or framework role.`,
           mode,
           packageName: contract.packageName,
           workspace: contract.workspace,
@@ -431,27 +464,7 @@ export function checkRuntimeFreeEntrypoints(options) {
       const root = workspacePackageDirectories.get(packageSpecifierName(dependency))
       return root === undefined ? [] : [{ dependency, root }]
     })
-    /** @type {Array<["production" | "source", string]>} */
-    const targets = [
-      ["source", contract.sourceTarget],
-      ["production", contract.productionTarget],
-    ]
-
-    for (const [mode, target] of targets) {
-      if (!existsSync(target)) {
-        failures.push(
-          failure({
-            code: "RUNTIME_FREE_ENTRYPOINT_TARGET_MISSING",
-            entrypoint: contract.entrypoint,
-            message: `Resolved ${mode} target does not exist: ${relative(options.root, target)}.`,
-            mode,
-            packageName: contract.packageName,
-            workspace: contract.workspace,
-          })
-        )
-        continue
-      }
-
+    for (const mode of /** @type {const} */ (["source", "production"])) {
       /** @type {Array<["absent-env" | "development-env" | "malformed-unrelated-env" | "test-env", NodeJS.ProcessEnv]>} */
       const environments = [
         ["absent-env", {}],
@@ -464,56 +477,106 @@ export function checkRuntimeFreeEntrypoints(options) {
       }
 
       for (const conditions of [[], ...contract.conditionSets]) {
-        const condition = conditions.length === 0 ? null : conditions.join(",")
+        const importTargetValue = resolveExportTarget(
+          contract.exportValue,
+          mode,
+          contract.packageDirectory,
+          conditions
+        )
+        const requireTargetValue = resolveExportTarget(
+          contract.exportValue,
+          mode,
+          contract.packageDirectory,
+          conditions,
+          "require"
+        )
+        /** @type {Array<["import" | "require", string]>} */
+        const targets = []
 
-        for (const [environmentMode, environment] of environments) {
-          probes += 1
-          const result = runImportProbe({
-            classifiedNonRuntimeFreeSpecifiers,
-            classifiedNonRuntimeFreeRootTargets,
-            classifiedNonRuntimeFreeTargets: probeClassifiedNonRuntimeFreeTargets,
-            conditions,
-            contract,
-            environment,
-            mode,
-            providerDependencies: probeProviderDependencies,
-            providerDependencyRoots,
-            probeTimeoutMs,
-            repositoryRoot: options.root,
-            target,
-          })
+        if (importTargetValue !== null) {
+          targets.push([
+            "import",
+            resolvePackageExportTarget(contract.packageDirectory, importTargetValue),
+          ])
+        }
+        if (requireTargetValue !== null && requireTargetValue !== importTargetValue) {
+          targets.push([
+            "require",
+            resolvePackageExportTarget(contract.packageDirectory, requireTargetValue),
+          ])
+        }
 
-          const probeFailure = readProbeFailure(result.stderr, environmentMode)
-          const terminationFailure = readProbeTerminationFailure(result, {
-            condition,
-            contract,
-            environment: environmentMode,
-            mode,
-            probeTimeoutMs,
-          })
-          const completionFailure = readProbeCompletionFailure(result, {
-            condition,
-            contract,
-            environment: environmentMode,
-            mode,
-          })
+        for (const [moduleKind, target] of targets) {
+          const condition = [moduleKind === "require" ? "require" : null, ...conditions]
+            .filter((value) => value !== null)
+            .join(",")
+          const reportedCondition = condition.length === 0 ? null : condition
 
-          if (probeFailure !== null || completionFailure !== null || result.status !== 0) {
+          if (!existsSync(target)) {
             failures.push(
-              probeFailure ??
-                terminationFailure ??
-                completionFailure ??
-                failure({
-                  code: "RUNTIME_FREE_COLD_IMPORT_FAILED",
-                  condition,
-                  environment: environmentMode,
-                  entrypoint: contract.entrypoint,
-                  message: `${environmentMode}: ${compactProcessFailure(result)}`,
-                  mode,
-                  packageName: contract.packageName,
-                  workspace: contract.workspace,
-                })
+              failure({
+                code: "RUNTIME_FREE_ENTRYPOINT_TARGET_MISSING",
+                condition: reportedCondition,
+                entrypoint: contract.entrypoint,
+                message: `Resolved ${mode} ${moduleKind} target does not exist: ${relative(options.root, target)}.`,
+                mode,
+                packageName: contract.packageName,
+                workspace: contract.workspace,
+              })
             )
+            continue
+          }
+
+          for (const [environmentMode, environment] of environments) {
+            probes += 1
+            const result = runImportProbe({
+              classifiedNonRuntimeFreeSpecifiers,
+              classifiedNonRuntimeFreeRootTargets,
+              classifiedNonRuntimeFreeTargets: probeClassifiedNonRuntimeFreeTargets,
+              conditions,
+              contract,
+              environment,
+              mode,
+              moduleKind,
+              providerDependencies: probeProviderDependencies,
+              providerDependencyRoots,
+              probeTimeoutMs,
+              repositoryRoot: options.root,
+              target,
+            })
+
+            const probeFailure = readProbeFailure(result.stderr, environmentMode)
+            const terminationFailure = readProbeTerminationFailure(result, {
+              condition: reportedCondition,
+              contract,
+              environment: environmentMode,
+              mode,
+              probeTimeoutMs,
+            })
+            const completionFailure = readProbeCompletionFailure(result, {
+              condition: reportedCondition,
+              contract,
+              environment: environmentMode,
+              mode,
+            })
+
+            if (probeFailure !== null || completionFailure !== null || result.status !== 0) {
+              failures.push(
+                probeFailure ??
+                  terminationFailure ??
+                  completionFailure ??
+                  failure({
+                    code: "RUNTIME_FREE_COLD_IMPORT_FAILED",
+                    condition: reportedCondition,
+                    environment: environmentMode,
+                    entrypoint: contract.entrypoint,
+                    message: `${environmentMode}: ${compactProcessFailure(result)}`,
+                    mode,
+                    packageName: contract.packageName,
+                    workspace: contract.workspace,
+                  })
+              )
+            }
           }
         }
       }
@@ -759,12 +822,19 @@ function normalizePackageExports(value) {
  * @param {"production" | "source"} mode
  * @param {string} packageDirectory
  * @param {string[]} [userConditions]
+ * @param {"import" | "require"} [moduleKind]
  * @returns {string | null}
  */
-function resolveExportTarget(exportValue, mode, packageDirectory, userConditions = []) {
+function resolveExportTarget(
+  exportValue,
+  mode,
+  packageDirectory,
+  userConditions = [],
+  moduleKind = "import"
+) {
   const activeConditions = new Set([
     "default",
-    "import",
+    moduleKind,
     "module-sync",
     "node",
     "node-addons",
@@ -784,10 +854,18 @@ function listResolvedRuntimeExportTargets(exportValue, packageDirectory) {
 
   for (const mode of ["source", "production"]) {
     for (const conditions of conditionSets) {
-      const target = resolveExportTarget(exportValue, mode, packageDirectory, conditions)
+      for (const moduleKind of ["import", "require"]) {
+        const target = resolveExportTarget(
+          exportValue,
+          mode,
+          packageDirectory,
+          conditions,
+          moduleKind
+        )
 
-      if (target !== null) {
-        targets.add(target)
+        if (target !== null) {
+          targets.add(target)
+        }
       }
     }
   }
@@ -1822,6 +1900,7 @@ function isRepositoryModule(repositoryRoot, target) {
  *   contract: EntrypointContract
  *   environment: NodeJS.ProcessEnv
  *   mode: "production" | "source"
+ *   moduleKind: "import" | "require"
  *   probeTimeoutMs: number
  *   providerDependencies: string[]
  *   providerDependencyRoots: Array<{ dependency: string, root: string }>
@@ -1838,13 +1917,17 @@ function runImportProbe({
   contract,
   environment,
   mode,
+  moduleKind,
   probeTimeoutMs,
   providerDependencies,
   providerDependencyRoots,
   repositoryRoot,
   target,
 }) {
-  const condition = conditions.length === 0 ? null : conditions.join(",")
+  const conditionParts = [moduleKind === "require" ? "require" : null, ...conditions].filter(
+    (value) => value !== null
+  )
+  const condition = conditionParts.length === 0 ? null : conditionParts.join(",")
   const violationDirectory = mkdtempSync(path.join(tmpdir(), "runtime-free-probe-"))
   const completionFile = path.join(violationDirectory, "completed")
   const violationFile = path.join(violationDirectory, "violations.jsonl")
@@ -1870,8 +1953,15 @@ function runImportProbe({
       violationFile,
       workspace: contract.workspace,
     })
+    const entrypoint = JSON.stringify(
+      entrypointSpecifier(contract.packageName, contract.entrypoint)
+    )
     const probeSource = `
-      await import(${JSON.stringify(entrypointSpecifier(contract.packageName, contract.entrypoint))})
+      ${
+        moduleKind === "require"
+          ? `const { createRequire } = await import("node:module")\n      createRequire(import.meta.url)(${entrypoint})`
+          : `await import(${entrypoint})`
+      }
       const { writeFileSync } = await import("node:fs")
       writeFileSync(${JSON.stringify(completionFile)}, "completed\\n", "utf8")
     `

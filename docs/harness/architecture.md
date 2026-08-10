@@ -78,7 +78,10 @@ instead of subtracting the shared target from its deny graph.
 following recursively active Node export conditions in declaration order, then
 cold-imports each declared runtime-free public specifier so Node resolves the
 default branch and every reachable nested set of declared user conditions, such
-as `browser` plus `development` or `react-server`. Export-map targets are
+as `browser` plus `development` or `react-server`. When CommonJS `require`
+selects a distinct public target, the checker also cold-requires its source and
+production branches under the same environment and user-condition matrix.
+Export-map targets are
 combined with conditions declared by package `imports` maps so the same
 consumer condition set reaches both boundaries. Export-map targets are
 canonicalized with file-URL semantics before existence and graph checks. It runs
@@ -146,7 +149,7 @@ completion marker. A status-zero exit without that marker produces a
 machine-readable incomplete-import diagnostic instead of being accepted as a
 successful probe.
 Each failure is a JSON diagnostic with the package, public entrypoint, source or
-production mode, selected user condition, env probe, and exact dependency edge;
+production mode, selected module and user conditions, env probe, and exact dependency edge;
 environment values are never included.
 
 Temporary exceptions belong beside the entrypoint declaration and must name an
