@@ -118,6 +118,7 @@ export function createReviewProgressManifest(snapshot) {
  */
 function reuseMatchingCoverage(previousSource, nextSource) {
   const previousChunks = new Map(previousSource.chunks.map((chunk) => [chunk.id, chunk]))
+  const sourceContentMatches = previousSource.contentHash === nextSource.contentHash
   /** @type {string[]} */
   const reusedChunkIds = []
   /** @type {string[]} */
@@ -125,7 +126,7 @@ function reuseMatchingCoverage(previousSource, nextSource) {
 
   for (const chunk of nextSource.chunks) {
     const previousChunk = previousChunks.get(chunk.id)
-    if (previousChunk?.contentHash === chunk.contentHash) {
+    if (sourceContentMatches && previousChunk?.contentHash === chunk.contentHash) {
       chunk.coveredAtPass = previousChunk.coveredAtPass
       chunk.coveredContentHash = previousChunk.coveredContentHash
       if (Number.isInteger(chunk.coveredAtPass)) {

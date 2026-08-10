@@ -418,7 +418,6 @@ export function validateReviewProgressManifest(manifest) {
   if (passes.length !== manifest.pass) {
     failures.push("pass count does not match the pass ledger")
   }
-  const coveredPairs = new Set()
   for (const [index, pass] of passes.entries()) {
     if (pass.number !== index + 1) {
       failures.push("pass ledger numbers must be contiguous")
@@ -436,6 +435,7 @@ export function validateReviewProgressManifest(manifest) {
       `pass ${String(pass.number)} coveredChunks`,
       failures
     )
+    const coveredPairs = new Set()
     let calculatedTokens = 0
     for (const chunk of coveredChunks) {
       if (Number.isInteger(chunk.tokens)) {
@@ -448,7 +448,7 @@ export function validateReviewProgressManifest(manifest) {
     for (const covered of coveredChunks) {
       const pair = `${String(covered.id)}:${String(covered.contentHash)}`
       if (coveredPairs.has(pair)) {
-        failures.push(`chunk coverage ${pair} is duplicated across passes`)
+        failures.push(`chunk coverage ${pair} is duplicated within pass ${pass.number}`)
       }
       coveredPairs.add(pair)
       if (

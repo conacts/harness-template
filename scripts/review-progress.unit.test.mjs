@@ -853,6 +853,90 @@ void test("rejects historical coverage replay after a chunk hash changes and rev
   )
 })
 
+void test("invalidates coverage when the whole-source hash changes with stable chunks", () => {
+  const initialSnapshot = makeSnapshot()
+  const initial = createReviewProgressManifest(initialSnapshot)
+  const firstCoverage = advanceReviewProgress(initial, initialSnapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+  })
+
+  const changedDiff = structuredClone(
+    initialSnapshot.sources.find((source) => source.kind === "diff")
+  )
+  assert.ok(changedDiff)
+  changedDiff.contentHash = hashReviewProgressValue("changed whole-source content")
+  const changedSnapshot = makeSnapshot({
+    recordedAt: "2026-08-10T12:10:00.000Z",
+    sources: [changedDiff],
+  })
+  const invalidated = advanceReviewProgress(firstCoverage, changedSnapshot, {
+    coveredChunkIds: [],
+    collectionPages: {},
+  })
+  const invalidatedChunk = invalidated.sources.find((source) => source.kind === "diff").chunks[0]
+  assert.equal(invalidated.status, "in_progress")
+  assert.equal(invalidatedChunk.coveredAtPass, null)
+  assert.ok(invalidated.lineage.invalidatedChunkIds.includes(invalidatedChunk.id))
+  assert.ok(!invalidated.lineage.reusedChunkIds.includes(invalidatedChunk.id))
+
+  const forged = structuredClone(invalidated)
+  const forgedChunk = forged.sources.find((source) => source.kind === "diff").chunks[0]
+  forgedChunk.coveredAtPass = 1
+  forgedChunk.coveredContentHash = forgedChunk.contentHash
+  const coverage = collectCoverage(forged)
+  forged.completedChunks = coverage.completedChunks
+  forged.completedSourceIds = coverage.completedSourceIds
+  forged.remainingChunkIds = coverage.remainingChunkIds
+  forged.coverageHash = hashReviewProgressValue(coverage.completedChunks)
+  forged.status = calculateStatus(forged)
+  forged.manifestHash = hashReviewProgressManifest(forged)
+
+  assert.throws(
+    () => assertReviewProgressChain([initial, firstCoverage, forged]),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes(
+        "restored coverage without immediate-predecessor or current-pass proof"
+      )
+  )
+})
+
+void test("permits current-pass re-review after a chunk hash reappears", () => {
+  const initialSnapshot = makeSnapshot()
+  const initial = createReviewProgressManifest(initialSnapshot)
+  const firstCoverage = advanceReviewProgress(initial, initialSnapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+  })
+
+  const changedDiff = makeSource({ kind: "diff", version: "v2" })
+  const changedSnapshot = makeSnapshot({
+    recordedAt: "2026-08-10T12:10:00.000Z",
+    sources: [changedDiff],
+  })
+  const changedCoverage = advanceReviewProgress(firstCoverage, changedSnapshot, {
+    coveredChunkIds: [changedDiff.chunks[0].id],
+    collectionPages: {},
+  })
+
+  const revertedSnapshot = makeSnapshot({ recordedAt: "2026-08-10T12:20:00.000Z" })
+  const revertedChunk = revertedSnapshot.sources.find((source) => source.kind === "diff").chunks[0]
+  const rereviewed = advanceReviewProgress(changedCoverage, revertedSnapshot, {
+    coveredChunkIds: [revertedChunk.id],
+    collectionPages: {},
+  })
+
+  assert.equal(rereviewed.status, "complete")
+  assert.equal(
+    rereviewed.sources.find((source) => source.kind === "diff").chunks[0].coveredAtPass,
+    3
+  )
+  assert.doesNotThrow(() =>
+    assertReviewProgressChain([initial, firstCoverage, changedCoverage, rereviewed])
+  )
+})
+
 void test("matches pass-ledger token counts to current covered chunks", () => {
   const snapshot = makeSnapshot({ diffTokens: Array.from({ length: 13 }, () => 10_000) })
   const initial = createReviewProgressManifest(snapshot)

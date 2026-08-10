@@ -34,6 +34,7 @@ function assertReconciliationLineage(previous, current) {
       currentChunks.set(chunk.id, chunk)
       const previousChunk = previousSource?.chunks.find((candidate) => candidate.id === chunk.id)
       const inheritsImmediateCoverage =
+        previousSource?.contentHash === source.contentHash &&
         previousChunk?.coveredAtPass !== null &&
         previousChunk?.coveredAtPass !== undefined &&
         previousChunk.contentHash === chunk.contentHash &&
@@ -74,7 +75,11 @@ function assertReconciliationLineage(previous, current) {
       const currentChunk = currentSource?.chunks.find(
         (candidate) => candidate.id === previousChunk.id
       )
-      if (currentChunk === undefined || currentChunk.contentHash !== previousChunk.contentHash) {
+      if (
+        currentSource?.contentHash !== previousSource.contentHash ||
+        currentChunk === undefined ||
+        currentChunk.contentHash !== previousChunk.contentHash
+      ) {
         invalidatedChunkIds.push(previousChunk.id)
       }
     }

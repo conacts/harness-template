@@ -149,7 +149,8 @@ inventory/coverage/manifest hash fails validation.
 Before every pass, re-read the PR base/head and collection freshness facts.
 Reconcile the complete current inventory by stable id and content hash:
 
-- reuse a covered chunk only when its stable id and SHA-256 are unchanged;
+- reuse a covered chunk only when its source hash, stable id, and SHA-256 are
+  unchanged;
 - queue a new or changed chunk;
 - remove a source only after its current collection scan is exhausted;
 - retain an unseen source as pending, non-complete evidence while a restarted
@@ -161,7 +162,9 @@ Reconcile the complete current inventory by stable id and content hash:
 Coverage reuse is strictly immediate-predecessor based. A changed, reappeared,
 or previously uncovered chunk stays uncovered unless the current pass ledger
 records its current hash and token count. Returning to a hash seen in an older
-pass never restores that older coverage.
+pass never restores that older coverage, but a later pass may record the same
+id/hash pair again after invalidation and fresh review. Coverage identities are
+therefore unique within each pass rather than across the append-only history.
 
 The append-only marker chain also preserves outcome history. An unchanged
 finding remains present until a later pass resolves it; it may disappear only
