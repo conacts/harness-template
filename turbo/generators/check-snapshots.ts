@@ -461,11 +461,13 @@ function checkGeneratorOutputContracts(): number {
           snippets: [
             "Tool closure checklist:",
             "Link this tool from the owning product action",
+            "Replace requiredActionIds with the owning action ids",
             "Add coverage catalog metadata once the descriptor is stable.",
             "Add an agent/tool journey before exposing the tool broadly.",
             'id: "documents.parse"',
             'toolName: "documents_parse"',
             'resource: "documents"',
+            "requiredActionIds: []",
             "needsApproval: true",
           ],
         },
