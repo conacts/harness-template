@@ -2639,6 +2639,16 @@ process.exit(23)
       runtimeSource:
         'import { createRequire } from "node:module"\nlet load\nload = createRequire(import.meta.url)\nload("./runtime-internal.cjs")\nexport const runtime = true\n',
     },
+    {
+      importForm: "copied loader declarations",
+      runtimeSource:
+        'import { createRequire } from "node:module"\nconst load = createRequire(import.meta.url)\nconst forwardedLoad = load\nforwardedLoad("./runtime-internal.cjs")\nexport const runtime = true\n',
+    },
+    {
+      importForm: "copied loader assignments",
+      runtimeSource:
+        'import { createRequire } from "node:module"\nconst load = createRequire(import.meta.url)\nlet forwardedLoad\nforwardedLoad = load\nforwardedLoad("./runtime-internal.cjs")\nexport const runtime = true\n',
+    },
   ])(
     "follows createRequire aliases from $importForm inside a classified runtime-adapter graph",
     ({ runtimeSource }) => {

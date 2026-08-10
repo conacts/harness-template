@@ -1647,7 +1647,7 @@ function collectCreateRequireBindings(sourceFile) {
  * @returns {Map<string, Array<{ declaration: import("typescript").VariableDeclaration, end: number, start: number }>>}
  */
 function collectCreateRequireAliases(sourceFile, bindings) {
-  /** @type {Array<{ declaration: import("typescript").VariableDeclaration, isAlias: boolean, start: number }>} */
+  /** @type {Array<{ declaration: import("typescript").VariableDeclaration, expression: import("typescript").Expression, start: number }>} */
   const events = []
   /** @type {Map<string, Array<{ declaration: import("typescript").VariableDeclaration, end: number, start: number }>>} */
   const aliases = new Map()
@@ -1657,11 +1657,9 @@ function collectCreateRequireAliases(sourceFile, bindings) {
     if (
       ts.isVariableDeclaration(node) &&
       ts.isIdentifier(node.name) &&
-      node.initializer !== undefined &&
-      ts.isCallExpression(node.initializer) &&
-      isCreateRequireFactory(node.initializer.expression, bindings)
+      node.initializer !== undefined
     ) {
-      events.push({ declaration: node, isAlias: true, start: node.end })
+      events.push({ declaration: node, expression: node.initializer, start: node.end })
     } else if (
       ts.isBinaryExpression(node) &&
       node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
@@ -1672,9 +1670,7 @@ function collectCreateRequireAliases(sourceFile, bindings) {
       if (declaration !== null) {
         events.push({
           declaration,
-          isAlias:
-            ts.isCallExpression(node.right) &&
-            isCreateRequireFactory(node.right.expression, bindings),
+          expression: node.right,
           start: node.end,
         })
       }
@@ -1685,30 +1681,34 @@ function collectCreateRequireAliases(sourceFile, bindings) {
 
   visit(sourceFile)
 
-  /** @type {Map<import("typescript").VariableDeclaration, Array<{ declaration: import("typescript").VariableDeclaration, isAlias: boolean, start: number }>>} */
-  const eventsByDeclaration = new Map()
+  events.sort((left, right) => left.start - right.start)
+
+  /** @type {Map<import("typescript").VariableDeclaration, { declaration: import("typescript").VariableDeclaration, end: number, start: number }>} */
+  const activeRanges = new Map()
 
   for (const event of events) {
-    const declarationEvents = eventsByDeclaration.get(event.declaration) ?? []
-    declarationEvents.push(event)
-    eventsByDeclaration.set(event.declaration, declarationEvents)
-  }
+    const activeRange = activeRanges.get(event.declaration)
 
-  for (const declarationEvents of eventsByDeclaration.values()) {
-    declarationEvents.sort((left, right) => left.start - right.start)
+    if (activeRange !== undefined) {
+      activeRange.end = event.start
+      activeRanges.delete(event.declaration)
+    }
 
-    for (const [index, event] of declarationEvents.entries()) {
-      if (!event.isAlias || !ts.isIdentifier(event.declaration.name)) {
-        continue
-      }
+    const isAlias =
+      (ts.isCallExpression(event.expression) &&
+        isCreateRequireFactory(event.expression.expression, bindings)) ||
+      (ts.isIdentifier(event.expression) && isUnshadowedIdentifierLoader(event.expression, aliases))
 
-      const ranges = aliases.get(event.declaration.name.text) ?? []
-      ranges.push({
+    if (isAlias && ts.isIdentifier(event.declaration.name)) {
+      const range = {
         declaration: event.declaration,
-        end: declarationEvents[index + 1]?.start ?? Number.POSITIVE_INFINITY,
+        end: Number.POSITIVE_INFINITY,
         start: event.start,
-      })
+      }
+      const ranges = aliases.get(event.declaration.name.text) ?? []
+      ranges.push(range)
       aliases.set(event.declaration.name.text, ranges)
+      activeRanges.set(event.declaration, range)
     }
   }
 
