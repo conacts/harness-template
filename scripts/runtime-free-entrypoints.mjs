@@ -693,15 +693,19 @@ function listRuntimeImportSpecifiers(file) {
       String.raw`\bimport${optionalModuleTrivia}\(${optionalModuleTrivia}(["'])([^"']+)\1(?=\s*[,)])`,
       "g"
     ),
-    new RegExp(String.raw`\brequire${optionalModuleTrivia}\(\s*(["'])([^"']+)\1\s*\)`, "g"),
+    new RegExp(
+      String.raw`\brequire${optionalModuleTrivia}\(${optionalModuleTrivia}(["'])([^"']+)\1${optionalModuleTrivia}\)`,
+      "g"
+    ),
     new RegExp(
       String.raw`\bimport${optionalModuleTrivia}\(${optionalModuleTrivia}` +
         "(`)((?:(?!\\$\\{)[^`\\r\\n])+)\\1(?=\\s*[,)])",
       "g"
     ),
     new RegExp(
-      String.raw`\brequire${optionalModuleTrivia}\(\s*` +
-        "(`)((?:(?!\\$\\{)[^`\\r\\n])+)\\1\\s*\\)",
+      String.raw`\brequire${optionalModuleTrivia}\(${optionalModuleTrivia}` +
+        "(`)((?:(?!\\$\\{)[^`\\r\\n])+)\\1" +
+        `${optionalModuleTrivia}\\)`,
       "g"
     ),
   ]
@@ -719,8 +723,14 @@ function listRuntimeImportSpecifiers(file) {
   for (const alias of listCreateRequireAliases(source)) {
     const escapedAlias = escapeRegularExpression(alias)
     const aliasPatterns = [
-      new RegExp(String.raw`\b${escapedAlias}\s*\(\s*(["'])([^"']+)\1\s*\)`, "g"),
-      new RegExp(`\\b${escapedAlias}\\s*\\(\\s*(\`)((?:(?!\\$\\{)[^\`\\r\\n])+)\\1\\s*\\)`, "g"),
+      new RegExp(
+        String.raw`\b${escapedAlias}\s*\(${optionalModuleTrivia}(["'])([^"']+)\1${optionalModuleTrivia}\)`,
+        "g"
+      ),
+      new RegExp(
+        `\\b${escapedAlias}\\s*\\(${optionalModuleTrivia}(\`)((?:(?!\\$\\{)[^\`\\r\\n])+)\\1${optionalModuleTrivia}\\)`,
+        "g"
+      ),
     ]
 
     for (const pattern of aliasPatterns) {

@@ -968,6 +968,11 @@ fs.copyFileSync(
         'require // Runtime-only edge.\n  ("./runtime-internal.mjs")\nexport const runtime = true\n',
     },
     {
+      loader: "comment trivia inside require parentheses",
+      runtimeSource:
+        'require(/* runtime edge */ "./runtime-internal.mjs" /* runtime target */)\nexport const runtime = true\n',
+    },
+    {
       loader: "option-bearing dynamic import",
       runtimeSource:
         'await import("./runtime-internal.mjs", { with: {} })\nexport const runtime = true\n',
@@ -1029,6 +1034,11 @@ fs.copyFileSync(
       importForm: "default imports",
       runtimeSource:
         'import module from "node:module"\nconst load = module.createRequire(import.meta.url)\nload("./runtime-internal.cjs")\nexport const runtime = true\n',
+    },
+    {
+      importForm: "named imports with call trivia",
+      runtimeSource:
+        'import { createRequire } from "node:module"\nconst load = createRequire(import.meta.url)\nload(/* runtime edge */ `./runtime-internal.cjs` /* runtime target */)\nexport const runtime = true\n',
     },
   ])(
     "follows createRequire aliases from $importForm inside a classified runtime-adapter graph",

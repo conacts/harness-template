@@ -97,7 +97,8 @@ Static binding imports, re-exports, side-effect imports, dynamic imports, and
 static calls through aliases created from named, namespace, or default
 `node:module` imports of `createRequire` remain
 part of that graph when comments precede the loader call's opening parenthesis
-or the module specifier; dynamic import options or attributes are also supported.
+or appear around a `require`/`createRequire` module specifier; dynamic import
+options or attributes are also supported.
 Runtime-free targets contained in that transitive graph remain denied; their
 runtime-free classification does not subtract them from the adapter or
 framework graph.
