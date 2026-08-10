@@ -61,6 +61,8 @@ Classification contains only intent that cannot be derived reliably:
 - registry eligibility and prospective item name;
 - required and intentionally absent surfaces;
 - runtime and provider constraints;
+- public entrypoint roles and explicitly denied provider/runtime dependencies
+  for architecture-sensitive packages;
 - explicit exceptions with reasons.
 
 Implementation kind and distribution role are separate. For example, a
@@ -69,6 +71,23 @@ not automatically part of the kernel or ready for registry publication.
 
 Do not copy workspace dependency lists or detected surface files into the
 classification. The report derives them from package manifests and source.
+
+For a workspace with `publicEntrypoints`, every package export key must appear
+exactly once in `runtimeFree`, `runtimeAdapters`, or `framework`. Node's root
+export sugar is classified as `.`, and a valid wildcard export key such as
+`./components/*` is classified using that same wildcard key.
+`providerDependencies` names non-derivable optional provider or cross-owner
+runtime edges that a runtime-free graph must not resolve. A temporary
+`publicEntrypoints.exceptions` record names the entrypoint, normalized local
+dependency or package specifier, linked `HAR-*` issue, and reason. The reserved
+`runtime-graph` dependency is an entrypoint-scoped exception only for a
+pre-existing transitive adapter/framework graph overlap owned by its linked
+issue; it does not exempt graph targets also owned by another workspace. The
+reserved `runtime-graph-overlap` dependency can accompany it when that linked
+issue explicitly owns the cross-workspace overlap. Neither exception exempts
+provider, local-boundary, or exact target checks. The architecture success
+record includes those exceptions as machine-readable debt; they are not silent
+allowlists.
 
 ## Derived Shape
 
@@ -173,6 +192,10 @@ When adding a workspace:
 3. run `pnpm invariants:report` and inspect warnings and surface statuses;
 4. run `pnpm architecture:check`, `pnpm workspace:check`, `pnpm docs:check`, and
    the normal package tests.
+
+If the workspace participates in the public-entrypoint contract, classify all
+generated exports in step 1 and keep provider/runtime composition behind an
+explicit adapter or framework role.
 
 When removing a workspace, remove its classification entry. An orphaned entry
 is a hard architecture failure.

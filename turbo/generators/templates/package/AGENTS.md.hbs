@@ -18,6 +18,11 @@ Define the first real lifecycle before expanding this package. A package should
 graduate only when its public interface, expected failures, tests, and first
 consumer are clear.
 
+The generated public exports start runtime-free. Keep every export classified
+in `repository.classification.json`; run `pnpm architecture:check` after adding
+an env, provider, database, default-service, or framework dependency to an
+export graph.
+
 ## Folder Contract
 
 {{#if isIncubator}}
