@@ -210,7 +210,7 @@ pnpm registry:check
 pnpm repo:health
 pnpm repo:health:benchmark
 pnpm review-progress:advance -- <advance-request.json
-pnpm review-progress:check -- --require-complete <comments.json
+pnpm review-progress:check -- --require-complete --repo owner/repository --pr 123
 pnpm security:advisories
 pnpm rename "Acme Platform" --dry-run
 pnpm workspace:check

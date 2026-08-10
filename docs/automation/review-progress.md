@@ -8,20 +8,21 @@ whose complete evidence cannot fit one reviewer pass. Read it with
 
 The executable schema/reconciler, validator, and marker-chain parser live in
 `scripts/review-progress.mjs`, `scripts/review-progress-validation.mjs`, and
-`scripts/review-progress-marker.mjs`. The parser consumes structured GitHub
-comment metadata rather than untrusted Markdown. Validate a JSON transcript
-containing the normalized lowercase GitHub `owner/name`, PR number, current
-base/head SHAs, PR author login, and ordered conversation comments with:
+`scripts/review-progress-marker.mjs`. Operator commands obtain the PR author,
+current base/head SHAs, and every ordered top-level conversation comment
+directly from GitHub through authenticated `gh api` requests. They do not
+accept a caller-supplied identity or comment transcript. Validate the current
+trusted marker chain with:
 
 ```bash
-pnpm review-progress:check -- <comments.json
-pnpm review-progress:check -- --require-complete <comments.json
+pnpm review-progress:check -- --repo owner/repository --pr 123
+pnpm review-progress:check -- --require-complete --repo owner/repository --pr 123
 ```
 
 Both commands are read-only and emit one JSON result. `--require-complete`
 fails until the latest manifest proves complete current coverage. It does not
 approve or merge the PR; the ordinary exact-head review gates still apply.
-The transcript's trusted current base/head must equal the latest manifest key,
+GitHub's current base/head must equal the latest manifest key,
 so a previously complete chain fails after either ref advances.
 
 Every comment containing a marker must be authored by an identity in
@@ -39,32 +40,20 @@ pnpm review-progress:advance -- <advance-request.json
 ```json
 {
   "parentManifestHash": "<sha256>",
-  "transcript": {
-    "repository": "owner/repository",
-    "pullRequest": 123,
-    "baseSha": "<current-40-hex-base-sha>",
-    "headSha": "<current-40-hex-head-sha>",
-    "pullRequestAuthor": { "login": "author" },
-    "comments": [
-      {
-        "id": "<github-comment-id>",
-        "author": { "login": "trusted-reviewer" },
-        "body": "<complete-comment-body>"
-      }
-    ]
-  },
   "snapshot": { "...": "ReviewProgressSnapshot" },
   "pass": { "...": "ReviewProgressPassInput; omit for pass 0" }
 }
 ```
 
-The request contains `transcript`, the complete current `snapshot`, an explicit
-`parentManifestHash`, and `pass` input when advancing. Use
-`parentManifestHash: null` only to create pass 0. The command reconciles and
-seals the next manifest, validates the complete trusted chain, and emits one
-parseable JSON result whose `marker` is the exact PR-comment body to append.
-Unlike the read-only checker, the advance command may ingest a chain whose
-latest key is stale, but its newly sealed candidate must match the transcript's
+The request contains the complete current `snapshot`, an explicit
+`parentManifestHash`, and `pass` input when advancing. The command derives the
+repository and PR from the snapshot, fetches their authenticated metadata and
+complete paginated comment stream, and rejects any caller-supplied `transcript`
+field. Use `parentManifestHash: null` only to create pass 0. The command
+reconciles and seals the next manifest, validates the complete trusted chain,
+and emits one parseable JSON result whose `marker` is the exact PR-comment body
+to append. Unlike the read-only checker, the advance command may ingest a chain
+whose latest key is stale, but its newly sealed candidate must match GitHub's
 current base/head. This is the only path that converts old coverage into a
 validated current-key child. It does not mutate GitHub. Replaying a request
 after its marker appears returns that same marker with `alreadyPresent: true`;

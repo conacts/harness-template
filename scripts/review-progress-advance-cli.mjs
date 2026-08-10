@@ -5,6 +5,7 @@ import {
   createReviewProgressManifest,
   getReviewProgressAction,
 } from "./review-progress.mjs"
+import { loadAuthenticatedReviewProgressTranscript } from "./review-progress-github.mjs"
 import {
   assertReviewProgressChain,
   parseReviewProgressMarkers,
@@ -24,12 +25,16 @@ function assertAdvanceRequest(value) {
     !isPlainObject(value) ||
     !("parentManifestHash" in value) ||
     (value.parentManifestHash !== null && typeof value.parentManifestHash !== "string") ||
-    !isPlainObject(value.transcript) ||
     !isPlainObject(value.snapshot) ||
     (value.pass !== undefined && !isPlainObject(value.pass))
   ) {
     throw new ReviewProgressValidationError([
-      "advance request must include parentManifestHash, transcript, and snapshot",
+      "advance request must include parentManifestHash and snapshot",
+    ])
+  }
+  if ("transcript" in value) {
+    throw new ReviewProgressValidationError([
+      "advance request cannot include caller-supplied transcript metadata",
     ])
   }
 }
@@ -51,7 +56,11 @@ if (args.length > 1) {
     const parsed = JSON.parse(readFileSync(inputPath === "-" ? 0 : inputPath, "utf8"))
     assertAdvanceRequest(parsed)
     const request = parsed
-    const manifests = parseReviewProgressMarkers(request.transcript, {
+    const transcript = loadAuthenticatedReviewProgressTranscript({
+      repository: request.snapshot.repository,
+      pullRequest: request.snapshot.pullRequest,
+    })
+    const manifests = parseReviewProgressMarkers(transcript, {
       allowEmpty: true,
       allowStaleReviewKey: true,
     })
@@ -106,22 +115,19 @@ if (args.length > 1) {
       }
     }
 
-    if (candidate.pullRequest !== request.transcript.pullRequest) {
+    if (candidate.pullRequest !== transcript.pullRequest) {
       throw new ReviewProgressValidationError([
-        `advance transcript pull request ${String(request.transcript.pullRequest)} does not match candidate ${String(candidate.pullRequest)}`,
+        `authenticated pull request ${String(transcript.pullRequest)} does not match candidate ${String(candidate.pullRequest)}`,
       ])
     }
-    if (candidate.repository !== request.transcript.repository) {
+    if (candidate.repository !== transcript.repository) {
       throw new ReviewProgressValidationError([
-        `advance transcript repository ${String(request.transcript.repository)} does not match candidate ${candidate.repository}`,
+        `authenticated repository ${String(transcript.repository)} does not match candidate ${candidate.repository}`,
       ])
     }
-    if (
-      candidate.baseSha !== request.transcript.baseSha ||
-      candidate.headSha !== request.transcript.headSha
-    ) {
+    if (candidate.baseSha !== transcript.baseSha || candidate.headSha !== transcript.headSha) {
       throw new ReviewProgressValidationError([
-        `advance candidate key ${candidate.key} does not match current transcript base/head ${String(request.transcript.baseSha)}:${String(request.transcript.headSha)}`,
+        `advance candidate key ${candidate.key} does not match authenticated current base/head ${String(transcript.baseSha)}:${String(transcript.headSha)}`,
       ])
     }
 

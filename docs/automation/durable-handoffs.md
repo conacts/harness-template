@@ -246,10 +246,11 @@ for the rules themselves.
 
 An oversized review remains on its existing PR and exact head. A later reviewer
 must read the complete ordered `codex-review-progress` chain, validate it with
-`pnpm review-progress:check` using structured GitHub comment and author
-metadata, confirm the recorded base/head still matches, and resume only
-current-hash remaining chunks or collection cursors. It never adopts a
-reviewer's unrecorded local memory or accepts contributor-authored progress.
+`pnpm review-progress:check -- --repo owner/repository --pr number`, which
+fetches authenticated GitHub comment, author, and current-ref metadata; then
+resume only current-hash remaining chunks or collection cursors. It never
+adopts a reviewer's unrecorded local memory or accepts contributor-authored
+progress.
 
 Each valid appended progress marker releases only that bounded review pass and
 leaves Linear `In Review`. It does not add a routing label or authorize code

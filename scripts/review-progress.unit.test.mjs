@@ -1,5 +1,8 @@
 import assert from "node:assert/strict"
 import { spawnSync } from "node:child_process"
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { delimiter, join } from "node:path"
 import test from "node:test"
 
 import {
@@ -43,6 +46,52 @@ const nextHeadSha = "d".repeat(40)
 const initialTime = "2026-08-10T12:00:00.000Z"
 const trustedReviewAuthor = "chatgpt-codex-connector"
 const repository = "conacts/harness-template"
+
+function createGitHubCliStub() {
+  const directory = mkdtempSync(join(tmpdir(), "review-progress-gh-"))
+  const executable = join(directory, "gh")
+  const transcriptPath = join(directory, "transcript.json")
+  writeFileSync(
+    executable,
+    `#!/usr/bin/env node
+const { readFileSync } = require("node:fs")
+const transcript = JSON.parse(readFileSync(process.env.REVIEW_PROGRESS_GITHUB_STUB_FILE, "utf8"))
+const endpoint = process.argv.at(-1) ?? ""
+if (endpoint.includes("/pulls/")) {
+  process.stdout.write(JSON.stringify({
+    number: transcript.pullRequest,
+    user: transcript.pullRequestAuthor,
+    base: { sha: transcript.baseSha },
+    head: { sha: transcript.headSha },
+  }))
+} else if (endpoint.includes("/issues/") && endpoint.includes("/comments")) {
+  process.stdout.write(JSON.stringify([transcript.comments.map((comment) => ({
+    id: comment.id,
+    user: comment.author,
+    body: comment.body,
+  }))]))
+} else {
+  process.exitCode = 2
+}
+`
+  )
+  chmodSync(executable, 0o755)
+
+  return {
+    /** @param {ReturnType<typeof makeCommentTranscript>} transcript */
+    envFor(transcript) {
+      writeFileSync(transcriptPath, JSON.stringify(transcript))
+      return {
+        ...process.env,
+        PATH: `${directory}${delimiter}${process.env.PATH ?? ""}`,
+        REVIEW_PROGRESS_GITHUB_STUB_FILE: transcriptPath,
+      }
+    },
+    cleanup() {
+      rmSync(directory, { recursive: true, force: true })
+    },
+  }
+}
 
 /**
  * @param {string[]} bodies
@@ -1616,160 +1665,228 @@ void test("serializes stable identifiers containing double hyphens without break
   )
 })
 
-void test("exposes a read-only JSON validator command with an optional completion gate", () => {
-  const snapshot = makeSnapshot()
-  const initial = createReviewProgressManifest(snapshot)
-  const complete = advanceReviewProgress(initial, snapshot, {
-    coveredChunkIds: allRemainingChunkIds(initial),
-    collectionPages: {},
-  })
-  const completeTranscript = makeCommentTranscript(
-    [initial, complete].map((manifest) => serializeReviewProgressMarker(manifest))
-  )
-  const success = spawnSync(
-    process.execPath,
-    ["scripts/review-progress-cli.mjs", "--require-complete"],
-    { cwd: process.cwd(), input: JSON.stringify(completeTranscript), encoding: "utf8" }
-  )
-
-  assert.equal(success.status, 0, success.stderr)
-  /** @type {unknown} */
-  const report = JSON.parse(success.stdout)
-  assert.ok(isPlainObject(report))
-  assert.equal(report.ok, true)
-  assert.equal(report.status, "complete")
-  assert.ok(isPlainObject(report.action))
-  assert.equal(report.action.mergeAuthorized, false)
-
-  const staleKey = spawnSync(
-    process.execPath,
-    ["scripts/review-progress-cli.mjs", "--require-complete"],
-    {
-      cwd: process.cwd(),
-      input: JSON.stringify(
-        makeCommentTranscript(
-          [initial, complete].map((manifest) => serializeReviewProgressMarker(manifest)),
-          { base: nextBaseSha, head: nextHeadSha }
-        )
-      ),
-      encoding: "utf8",
-    }
-  )
-  assert.equal(staleKey.status, 1)
-  assert.match(staleKey.stderr, /does not match current base\/head/u)
-
-  const incomplete = spawnSync(
-    process.execPath,
-    ["scripts/review-progress-cli.mjs", "--require-complete"],
-    {
-      cwd: process.cwd(),
-      input: JSON.stringify(makeCommentTranscript([serializeReviewProgressMarker(initial)])),
-      encoding: "utf8",
-    }
-  )
-  assert.equal(incomplete.status, 1)
-  /** @type {unknown} */
-  const incompleteReport = JSON.parse(incomplete.stderr)
-  assert.ok(isPlainObject(incompleteReport))
-  assert.equal(incompleteReport.ok, false)
-})
-
-void test("exposes an idempotent parent-keyed command that creates and advances markers", () => {
-  const snapshot = makeSnapshot()
-  const emptyTranscript = makeCommentTranscript([])
-  const initialRequest = {
-    parentManifestHash: null,
-    transcript: emptyTranscript,
-    snapshot,
-  }
-  const firstCreate = spawnSync(process.execPath, ["scripts/review-progress-advance-cli.mjs"], {
-    cwd: process.cwd(),
-    input: JSON.stringify(initialRequest),
-    encoding: "utf8",
-  })
-  const repeatedCreate = spawnSync(process.execPath, ["scripts/review-progress-advance-cli.mjs"], {
-    cwd: process.cwd(),
-    input: JSON.stringify(initialRequest),
-    encoding: "utf8",
-  })
-  assert.equal(firstCreate.status, 0, firstCreate.stderr)
-  assert.equal(repeatedCreate.status, 0, repeatedCreate.stderr)
-  const created = parseObjectJson(firstCreate.stdout)
-  const repeated = parseObjectJson(repeatedCreate.stdout)
-  assert.equal(typeof created.manifestHash, "string")
-  assert.equal(typeof created.marker, "string")
-  assert.equal(typeof repeated.manifestHash, "string")
-  assert.equal(typeof repeated.marker, "string")
-  assert.equal(created.manifestHash, repeated.manifestHash)
-  assert.equal(created.marker, repeated.marker)
-  assert.equal(created.alreadyPresent, false)
-
-  const initial = createReviewProgressManifest(snapshot)
-  const initialTranscript = makeCommentTranscript([created.marker])
-  const advanceRequest = {
-    parentManifestHash: created.manifestHash,
-    transcript: initialTranscript,
-    snapshot,
-    pass: {
+void test("fetches authenticated GitHub state for the read-only completion gate", () => {
+  const github = createGitHubCliStub()
+  try {
+    const snapshot = makeSnapshot()
+    const initial = createReviewProgressManifest(snapshot)
+    const complete = advanceReviewProgress(initial, snapshot, {
       coveredChunkIds: allRemainingChunkIds(initial),
       collectionPages: {},
-    },
-  }
-  const firstAdvance = spawnSync(process.execPath, ["scripts/review-progress-advance-cli.mjs"], {
-    cwd: process.cwd(),
-    input: JSON.stringify(advanceRequest),
-    encoding: "utf8",
-  })
-  assert.equal(firstAdvance.status, 0, firstAdvance.stderr)
-  const advanced = parseObjectJson(firstAdvance.stdout)
-  assert.equal(typeof advanced.manifestHash, "string")
-  assert.equal(typeof advanced.marker, "string")
-  assert.equal(advanced.status, "complete")
-  assert.equal(advanced.alreadyPresent, false)
+    })
+    const completeTranscript = makeCommentTranscript(
+      [initial, complete].map((manifest) => serializeReviewProgressMarker(manifest))
+    )
+    const success = spawnSync(
+      process.execPath,
+      [
+        "scripts/review-progress-cli.mjs",
+        "--require-complete",
+        "--repo",
+        repository,
+        "--pr",
+        "240",
+      ],
+      { cwd: process.cwd(), encoding: "utf8", env: github.envFor(completeTranscript) }
+    )
 
-  const replayRequest = {
-    ...advanceRequest,
-    transcript: makeCommentTranscript([created.marker, advanced.marker]),
-  }
-  const replay = spawnSync(process.execPath, ["scripts/review-progress-advance-cli.mjs"], {
-    cwd: process.cwd(),
-    input: JSON.stringify(replayRequest),
-    encoding: "utf8",
-  })
-  assert.equal(replay.status, 0, replay.stderr)
-  const replayed = parseObjectJson(replay.stdout)
-  assert.equal(replayed.alreadyPresent, true)
-  assert.equal(replayed.manifestHash, advanced.manifestHash)
-  assert.equal(replayed.marker, advanced.marker)
+    assert.equal(success.status, 0, success.stderr)
+    /** @type {unknown} */
+    const report = JSON.parse(success.stdout)
+    assert.ok(isPlainObject(report))
+    assert.equal(report.ok, true)
+    assert.equal(report.status, "complete")
+    assert.ok(isPlainObject(report.action))
+    assert.equal(report.action.mergeAuthorized, false)
 
-  const changedHeadSnapshot = makeSnapshot({
-    recordedAt: "2026-08-10T12:30:00.000Z",
-    base: nextBaseSha,
-    head: nextHeadSha,
-  })
-  changedHeadSnapshot.collections = makeFreshCollections(changedHeadSnapshot, "cli-head-v2")
-  const changedHeadRequest = {
-    parentManifestHash: advanced.manifestHash,
-    transcript: makeCommentTranscript([created.marker, advanced.marker], {
+    const staleKey = spawnSync(
+      process.execPath,
+      [
+        "scripts/review-progress-cli.mjs",
+        "--require-complete",
+        "--repo",
+        repository,
+        "--pr",
+        "240",
+      ],
+      {
+        cwd: process.cwd(),
+        env: github.envFor(
+          makeCommentTranscript(
+            [initial, complete].map((manifest) => serializeReviewProgressMarker(manifest)),
+            { base: nextBaseSha, head: nextHeadSha }
+          )
+        ),
+        encoding: "utf8",
+      }
+    )
+    assert.equal(staleKey.status, 1)
+    assert.match(staleKey.stderr, /does not match current base\/head/u)
+
+    const incomplete = spawnSync(
+      process.execPath,
+      [
+        "scripts/review-progress-cli.mjs",
+        "--require-complete",
+        "--repo",
+        repository,
+        "--pr",
+        "240",
+      ],
+      {
+        cwd: process.cwd(),
+        env: github.envFor(makeCommentTranscript([serializeReviewProgressMarker(initial)])),
+        encoding: "utf8",
+      }
+    )
+    assert.equal(incomplete.status, 1)
+    /** @type {unknown} */
+    const incompleteReport = JSON.parse(incomplete.stderr)
+    assert.ok(isPlainObject(incompleteReport))
+    assert.equal(incompleteReport.ok, false)
+
+    const forgedTranscript = spawnSync(
+      process.execPath,
+      [
+        "scripts/review-progress-cli.mjs",
+        "--require-complete",
+        "--repo",
+        repository,
+        "--pr",
+        "240",
+      ],
+      {
+        cwd: process.cwd(),
+        input: JSON.stringify(completeTranscript),
+        env: github.envFor(makeCommentTranscript([])),
+        encoding: "utf8",
+      }
+    )
+    assert.equal(forgedTranscript.status, 1)
+    assert.match(forgedTranscript.stderr, /no codex-review-progress marker was found/u)
+  } finally {
+    github.cleanup()
+  }
+})
+
+void test("authenticates GitHub state before creating or advancing markers", () => {
+  const github = createGitHubCliStub()
+  try {
+    const snapshot = makeSnapshot()
+    const emptyTranscript = makeCommentTranscript([])
+    const initialRequest = {
+      parentManifestHash: null,
+      snapshot,
+    }
+    const firstCreate = spawnSync(process.execPath, ["scripts/review-progress-advance-cli.mjs"], {
+      cwd: process.cwd(),
+      input: JSON.stringify(initialRequest),
+      encoding: "utf8",
+      env: github.envFor(emptyTranscript),
+    })
+    const repeatedCreate = spawnSync(
+      process.execPath,
+      ["scripts/review-progress-advance-cli.mjs"],
+      {
+        cwd: process.cwd(),
+        input: JSON.stringify(initialRequest),
+        encoding: "utf8",
+        env: github.envFor(emptyTranscript),
+      }
+    )
+    assert.equal(firstCreate.status, 0, firstCreate.stderr)
+    assert.equal(repeatedCreate.status, 0, repeatedCreate.stderr)
+    const created = parseObjectJson(firstCreate.stdout)
+    const repeated = parseObjectJson(repeatedCreate.stdout)
+    assert.equal(typeof created.manifestHash, "string")
+    assert.equal(typeof created.marker, "string")
+    assert.equal(typeof repeated.manifestHash, "string")
+    assert.equal(typeof repeated.marker, "string")
+    assert.equal(created.manifestHash, repeated.manifestHash)
+    assert.equal(created.marker, repeated.marker)
+    assert.equal(created.alreadyPresent, false)
+
+    const initial = createReviewProgressManifest(snapshot)
+    const initialTranscript = makeCommentTranscript([created.marker])
+    const advanceRequest = {
+      parentManifestHash: created.manifestHash,
+      snapshot,
+      pass: {
+        coveredChunkIds: allRemainingChunkIds(initial),
+        collectionPages: {},
+      },
+    }
+    const firstAdvance = spawnSync(process.execPath, ["scripts/review-progress-advance-cli.mjs"], {
+      cwd: process.cwd(),
+      input: JSON.stringify(advanceRequest),
+      encoding: "utf8",
+      env: github.envFor(initialTranscript),
+    })
+    assert.equal(firstAdvance.status, 0, firstAdvance.stderr)
+    const advanced = parseObjectJson(firstAdvance.stdout)
+    assert.equal(typeof advanced.manifestHash, "string")
+    assert.equal(typeof advanced.marker, "string")
+    assert.equal(advanced.status, "complete")
+    assert.equal(advanced.alreadyPresent, false)
+
+    const replay = spawnSync(process.execPath, ["scripts/review-progress-advance-cli.mjs"], {
+      cwd: process.cwd(),
+      input: JSON.stringify(advanceRequest),
+      encoding: "utf8",
+      env: github.envFor(makeCommentTranscript([created.marker, advanced.marker])),
+    })
+    assert.equal(replay.status, 0, replay.stderr)
+    const replayed = parseObjectJson(replay.stdout)
+    assert.equal(replayed.alreadyPresent, true)
+    assert.equal(replayed.manifestHash, advanced.manifestHash)
+    assert.equal(replayed.marker, advanced.marker)
+
+    const changedHeadSnapshot = makeSnapshot({
+      recordedAt: "2026-08-10T12:30:00.000Z",
       base: nextBaseSha,
       head: nextHeadSha,
-    }),
-    snapshot: changedHeadSnapshot,
-    pass: {
-      coveredChunkIds: [],
-      collectionPages: pageLedger(changedHeadSnapshot.collections),
-    },
-  }
-  const changedHeadAdvance = spawnSync(
-    process.execPath,
-    ["scripts/review-progress-advance-cli.mjs"],
-    {
-      cwd: process.cwd(),
-      input: JSON.stringify(changedHeadRequest),
-      encoding: "utf8",
+    })
+    changedHeadSnapshot.collections = makeFreshCollections(changedHeadSnapshot, "cli-head-v2")
+    const changedHeadRequest = {
+      parentManifestHash: advanced.manifestHash,
+      snapshot: changedHeadSnapshot,
+      pass: {
+        coveredChunkIds: [],
+        collectionPages: pageLedger(changedHeadSnapshot.collections),
+      },
     }
-  )
-  assert.equal(changedHeadAdvance.status, 0, changedHeadAdvance.stderr)
-  const changedHeadAdvanced = parseObjectJson(changedHeadAdvance.stdout)
-  assert.equal(changedHeadAdvanced.key, `${nextBaseSha}:${nextHeadSha}`)
+    const changedHeadAdvance = spawnSync(
+      process.execPath,
+      ["scripts/review-progress-advance-cli.mjs"],
+      {
+        cwd: process.cwd(),
+        input: JSON.stringify(changedHeadRequest),
+        encoding: "utf8",
+        env: github.envFor(
+          makeCommentTranscript([created.marker, advanced.marker], {
+            base: nextBaseSha,
+            head: nextHeadSha,
+          })
+        ),
+      }
+    )
+    assert.equal(changedHeadAdvance.status, 0, changedHeadAdvance.stderr)
+    const changedHeadAdvanced = parseObjectJson(changedHeadAdvance.stdout)
+    assert.equal(changedHeadAdvanced.key, `${nextBaseSha}:${nextHeadSha}`)
+
+    const callerSuppliedTranscript = spawnSync(
+      process.execPath,
+      ["scripts/review-progress-advance-cli.mjs"],
+      {
+        cwd: process.cwd(),
+        input: JSON.stringify({ ...initialRequest, transcript: initialTranscript }),
+        encoding: "utf8",
+        env: github.envFor(emptyTranscript),
+      }
+    )
+    assert.equal(callerSuppliedTranscript.status, 1)
+    assert.match(callerSuppliedTranscript.stderr, /cannot include caller-supplied transcript/u)
+  } finally {
+    github.cleanup()
+  }
 })

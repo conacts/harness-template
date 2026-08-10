@@ -18,7 +18,7 @@ pnpm --filter <workspace> test:int
 pnpm --filter <workspace> test:e2e
 node --test scripts/review-progress.unit.test.mjs
 pnpm review-progress:advance -- <advance-request.json
-pnpm review-progress:check -- --require-complete <comments.json
+pnpm review-progress:check -- --require-complete --repo owner/repository --pr 123
 ```
 
 Before choosing test scope, run the affected-change workflow in

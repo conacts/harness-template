@@ -174,7 +174,6 @@ export interface ReviewProgressCommentTranscript {
 
 export interface ReviewProgressAdvanceRequest {
   parentManifestHash: string | null
-  transcript: ReviewProgressCommentTranscript
   snapshot: ReviewProgressSnapshot
   pass?: ReviewProgressPassInput
 }
