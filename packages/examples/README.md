@@ -186,6 +186,15 @@ example constructor, `graph.ts` owns deterministic resolved graph construction,
 and `testing/` contains scenario-specific DB composition internals. `local/`
 is the deliberate local/development runtime adapter consumed by the CLI.
 
+The artifact-workflow materializer creates one package-local typed context after
+identity setup. That context binds the actor, audit context, organization, run,
+storage service, user, and workspace shared by the document/evidence, export,
+and agent/chat steps. Package-specific authorization remains constructed in
+each owning step, while auth-record callbacks and resolved-example cleanup stay
+outside the context. The context is an internal locality tool; it is not part of
+the public materializer or CLI adapter contract and must not be generalized
+across unrelated examples.
+
 `pnpm gen example` is reserved as a future docs-only generator placeholder for
 this shape. It should generate complete example graph rails inside
 `packages/examples` only after package-local scenarios are stable. It should not

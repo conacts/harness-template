@@ -6,6 +6,7 @@ import { materializeArtifactWorkflowAgentChatEffect } from "./agent-chat.js"
 import { materializeArtifactWorkflowDocumentEvidenceEffect } from "./document-evidence.js"
 import { materializeArtifactWorkflowExportEffect } from "./export-artifact.js"
 import { materializeArtifactWorkflowIdentityEffect } from "./identity.js"
+import { createArtifactWorkflowMaterializationContext } from "./materialization-context.js"
 import { createMaterializedArtifactWorkflowResolvedExample } from "./resolved.js"
 import { createArtifactWorkflowStorageService } from "./storage.js"
 import { artifactWorkflowMaterializerTargetBrand } from "./types.js"
@@ -69,34 +70,19 @@ export const materializeArtifactWorkflowExampleEffect = Effect.fn(
 
   const identity = yield* materializeArtifactWorkflowIdentityEffect(input)
   const storageService = createArtifactWorkflowStorageService(input.runId)
-  const documentEvidence = yield* materializeArtifactWorkflowDocumentEvidenceEffect({
-    actor: identity.actor,
-    auditContext: identity.auditContext,
-    organizationId: identity.organizationRecord.id,
+  const context = createArtifactWorkflowMaterializationContext({
+    identity,
     runId: input.runId,
     storageService,
-    userId: identity.userRecord.id,
-    workspaceId: identity.workspace.id,
   })
+  const documentEvidence = yield* materializeArtifactWorkflowDocumentEvidenceEffect(context)
   const exportResult = yield* materializeArtifactWorkflowExportEffect({
-    actor: identity.actor,
-    auditContext: identity.auditContext,
+    context,
     documentEvidence,
-    organizationId: identity.organizationRecord.id,
-    runId: input.runId,
-    storageService,
-    userId: identity.userRecord.id,
-    workspaceId: identity.workspace.id,
   })
   const agentChat = yield* materializeArtifactWorkflowAgentChatEffect({
-    actor: identity.actor,
-    auditContext: identity.auditContext,
+    context,
     exportResult,
-    organizationId: identity.organizationRecord.id,
-    runId: input.runId,
-    storageService,
-    userId: identity.userRecord.id,
-    workspaceId: identity.workspace.id,
   })
   const resolvedExample = createMaterializedArtifactWorkflowResolvedExample({
     agentChat,
