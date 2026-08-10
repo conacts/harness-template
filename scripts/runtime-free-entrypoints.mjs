@@ -1073,6 +1073,22 @@ function isValidPackageExportTarget(packageDirectory, target) {
     return false
   }
 
+  const rawPath = target.slice(2).split(/[?#]/u, 1)[0]
+
+  for (const rawSegment of rawPath.split("/")) {
+    let segment
+
+    try {
+      segment = decodeURIComponent(rawSegment)
+    } catch {
+      return false
+    }
+
+    if ([".", "..", "node_modules"].includes(segment.toLowerCase())) {
+      return false
+    }
+  }
+
   try {
     const packageRoot = path.resolve(packageDirectory)
     const baseUrl = pathToFileURL(`${packageRoot}${path.sep}`)
@@ -1793,13 +1809,43 @@ function isUnshadowedIdentifierLoader(identifier, createRequireAliases) {
   const position = identifier.getStart()
   const activeRanges = createRequireAliases
     .get(identifier.text)
-    ?.filter((range) => position >= range.start && position < range.end)
+    ?.filter(
+      (range) =>
+        (position >= range.start && position < range.end) ||
+        isLoaderCapturedBeforeRange(identifier, range)
+    )
 
   return (
     activeRanges !== undefined &&
     activeRanges.length > 0 &&
     !isIdentifierShadowed(identifier, new Set(activeRanges.map((range) => range.declaration)))
   )
+}
+
+/**
+ * @param {import("typescript").Identifier} identifier
+ * @param {{ declaration: import("typescript").VariableDeclaration, end: number, start: number }} range
+ */
+function isLoaderCapturedBeforeRange(identifier, range) {
+  if (
+    identifier.getStart() >= range.start ||
+    !variableDeclarationScopesIdentifier(range.declaration, identifier)
+  ) {
+    return false
+  }
+
+  for (let current = identifier.parent; !ts.isSourceFile(current); current = current.parent) {
+    if (!ts.isFunctionLike(current)) {
+      continue
+    }
+
+    const functionContainsDeclaration =
+      current.getStart() <= range.declaration.getStart() && current.end >= range.declaration.end
+
+    return !functionContainsDeclaration && current.end <= range.start
+  }
+
+  return false
 }
 
 /**

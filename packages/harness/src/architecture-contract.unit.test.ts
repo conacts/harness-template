@@ -1463,7 +1463,7 @@ process.exit(23)
     }
   })
 
-  it("skips invalid package targets before selecting an export-array fallback", () => {
+  it("skips invalid outside-package and dot-segment export-array targets", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
     const packageJsonPath = path.join(packageDirectory, "package.json")
@@ -1479,6 +1479,7 @@ process.exit(23)
             ...packageJson.exports,
             ".": [
               "../outside-package.mjs",
+              "./missing/../normalized-missing.mjs",
               {
                 production: "./dist/core.mjs",
                 default: "./src/core.mjs",
@@ -2648,6 +2649,11 @@ process.exit(23)
       importForm: "copied loader assignments",
       runtimeSource:
         'import { createRequire } from "node:module"\nconst load = createRequire(import.meta.url)\nlet forwardedLoad\nforwardedLoad = load\nforwardedLoad("./runtime-internal.cjs")\nexport const runtime = true\n',
+    },
+    {
+      importForm: "pre-assignment closure captures",
+      runtimeSource:
+        'import { createRequire } from "node:module"\nlet load\nconst invoke = () => load("./runtime-internal.cjs")\nload = createRequire(import.meta.url)\ninvoke()\nexport const runtime = true\n',
     },
   ])(
     "follows createRequire aliases from $importForm inside a classified runtime-adapter graph",
