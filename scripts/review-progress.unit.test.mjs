@@ -1293,6 +1293,38 @@ void test("rejects collection-source removal before replacement-scan exhaustion"
   )
 })
 
+void test("rejects a snapshot that omits a previously open collection", () => {
+  const optionalEvent = makeSource({
+    kind: "timeline_events",
+    id: "source:timeline_events:primary",
+    tokens: [1],
+  })
+  optionalEvent.collectionId = "collection:timeline_events"
+  const openOptionalCollection = makeCollection("timeline_events", [optionalEvent.id], {
+    pageCount: 1,
+    lastCursor: null,
+    nextCursor: "cursor:timeline-events:101",
+    exhausted: false,
+  })
+  const initialSnapshot = makeSnapshot({ sources: [optionalEvent] })
+  initialSnapshot.collections.push(openOptionalCollection)
+  const initial = createReviewProgressManifest(initialSnapshot)
+
+  const omittedCollectionSnapshot = makeSnapshot({
+    recordedAt: "2026-08-10T12:10:00.000Z",
+  })
+  assert.throws(
+    () =>
+      advanceReviewProgress(initial, omittedCollectionSnapshot, {
+        coveredChunkIds: [],
+        collectionPages: {},
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("snapshot omitted open collection collection:timeline_events")
+  )
+})
+
 void test("rejects historical coverage replay after a chunk hash changes and reverts", () => {
   const initialSnapshot = makeSnapshot()
   const initial = createReviewProgressManifest(initialSnapshot)

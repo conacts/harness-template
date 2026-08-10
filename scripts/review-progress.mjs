@@ -213,6 +213,13 @@ function reconcileManifest(manifest, snapshot) {
   const incomingCollectionMap = new Map(
     incomingCollections.map((collection) => [collection.id, collection])
   )
+  for (const previousCollection of previousCollections.values()) {
+    if (!previousCollection.exhausted && !incomingCollectionMap.has(previousCollection.id)) {
+      throw new ReviewProgressValidationError([
+        `snapshot omitted open collection ${previousCollection.id}`,
+      ])
+    }
+  }
   /** @type {ReviewProgressSource[]} */
   const reconciledSources = []
   /** @type {string[]} */

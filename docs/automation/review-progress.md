@@ -256,7 +256,8 @@ Unchanged chunks from those and other sources may be reused only by id-and-hash
 equality. A conversation, Linear comment, review, thread, or check change starts
 a new collection scan; unchanged items may be reused, while new or changed
 items remain queued. Deletion is accepted only after exhaustion proves the item
-is absent.
+is absent. A later snapshot cannot omit a previously open collection; it must
+continue that scan or replace it with an explicit, valid collection state.
 
 Immediately before a final decision, refresh the PR head, base, collection
 freshness facts, unresolved threads, and checks. Any change requires another
