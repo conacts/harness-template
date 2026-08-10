@@ -17,6 +17,7 @@ import {
   type WorkspacesService,
 } from "@repo/workspaces"
 import { buildWorkspaceActorContext, buildWorkspaceRecord } from "@repo/workspaces/testing"
+import { createProductActorAccessAuthorization } from "../../access-authorization.js"
 import { apiKeyHeaderName, type ApiKeyVerifier } from "../../middleware/api-key-auth.js"
 import { errorHandler } from "../../middleware/error-handler.js"
 
@@ -395,34 +396,7 @@ function createWorkspacesServiceStub(
 function createExpectedWorkspaceAuthorization(
   actor: ProductActorContext
 ): WorkspaceActorContext["authorization"] {
-  const permissionGrants = Object.entries(actor.permissions)
-    .map(([resource, permissions]) => ({
-      permissions: [...new Set(permissions)].sort(),
-      resource,
-    }))
-    .sort((left, right) => left.resource.localeCompare(right.resource))
-
-  if (actor.actorType === "user") {
-    return {
-      actor: {
-        organizationId: actor.organizationId,
-        type: "user",
-        userId: actor.userId,
-      },
-      permissionGrants,
-    }
-  }
-
-  return {
-    actor: {
-      apiKeyId: actor.apiKeyId,
-      configId: actor.configId,
-      environment: actor.environment,
-      organizationId: actor.organizationId,
-      type: "api_key",
-    },
-    permissionGrants,
-  }
+  return createProductActorAccessAuthorization(actor)
 }
 
 function createWorkspaceCapabilityActor(

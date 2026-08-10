@@ -7,7 +7,7 @@ import type {
 } from "@repo/agents"
 import { Effect } from "effect"
 
-import { createApiKeyAccessAuthorization } from "../../../access-authorization.js"
+import { createProductActorAccessAuthorization } from "../../../access-authorization.js"
 import { AgentsOrganizationRequiredError } from "../errors.js"
 
 export const createAgentContextEffect = Effect.fn("api.agents.service.createAgentContext")(
@@ -52,7 +52,7 @@ function createAgentActor(actor: ApiActorContext): AgentActor {
 function createAgentAuthorization(
   actor: ApiActorContext
 ): AgentOrganizationContext["authorization"] {
-  return createApiKeyAccessAuthorization(actor)
+  return createProductActorAccessAuthorization(actor)
 }
 
 function normalizeAgentJsonObject(value: Readonly<Record<string, unknown>>): AgentJsonObject {

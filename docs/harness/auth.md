@@ -23,11 +23,14 @@ Product services should translate the shared actor into their local access
 actor at the adapter boundary. They should not accept raw headers, cookies, or
 session records.
 
-API-key-only adapters reuse `createApiKeyAccessAuthorization` from
-`packages/api/src/access-authorization.ts` for the generic identity and
-permission-grant conversion. `@repo/access` owns the deterministic
-permission-map normalization, while package-specific resource and workspace
-readers remain with the product package that owns those lookup facts.
+API adapters reuse the exhaustive `createProductActorAccessAuthorization` from
+`packages/api/src/access-authorization.ts` for browser-user and API-key identity
+conversion. The adapter preserves nullable API-key organization scope so
+`@repo/access` owns denial for an unscoped key, emits only stable identity and
+scope fields, and delegates deterministic permission-map normalization to
+`@repo/access.createAccessPermissionGrants`. Domain-specific grant extensions
+and package-specific resource or workspace readers remain explicit beside the
+product adapter that owns those policy and lookup facts.
 
 ## Browser Session Resolution
 

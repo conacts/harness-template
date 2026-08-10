@@ -6,12 +6,9 @@ import {
 } from "@repo/exports"
 import { Effect } from "effect"
 
+import { createProductActorAccessAuthorization } from "../../../access-authorization.js"
 import type { CreateExportRequest, ExportListQuery } from "../schemas.js"
-import {
-  assertOrganizationAccessEffect,
-  createAccessAuthorization,
-  createAuditActor,
-} from "./context.js"
+import { assertOrganizationAccessEffect, createAuditActor } from "./context.js"
 import { serializeExportArtifact } from "./serializers.js"
 import type {
   CompleteExportOperationInput,
@@ -29,7 +26,7 @@ export const createExportEffect = Effect.fn("api.exports.service.createExport")(
   if (input.format === "json") {
     const exportArtifact = yield* exportsService.renderAndStoreExportEffect({
       actor: createAuditActor(actor),
-      authorization: createAccessAuthorization(actor),
+      authorization: createProductActorAccessAuthorization(actor),
       createdByUserId: input.createdByUserId,
       fileName: input.fileName,
       metadataJson: input.metadataJson,
@@ -46,7 +43,7 @@ export const createExportEffect = Effect.fn("api.exports.service.createExport")(
 
   const exportArtifact = yield* exportsService.renderAndStoreExportEffect({
     actor: createAuditActor(actor),
-    authorization: createAccessAuthorization(actor),
+    authorization: createProductActorAccessAuthorization(actor),
     createdByUserId: input.createdByUserId,
     fileName: input.fileName,
     metadataJson: input.metadataJson,
@@ -69,7 +66,7 @@ export const listExportsEffect = Effect.fn("api.exports.service.listExports")(fu
   yield* assertOrganizationAccessEffect(actor, query.organizationId)
 
   const exportArtifacts = yield* exportsService.listExportsEffect({
-    authorization: createAccessAuthorization(actor),
+    authorization: createProductActorAccessAuthorization(actor),
     limit: query.limit,
     organizationId: query.organizationId,
     workspaceId: query.workspaceId,
@@ -89,7 +86,7 @@ export const getExportEffect = Effect.fn("api.exports.service.getExport")(functi
   yield* assertOrganizationAccessEffect(actor, input.query.organizationId)
 
   const exportArtifact = yield* exportsService.getExportEffect({
-    authorization: createAccessAuthorization(actor),
+    authorization: createProductActorAccessAuthorization(actor),
     exportArtifactId: input.exportArtifactId,
     organizationId: input.query.organizationId,
   })
@@ -106,7 +103,7 @@ export const completeExportEffect = Effect.fn("api.exports.service.completeExpor
 
   const exportArtifact = yield* exportsService.completeExportEffect({
     actor: createAuditActor(actor),
-    authorization: createAccessAuthorization(actor),
+    authorization: createProductActorAccessAuthorization(actor),
     byteSize: input.values.byteSize,
     checksumSha256: input.values.checksumSha256,
     completedAt:
@@ -130,7 +127,7 @@ export const failExportEffect = Effect.fn("api.exports.service.failExport")(func
 
   const exportArtifact = yield* exportsService.failExportEffect({
     actor: createAuditActor(actor),
-    authorization: createAccessAuthorization(actor),
+    authorization: createProductActorAccessAuthorization(actor),
     errorCode: input.values.errorCode,
     errorMessage: input.values.errorMessage,
     exportArtifactId: input.exportArtifactId,
