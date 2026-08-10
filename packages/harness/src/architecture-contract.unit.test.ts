@@ -2194,6 +2194,38 @@ process.exit(23)
     }
   })
 
+  it("stops conditional export resolution at an active null target", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = readFixturePackageJson(packageJsonPath)
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          exports: {
+            ...packageJson.exports,
+            "./private": { node: null, default: "./src/private.mjs" },
+          },
+        })
+      )
+      fs.writeFileSync(
+        path.join(packageDirectory, "src/private.mjs"),
+        'import "provider-sdk"\nexport const privateValue = true\n'
+      )
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(6)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it.each([
     {
       loader: "block-comment-bearing static import",
@@ -2660,6 +2692,16 @@ process.exit(23)
       runtimeSource:
         'import { createRequire } from "node:module"\nlet load\nfunction invoke() { return load("./runtime-internal.cjs") }\nload = createRequire(import.meta.url)\ninvoke()\nexport const runtime = true\n',
     },
+    {
+      importForm: "pre-assignment closure call invocations",
+      runtimeSource:
+        'import { createRequire } from "node:module"\nlet load\nconst invoke = () => load("./runtime-internal.cjs")\nload = createRequire(import.meta.url)\ninvoke.call(undefined)\nexport const runtime = true\n',
+    },
+    {
+      importForm: "pre-assignment closure apply invocations",
+      runtimeSource:
+        'import { createRequire } from "node:module"\nlet load\nconst invoke = () => load("./runtime-internal.cjs")\nload = createRequire(import.meta.url)\ninvoke.apply(undefined, [])\nexport const runtime = true\n',
+    },
   ])(
     "follows createRequire aliases from $importForm inside a classified runtime-adapter graph",
     ({ runtimeSource }) => {
@@ -2826,6 +2868,48 @@ process.exit(23)
 
       expect(report.failures).toEqual([])
       expect(report.probes).toBe(6)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("isolates loader assignments inside uncalled nested functions", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+
+    try {
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./runtime-internal.cjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime.mjs"),
+          'import { createRequire } from "node:module"\nconst localLoader = () => undefined\nlet load = createRequire(import.meta.url)\nfunction configureLocalLoader() {\n  load = localLoader\n}\nload("./runtime-internal.cjs")\nexport { configureLocalLoader }\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime-internal.cjs"),
+          "exports.internal = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "src/runtime-internal.cjs",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "dist/runtime-internal.cjs",
+            mode: "production",
+          }),
+        ])
+      )
     } finally {
       fs.rmSync(tempRoot, { force: true, recursive: true })
     }

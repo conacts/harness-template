@@ -933,12 +933,14 @@ function resolvePackageMappingTarget(
     ...userConditions,
   ])
 
-  return resolveActivePackageMappingTarget(
-    value,
-    activeConditions,
-    packageDirectory,
-    mappingKind,
-    false
+  return (
+    resolveActivePackageMappingTarget(
+      value,
+      activeConditions,
+      packageDirectory,
+      mappingKind,
+      false
+    ) ?? null
   )
 }
 
@@ -993,7 +995,7 @@ function listResolvedPackageMappingTargets(value, packageDirectory, mappingKind)
  * @param {string} packageDirectory
  * @param {"exports" | "imports"} mappingKind
  * @param {boolean} validateArrayTarget
- * @returns {string | null}
+ * @returns {string | null | undefined}
  */
 function resolveActivePackageMappingTarget(
   exportValue,
@@ -1002,11 +1004,15 @@ function resolveActivePackageMappingTarget(
   mappingKind,
   validateArrayTarget
 ) {
+  if (exportValue === null) {
+    return null
+  }
+
   if (typeof exportValue === "string") {
     const validArrayTarget =
       !validateArrayTarget ||
       isValidPackageMappingTarget(packageDirectory, exportValue, mappingKind)
-    return validArrayTarget ? exportValue : null
+    return validArrayTarget ? exportValue : undefined
   }
 
   if (Array.isArray(exportValue)) {
@@ -1019,18 +1025,18 @@ function resolveActivePackageMappingTarget(
         true
       )
 
-      if (target !== null) {
+      if (target !== undefined) {
         return target
       }
     }
 
-    return null
+    return undefined
   }
 
   const record = readRecord(exportValue)
 
   if (record === null) {
-    return null
+    return undefined
   }
 
   for (const [condition, targetValue] of Object.entries(record)) {
@@ -1046,12 +1052,12 @@ function resolveActivePackageMappingTarget(
       validateArrayTarget
     )
 
-    if (target !== null) {
+    if (target !== undefined) {
       return target
     }
   }
 
-  return null
+  return undefined
 }
 
 /**
@@ -1676,7 +1682,7 @@ function collectCreateRequireAliases(sourceFile, bindings) {
       node.initializer !== undefined
     ) {
       events.push({
-        conditional: isConditionallyExecuted(node),
+        conditional: isConditionallyExecuted(node, node),
         declaration: node,
         expression: node.initializer,
         start: node.end,
@@ -1690,7 +1696,7 @@ function collectCreateRequireAliases(sourceFile, bindings) {
 
       if (declaration !== null) {
         events.push({
-          conditional: isConditionallyExecuted(node),
+          conditional: isConditionallyExecuted(node, declaration),
           declaration,
           expression: node.right,
           start: node.end,
@@ -1741,13 +1747,18 @@ function collectCreateRequireAliases(sourceFile, bindings) {
   return aliases
 }
 
-/** @param {import("typescript").Node} node */
-function isConditionallyExecuted(node) {
+/**
+ * @param {import("typescript").Node} node
+ * @param {import("typescript").VariableDeclaration} declaration
+ */
+function isConditionallyExecuted(node, declaration) {
+  const declarationScope = readExecutionScope(declaration)
+
   for (let current = node; ; current = current.parent) {
     const parent = current.parent
 
     if (ts.isSourceFile(parent) || ts.isFunctionLike(parent)) {
-      return false
+      return parent !== declarationScope
     }
 
     if (
@@ -1777,6 +1788,18 @@ function isConditionallyExecuted(node) {
       ].includes(parent.operatorToken.kind)
     ) {
       return true
+    }
+  }
+}
+
+/**
+ * @param {import("typescript").Node} node
+ * @returns {import("typescript").FunctionLikeDeclaration | import("typescript").SourceFile}
+ */
+function readExecutionScope(node) {
+  for (let current = node.parent; ; current = current.parent) {
+    if (ts.isSourceFile(current) || ts.isFunctionLike(current)) {
+      return current
     }
   }
 }
@@ -1917,15 +1940,18 @@ function isFunctionInvokedDuringRange(functionLike, range) {
 
   /** @param {import("typescript").Node} node */
   const visit = (node) => {
+    const invokedIdentifier = ts.isCallExpression(node)
+      ? readInvokedFunctionIdentifier(node.expression)
+      : null
+
     if (
       !invoked &&
-      ts.isCallExpression(node) &&
-      ts.isIdentifier(node.expression) &&
-      node.expression.text === binding.name &&
+      invokedIdentifier !== null &&
+      invokedIdentifier.text === binding.name &&
       node.getStart() >= range.start &&
       node.getStart() < range.end &&
-      functionBindingScopesIdentifier(binding.declaration, node.expression) &&
-      !isIdentifierShadowed(node.expression, new Set([binding.declaration]))
+      functionBindingScopesIdentifier(binding.declaration, invokedIdentifier) &&
+      !isIdentifierShadowed(invokedIdentifier, new Set([binding.declaration]))
     ) {
       invoked = true
       return
@@ -1936,6 +1962,30 @@ function isFunctionInvokedDuringRange(functionLike, range) {
 
   visit(functionLike.getSourceFile())
   return invoked
+}
+
+/**
+ * @param {import("typescript").LeftHandSideExpression} expression
+ * @returns {import("typescript").Identifier | null}
+ */
+function readInvokedFunctionIdentifier(expression) {
+  if (ts.isIdentifier(expression)) {
+    return expression
+  }
+
+  if (
+    ts.isPropertyAccessExpression(expression) &&
+    ["apply", "call"].includes(expression.name.text) &&
+    ts.isIdentifier(expression.expression)
+  ) {
+    return expression.expression
+  }
+
+  return ts.isElementAccessExpression(expression) &&
+    ["apply", "call"].includes(readStaticModuleSpecifier(expression.argumentExpression) ?? "") &&
+    ts.isIdentifier(expression.expression)
+    ? expression.expression
+    : null
 }
 
 /**
