@@ -16,6 +16,7 @@ import {
   hashReviewProgressValue,
   isPlainObject,
   linearIssuePattern,
+  repositoryPattern,
   sha1Pattern,
   sha256Pattern,
 } from "./review-progress-shared.mjs"
@@ -81,6 +82,7 @@ function stringArray(value, field, failures) {
 function hasManifestContainerShape(value) {
   return (
     isPlainObject(value) &&
+    typeof value.repository === "string" &&
     typeof value.linearIssue === "string" &&
     typeof value.pullRequest === "number" &&
     typeof value.baseSha === "string" &&
@@ -117,6 +119,9 @@ export function validateReviewProgressManifest(manifest) {
 
   if (manifest.schemaVersion !== REVIEW_PROGRESS_SCHEMA_VERSION) {
     failures.push(`schemaVersion must equal ${REVIEW_PROGRESS_SCHEMA_VERSION}`)
+  }
+  if (typeof manifest.repository !== "string" || !repositoryPattern.test(manifest.repository)) {
+    failures.push("repository must be a normalized lowercase owner/name")
   }
   if (typeof manifest.linearIssue !== "string" || !linearIssuePattern.test(manifest.linearIssue)) {
     failures.push("linearIssue must be a HAR issue identifier")

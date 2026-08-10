@@ -10,6 +10,7 @@ import {
   calculateStatus,
   clone,
   collectCoverage,
+  collectReviewProgressFailureResolutionFailures,
   collectReviewProgressCollectionTransitionFailures,
   hashReviewProgressManifest,
   hashReviewProgressValue,
@@ -71,6 +72,7 @@ export function createReviewProgressManifest(snapshot) {
   /** @type {ReviewProgressManifest} */
   const manifest = sealManifest({
     schemaVersion: REVIEW_PROGRESS_SCHEMA_VERSION,
+    repository: snapshot.repository,
     linearIssue: snapshot.linearIssue,
     pullRequest: snapshot.pullRequest,
     baseSha: snapshot.baseSha,
@@ -158,6 +160,11 @@ function reuseMatchingCoverage(previousSource, nextSource) {
  * @returns {ReviewProgressManifest}
  */
 function reconcileManifest(manifest, snapshot) {
+  if (snapshot.repository !== manifest.repository) {
+    throw new ReviewProgressValidationError([
+      `snapshot repository ${String(snapshot.repository)} does not match manifest ${manifest.repository}`,
+    ])
+  }
   if (snapshot.linearIssue !== manifest.linearIssue) {
     throw new ReviewProgressValidationError([
       `snapshot Linear issue ${String(snapshot.linearIssue)} does not match manifest ${manifest.linearIssue}`,
@@ -322,6 +329,7 @@ export function advanceReviewProgress(manifest, snapshot, reviewPass) {
   }
 
   const requestedChunkIds = reviewPass.coveredChunkIds ?? []
+  const resolvedFailureIds = new Set(reviewPass.resolvedFailureIds ?? [])
   if (new Set(requestedChunkIds).size !== requestedChunkIds.length) {
     throw new ReviewProgressValidationError(["one pass cannot cover the same chunk twice"])
   }
@@ -340,7 +348,13 @@ export function advanceReviewProgress(manifest, snapshot, reviewPass) {
     }
     if (
       Number.isInteger(entry.chunk.coveredAtPass) &&
-      entry.chunk.coveredContentHash === entry.chunk.contentHash
+      entry.chunk.coveredContentHash === entry.chunk.contentHash &&
+      !next.failures.some(
+        (failure) =>
+          failure.status === "open" &&
+          failure.sourceId === entry.source.id &&
+          resolvedFailureIds.has(failure.id)
+      )
     ) {
       throw new ReviewProgressValidationError([
         `pass cannot cover already-completed chunk ${String(chunkId)}`,
@@ -429,7 +443,6 @@ export function advanceReviewProgress(manifest, snapshot, reviewPass) {
     })
   }
 
-  const resolvedFailureIds = new Set(reviewPass.resolvedFailureIds ?? [])
   for (const failureId of resolvedFailureIds) {
     if (!next.failures.some((failure) => failure.id === failureId && failure.status === "open")) {
       throw new ReviewProgressValidationError([
@@ -476,6 +489,10 @@ export function advanceReviewProgress(manifest, snapshot, reviewPass) {
   })
 
   const sealed = sealManifest(next)
+  const failureResolutionFailures = collectReviewProgressFailureResolutionFailures(manifest, sealed)
+  if (failureResolutionFailures.length > 0) {
+    throw new ReviewProgressValidationError(failureResolutionFailures)
+  }
   assertReviewProgressManifest(sealed)
   return sealed
 }

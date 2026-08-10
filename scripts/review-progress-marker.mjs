@@ -1,9 +1,11 @@
 import {
   ReviewProgressValidationError,
   canonicalize,
+  collectReviewProgressFailureResolutionFailures,
   collectReviewProgressCollectionTransitionFailures,
   hashReviewProgressValue,
   isPlainObject,
+  repositoryPattern,
 } from "./review-progress-shared.mjs"
 import { TRUSTED_REVIEW_PROGRESS_AUTHORS } from "./review-progress-policy.mjs"
 import { assertReviewProgressManifest } from "./review-progress-validation.mjs"
@@ -298,11 +300,12 @@ export function assertReviewProgressChain(manifests) {
         ])
       }
       if (
+        manifest.repository !== previous.repository ||
         manifest.linearIssue !== previous.linearIssue ||
         manifest.pullRequest !== previous.pullRequest
       ) {
         throw new ReviewProgressValidationError([
-          "review-progress chain changed its Linear issue or pull request",
+          "review-progress chain changed its repository, Linear issue, or pull request",
         ])
       }
       for (const kind of previous.requiredSourceKinds) {
@@ -331,6 +334,13 @@ export function assertReviewProgressChain(manifests) {
       }
       assertReconciliationLineage(previous, manifest)
       assertOutcomeTransitions(previous, manifest)
+      const failureResolutionFailures = collectReviewProgressFailureResolutionFailures(
+        previous,
+        manifest
+      )
+      if (failureResolutionFailures.length > 0) {
+        throw new ReviewProgressValidationError(failureResolutionFailures)
+      }
     }
     previous = manifest
   }
@@ -345,6 +355,8 @@ export function assertReviewProgressChain(manifests) {
 function assertReviewProgressCommentTranscript(value) {
   if (
     !isPlainObject(value) ||
+    typeof value.repository !== "string" ||
+    !repositoryPattern.test(value.repository) ||
     !Number.isInteger(value.pullRequest) ||
     value.pullRequest <= 0 ||
     !isPlainObject(value.pullRequestAuthor) ||
@@ -445,6 +457,11 @@ export function parseReviewProgressMarkers(transcriptInput, options = {}) {
 
   if (manifests.length > 0) {
     assertReviewProgressChain(manifests)
+    if (manifests[0].repository !== transcript.repository) {
+      throw new ReviewProgressValidationError([
+        `review-progress transcript repository ${transcript.repository} does not match marker ${manifests[0].repository}`,
+      ])
+    }
     if (manifests[0].pullRequest !== transcript.pullRequest) {
       throw new ReviewProgressValidationError([
         `review-progress transcript pull request ${String(transcript.pullRequest)} does not match marker ${String(manifests[0].pullRequest)}`,

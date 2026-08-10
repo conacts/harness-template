@@ -108,6 +108,11 @@ if (args.length > 1) {
         `advance transcript pull request ${String(request.transcript.pullRequest)} does not match candidate ${String(candidate.pullRequest)}`,
       ])
     }
+    if (candidate.repository !== request.transcript.repository) {
+      throw new ReviewProgressValidationError([
+        `advance transcript repository ${String(request.transcript.repository)} does not match candidate ${candidate.repository}`,
+      ])
+    }
 
     if (!alreadyPresent) {
       assertReviewProgressChain([...manifests, candidate])
@@ -117,6 +122,7 @@ if (args.length > 1) {
       JSON.stringify({
         ok: true,
         alreadyPresent,
+        repository: candidate.repository,
         linearIssue: candidate.linearIssue,
         pullRequest: candidate.pullRequest,
         key: candidate.key,

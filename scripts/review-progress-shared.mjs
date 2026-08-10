@@ -47,6 +47,8 @@ export const allowedFailureCodes = new Set([
 export const sha1Pattern = /^[0-9a-f]{40}$/u
 export const sha256Pattern = /^[0-9a-f]{64}$/u
 export const linearIssuePattern = /^HAR-[1-9][0-9]*$/u
+export const repositoryPattern =
+  /^[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?\/[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?$/u
 
 export class ReviewProgressValidationError extends Error {
   /** @param {readonly string[]} failures */
@@ -451,6 +453,7 @@ export function sourceInventoryRecord(source) {
 /** @param {ReviewProgressManifest} manifest */
 export function calculateInventoryHash(manifest) {
   return hashReviewProgressValue({
+    repository: manifest.repository,
     key: manifest.key,
     requiredSourceKinds: manifest.requiredSourceKinds,
     requiredCollectionKinds: manifest.requiredCollectionKinds,
@@ -458,6 +461,76 @@ export function calculateInventoryHash(manifest) {
     sources: manifest.sources.map(sourceInventoryRecord),
     collections: manifest.collections,
   })
+}
+
+/**
+ * Require a newly resolved required-input failure to carry fresh proof in the
+ * resolving pass. Source failures need current-hash chunk coverage; collection
+ * failures (including a source removed by an exhausted replacement scan) need
+ * actual page/cursor advancement.
+ *
+ * @param {ReviewProgressManifest} previous
+ * @param {ReviewProgressManifest} current
+ * @returns {string[]}
+ */
+export function collectReviewProgressFailureResolutionFailures(previous, current) {
+  /** @type {string[]} */
+  const failures = []
+  const latestPass = current.passes.at(-1)
+  const coveredChunkIds = new Set(
+    Array.isArray(latestPass?.coveredChunks)
+      ? latestPass.coveredChunks.map((chunk) => chunk.id)
+      : []
+  )
+  const collectionPages = isPlainObject(latestPass?.collectionPages)
+    ? latestPass.collectionPages
+    : {}
+  const currentSources = new Map(current.sources.map((source) => [source.id, source]))
+  const previousSources = new Map(previous.sources.map((source) => [source.id, source]))
+  const currentCollections = new Map(
+    current.collections.map((collection) => [collection.id, collection])
+  )
+
+  for (const previousFailure of previous.failures) {
+    const currentFailure = current.failures.find((failure) => failure.id === previousFailure.id)
+    if (
+      previousFailure.status !== "open" ||
+      currentFailure?.status !== "resolved" ||
+      currentFailure.resolvedAtPass !== current.pass
+    ) {
+      continue
+    }
+
+    const currentSource = currentSources.get(previousFailure.sourceId)
+    if (currentSource !== undefined) {
+      if (
+        !currentSource.chunks.some(
+          (chunk) => chunk.coveredAtPass === current.pass && coveredChunkIds.has(chunk.id)
+        )
+      ) {
+        failures.push(
+          `review-progress failure ${previousFailure.id} resolved without current-pass coverage for source ${previousFailure.sourceId}`
+        )
+      }
+      continue
+    }
+
+    const directCollection = currentCollections.get(previousFailure.sourceId)
+    const removedSourceCollectionId = previousSources.get(previousFailure.sourceId)?.collectionId
+    const collectionId = directCollection?.id ?? removedSourceCollectionId
+    if (
+      collectionId === null ||
+      collectionId === undefined ||
+      !Number.isInteger(collectionPages[collectionId]) ||
+      collectionPages[collectionId] <= 0
+    ) {
+      failures.push(
+        `review-progress failure ${previousFailure.id} resolved without current-pass source coverage or collection advancement`
+      )
+    }
+  }
+
+  return failures
 }
 
 /**

@@ -35,6 +35,7 @@ if (positional.length > 1) {
       JSON.stringify({
         ok: true,
         manifestCount: manifests.length,
+        repository: latest.repository,
         linearIssue: latest.linearIssue,
         pullRequest: latest.pullRequest,
         key: latest.key,

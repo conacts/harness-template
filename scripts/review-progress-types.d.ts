@@ -96,6 +96,7 @@ interface ReviewProgressLineage {
 
 export interface ReviewProgressManifest {
   schemaVersion: number
+  repository: string
   linearIssue: string
   pullRequest: number
   baseSha: string
@@ -123,6 +124,7 @@ export interface ReviewProgressManifest {
 }
 
 export interface ReviewProgressSnapshot {
+  repository: string
   linearIssue: string
   pullRequest: number
   baseSha: string
@@ -158,6 +160,7 @@ export interface ReviewProgressPassInput {
 }
 
 export interface ReviewProgressCommentTranscript {
+  repository: string
   pullRequest: number
   pullRequestAuthor: { login: string }
   comments: Array<{

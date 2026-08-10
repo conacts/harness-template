@@ -42,13 +42,15 @@ const nextBaseSha = "c".repeat(40)
 const nextHeadSha = "d".repeat(40)
 const initialTime = "2026-08-10T12:00:00.000Z"
 const trustedReviewAuthor = "chatgpt-codex-connector"
+const repository = "conacts/harness-template"
 
 /**
  * @param {string[]} bodies
- * @param {{ author?: string, pullRequestAuthor?: string, pullRequest?: number }} [options]
+ * @param {{ author?: string, pullRequestAuthor?: string, pullRequest?: number, repository?: string }} [options]
  */
 function makeCommentTranscript(bodies, options = {}) {
   return {
+    repository: options.repository ?? repository,
     pullRequest: options.pullRequest ?? 240,
     pullRequestAuthor: { login: options.pullRequestAuthor ?? "pull-request-author" },
     comments: bodies.map((body, index) => ({
@@ -132,7 +134,7 @@ function makeCollection(kind, sourceIds, overrides = {}) {
 }
 
 /**
- * @param {{ diffTokens?: number[], recordedAt?: string, sources?: ReviewProgressSnapshotSource[], collections?: ReviewProgressCollection[], base?: string, head?: string, linearIssue?: string, pullRequest?: number }} [options]
+ * @param {{ diffTokens?: number[], recordedAt?: string, sources?: ReviewProgressSnapshotSource[], collections?: ReviewProgressCollection[], base?: string, head?: string, linearIssue?: string, pullRequest?: number, repository?: string }} [options]
  * @returns {ReviewProgressSnapshot}
  */
 function makeSnapshot({
@@ -144,6 +146,7 @@ function makeSnapshot({
   head = headSha,
   linearIssue = "HAR-229",
   pullRequest = 240,
+  repository: repositoryOverride = repository,
 } = {}) {
   const overrideByKind = new Map(sourceOverrides.map((source) => [source.kind, source]))
   const sources = REQUIRED_REVIEW_SOURCE_KINDS.map(
@@ -168,6 +171,7 @@ function makeSnapshot({
   })
 
   return {
+    repository: repositoryOverride,
     linearIssue,
     pullRequest,
     baseSha: base,
@@ -305,10 +309,26 @@ void test("requires every collection to be exhausted before completion", () => {
   )
 })
 
-void test("rejects reconciliation across Linear issue or pull-request identities", () => {
+void test("rejects reconciliation across repository, Linear issue, or pull-request identities", () => {
   const snapshot = makeSnapshot()
   const initial = createReviewProgressManifest(snapshot)
 
+  assert.throws(
+    () =>
+      advanceReviewProgress(
+        initial,
+        { ...snapshot, repository: "other/harness-template" },
+        {
+          coveredChunkIds: [],
+          collectionPages: {},
+        }
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes(
+        "snapshot repository other/harness-template does not match manifest conacts/harness-template"
+      )
+  )
   assert.throws(
     () =>
       advanceReviewProgress(
@@ -336,6 +356,39 @@ void test("rejects reconciliation across Linear issue or pull-request identities
     (error) =>
       error instanceof ReviewProgressValidationError &&
       error.message.includes("snapshot pull request 241 does not match manifest 240")
+  )
+})
+
+void test("rejects trusted review evidence imported from another repository", () => {
+  const snapshot = makeSnapshot()
+  const initial = createReviewProgressManifest(snapshot)
+  const marker = serializeReviewProgressMarker(initial)
+
+  assert.throws(
+    () =>
+      parseReviewProgressMarkers(
+        makeCommentTranscript([marker], { repository: "other/harness-template" })
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes(
+        "transcript repository other/harness-template does not match marker conacts/harness-template"
+      )
+  )
+
+  const complete = advanceReviewProgress(initial, snapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+  })
+  const forgedRepository = structuredClone(complete)
+  forgedRepository.repository = "other/harness-template"
+  forgedRepository.inventoryHash = calculateInventoryHash(forgedRepository)
+  forgedRepository.manifestHash = hashReviewProgressManifest(forgedRepository)
+  assert.throws(
+    () => assertReviewProgressChain([initial, forgedRepository]),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("chain changed its repository, Linear issue, or pull request")
   )
 })
 
@@ -1302,6 +1355,121 @@ void test("fails closed for unreadable evidence but rejects size as a blocker co
       error instanceof ReviewProgressValidationError &&
       error.message.includes("unsupported code size")
   )
+})
+
+void test("requires fresh source coverage before resolving an input failure", () => {
+  const snapshot = makeSnapshot()
+  const initial = createReviewProgressManifest(snapshot)
+  const failureId = "failure:checks:retry"
+  const failurePass = advanceReviewProgress(initial, snapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+    failures: [
+      {
+        id: failureId,
+        sourceId: "source:checks:primary",
+        code: "unreadable",
+        evidenceHash: hashReviewProgressValue("checks response was unreadable"),
+      },
+    ],
+  })
+  const retrySnapshot = { ...snapshot, recordedAt: "2026-08-10T12:10:00.000Z" }
+
+  assert.throws(
+    () =>
+      advanceReviewProgress(failurePass, retrySnapshot, {
+        coveredChunkIds: [],
+        collectionPages: {},
+        resolvedFailureIds: [failureId],
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("resolved without current-pass coverage for source")
+  )
+
+  const checksChunk = failurePass.sources.find((source) => source.kind === "checks").chunks[0]
+  const recovered = advanceReviewProgress(failurePass, retrySnapshot, {
+    coveredChunkIds: [checksChunk.id],
+    collectionPages: {},
+    resolvedFailureIds: [failureId],
+  })
+  assert.equal(recovered.status, "complete")
+
+  const forged = structuredClone(recovered)
+  forged.passes.at(-1).coveredChunks = []
+  forged.passes.at(-1).tokenCount = 0
+  const forgedChecksChunk = forged.sources.find((source) => source.kind === "checks").chunks[0]
+  const priorChecksChunk = failurePass.sources.find((source) => source.kind === "checks").chunks[0]
+  forgedChecksChunk.coveredAtPass = priorChecksChunk.coveredAtPass
+  forgedChecksChunk.coveredContentHash = priorChecksChunk.coveredContentHash
+  const coverage = collectCoverage(forged)
+  forged.completedChunks = coverage.completedChunks
+  forged.completedSourceIds = coverage.completedSourceIds
+  forged.remainingChunkIds = coverage.remainingChunkIds
+  forged.coverageHash = hashReviewProgressValue(coverage.completedChunks)
+  forged.status = calculateStatus(forged)
+  forged.manifestHash = hashReviewProgressManifest(forged)
+
+  assert.throws(
+    () => assertReviewProgressChain([initial, failurePass, forged]),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("resolved without current-pass coverage for source")
+  )
+})
+
+void test("accepts collection-failure recovery only with actual scan advancement", () => {
+  const snapshot = makeSnapshot()
+  const initial = createReviewProgressManifest(snapshot)
+  const failureId = "failure:checks-collection:retry"
+  const failurePass = advanceReviewProgress(initial, snapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+    failures: [
+      {
+        id: failureId,
+        sourceId: "collection:checks",
+        code: "collection_error",
+        evidenceHash: hashReviewProgressValue("checks collection request failed"),
+      },
+    ],
+  })
+
+  assert.throws(
+    () =>
+      advanceReviewProgress(
+        failurePass,
+        { ...snapshot, recordedAt: "2026-08-10T12:10:00.000Z" },
+        {
+          coveredChunkIds: [],
+          collectionPages: {},
+          resolvedFailureIds: [failureId],
+        }
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes(
+        "resolved without current-pass source coverage or collection advancement"
+      )
+  )
+
+  const checksSource = snapshot.sources.find((source) => source.kind === "checks")
+  const freshChecksCollection = makeCollection("checks", [checksSource.id], {
+    scanId: "scan:checks:retry",
+    snapshotHash: hashReviewProgressValue("checks retry scan"),
+  })
+  const retrySnapshot = makeSnapshot({
+    recordedAt: "2026-08-10T12:20:00.000Z",
+    collections: [freshChecksCollection],
+  })
+  const recovered = advanceReviewProgress(failurePass, retrySnapshot, {
+    coveredChunkIds: [],
+    collectionPages: { "collection:checks": 1 },
+    resolvedFailureIds: [failureId],
+  })
+
+  assert.equal(recovered.status, "complete")
+  assert.equal(recovered.failures.find((failure) => failure.id === failureId).status, "resolved")
 })
 
 void test("rejects duplicate, missing, and stale chunk coverage", () => {

@@ -10,8 +10,8 @@ The executable schema/reconciler, validator, and marker-chain parser live in
 `scripts/review-progress.mjs`, `scripts/review-progress-validation.mjs`, and
 `scripts/review-progress-marker.mjs`. The parser consumes structured GitHub
 comment metadata rather than untrusted Markdown. Validate a JSON transcript
-containing the PR number, PR author login, and ordered conversation comments
-with:
+containing the normalized lowercase GitHub `owner/name`, PR number, PR author
+login, and ordered conversation comments with:
 
 ```bash
 pnpm review-progress:check -- <comments.json
@@ -38,6 +38,7 @@ pnpm review-progress:advance -- <advance-request.json
 {
   "parentManifestHash": "<sha256>",
   "transcript": {
+    "repository": "owner/repository",
     "pullRequest": 123,
     "pullRequestAuthor": { "login": "author" },
     "comments": [
@@ -148,8 +149,8 @@ The first inventory is pass `0`. Every completed pass appends the single marker
 emitted by `pnpm review-progress:advance` as one new trusted-reviewer PR
 comment; never edit an older progress marker. Each manifest records:
 
-- schema version, Linear issue, PR number, base SHA, head SHA, and the exact
-  `baseSha:headSha` key;
+- schema version, immutable GitHub `owner/name`, Linear issue, PR number, base
+  SHA, head SHA, and the exact `baseSha:headSha` key;
 - pass number, timestamp, parent-manifest hash, inventory hash, and current
   manifest hash;
 - required source and collection kinds, sources, chunks, collections, and
@@ -166,6 +167,7 @@ The payload is canonical JSON inside the HTML marker:
 <!-- codex-review-progress
 {
   "schemaVersion": 1,
+  "repository": "owner/repository",
   "linearIssue": "HAR-N",
   "pullRequest": 123,
   "baseSha": "<40-hex>",
@@ -229,7 +231,12 @@ finding remains present until a later pass resolves it; it may disappear only
 when reconciliation records its chunk-hash invalidation. Required-input
 failures remain present permanently. Finding and failure identities are
 immutable, resolutions move only from open to resolved in the current pass,
-and resolved outcomes cannot reopen or change their resolution pass.
+and resolved outcomes cannot reopen or change their resolution pass. Resolving
+a source failure requires fresh current-pass coverage for that source at its
+current hash. Resolving a collection failure, or a failure for a source removed
+by an exhausted replacement scan, requires a page/cursor advancement in that
+collection. Reusing an unchanged snapshot with no new coverage or collection
+advancement cannot clear a fail-closed condition.
 Likewise, a collection source cannot appear in removal lineage while its
 replacement scan is still open; exhaustion must first prove the item absent.
 
@@ -300,6 +307,8 @@ review of the response head.
 - completed and remaining coverage exactly match the source inventory;
 - every pass-ledger chunk matches the current source chunk's id, content hash,
   and token count;
+- every resolved required-input failure has source coverage or collection
+  advancement recorded in its resolution pass;
 - no finding or required-input failure remains open; and
 - every manifest and parent hash validates.
 
