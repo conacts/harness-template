@@ -1,8 +1,8 @@
-import type { AccessPermissionGrant } from "@repo/access"
-import type { ApiActorContext, ApiPermissionSet } from "@repo/auth"
+import type { ApiActorContext } from "@repo/auth"
 import type { ChatActor, ChatOrganizationContext } from "@repo/chat"
 import { Effect } from "effect"
 
+import { createProductActorAccessAuthorization } from "../../../access-authorization.js"
 import { ChatOrganizationRequiredError } from "../errors.js"
 
 export const createChatContextEffect = Effect.fn("api.chats.service.createChatContext")(function* (
@@ -14,16 +14,7 @@ export const createChatContextEffect = Effect.fn("api.chats.service.createChatCo
 
   return {
     actor: createChatActor(actor),
-    authorization: {
-      actor: {
-        apiKeyId: actor.apiKeyId,
-        configId: actor.configId,
-        environment: actor.environment,
-        organizationId: actor.organizationId,
-        type: "api_key",
-      },
-      permissionGrants: createAccessPermissionGrants(actor.permissions),
-    },
+    authorization: createProductActorAccessAuthorization(actor),
     organizationId: actor.organizationId,
   } satisfies ChatOrganizationContext
 })
@@ -33,15 +24,4 @@ function createChatActor(actor: ApiActorContext): ChatActor {
     id: actor.apiKeyId,
     type: actor.actorType,
   }
-}
-
-function createAccessPermissionGrants(
-  permissions: ApiPermissionSet
-): readonly AccessPermissionGrant[] {
-  return Object.entries(permissions)
-    .map(([resource, actions]) => ({
-      permissions: [...new Set(actions)].sort(),
-      resource,
-    }))
-    .sort((left, right) => left.resource.localeCompare(right.resource))
 }

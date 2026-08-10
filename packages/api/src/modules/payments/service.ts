@@ -14,6 +14,7 @@ import {
 } from "@repo/payments"
 import { Effect } from "effect"
 
+import { createProductActorAccessAuthorization } from "../../access-authorization.js"
 import { PaymentsOrganizationForbiddenError, type PaymentsApiServiceError } from "./errors.js"
 import type {
   BillingCheckoutSessionResponse,
@@ -128,45 +129,27 @@ function createAuditActor(actor: ApiActorContext): AuditActor {
   }
 }
 
+const paymentsBrowserPermissionGrantExtensions = [
+  // The browser route has already verified organization:read for this active
+  // membership. Keep this policy bridge local to Payments instead of expanding
+  // Better Auth's generic permission map.
+  { permissions: ["read"], resource: "billing_status" },
+] as const satisfies readonly AccessPermissionGrant[]
+
 function createPaymentsAuthorization(actor: ProductActorContext): PaymentsAccessAuthorizationInput {
-  if (actor.actorType === "user") {
-    return {
-      actor: {
-        organizationId: actor.organizationId,
-        type: "user",
-        userId: actor.userId,
-      },
-      permissionGrants: [
-        ...createAccessPermissionGrants(actor.permissions),
-        // The browser route has already verified organization:read for this
-        // active membership. Keep that policy bridge local to the session
-        // adapter instead of expanding Better Auth's generic permission map.
-        { permissions: ["read"], resource: "billing_status" },
-      ],
-    }
+  const authorization = createProductActorAccessAuthorization(actor)
+
+  if (actor.actorType === "api_key") {
+    return authorization
   }
 
   return {
-    actor: {
-      apiKeyId: actor.apiKeyId,
-      configId: actor.configId,
-      environment: actor.environment,
-      organizationId: actor.organizationId,
-      type: "api_key",
-    },
-    permissionGrants: createAccessPermissionGrants(actor.permissions),
+    ...authorization,
+    permissionGrants: [
+      ...(authorization.permissionGrants ?? []),
+      ...paymentsBrowserPermissionGrantExtensions,
+    ],
   }
-}
-
-function createAccessPermissionGrants(
-  permissions: ApiActorContext["permissions"]
-): readonly AccessPermissionGrant[] {
-  return Object.entries(permissions)
-    .map(([resource, actions]) => ({
-      permissions: [...new Set(actions)].sort(),
-      resource,
-    }))
-    .sort((left, right) => left.resource.localeCompare(right.resource))
 }
 
 function serializeBillingStatus(status: BillingStatus): BillingStatusResponse {

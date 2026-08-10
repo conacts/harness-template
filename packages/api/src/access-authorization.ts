@@ -1,17 +1,34 @@
 import { createAccessPermissionGrants, type AccessAuthorizationReaderInput } from "@repo/access"
-import type { ApiActorContext } from "@repo/auth"
+import type { ProductActorContext } from "@repo/auth"
 
-export function createApiKeyAccessAuthorization(
-  actor: ApiActorContext
+export function createProductActorAccessAuthorization(
+  actor: ProductActorContext
 ): AccessAuthorizationReaderInput {
-  return {
-    actor: {
-      apiKeyId: actor.apiKeyId,
-      configId: actor.configId,
-      environment: actor.environment,
-      organizationId: actor.organizationId,
-      type: "api_key",
-    },
-    permissionGrants: createAccessPermissionGrants(actor.permissions),
+  const permissionGrants = createAccessPermissionGrants(actor.permissions)
+
+  switch (actor.actorType) {
+    case "api_key":
+      return {
+        actor: {
+          apiKeyId: actor.apiKeyId,
+          configId: actor.configId,
+          environment: actor.environment,
+          organizationId: actor.organizationId,
+          type: "api_key",
+        },
+        permissionGrants,
+      }
+    case "user":
+      return {
+        actor: {
+          organizationId: actor.organizationId,
+          type: "user",
+          userId: actor.userId,
+        },
+        permissionGrants,
+      }
   }
+
+  const exhaustive: never = actor
+  return exhaustive
 }

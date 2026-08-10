@@ -30,7 +30,7 @@ import {
 } from "@repo/storage"
 import { Effect } from "effect"
 
-import { createApiKeyAccessAuthorization } from "../../access-authorization.js"
+import { createProductActorAccessAuthorization } from "../../access-authorization.js"
 import {
   DocumentOrganizationForbiddenError,
   DocumentStorageObjectNotFoundError,
@@ -613,7 +613,7 @@ function createAuditActor(actor: ApiActorContext): AuditActor {
 }
 
 function createAccessAuthorization(actor: ApiActorContext): DocumentsAccessAuthorizationInput {
-  return createApiKeyAccessAuthorization(actor)
+  return createProductActorAccessAuthorization(actor)
 }
 
 function getTextByteSize(contentText: string): number {
