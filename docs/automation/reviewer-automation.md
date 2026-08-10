@@ -91,6 +91,12 @@ with stable source/chunk ids and content hashes, append a chained
 `codex-review-progress` manifest, and continue across as many independent
 read-only passes as complete coverage requires.
 
+Fetch conversation comments as structured JSON with comment ids and author
+logins. Use `pnpm review-progress:advance` to create or reconcile the next
+parent-keyed marker, then append its exact `marker` output from the trusted
+review identity. Never handcraft marker hashes or accept raw Markdown without
+provenance.
+
 Keep Linear `In Review` while progress is incomplete. Do not add
 `status:needs-human`, move to `Needs Human Assistance`, require a split, or
 record `verdict: blocked` solely because a PR, item, or collection is large.
@@ -100,9 +106,9 @@ A reviewer may recommend coherent staging only after inspecting the actual
 diff, and only when dependency boundaries, risk, or independent delivery value
 supports it. That recommendation does not replace complete review coverage.
 
-Before a final decision, validate the complete ordered manifest chain with
-`pnpm review-progress:check -- --require-complete`, then re-read base/head,
-conversation/review/thread/check freshness, exact-head signoff, and
+Before a final decision, validate the complete ordered structured-comment
+transcript with `pnpm review-progress:check -- --require-complete`, then re-read
+base/head, conversation/review/thread/check freshness, exact-head signoff, and
 mergeability. Reconcile any change into a new manifest. Reuse coverage only
 when stable ids and hashes match; queue every changed or new input.
 

@@ -17,7 +17,8 @@ pnpm --filter <workspace> test:unit
 pnpm --filter <workspace> test:int
 pnpm --filter <workspace> test:e2e
 node --test scripts/review-progress.unit.test.mjs
-pnpm review-progress:check -- --require-complete <comments.md
+pnpm review-progress:advance -- <advance-request.json
+pnpm review-progress:check -- --require-complete <comments.json
 ```
 
 Before choosing test scope, run the affected-change workflow in
@@ -45,9 +46,10 @@ Repository automation markers with executable parsers need deterministic root
 script tests. The review-progress suite proves multi-pass budgets above 120,000
 tokens, current-hash reuse/invalidation, collection exhaustion, finding and
 failure routing, and rejection of malformed, duplicated, missing, or stale
-coverage. The read-only operator command validates the same parser against an
-ordered PR-comment transcript; it does not replace exact-head signoff or
-independent review.
+coverage, trusted marker provenance, and idempotent parent-keyed state
+advancement. The check command validates structured PR-comment metadata, while
+the advance command deterministically emits the next append-only marker;
+neither replaces exact-head signoff or independent review.
 
 Pair the signoff handoff with targeted DB or e2e checks when the change touches
 persistence, migrations, API runtime behavior, or cross-package journeys. Prefer

@@ -12,15 +12,16 @@ if (positional.length > 1) {
   console.error(
     JSON.stringify({
       ok: false,
-      error: "usage: review-progress:check [--require-complete] [comments-file|-]",
+      error: "usage: review-progress:check [--require-complete] [comments-json-file|-]",
     })
   )
   process.exitCode = 1
 } else {
   try {
     const inputPath = positional[0] ?? "-"
-    const markdown = readFileSync(inputPath === "-" ? 0 : inputPath, "utf8")
-    const manifests = parseReviewProgressMarkers(markdown)
+    /** @type {unknown} */
+    const transcript = JSON.parse(readFileSync(inputPath === "-" ? 0 : inputPath, "utf8"))
+    const manifests = parseReviewProgressMarkers(transcript)
     const latest = manifests.at(-1)
 
     if (latest === undefined) {

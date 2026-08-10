@@ -8,17 +8,59 @@ whose complete evidence cannot fit one reviewer pass. Read it with
 
 The executable schema/reconciler, validator, and marker-chain parser live in
 `scripts/review-progress.mjs`, `scripts/review-progress-validation.mjs`, and
-`scripts/review-progress-marker.mjs`. Validate a file containing the ordered PR
-comments with:
+`scripts/review-progress-marker.mjs`. The parser consumes structured GitHub
+comment metadata rather than untrusted Markdown. Validate a JSON transcript
+containing the PR number, PR author login, and ordered conversation comments
+with:
 
 ```bash
-pnpm review-progress:check -- <comments.md
-pnpm review-progress:check -- --require-complete <comments.md
+pnpm review-progress:check -- <comments.json
+pnpm review-progress:check -- --require-complete <comments.json
 ```
 
 Both commands are read-only and emit one JSON result. `--require-complete`
 fails until the latest manifest proves complete current coverage. It does not
 approve or merge the PR; the ordinary exact-head review gates still apply.
+
+Every comment containing a marker must be authored by an identity in
+`scripts/review-progress-policy.mjs`, and that identity must differ from the PR
+author. Missing author metadata, an untrusted author, raw Markdown input, or
+more than one marker in a comment fails closed. This provenance check prevents
+a contributor from self-certifying a handcrafted complete chain.
+
+Create or advance the next marker with an idempotent JSON request:
+
+```bash
+pnpm review-progress:advance -- <advance-request.json
+```
+
+```json
+{
+  "parentManifestHash": "<sha256>",
+  "transcript": {
+    "pullRequest": 123,
+    "pullRequestAuthor": { "login": "author" },
+    "comments": [
+      {
+        "id": "<github-comment-id>",
+        "author": { "login": "trusted-reviewer" },
+        "body": "<complete-comment-body>"
+      }
+    ]
+  },
+  "snapshot": { "...": "ReviewProgressSnapshot" },
+  "pass": { "...": "ReviewProgressPassInput; omit for pass 0" }
+}
+```
+
+The request contains `transcript`, the complete current `snapshot`, an explicit
+`parentManifestHash`, and `pass` input when advancing. Use
+`parentManifestHash: null` only to create pass 0. The command reconciles and
+seals the next manifest, validates the complete trusted chain, and emits one
+parseable JSON result whose `marker` is the exact PR-comment body to append.
+It does not mutate GitHub. Replaying a request after its marker appears returns
+that same marker with `alreadyPresent: true`; a different child for the parent
+fails instead of creating a fork.
 
 ## Resource Budgets, Not Eligibility Gates
 
@@ -102,7 +144,8 @@ chunk mechanically detectable.
 
 ## Manifest Chain
 
-The first inventory is pass `0`. Every completed pass appends one new PR
+The first inventory is pass `0`. Every completed pass appends the single marker
+emitted by `pnpm review-progress:advance` as one new trusted-reviewer PR
 comment; never edit an older progress marker. Each manifest records:
 
 - schema version, Linear issue, PR number, base SHA, head SHA, and the exact

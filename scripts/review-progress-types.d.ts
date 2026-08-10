@@ -157,6 +157,23 @@ export interface ReviewProgressPassInput {
   resolvedFailureIds?: string[]
 }
 
+export interface ReviewProgressCommentTranscript {
+  pullRequest: number
+  pullRequestAuthor: { login: string }
+  comments: Array<{
+    id: string | number
+    author: { login: string }
+    body: string
+  }>
+}
+
+export interface ReviewProgressAdvanceRequest {
+  parentManifestHash: string | null
+  transcript: ReviewProgressCommentTranscript
+  snapshot: ReviewProgressSnapshot
+  pass?: ReviewProgressPassInput
+}
+
 export interface ReviewProgressCoverage {
   completedChunks: ReviewProgressCompletedChunk[]
   remainingChunkIds: string[]

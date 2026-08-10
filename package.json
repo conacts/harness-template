@@ -72,6 +72,7 @@
     "doctor": "pnpm --silent runtime:doctor",
     "ready": "pnpm verify",
     "rename": "pnpm --silent harness rename",
+    "review-progress:advance": "node scripts/review-progress-advance-cli.mjs",
     "review-progress:check": "node scripts/review-progress-cli.mjs",
     "runtime:doctor": "pnpm --silent harness doctor",
     "runtime:smoke:loopback": "pnpm harness exec node scripts/smoke-local-runtime-loopback.mjs",

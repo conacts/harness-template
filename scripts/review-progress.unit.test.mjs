@@ -41,6 +41,39 @@ const headSha = "b".repeat(40)
 const nextBaseSha = "c".repeat(40)
 const nextHeadSha = "d".repeat(40)
 const initialTime = "2026-08-10T12:00:00.000Z"
+const trustedReviewAuthor = "chatgpt-codex-connector"
+
+/**
+ * @param {string[]} bodies
+ * @param {{ author?: string, pullRequestAuthor?: string, pullRequest?: number }} [options]
+ */
+function makeCommentTranscript(bodies, options = {}) {
+  return {
+    pullRequest: options.pullRequest ?? 240,
+    pullRequestAuthor: { login: options.pullRequestAuthor ?? "pull-request-author" },
+    comments: bodies.map((body, index) => ({
+      id: `comment:${String(index + 1)}`,
+      author: { login: options.author ?? trustedReviewAuthor },
+      body,
+    })),
+  }
+}
+
+/** @param {ReviewProgressManifest[]} manifests */
+function makeManifestTranscript(manifests) {
+  return makeCommentTranscript(manifests.map((manifest) => serializeReviewProgressMarker(manifest)))
+}
+
+/**
+ * @param {string} input
+ * @returns {Record<string, unknown>}
+ */
+function parseObjectJson(input) {
+  /** @type {unknown} */
+  const parsed = JSON.parse(input)
+  assert.ok(isPlainObject(parsed))
+  return parsed
+}
 
 /**
  * @param {{ kind: string, id?: string, tokens?: number[], version?: string }} options
@@ -229,10 +262,9 @@ void test("advances a review larger than 120k through bounded passes without hum
   assert.ok(finalAction.requiredExternalGates.includes("exact-head-signoff"))
   assert.equal(assertReviewProgressComplete(secondPass), secondPass)
 
-  const markdown = [initial, firstPass, secondPass]
-    .map((manifest) => serializeReviewProgressMarker(manifest))
-    .join("\n\n")
-  const parsed = parseReviewProgressMarkers(markdown)
+  const parsed = parseReviewProgressMarkers(
+    makeManifestTranscript([initial, firstPass, secondPass])
+  )
   assert.equal(parsed.length, 3)
   assert.equal(parsed.at(-1).manifestHash, secondPass.manifestHash)
 })
@@ -395,9 +427,7 @@ void test("requires every collection to rescan on a changed key while reusing un
   const dishonestLineage = structuredClone(reconciled)
   dishonestLineage.lineage.reusedChunkIds = []
   dishonestLineage.manifestHash = hashReviewProgressManifest(dishonestLineage)
-  const dishonestTranscript = [initial, complete, dishonestLineage]
-    .map((manifest) => serializeReviewProgressMarker(manifest))
-    .join("\n")
+  const dishonestTranscript = makeManifestTranscript([initial, complete, dishonestLineage])
   assert.throws(
     () => parseReviewProgressMarkers(dishonestTranscript),
     (error) =>
@@ -637,9 +667,7 @@ void test("binds the page ledger to actual cursor advancement", () => {
   const dishonestLedger = structuredClone(complete)
   dishonestLedger.passes.at(-1).collectionPages["collection:pr_comments"] = 0
   dishonestLedger.manifestHash = hashReviewProgressManifest(dishonestLedger)
-  const transcript = [initial, reviewed, dishonestLedger]
-    .map((manifest) => serializeReviewProgressMarker(manifest))
-    .join("\n")
+  const transcript = makeManifestTranscript([initial, reviewed, dishonestLedger])
   assert.throws(
     () => parseReviewProgressMarkers(transcript),
     (error) =>
@@ -930,9 +958,7 @@ void test("preserves findings and failures across rehashed marker-chain transiti
   droppedFinding.findings = []
   droppedFinding.status = "complete"
   droppedFinding.manifestHash = hashReviewProgressManifest(droppedFinding)
-  const findingTranscript = [initial, findingPass, droppedFinding]
-    .map((manifest) => serializeReviewProgressMarker(manifest))
-    .join("\n")
+  const findingTranscript = makeManifestTranscript([initial, findingPass, droppedFinding])
   assert.throws(
     () => parseReviewProgressMarkers(findingTranscript),
     (error) =>
@@ -952,11 +978,7 @@ void test("preserves findings and failures across rehashed marker-chain transiti
     }
   )
   assert.doesNotThrow(() =>
-    parseReviewProgressMarkers(
-      [initial, findingPass, resolvedFinding]
-        .map((manifest) => serializeReviewProgressMarker(manifest))
-        .join("\n")
-    )
+    parseReviewProgressMarkers(makeManifestTranscript([initial, findingPass, resolvedFinding]))
   )
 
   const changedDiff = makeSource({ kind: "diff", version: "v2" })
@@ -970,11 +992,7 @@ void test("preserves findings and failures across rehashed marker-chain transiti
   })
   assert.deepEqual(invalidatedFinding.lineage.invalidatedFindingIds, ["finding:diff:durable"])
   assert.doesNotThrow(() =>
-    parseReviewProgressMarkers(
-      [initial, findingPass, invalidatedFinding]
-        .map((manifest) => serializeReviewProgressMarker(manifest))
-        .join("\n")
-    )
+    parseReviewProgressMarkers(makeManifestTranscript([initial, findingPass, invalidatedFinding]))
   )
 
   const failureInitial = createReviewProgressManifest(snapshot)
@@ -999,9 +1017,7 @@ void test("preserves findings and failures across rehashed marker-chain transiti
   droppedFailure.failures = []
   droppedFailure.status = "complete"
   droppedFailure.manifestHash = hashReviewProgressManifest(droppedFailure)
-  const failureTranscript = [failureInitial, failurePass, droppedFailure]
-    .map((manifest) => serializeReviewProgressMarker(manifest))
-    .join("\n")
+  const failureTranscript = makeManifestTranscript([failureInitial, failurePass, droppedFailure])
   assert.throws(
     () => parseReviewProgressMarkers(failureTranscript),
     (error) =>
@@ -1054,9 +1070,7 @@ void test("rejects collection-source removal before replacement-scan exhaustion"
   forgedOpenReplacement.status = calculateStatus(forgedOpenReplacement)
   forgedOpenReplacement.manifestHash = hashReviewProgressManifest(forgedOpenReplacement)
 
-  const transcript = [initial, complete, forgedOpenReplacement]
-    .map((manifest) => serializeReviewProgressMarker(manifest))
-    .join("\n")
+  const transcript = makeManifestTranscript([initial, complete, forgedOpenReplacement])
   assert.throws(
     () => parseReviewProgressMarkers(transcript),
     (error) =>
@@ -1350,19 +1364,58 @@ void test("rejects malformed, truncated, or duplicated marker chains", () => {
   const marker = serializeReviewProgressMarker(initial)
 
   assert.throws(
-    () => parseReviewProgressMarkers(`${marker}\n${marker}`),
+    () => parseReviewProgressMarkers(makeCommentTranscript([marker, marker])),
     (error) =>
       error instanceof ReviewProgressValidationError &&
       error.message.includes("duplicate review-progress manifest")
   )
   assert.throws(
-    () => parseReviewProgressMarkers('<!-- codex-review-progress\n{"schemaVersion":1}'),
+    () =>
+      parseReviewProgressMarkers(
+        makeCommentTranscript(['<!-- codex-review-progress\n{"schemaVersion":1}'])
+      ),
     (error) => error instanceof ReviewProgressValidationError && error.message.includes("truncated")
   )
   assert.throws(
-    () => parseReviewProgressMarkers("<!-- codex-review-progress\nnot-json\n-->"),
+    () =>
+      parseReviewProgressMarkers(
+        makeCommentTranscript(["<!-- codex-review-progress\nnot-json\n-->"])
+      ),
     (error) =>
       error instanceof ReviewProgressValidationError && error.message.includes("invalid JSON")
+  )
+})
+
+void test("requires trusted independent provenance for every progress marker", () => {
+  const marker = serializeReviewProgressMarker(createReviewProgressManifest(makeSnapshot()))
+
+  assert.equal(parseReviewProgressMarkers(makeCommentTranscript([marker])).length, 1)
+  assert.throws(
+    () =>
+      parseReviewProgressMarkers(
+        makeCommentTranscript([marker], { author: "untrusted-contributor" })
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("is not a trusted independent reviewer")
+  )
+  assert.throws(
+    () =>
+      parseReviewProgressMarkers(
+        makeCommentTranscript([marker], {
+          author: trustedReviewAuthor,
+          pullRequestAuthor: trustedReviewAuthor.toUpperCase(),
+        })
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("is not a trusted independent reviewer")
+  )
+  assert.throws(
+    () => parseReviewProgressMarkers(marker),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("structured GitHub comment transcript")
   )
 })
 
@@ -1377,7 +1430,9 @@ void test("serializes stable identifiers containing double hyphens without break
 
   assert.ok(marker.includes("\\u002d\\u002d"))
   assert.equal(
-    parseReviewProgressMarkers(marker)[0].sources.find((source) => source.kind === "contracts").id,
+    parseReviewProgressMarkers(makeCommentTranscript([marker]))[0].sources.find(
+      (source) => source.kind === "contracts"
+    ).id,
     specialContract.id
   )
 })
@@ -1389,13 +1444,13 @@ void test("exposes a read-only JSON validator command with an optional completio
     coveredChunkIds: allRemainingChunkIds(initial),
     collectionPages: {},
   })
-  const completeTranscript = [initial, complete]
-    .map((manifest) => serializeReviewProgressMarker(manifest))
-    .join("\n")
+  const completeTranscript = makeCommentTranscript(
+    [initial, complete].map((manifest) => serializeReviewProgressMarker(manifest))
+  )
   const success = spawnSync(
     process.execPath,
     ["scripts/review-progress-cli.mjs", "--require-complete"],
-    { cwd: process.cwd(), input: completeTranscript, encoding: "utf8" }
+    { cwd: process.cwd(), input: JSON.stringify(completeTranscript), encoding: "utf8" }
   )
 
   assert.equal(success.status, 0, success.stderr)
@@ -1410,11 +1465,84 @@ void test("exposes a read-only JSON validator command with an optional completio
   const incomplete = spawnSync(
     process.execPath,
     ["scripts/review-progress-cli.mjs", "--require-complete"],
-    { cwd: process.cwd(), input: serializeReviewProgressMarker(initial), encoding: "utf8" }
+    {
+      cwd: process.cwd(),
+      input: JSON.stringify(makeCommentTranscript([serializeReviewProgressMarker(initial)])),
+      encoding: "utf8",
+    }
   )
   assert.equal(incomplete.status, 1)
   /** @type {unknown} */
   const incompleteReport = JSON.parse(incomplete.stderr)
   assert.ok(isPlainObject(incompleteReport))
   assert.equal(incompleteReport.ok, false)
+})
+
+void test("exposes an idempotent parent-keyed command that creates and advances markers", () => {
+  const snapshot = makeSnapshot()
+  const emptyTranscript = makeCommentTranscript([])
+  const initialRequest = {
+    parentManifestHash: null,
+    transcript: emptyTranscript,
+    snapshot,
+  }
+  const firstCreate = spawnSync(process.execPath, ["scripts/review-progress-advance-cli.mjs"], {
+    cwd: process.cwd(),
+    input: JSON.stringify(initialRequest),
+    encoding: "utf8",
+  })
+  const repeatedCreate = spawnSync(process.execPath, ["scripts/review-progress-advance-cli.mjs"], {
+    cwd: process.cwd(),
+    input: JSON.stringify(initialRequest),
+    encoding: "utf8",
+  })
+  assert.equal(firstCreate.status, 0, firstCreate.stderr)
+  assert.equal(repeatedCreate.status, 0, repeatedCreate.stderr)
+  const created = parseObjectJson(firstCreate.stdout)
+  const repeated = parseObjectJson(repeatedCreate.stdout)
+  assert.equal(typeof created.manifestHash, "string")
+  assert.equal(typeof created.marker, "string")
+  assert.equal(typeof repeated.manifestHash, "string")
+  assert.equal(typeof repeated.marker, "string")
+  assert.equal(created.manifestHash, repeated.manifestHash)
+  assert.equal(created.marker, repeated.marker)
+  assert.equal(created.alreadyPresent, false)
+
+  const initial = createReviewProgressManifest(snapshot)
+  const initialTranscript = makeCommentTranscript([created.marker])
+  const advanceRequest = {
+    parentManifestHash: created.manifestHash,
+    transcript: initialTranscript,
+    snapshot,
+    pass: {
+      coveredChunkIds: allRemainingChunkIds(initial),
+      collectionPages: {},
+    },
+  }
+  const firstAdvance = spawnSync(process.execPath, ["scripts/review-progress-advance-cli.mjs"], {
+    cwd: process.cwd(),
+    input: JSON.stringify(advanceRequest),
+    encoding: "utf8",
+  })
+  assert.equal(firstAdvance.status, 0, firstAdvance.stderr)
+  const advanced = parseObjectJson(firstAdvance.stdout)
+  assert.equal(typeof advanced.manifestHash, "string")
+  assert.equal(typeof advanced.marker, "string")
+  assert.equal(advanced.status, "complete")
+  assert.equal(advanced.alreadyPresent, false)
+
+  const replayRequest = {
+    ...advanceRequest,
+    transcript: makeCommentTranscript([created.marker, advanced.marker]),
+  }
+  const replay = spawnSync(process.execPath, ["scripts/review-progress-advance-cli.mjs"], {
+    cwd: process.cwd(),
+    input: JSON.stringify(replayRequest),
+    encoding: "utf8",
+  })
+  assert.equal(replay.status, 0, replay.stderr)
+  const replayed = parseObjectJson(replay.stdout)
+  assert.equal(replayed.alreadyPresent, true)
+  assert.equal(replayed.manifestHash, advanced.manifestHash)
+  assert.equal(replayed.marker, advanced.marker)
 })
