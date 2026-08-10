@@ -315,12 +315,14 @@ describe("mergeHarnessExecEnv", () => {
         HARNESS_PORTLESS_PROXY_PORT: "1355",
         HARNESS_WORKSPACE: "generated",
         NEXT_PUBLIC_API_URL: "https://generated.localhost",
+        PORTLESS_HTTPS: "0",
         PORTLESS_STATE_DIR: "/generated/portless",
       },
       shellEnv: {
         DATABASE_URL: "postgres://shell/override",
         HARNESS_PORTLESS_PROXY_PORT: "2355",
         HARNESS_WORKSPACE: "shell",
+        PORTLESS_HTTPS: "1",
         PORTLESS_STATE_DIR: "/shell/portless",
       },
       workspaceSource: "explicit",
@@ -330,6 +332,7 @@ describe("mergeHarnessExecEnv", () => {
     assert.strictEqual(env.HARNESS_WORKSPACE, "shell")
     assert.strictEqual(env.NEXT_PUBLIC_API_URL, "https://generated.localhost")
     assert.strictEqual(env.HARNESS_PORTLESS_PROXY_PORT, "1355")
+    assert.strictEqual(env.PORTLESS_HTTPS, "0")
     assert.strictEqual(env.PORTLESS_STATE_DIR, "/generated/portless")
     assert.strictEqual(env.NODE_EXTRA_CA_CERTS, "/certs/portless-ca.pem")
     assert.strictEqual(env[HARNESS_INTERNAL_WORKSPACE_SOURCE_ENV_VAR], "explicit")

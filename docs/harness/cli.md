@@ -123,7 +123,7 @@ Successful commands use:
 {
   "ok": true,
   "command": "health",
-  "target": "https://api.example.localhost:<portless-proxy-port>/health",
+  "target": "http://api.example.localhost:<portless-proxy-port>/health",
   "status": 200,
   "data": {
     "ok": true
@@ -137,7 +137,7 @@ Failed commands preserve the API response body when one exists:
 {
   "ok": false,
   "command": "ready",
-  "target": "https://api.example.localhost:<portless-proxy-port>/ready",
+  "target": "http://api.example.localhost:<portless-proxy-port>/ready",
   "status": 503,
   "error": {
     "message": "Request failed.",
@@ -302,8 +302,9 @@ both `--description` and `--clear-description` are passed.
 
 `pnpm --filter cli test:int` runs the CLI integration smoke path against the
 running harness API. The test uses the harness-generated direct API URL through
-the CLI `--direct` flag so Node does not depend on local portless certificate
-trust. Prepare the current worktree first:
+the CLI `--direct` flag so it remains independent of Portless routing and of
+certificate trust when HTTPS is explicitly enabled. Prepare the current
+worktree first:
 
 ```bash
 pnpm runtime:setup

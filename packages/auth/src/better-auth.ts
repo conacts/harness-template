@@ -14,6 +14,7 @@ import {
 import { shouldUseSecureAuthCookies } from "./cookie-security.js"
 import { deploymentRuntime, env, trustedAppOrigins } from "./env.js"
 import { createOrganizationInvitationEmailSender } from "./invitation-email.js"
+import { shouldAllowHttpInvitationLinks } from "./invitation-link-policy.js"
 import {
   createOrganizationAuditHooks,
   createOrganizationLifecycleAuditHook,
@@ -24,7 +25,7 @@ import {
 import { betterAuthIpAddressOptions, betterAuthRateLimitOptions } from "./rate-limit.js"
 
 const sendOrganizationInvitationEmail = createOrganizationInvitationEmailSender({
-  allowInsecureHttp: deploymentRuntime.kind === "self-hosted",
+  allowInsecureHttp: shouldAllowHttpInvitationLinks(deploymentRuntime),
   appUrl: env.NEXT_PUBLIC_APP_URL,
 })
 

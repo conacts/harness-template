@@ -8,6 +8,7 @@ import { HarnessConfigLoadError, type HarnessConfigError } from "./errors.js"
 import {
   DEFAULT_PORTLESS_PROXY_PORT_RANGE,
   HARNESS_SERVICE_KEYS,
+  type HarnessPortlessProtocol,
   type HarnessServiceConfig,
   type HarnessServiceKey,
 } from "./resources.js"
@@ -16,6 +17,7 @@ import { slugify } from "./workspace.js"
 export type HarnessConfig = {
   projectName?: string
   portless?: {
+    protocol?: HarnessPortlessProtocol
     proxyPort?: number
     portRange?: number
   }
@@ -24,35 +26,30 @@ export type HarnessConfig = {
     hostnameSuffix?: string
     name?: string
     portRange?: number
-    protocol?: "http" | "https"
   }
   web?: {
     basePort?: number
     hostnameSuffix?: string
     name?: string
     portRange?: number
-    protocol?: "http" | "https"
   }
   api?: {
     basePort?: number
     hostnameSuffix?: string
     name?: string
     portRange?: number
-    protocol?: "http" | "https"
   }
   email?: {
     basePort?: number
     hostnameSuffix?: string
     name?: string
     portRange?: number
-    protocol?: "http" | "https"
   }
   studio?: {
     basePort?: number
     hostnameSuffix?: string
     name?: string
     portRange?: number
-    protocol?: "http" | "https"
   }
   paths?: {
     stateDir?: string
@@ -71,6 +68,7 @@ export type HarnessConfig = {
 export type ResolvedHarnessConfig = {
   projectName: string
   portless: {
+    protocol: HarnessPortlessProtocol
     proxyPort: number
     portRange: number
   }
@@ -79,35 +77,30 @@ export type ResolvedHarnessConfig = {
     hostnameSuffix: string
     name: string
     portRange: number
-    protocol: "http" | "https"
   }
   web: {
     basePort: number
     hostnameSuffix: string
     name: string
     portRange: number
-    protocol: "http" | "https"
   }
   api: {
     basePort: number
     hostnameSuffix: string
     name: string
     portRange: number
-    protocol: "http" | "https"
   }
   email: {
     basePort: number
     hostnameSuffix: string
     name: string
     portRange: number
-    protocol: "http" | "https"
   }
   studio: {
     basePort: number
     hostnameSuffix: string
     name: string
     portRange: number
-    protocol: "http" | "https"
   }
   paths: {
     stateDir: string
@@ -128,6 +121,7 @@ export type HarnessConfigEffect = Effect.Effect<ResolvedHarnessConfig, HarnessCo
 export const DEFAULT_HARNESS_CONFIG: ResolvedHarnessConfig = {
   projectName: "harness",
   portless: {
+    protocol: "http",
     proxyPort: 1355,
     portRange: DEFAULT_PORTLESS_PROXY_PORT_RANGE,
   },
@@ -136,35 +130,30 @@ export const DEFAULT_HARNESS_CONFIG: ResolvedHarnessConfig = {
     hostnameSuffix: "localhost",
     name: "app",
     portRange: 1000,
-    protocol: "https",
   },
   web: {
     basePort: 7000,
     hostnameSuffix: "localhost",
     name: "web",
     portRange: 1000,
-    protocol: "https",
   },
   api: {
     basePort: 4000,
     hostnameSuffix: "localhost",
     name: "api",
     portRange: 1000,
-    protocol: "https",
   },
   email: {
     basePort: 6000,
     hostnameSuffix: "localhost",
     name: "email",
     portRange: 1000,
-    protocol: "https",
   },
   studio: {
     basePort: 5000,
     hostnameSuffix: "localhost",
     name: "studio",
     portRange: 1000,
-    protocol: "https",
   },
   paths: {
     stateDir: ".harness",
@@ -184,6 +173,8 @@ export function defineHarnessConfig(config: HarnessConfig): HarnessConfig {
 }
 
 export function resolveHarnessConfig(config?: HarnessConfig): ResolvedHarnessConfig {
+  validateNoLegacyServiceProtocols(config)
+
   const resolved = {
     projectName: config?.projectName ?? DEFAULT_HARNESS_CONFIG.projectName,
     app: {
@@ -342,6 +333,7 @@ function validateResolvedHarnessConfig(config: ResolvedHarnessConfig): void {
   validatePostgresUrl("postgres.defaultBaseUrl", config.postgres.defaultBaseUrl, issues)
   validateStateDirectory(config.paths.stateDir, issues)
   validateTcpPort("portless.proxyPort", config.portless.proxyPort, issues)
+  validatePortlessProtocol(config.portless.protocol, issues)
   if (!Number.isInteger(config.portless.portRange) || config.portless.portRange < 1) {
     issues.push("portless.portRange must be a positive integer.")
   } else if (config.portless.proxyPort + config.portless.portRange - 1 > 65_535) {
@@ -374,17 +366,34 @@ function validateServiceConfig(
     issues.push(`${key}.hostnameSuffix must be a hostname suffix, not a URL.`)
   }
 
-  validateServiceProtocol(key, service.protocol, issues)
   validatePortRange(key, service, issues)
 }
 
-function validateServiceProtocol(
-  key: HarnessServiceKey,
-  protocol: unknown,
-  issues: string[]
-): void {
+function validatePortlessProtocol(protocol: unknown, issues: string[]): void {
   if (protocol !== "http" && protocol !== "https") {
-    issues.push(`${key}.protocol must be "http" or "https".`)
+    issues.push('portless.protocol must be "http" or "https".')
+  }
+}
+
+function validateNoLegacyServiceProtocols(config: HarnessConfig | undefined): void {
+  if (config === undefined) {
+    return
+  }
+
+  const issues = HARNESS_SERVICE_KEYS.flatMap((serviceKey) => {
+    const serviceConfig: unknown = config[serviceKey]
+
+    if (!isRecord(serviceConfig) || serviceConfig.protocol === undefined) {
+      return []
+    }
+
+    return [`${serviceKey}.protocol has moved to the global portless.protocol setting.`]
+  })
+
+  if (issues.length > 0) {
+    throw new Error(
+      ["Harness config is invalid.", ...issues.map((issue) => `- ${issue}`)].join("\n")
+    )
   }
 }
 

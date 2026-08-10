@@ -44,6 +44,67 @@ export type ChildProcessResult = {
   readonly exitCode: number
 }
 
+export type HarnessProcessGroup = {
+  readonly id: number
+  readonly leaderArgv: readonly string[] | null
+  readonly leaderOpenFiles: readonly string[]
+}
+
+export function parseNullDelimitedArgv(commandLine: Buffer): readonly string[] | null {
+  const argv = commandLine.toString("utf8").split("\0")
+
+  if (argv.at(-1) === "") {
+    argv.pop()
+  }
+
+  return argv.length > 0 ? argv : null
+}
+
+export function hasMatchingRegularOpenFile(
+  lsofOutput: string,
+  expectedDevice: bigint,
+  expectedInode: bigint
+): boolean {
+  let descriptorSeen = false
+  let device: bigint | null = null
+  let inode: bigint | null = null
+  let regular = false
+
+  const matchesCurrentDescriptor = () =>
+    descriptorSeen && regular && device === expectedDevice && inode === expectedInode
+
+  for (const line of lsofOutput.split("\n")) {
+    if (line.startsWith("f")) {
+      if (matchesCurrentDescriptor()) {
+        return true
+      }
+
+      descriptorSeen = line.length > 1
+      device = null
+      inode = null
+      regular = false
+    } else if (!descriptorSeen) {
+      continue
+    } else if (line.startsWith("t")) {
+      regular = line === "tREG"
+    } else if (line.startsWith("D")) {
+      device = parseBigInt(line.slice(1))
+    } else if (line.startsWith("i")) {
+      inode = parseBigInt(line.slice(1))
+    }
+  }
+
+  return matchesCurrentDescriptor()
+}
+
+function parseBigInt(value: string): bigint | null {
+  try {
+    return BigInt(value)
+  } catch {
+    return null
+  }
+}
+
 const SIGNAL_EXIT_CODES: Partial<Record<NodeJS.Signals, number>> = {
   SIGHUP: 129,
   SIGINT: 130,
@@ -166,6 +227,10 @@ export class HarnessProcess extends Context.Service<
     readonly readListeningProcessIds: (
       port: number
     ) => Effect.Effect<readonly number[], HarnessCommandError>
+    readonly readProcessGroup: (
+      pid: number,
+      expectedLeaderOpenFiles?: readonly string[]
+    ) => Effect.Effect<HarnessProcessGroup, HarnessCommandError>
     readonly readProcessList: () => Effect.Effect<string, HarnessCommandError>
     readonly spawnInherited: (
       options: SpawnInheritedProcessOptions
@@ -385,6 +450,74 @@ const HarnessProcessLive = Layer.succeed(HarnessProcess)({
         .filter((pid) => Number.isInteger(pid))
     }
   ),
+  readProcessGroup: Effect.fn("harness.platform.process.readProcessGroup")(function* (
+    pid,
+    expectedLeaderOpenFiles = []
+  ) {
+    return yield* Effect.try({
+      try: () => {
+        const groupOutput = execFileSync("ps", ["-o", "pgid=", "-p", String(pid)], {
+          encoding: "utf8",
+          stdio: ["ignore", "pipe", "pipe"],
+        })
+        const processGroupId = Number(groupOutput.trim())
+
+        if (!Number.isSafeInteger(processGroupId) || processGroupId <= 0) {
+          throw new Error("process group is unavailable")
+        }
+
+        let leaderArgv: readonly string[] | null = null
+        let leaderOpenFiles: readonly string[] = []
+
+        if (process.platform === "linux") {
+          try {
+            const commandLine = fs.readFileSync(`/proc/${String(processGroupId)}/cmdline`)
+            leaderArgv = parseNullDelimitedArgv(commandLine)
+          } catch {
+            // Exact argv is optional. Callers must fail closed when it is unavailable.
+          }
+        }
+
+        if (process.platform === "darwin" && expectedLeaderOpenFiles.length > 0) {
+          const openFiles: string[] = []
+
+          for (const expectedPath of expectedLeaderOpenFiles) {
+            try {
+              const expectedFile = fs.lstatSync(expectedPath, { bigint: true })
+
+              if (!expectedFile.isFile()) {
+                continue
+              }
+
+              const output = execFileSync(
+                "lsof",
+                ["-a", "-p", String(processGroupId), "-FftDin", "--", expectedPath],
+                {
+                  encoding: "utf8",
+                  stdio: ["ignore", "pipe", "pipe"],
+                }
+              )
+
+              if (hasMatchingRegularOpenFile(output, expectedFile.dev, expectedFile.ino)) {
+                openFiles.push(expectedPath)
+              }
+            } catch {
+              // A leader that does not hold this record is not supervisor-owned by it.
+            }
+          }
+
+          leaderOpenFiles = openFiles
+        }
+
+        return { id: processGroupId, leaderArgv, leaderOpenFiles }
+      },
+      catch: (cause) =>
+        new HarnessCommandError({
+          cause,
+          command: `ps -o pgid= -p ${String(pid)}`,
+        }),
+    })
+  }),
   readProcessList: Effect.fn("harness.platform.process.readProcessList")(function* () {
     return yield* Effect.try({
       try: () =>

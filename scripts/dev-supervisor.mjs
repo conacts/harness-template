@@ -1,26 +1,51 @@
 import { spawn } from "node:child_process"
+import { closeSync } from "node:fs"
+import { dirname } from "node:path"
+import { fileURLToPath } from "node:url"
 
-import { parsePositiveInteger, summarizeProcessTree } from "./dev-supervisor-processes.mjs"
+import {
+  openSupervisorOwnershipRecord,
+  parsePositiveInteger,
+  superviseServiceGroupChild,
+  supervisorSignalExitCodes,
+  summarizeProcessTree,
+  supportedSupervisorSignals,
+} from "./dev-supervisor-processes.mjs"
 
 const defaultMaxRssMb = 8_192
 const defaultMaxPostcssWorkers = 32
 const monitorIntervalMs = 1_000
 
-/** @type {Partial<Record<NodeJS.Signals, number>>} */
-const signalExitCodes = {
-  SIGHUP: 129,
-  SIGINT: 130,
-  SIGTERM: 143,
-}
-/** @type {readonly NodeJS.Signals[]} */
-const supportedSignals = ["SIGHUP", "SIGINT", "SIGTERM"]
 const mode = process.argv[2]
 
-if (mode !== "services" && mode !== "all") {
+if (mode === "service-group") {
+  const serviceScript = process.argv[3]
+  if (serviceScript !== "dev:services" && serviceScript !== "dev:services:all") {
+    process.stderr.write("Invalid supervised service script.\n")
+    process.exitCode = 2
+  } else {
+    try {
+      const ownershipFileDescriptor = openServiceGroupOwnershipRecord(serviceScript)
+      process.once("exit", () => {
+        closeSync(ownershipFileDescriptor)
+      })
+      void runServiceGroup(serviceScript)
+    } catch (error) {
+      process.stderr.write(`Unable to establish dev supervisor ownership: ${formatError(error)}\n`)
+      process.exitCode = 1
+    }
+  }
+} else if (mode !== "services" && mode !== "all") {
   process.stderr.write("Usage: node scripts/dev-supervisor.mjs <services|all>\n")
   process.exitCode = 2
 } else {
   void run(mode)
+}
+
+/** @param {"dev:services" | "dev:services:all"} serviceScript */
+function openServiceGroupOwnershipRecord(serviceScript) {
+  const supervisorPath = fileURLToPath(import.meta.url)
+  return openSupervisorOwnershipRecord(dirname(dirname(supervisorPath)), serviceScript)
 }
 
 /** @param {"services" | "all"} selectedMode */
@@ -38,11 +63,15 @@ async function run(selectedMode) {
     defaultMaxPostcssWorkers
   )
   const serviceScript = selectedMode === "all" ? "dev:services:all" : "dev:services"
-  const child = spawn("pnpm", ["harness", "exec", "--", "pnpm", serviceScript], {
-    detached: process.platform !== "win32",
-    env: process.env,
-    stdio: "inherit",
-  })
+  const child = spawn(
+    process.execPath,
+    [fileURLToPath(import.meta.url), "service-group", serviceScript],
+    {
+      detached: process.platform !== "win32",
+      env: process.env,
+      stdio: "inherit",
+    }
+  )
 
   /** @type {NodeJS.Signals | undefined} */
   let forwardedSignal
@@ -55,7 +84,7 @@ async function run(selectedMode) {
   let peakPostcssWorkers = 0
   let finalizing = false
   const signalHandlers = new Map(
-    supportedSignals.map((signal) => [
+    supportedSupervisorSignals.map((signal) => [
       signal,
       () => {
         forwardSignal(signal)
@@ -90,7 +119,7 @@ async function run(selectedMode) {
   })
 
   child.on("close", (code, signal) => {
-    const childExitCode = signal ? (signalExitCodes[signal] ?? 1) : (code ?? 1)
+    const childExitCode = signal ? (supervisorSignalExitCodes[signal] ?? 1) : (code ?? 1)
     void finalize(guardExitCode ?? childExitCode)
   })
 
@@ -159,10 +188,25 @@ async function run(selectedMode) {
     const cleanupExitCode = await runCleanup()
     process.exitCode =
       forwardedSignal !== undefined
-        ? signalExitCodes[forwardedSignal]
+        ? supervisorSignalExitCodes[forwardedSignal]
         : childExitCode === 0
           ? cleanupExitCode
           : childExitCode
+  }
+}
+
+/** @param {"dev:services" | "dev:services:all"} serviceScript */
+async function runServiceGroup(serviceScript) {
+  try {
+    const child = spawn("pnpm", ["harness", "exec", "--", "pnpm", serviceScript], {
+      env: process.env,
+      stdio: "inherit",
+    })
+
+    process.exitCode = await superviseServiceGroupChild(child)
+  } catch (error) {
+    process.stderr.write(`Unable to start supervised dev services: ${formatError(error)}\n`)
+    process.exitCode = 1
   }
 }
 

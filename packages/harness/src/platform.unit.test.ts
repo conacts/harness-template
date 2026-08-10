@@ -7,7 +7,12 @@ import { Effect } from "effect"
 
 import { HarnessFileSystemError } from "./errors.js"
 import { repairPrivateFileSync } from "./platform-private-files.js"
-import { HarnessFileSystem, provideHarnessPlatform } from "./platform.js"
+import {
+  HarnessFileSystem,
+  hasMatchingRegularOpenFile,
+  parseNullDelimitedArgv,
+  provideHarnessPlatform,
+} from "./platform.js"
 
 describe("private path permissions", () => {
   it("uses a verified Windows ACL instead of relying on POSIX chmod", () => {
@@ -127,6 +132,55 @@ describe("HarnessFileSystem.removePrivateFile", () => {
       assert.strictEqual(fs.readFileSync(fixture.harnessPath, "utf8"), "not-a-directory\n")
     })
   )
+})
+
+describe("parseNullDelimitedArgv", () => {
+  it("removes only the procfs terminator and preserves empty arguments", () => {
+    assert.deepStrictEqual(
+      parseNullDelimitedArgv(
+        Buffer.from(
+          "/usr/bin/node\0/repo/scripts/dev-supervisor.mjs\0service-group\0dev:services\0\0"
+        )
+      ),
+      ["/usr/bin/node", "/repo/scripts/dev-supervisor.mjs", "service-group", "dev:services", ""]
+    )
+  })
+
+  it("returns null for an empty procfs command line", () => {
+    assert.isNull(parseNullDelimitedArgv(Buffer.alloc(0)))
+  })
+})
+
+describe("hasMatchingRegularOpenFile", () => {
+  it("requires one descriptor to match regular type, device, and inode", () => {
+    const output = [
+      "p123",
+      "f10",
+      "tFIFO",
+      "D0x100000e",
+      "i41",
+      "n/repo/.harness/private/marker",
+      "f11",
+      "tREG",
+      "D0x100000e",
+      "i42",
+      "n/repo/.harness/private/marker",
+      "",
+    ].join("\n")
+
+    assert.isTrue(hasMatchingRegularOpenFile(output, 0x100000en, 42n))
+    assert.isFalse(hasMatchingRegularOpenFile(output, 0x100000en, 41n))
+    assert.isFalse(hasMatchingRegularOpenFile(output, 0x100000fn, 42n))
+  })
+
+  it("rejects malformed descriptor identity fields", () => {
+    assert.isFalse(hasMatchingRegularOpenFile("f11\ntREG\nDnot-a-device\ni42\n", 0x100000en, 42n))
+  })
+
+  it("rejects identity fields that are not attached to a descriptor", () => {
+    assert.isFalse(hasMatchingRegularOpenFile("tREG\nD0x100000e\ni42\n", 0x100000en, 42n))
+    assert.isFalse(hasMatchingRegularOpenFile("f\ntREG\nD0x100000e\ni42\n", 0x100000en, 42n))
+  })
 })
 
 function createPrivateFileFixture(): { readonly filePath: string; readonly repoRoot: string } {
