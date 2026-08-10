@@ -13,6 +13,7 @@ import {
 /**
  * @param {string[]} args
  * @param {string} description
+ * @returns {unknown}
  */
 function readGitHubJson(args, description) {
   const directory = mkdtempSync(join(tmpdir(), "review-progress-gh-"))
@@ -45,7 +46,7 @@ function readGitHubJson(args, description) {
   }
 
   try {
-    return JSON.parse(response)
+    return /** @type {unknown} */ (JSON.parse(response))
   } catch {
     throw new ReviewProgressValidationError([
       `authenticated GitHub ${description} response was not valid JSON`,
