@@ -39,14 +39,15 @@ describe("resolved harness env loading", () => {
         "MALFORMED_LINE",
       ].join("\n")
     )
+    const canonicalEnvPath = await fs.realpath(envPath)
 
-    expect(findResolvedHarnessEnvPath(nested)).toBe(envPath)
+    expect(findResolvedHarnessEnvPath(nested)).toBe(canonicalEnvPath)
     expect(
       loadResolvedHarnessEnv({
         cwd: nested,
         env,
       })
-    ).toBe(envPath)
+    ).toBe(canonicalEnvPath)
     expect(env).toMatchObject({
       DATABASE_URL: "postgres://localhost/harness",
       EXISTING_VALUE: "kept",
