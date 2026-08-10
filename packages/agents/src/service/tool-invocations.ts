@@ -740,11 +740,7 @@ const assertToolInvocationClaimableEffect = Effect.fn(
 const assertToolInvocationInputHashMatchesEffect = Effect.fn(
   "agents.service.assertToolInvocationInputHashMatches"
 )(function* (existing: AgentToolInvocationRecord, input: PreparedAgentToolInvocationInput) {
-  if (
-    (input.hasInput || input.inputHash !== null) &&
-    input.inputHash !== undefined &&
-    existing.inputHash !== input.inputHash
-  ) {
+  if (input.inputHash !== null && existing.inputHash !== input.inputHash) {
     return yield* Effect.fail(
       new AgentsInputError({
         field: "input",
