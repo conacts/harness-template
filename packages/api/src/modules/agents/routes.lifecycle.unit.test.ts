@@ -455,6 +455,14 @@ function createWeatherToolsService() {
       }),
     inputSchema: {},
     outputSchema: {},
+    prepareExecutionEffect: (request: { readonly input: unknown }) =>
+      Effect.succeed({
+        approvalRequired: false,
+        executeEffect: Effect.succeed({
+          forecast: "sunny",
+          inputPresent: request.input !== undefined,
+        }),
+      }),
   }
 
   return {
