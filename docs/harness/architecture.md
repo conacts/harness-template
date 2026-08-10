@@ -94,7 +94,8 @@ cannot bypass the boundary by importing an internal child of a classified
 entrypoint directly, by reaching that child through the owning package's
 `imports` aliases, or by selecting a non-default Node export branch.
 Static binding imports, re-exports, side-effect imports, dynamic imports, and
-static calls through aliases created from Node's imported `createRequire` remain
+static calls through aliases created from named, namespace, or default
+`node:module` imports of `createRequire` remain
 part of that graph when comments precede the loader call's opening parenthesis
 or the module specifier; dynamic import options or attributes are also supported.
 Runtime-free targets contained in that transitive graph remain denied; their

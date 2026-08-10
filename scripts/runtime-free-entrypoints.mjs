@@ -774,6 +774,19 @@ function listCreateRequireAliases(source) {
     }
   }
 
+  const defaultImportPattern = new RegExp(
+    String.raw`\bimport\s+(${identifier})\s+from\s*(["'])(?:node:)?module\2`,
+    "g"
+  )
+
+  for (const match of source.matchAll(defaultImportPattern)) {
+    const defaultImport = match[1]
+
+    if (defaultImport !== undefined) {
+      factories.add(`${defaultImport}.createRequire`)
+    }
+  }
+
   if (factories.size === 0) {
     return []
   }
