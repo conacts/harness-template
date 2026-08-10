@@ -1,4 +1,4 @@
-export { createReferenceOrganizationScenarioForTesting } from "./scenarios/index.js"
+export * from "./scenarios/index.js"
 export {
   createBrowserSessionCookieForTesting,
   createSignedBrowserSessionForTesting,

@@ -3,6 +3,7 @@ import { Effect } from "effect"
 
 import {
   createExampleEffect,
+  createReferenceOrganizationExampleEffect,
   defaultExampleName,
   examplePackageStatus,
   exampleDefinitions,
@@ -12,13 +13,13 @@ import {
   type ExampleName,
 } from "./index.js"
 import * as examplesPublicSurface from "./index.js"
-import { ExampleNotFoundError } from "./errors.js"
+import { ExampleInputError, ExampleNotFoundError } from "./errors.js"
 
 describe("@repo/examples shell", () => {
   it.effect("declares incubating package status and example vocabulary", () =>
     Effect.sync(() => {
       assert.strictEqual(examplePackageStatus, "incubating")
-      assert.deepStrictEqual(exampleNames, ["artifact-workflow"])
+      assert.deepStrictEqual(exampleNames, ["artifact-workflow", "reference-organization"])
       assert.deepStrictEqual(
         exampleDefinitions.map((exampleDefinition) => exampleDefinition.name),
         [...exampleNames]
@@ -26,6 +27,7 @@ describe("@repo/examples shell", () => {
       assert.strictEqual(defaultExampleName, "artifact-workflow")
       assert.isTrue(exampleNames.includes(defaultExampleName))
       assert.isTrue(isExampleName("artifact-workflow"))
+      assert.isTrue(isExampleName("reference-organization"))
       assert.isFalse(isExampleName("unknown"))
     })
   )
@@ -39,6 +41,12 @@ describe("@repo/examples shell", () => {
         title: "Artifact Workflow",
       })
       assert.strictEqual(getExampleDefinition("billing-pilot"), null)
+      assert.deepStrictEqual(getExampleDefinition("reference-organization"), {
+        description:
+          "Browser-ready local organization with owner, admin, member, outsider, and one workspace.",
+        name: "reference-organization" satisfies ExampleName,
+        title: "Reference Organization",
+      })
     })
   )
 
@@ -58,6 +66,10 @@ describe("@repo/examples shell", () => {
       const example = yield* createExampleEffect()
 
       assert.strictEqual(example.resolvedExample.name, defaultExampleName)
+      assert.isTrue("organization" in example)
+      if (!("organization" in example)) {
+        return
+      }
       assert.strictEqual(example.resolvedExample.graph.organizationId, example.organization.id)
     })
   )
@@ -72,6 +84,66 @@ describe("@repo/examples shell", () => {
 
       assert.instanceOf(error, ExampleNotFoundError)
       assert.strictEqual(error.exampleName, "billing-pilot")
+    })
+  )
+
+  it.effect("rejects reference scopes that cannot produce canonical workspace slugs", () =>
+    Effect.gen(function* () {
+      for (const scopeId of ["demo-", "demo--1"]) {
+        const error = yield* Effect.flip(createReferenceOrganizationExampleEffect({ scopeId }))
+
+        assert.instanceOf(error, ExampleInputError)
+        assert.strictEqual(error.field, "scopeId")
+      }
+    })
+  )
+
+  it.effect("reports invalid reference scopes through the catalog error channel", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(
+        createExampleEffect({
+          name: "reference-organization",
+          referenceOrganization: { scopeId: "INVALID" },
+        })
+      )
+
+      assert.instanceOf(error, ExampleInputError)
+      assert.strictEqual(error.field, "scopeId")
+    })
+  )
+
+  it.effect("models reference roles without inventing Better Auth membership IDs", () =>
+    Effect.gen(function* () {
+      const example = yield* createReferenceOrganizationExampleEffect({ scopeId: "role-graph" })
+
+      assert.deepStrictEqual(example.roleAssignments, [
+        {
+          organizationId: example.identity.organization.id,
+          role: "owner",
+          userId: example.identity.owner.id,
+        },
+        {
+          organizationId: example.identity.organization.id,
+          role: "admin",
+          userId: example.identity.admin.id,
+        },
+        {
+          organizationId: example.identity.organization.id,
+          role: "member",
+          userId: example.identity.member.id,
+        },
+      ])
+      assert.deepStrictEqual(example.resolvedExample.metadata.values.roleAssignments, [
+        ...example.roleAssignments,
+      ])
+      assert.isFalse(
+        example.resolvedExample.graph.resources.some(
+          (resource) => resource.resourceType === "member"
+        )
+      )
+      assert.isFalse(
+        example.resolvedExample.metadata.cleanupHints.some((hint) => hint.resourceType === "member")
+      )
     })
   )
 })

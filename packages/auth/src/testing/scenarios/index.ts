@@ -1,6 +1,10 @@
-export { createReferenceOrganizationScenarioForTesting } from "./reference-organization.js"
+export {
+  createReferenceOrganizationIdentityForTesting,
+  createReferenceOrganizationScenarioForTesting,
+} from "./reference-organization.js"
 export type {
   ReferenceOrganization,
+  ReferenceOrganizationIdentity,
   ReferenceOrganizationMember,
   ReferenceOrganizationMembership,
   ReferenceOrganizationOutsider,

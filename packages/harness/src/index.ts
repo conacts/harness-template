@@ -34,6 +34,11 @@ export type {
 export { setupHarnessDatabase, setupHarnessDatabaseEffect } from "./database.js"
 export type { HarnessDatabaseSetupEffect, HarnessDatabaseSetupResult } from "./database.js"
 export {
+  assertCurrentWorktreeDatabaseTarget,
+  findResolvedHarnessEnvPath,
+} from "./current-worktree-database.js"
+export type { AssertCurrentWorktreeDatabaseTargetOptions } from "./current-worktree-database.js"
+export {
   checkDrizzleMigrations,
   checkPostgresConnection,
   classifyPostgresError,

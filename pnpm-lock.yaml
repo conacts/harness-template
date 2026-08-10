@@ -221,6 +221,9 @@ importers:
       '@types/react-dom':
         specifier: ^19.2.3
         version: 19.2.3(@types/react@19.2.17)
+      agent-browser:
+        specifier: ^0.24.0
+        version: 0.24.1
       postcss:
         specifier: ^8.5.20
         version: 8.5.20
@@ -1170,6 +1173,9 @@ importers:
       '@repo/agents':
         specifier: workspace:*
         version: link:../agents
+      '@repo/auth':
+        specifier: workspace:*
+        version: link:../auth
       '@repo/chat':
         specifier: workspace:*
         version: link:../chat
@@ -6042,6 +6048,10 @@ packages:
   agent-base@7.1.4:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
     engines: {node: '>= 14'}
+
+  agent-browser@0.24.1:
+    resolution: {integrity: sha512-csWJtYEQow52b+p93zVZfNrcNBwbxGCZDXDMNWl2ij2i0MFKubIzN+icUeX2/NrkZe5iIau8px+HQlxata2oPw==}
+    hasBin: true
 
   ai@6.0.191:
     resolution: {integrity: sha512-zAxvjKebQE7YkSyyNIl0OM7i6/zygnKeF+yNUjD4nWOelYrG+LpDd6RnH6mjySI4zUpZ7o4wbnmAy8jc6u98vQ==}
@@ -14616,6 +14626,8 @@ snapshots:
   acorn@8.17.0: {}
 
   agent-base@7.1.4: {}
+
+  agent-browser@0.24.1: {}
 
   ai@6.0.191(zod@4.4.3):
     dependencies:

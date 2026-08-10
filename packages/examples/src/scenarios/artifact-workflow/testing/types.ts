@@ -71,6 +71,7 @@ export const artifactWorkflowMaterializerTargetBrand = Symbol(
 
 export type ArtifactWorkflowMaterializerTargetInput = {
   readonly databaseUrl: string
+  readonly harnessDatabaseName: string
   readonly harnessWorkspace: string
   readonly nodeEnv?: "development" | "production" | "test"
   readonly vercelEnv?: "development" | "preview" | "production"
@@ -79,6 +80,7 @@ export type ArtifactWorkflowMaterializerTargetInput = {
 export type ArtifactWorkflowMaterializerTarget = {
   readonly [artifactWorkflowMaterializerTargetBrand]: true
   readonly databaseUrl: string
+  readonly harnessDatabaseName: string
   readonly harnessWorkspace: string
   readonly nodeEnv: "development" | "production" | "test" | null
   readonly safety: "local-development-only"

@@ -4,6 +4,7 @@ import type { CleanupTestDatabaseResourcesInput } from "@repo/db/testing"
 import {
   createBrowserSessionCookieForTesting,
   getOrganizationTestHelpersForTesting,
+  setPasswordForTesting,
 } from "../test-auth.js"
 
 const referenceOrganizationScopePattern = /^[a-z0-9](?:[a-z0-9-]{0,31})$/
@@ -36,6 +37,7 @@ export type ReferenceOrganizationMember<Role extends ReferenceOrganizationRole> 
   readonly getBrowserSessionCookie: () => Promise<string>
   readonly membership: ReferenceOrganizationMembership<Role>
   readonly role: Role
+  readonly setPassword: (password: string) => Promise<void>
   readonly user: ReferenceOrganizationUser
 }
 
@@ -43,6 +45,7 @@ export type ReferenceOrganizationOutsider = {
   readonly getBrowserSessionCookie: () => Promise<string>
   readonly membership: null
   readonly role: null
+  readonly setPassword: (password: string) => Promise<void>
   readonly user: ReferenceOrganizationUser
 }
 
@@ -53,7 +56,30 @@ export type ReferenceOrganizationScenario = {
   readonly organization: ReferenceOrganization
   readonly outsider: ReferenceOrganizationOutsider
   readonly owner: ReferenceOrganizationMember<"owner">
+  readonly releaseForLocalMaterialization: () => void
   readonly scopeId: string
+}
+
+export type ReferenceOrganizationIdentity = {
+  readonly admin: ReferenceOrganizationUser
+  readonly member: ReferenceOrganizationUser
+  readonly organization: ReferenceOrganization
+  readonly outsider: ReferenceOrganizationUser
+  readonly owner: ReferenceOrganizationUser
+}
+
+export function createReferenceOrganizationIdentityForTesting(input: {
+  readonly scopeId: string
+}): ReferenceOrganizationIdentity {
+  assertReferenceOrganizationScope(input.scopeId)
+
+  return {
+    admin: createReferenceUser(input.scopeId, "admin"),
+    member: createReferenceUser(input.scopeId, "member"),
+    organization: createReferenceOrganization(input.scopeId),
+    outsider: createReferenceUser(input.scopeId, null),
+    owner: createReferenceUser(input.scopeId, "owner"),
+  }
 }
 
 type CreatedResourceIds = {
@@ -68,8 +94,9 @@ type ReferenceOrganizationScenarioRuntime = {
 }
 
 type ScenarioLifecycle = {
+  readonly pendingCredentialWrites: Set<Promise<void>>
   readonly pendingSessionCookies: Set<Promise<string>>
-  state: "active" | "cleaned" | "cleaning"
+  state: "active" | "cleaned" | "cleaning" | "materialized"
 }
 
 type ReferenceUserDefinition = ReferenceOrganizationUser & {
@@ -111,6 +138,7 @@ export async function createReferenceOrganizationScenarioWithRuntimeForTesting(
     userIds: [],
   }
   const lifecycle: ScenarioLifecycle = {
+    pendingCredentialWrites: new Set(),
     pendingSessionCookies: new Set(),
     state: "active",
   }
@@ -118,7 +146,8 @@ export async function createReferenceOrganizationScenarioWithRuntimeForTesting(
 
   try {
     const helpers = await runtime.getOrganizationHelpers()
-    const expectedOrganization = createReferenceOrganization(input.scopeId)
+    const identity = createReferenceOrganizationIdentityForTesting(input)
+    const expectedOrganization = identity.organization
     const savedOrganization = await helpers.saveOrganization(
       helpers.createOrganization(expectedOrganization)
     )
@@ -133,22 +162,22 @@ export async function createReferenceOrganizationScenarioWithRuntimeForTesting(
 
     const ownerUser = await saveReferenceUser(
       helpers,
-      createReferenceUser(input.scopeId, "owner"),
+      { ...identity.owner, role: "owner" },
       resources
     )
     const adminUser = await saveReferenceUser(
       helpers,
-      createReferenceUser(input.scopeId, "admin"),
+      { ...identity.admin, role: "admin" },
       resources
     )
     const memberUser = await saveReferenceUser(
       helpers,
-      createReferenceUser(input.scopeId, "member"),
+      { ...identity.member, role: "member" },
       resources
     )
     const outsiderUser = await saveReferenceUser(
       helpers,
-      createReferenceUser(input.scopeId, null),
+      { ...identity.outsider, role: null },
       resources
     )
 
@@ -169,6 +198,13 @@ export async function createReferenceOrganizationScenarioWithRuntimeForTesting(
       organization,
       outsider: createOutsiderActor(outsiderUser, lifecycle),
       owner,
+      releaseForLocalMaterialization: () => {
+        if (lifecycle.state !== "active") {
+          throw new Error("Reference organization scope is no longer active.")
+        }
+        lifecycle.state = "materialized"
+        releaseReferenceOrganizationScope(input.scopeId)
+      },
       scopeId: input.scopeId,
     }
   } catch (cause) {
@@ -240,7 +276,10 @@ function createScenarioCleanup(
   return (): Promise<void> => {
     cleanupPromise ??= (async () => {
       lifecycle.state = "cleaning"
-      await Promise.allSettled(lifecycle.pendingSessionCookies)
+      await Promise.allSettled([
+        ...lifecycle.pendingCredentialWrites,
+        ...lifecycle.pendingSessionCookies,
+      ])
       await runtime.cleanupResources(resources)
       lifecycle.state = "cleaned"
       releaseReferenceOrganizationScope(scopeId)
@@ -335,6 +374,7 @@ async function createMemberActor<Role extends ReferenceOrganizationRole>(
     ),
     membership,
     role,
+    setPassword: createPasswordSetter(user.id, lifecycle),
     user,
   }
 }
@@ -352,7 +392,35 @@ function createOutsiderActor(
     ),
     membership: null,
     role: null,
+    setPassword: createPasswordSetter(user.id, lifecycle),
     user,
+  }
+}
+
+function createPasswordSetter(
+  userId: string,
+  lifecycle: ScenarioLifecycle
+): (password: string) => Promise<void> {
+  return (password): Promise<void> => {
+    if (lifecycle.state !== "active") {
+      return Promise.reject(
+        new Error("Reference organization credentials are unavailable after cleanup starts.")
+      )
+    }
+
+    const pendingCredentialWrite = setPasswordForTesting({ password, userId }).then(
+      () => {
+        lifecycle.pendingCredentialWrites.delete(pendingCredentialWrite)
+        return undefined
+      },
+      (cause: unknown) => {
+        lifecycle.pendingCredentialWrites.delete(pendingCredentialWrite)
+        throw cause
+      }
+    )
+    lifecycle.pendingCredentialWrites.add(pendingCredentialWrite)
+
+    return pendingCredentialWrite
   }
 }
 

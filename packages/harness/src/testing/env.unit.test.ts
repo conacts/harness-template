@@ -25,6 +25,7 @@ describe("resolved harness env loading", () => {
     await fs.mkdir(path.dirname(envPath), {
       recursive: true,
     })
+    await fs.mkdir(path.join(root, ".git"))
     await fs.mkdir(nested, {
       recursive: true,
     })
@@ -38,19 +39,47 @@ describe("resolved harness env loading", () => {
         "MALFORMED_LINE",
       ].join("\n")
     )
+    const canonicalEnvPath = await fs.realpath(envPath)
 
-    expect(findResolvedHarnessEnvPath(nested)).toBe(envPath)
+    expect(findResolvedHarnessEnvPath(nested)).toBe(canonicalEnvPath)
     expect(
       loadResolvedHarnessEnv({
         cwd: nested,
         env,
       })
-    ).toBe(envPath)
+    ).toBe(canonicalEnvPath)
     expect(env).toMatchObject({
       DATABASE_URL: "postgres://localhost/harness",
       EXISTING_VALUE: "kept",
       HARNESS_BROWSER_PROFILE: "/tmp/Harness Profile",
     })
+  })
+
+  it("does not search a parent checkout when the current worktree has no resolved env", async () => {
+    const parentRoot = await fs.mkdtemp(path.join(os.tmpdir(), "harness-parent-worktree-"))
+    const childRoot = path.join(parentRoot, ".worktrees", "child")
+    const nested = path.join(childRoot, "packages", "examples")
+    const parentEnvPath = path.join(parentRoot, ".harness", "local", "resolved.env")
+    const parentDatabaseUrl = "postgres://postgres:postgres@127.0.0.1:5433/harness_parent_worktree"
+
+    await fs.mkdir(path.dirname(parentEnvPath), { recursive: true })
+    await fs.mkdir(nested, { recursive: true })
+    await fs.mkdir(path.join(parentRoot, ".git"))
+    await fs.writeFile(path.join(childRoot, ".git"), "gitdir: ../../.git/worktrees/child\n")
+    await fs.writeFile(
+      parentEnvPath,
+      [`DATABASE_URL=${parentDatabaseUrl}`, "HARNESS_DATABASE_NAME=harness_parent_worktree"].join(
+        "\n"
+      )
+    )
+
+    expect(findResolvedHarnessEnvPath(nested)).toBeNull()
+    expect(() => {
+      assertCurrentWorktreeTestDatabaseTarget({
+        cwd: nested,
+        databaseUrl: parentDatabaseUrl,
+      })
+    }).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
   })
 
   it("accepts the active local database selected by the nearest resolved harness env", async () => {
@@ -82,6 +111,18 @@ describe("resolved harness env loading", () => {
       assertCurrentWorktreeTestDatabaseTarget({
         cwd: nested,
         databaseUrl: inheritedEnv.DATABASE_URL ?? "",
+      })
+    }).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
+  })
+
+  it("rejects a workspace identity that differs from the nearest resolved harness env", async () => {
+    const { nested, resolvedDatabaseUrl } = await createResolvedDatabaseTarget()
+
+    expect(() => {
+      assertCurrentWorktreeTestDatabaseTarget({
+        cwd: nested,
+        databaseUrl: resolvedDatabaseUrl,
+        harnessWorkspace: "sibling-workspace",
       })
     }).toThrow(DATABASE_TARGET_MISMATCH_MESSAGE)
   })
@@ -200,14 +241,17 @@ async function createResolvedDatabaseTarget() {
   await fs.mkdir(path.dirname(envPath), {
     recursive: true,
   })
+  await fs.mkdir(path.join(root, ".git"))
   await fs.mkdir(nested, {
     recursive: true,
   })
   await fs.writeFile(
     envPath,
-    [`DATABASE_URL=${resolvedDatabaseUrl}`, "HARNESS_DATABASE_NAME=harness_current_worktree"].join(
-      "\n"
-    )
+    [
+      `DATABASE_URL=${resolvedDatabaseUrl}`,
+      "HARNESS_DATABASE_NAME=harness_current_worktree",
+      "HARNESS_WORKSPACE=current-workspace",
+    ].join("\n")
   )
 
   return {

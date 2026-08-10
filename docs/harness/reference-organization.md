@@ -4,10 +4,11 @@
 creates the canonical multi-role organization graph for tests that need real
 Better Auth users, memberships, and browser sessions.
 
-This is an ephemeral, scope-owned test fixture. It persists records only in the
-current worktree test database and requires explicit cleanup. It is not a
-persistent development seed, a demo account, an `@repo/examples` graph, or an
-example materializer.
+This function is an ephemeral, scope-owned test fixture. It persists records
+only in the current worktree test database and requires explicit cleanup. The
+separate `reference-organization` example composes it with a workspace for
+explicit local materialization; ordinary scenario consumers must keep using the
+test lifecycle described here.
 
 The public testing entrypoint is safe to import statically before runtime
 environment setup. Importing it does not read the database environment, create
@@ -52,12 +53,17 @@ The scenario exposes:
 
 - `organization`, with stable `id`, `name`, and `slug`;
 - `owner`, `admin`, and `member`, each with a stable user, role, membership,
-  and lazy `getBrowserSessionCookie()` function;
+  lazy `getBrowserSessionCookie()`, and `setPassword()` function;
 - `outsider`, with a stable user, `role: null`, `membership: null`, and a lazy
-  session function that does not select the reference organization;
+  session function that does not select the reference organization, plus
+  `setPassword()`;
 - `scopeId`, so diagnostics can identify the owning test without exposing
   credential material; and
 - idempotent `cleanup()`.
+
+`releaseForLocalMaterialization()` is an adapter-only lifecycle transfer used
+by `@repo/examples/local` after it has created a complete durable graph and
+receipt. Test suites must not call it; they retain `cleanup()` ownership.
 
 The privileged Better Auth Test Utils context remains private to
 `packages/auth`. Consumers use only the typed `@repo/auth/testing` export.
@@ -78,6 +84,11 @@ for exact permissions. The scenario gives tests these representative actors:
 Use the returned user and membership records in selectors and assertions.
 Better Auth generates membership identifiers when it adds members, so callers
 must not reconstruct those identifiers from the scope.
+
+The public `@repo/examples` reference-organization graph therefore represents
+owner, admin, and member relationships as typed role assignments without
+membership IDs. Only `@repo/examples/local` materialization can receipt the
+real membership records returned by Better Auth.
 
 This graph is appropriate when a test needs role comparisons, real session
 resolution, organization settings, membership mutation, or an authenticated
@@ -127,6 +138,12 @@ through Better Auth. The outsider receives an authenticated session without an
 active organization, preserving a useful negative control. Session creation is
 unavailable once cleanup begins.
 
+`setPassword()` calls Better Auth's credential endpoint so Better Auth owns
+password hashing and account linkage. Its temporary privileged test session is
+signed out before the function resolves. Callers generate a runtime-only
+password, pass it directly to the actor and browser client, and never include it
+in a fixture, receipt, diagnostic, or committed source.
+
 Cookies and other Better Auth credential material belong only at the test-client
 boundary. Never include them in logs, snapshots, receipts, thrown-error
 metadata, screenshots, fixture objects, committed files, or Linear/GitHub
@@ -157,11 +174,12 @@ try {
 }
 ```
 
-Cleanup waits for session creation already in flight, then removes scenario
-sessions, memberships, organization-owned test resources, the organization, and
-users through the shared database cleanup boundary. It tolerates renamed users
-or organizations and removed or changed memberships because ownership is based
-on stable identifiers rather than the original graph shape.
+Cleanup waits for session creation and password writes already in flight, then
+removes scenario sessions, memberships, organization-owned test resources, the
+organization, and users through the shared database cleanup boundary. It
+tolerates renamed users or organizations and removed or changed memberships
+because ownership is based on stable identifiers rather than the original graph
+shape.
 
 Concurrent cleanup calls share one attempt. Calling cleanup again after success
 is a no-op, while a failed cleanup can be retried. If acquisition fails after a

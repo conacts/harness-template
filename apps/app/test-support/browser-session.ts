@@ -5,6 +5,7 @@ import { promisify } from "node:util"
 import { z } from "zod"
 
 const execFileAsync = promisify(execFile)
+const agentBrowserCommand = "agent-browser"
 const browserCommandResultSchema = z.object({
   data: z.object({ result: z.unknown().optional() }).loose(),
   success: z.boolean(),
@@ -50,25 +51,22 @@ export function createBrowserSession(
 
   async function setCookieForUrl(cookieHeader: string, url: string) {
     const cookie = readCookie(cookieHeader)
+    const cookieArgs = ["cookies", "set", cookie.name, cookie.value, "--url", url, "--httpOnly"]
 
-    await run([
-      "cookies",
-      "set",
-      cookie.name,
-      cookie.value,
-      "--url",
-      url,
-      "--httpOnly",
-      "--secure",
-      "--sameSite",
-      "Lax",
-    ])
+    if (new URL(url).protocol === "https:") {
+      cookieArgs.push("--secure")
+    }
+
+    cookieArgs.push("--sameSite", "Lax")
+    await run(cookieArgs)
   }
 
   return {
     check: (selector: string) => run(["check", selector]),
     clickButton: (name: string) =>
       run(["find", "role", "button", "click", "--name", name, "--exact"]),
+    clickRadioMenuItem: (name: string) =>
+      run(["find", "role", "menuitemradio", "click", "--name", name, "--exact"]),
     clickButtonByAriaLabel: async (name: string) => {
       const focused = await run([
         "eval",
@@ -178,7 +176,7 @@ export function parseAgentBrowserCommandOutput(stdout: string, args: readonly st
 }
 
 async function executeAgentBrowser(args: readonly string[]): Promise<string> {
-  const { stdout } = await execFileAsync("agent-browser", [...args], {
+  const { stdout } = await execFileAsync(agentBrowserCommand, [...args], {
     maxBuffer: 1_000_000,
   })
 

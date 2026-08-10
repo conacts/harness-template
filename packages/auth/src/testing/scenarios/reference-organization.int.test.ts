@@ -95,6 +95,22 @@ describe("reference organization testing scenario", () => {
     )
 
     const userIds = referenceUserIds(scenario)
+    const password = `local-${crypto.randomUUID()}`
+    await Promise.all([
+      scenario.owner.setPassword(password),
+      scenario.admin.setPassword(password),
+      scenario.member.setPassword(password),
+      scenario.outsider.setPassword(password),
+    ])
+    const credentials = await dbClient.pool.query<{ password: string | null; user_id: string }>(
+      `select "password", "user_id" from "account" where "user_id" = any($1::text[]) order by "user_id"`,
+      [userIds]
+    )
+
+    expect(credentials.rows).toHaveLength(4)
+    expect(
+      credentials.rows.every(({ password: hashedPassword }) => hashedPassword !== password)
+    ).toBe(true)
     await expect(
       dbClient.pool.query<{ count: string }>(
         `select count(*)::text as "count" from "session" where "user_id" = any($1::text[])`,
@@ -166,6 +182,24 @@ describe("reference organization testing scenario", () => {
     await expect(
       dbClient.pool.query<{ count: string }>(
         `select count(*)::text as "count" from "session" where "user_id" = $1`,
+        [scenario.owner.user.id]
+      )
+    ).resolves.toMatchObject({ rows: [{ count: "0" }] })
+  })
+
+  it("waits for an in-flight password write before removing credential state", async () => {
+    const scenario = await authTesting.createReferenceOrganizationScenarioForTesting({
+      scopeId: createScope("password-race"),
+    })
+    cleanupBoundary.registerScenarioCleanup(scenario.cleanup)
+
+    const passwordPromise = scenario.owner.setPassword(`local-${crypto.randomUUID()}`)
+    const cleanupPromise = cleanupBoundary.runScenarioCleanup()
+    await Promise.all([passwordPromise, cleanupPromise])
+
+    await expect(
+      dbClient.pool.query<{ count: string }>(
+        `select count(*)::text as "count" from "account" where "user_id" = $1`,
         [scenario.owner.user.id]
       )
     ).resolves.toMatchObject({ rows: [{ count: "0" }] })

@@ -11,6 +11,7 @@ import { assertMaterializedArtifactWorkflow } from "./assertions.js"
 import {
   createArtifactWorkflowMaterializerTarget,
   materializeArtifactWorkflowExampleEffect,
+  type ArtifactWorkflowMaterializerTarget,
   type DbClientModule,
 } from "./materialize.js"
 import {
@@ -19,18 +20,25 @@ import {
 } from "./readback.js"
 
 let dbClient: DbClientModule
-const target = createArtifactWorkflowMaterializerTarget({
-  databaseUrl: "postgres://local:test@127.0.0.1:5432/harness_examples_test",
-  harnessWorkspace: "examples-test-workspace",
-  nodeEnv: "test",
-})
+let target: ArtifactWorkflowMaterializerTarget
 
 const createdOrganizationIds: string[] = []
 const createdUserIds: string[] = []
 
 beforeAll(async () => {
   loadResolvedHarnessEnv()
-  dbClient = await import("@repo/db/client")
+  const [loadedDbClient, databaseEnv, authEnv] = await Promise.all([
+    import("@repo/db/client"),
+    import("@repo/db/env"),
+    import("@repo/auth/env"),
+  ])
+  dbClient = loadedDbClient
+  target = createArtifactWorkflowMaterializerTarget({
+    databaseUrl: databaseEnv.env.DATABASE_URL,
+    harnessDatabaseName: authEnv.env.HARNESS_DATABASE_NAME ?? "",
+    harnessWorkspace: "examples-test-workspace",
+    nodeEnv: "test",
+  })
 
   await dbClient.pool.query("select 1")
 })

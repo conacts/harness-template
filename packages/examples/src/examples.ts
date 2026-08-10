@@ -1,13 +1,17 @@
 import { Effect } from "effect"
 
 import { ExampleNotFoundError } from "./errors.js"
-import type {
-  ArtifactWorkflowExample,
-  ArtifactWorkflowExampleError,
-  CreateArtifactWorkflowExampleOptions,
+import {
+  createArtifactWorkflowExampleEffect,
+  createReferenceOrganizationExampleEffect,
+  type ArtifactWorkflowExample,
+  type ArtifactWorkflowExampleError,
+  type CreateArtifactWorkflowExampleOptions,
+  type CreateReferenceOrganizationExampleOptions,
+  type ReferenceOrganizationExample,
 } from "./scenarios/index.js"
 import { artifactWorkflowExampleDefinition } from "./scenarios/artifact-workflow/definition.js"
-import { createArtifactWorkflowExampleEffect } from "./scenarios/index.js"
+import { referenceOrganizationExampleDefinition } from "./scenarios/reference-organization/definition.js"
 
 export const examplePackageStatus = "incubating"
 
@@ -17,11 +21,12 @@ export type ExampleDefinition<Name extends string = string> = {
   readonly title: string
 }
 
-export type Example = ArtifactWorkflowExample
+export type Example = ArtifactWorkflowExample | ReferenceOrganizationExample
 
 export type CreateExampleOptions = {
   readonly artifactWorkflow?: CreateArtifactWorkflowExampleOptions
   readonly name?: string
+  readonly referenceOrganization?: CreateReferenceOrganizationExampleOptions
 }
 
 type ExampleCatalogEntry = {
@@ -35,6 +40,10 @@ const exampleCatalog = defineExampleCatalog([
   {
     createEffect: (input) => createArtifactWorkflowExampleEffect(input.artifactWorkflow),
     definition: artifactWorkflowExampleDefinition,
+  },
+  {
+    createEffect: (input) => createReferenceOrganizationExampleEffect(input.referenceOrganization),
+    definition: referenceOrganizationExampleDefinition,
   },
 ])
 
