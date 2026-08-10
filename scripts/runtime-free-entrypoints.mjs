@@ -701,7 +701,82 @@ function listRuntimeImportSpecifiers(file) {
     }
   }
 
+  for (const alias of listCreateRequireAliases(source)) {
+    const escapedAlias = escapeRegularExpression(alias)
+    const aliasPatterns = [
+      new RegExp(String.raw`\b${escapedAlias}\s*\(\s*(["'])([^"']+)\1\s*\)`, "g"),
+      new RegExp(`\\b${escapedAlias}\\s*\\(\\s*(\`)((?:(?!\\$\\{)[^\`\\r\\n])+)\\1\\s*\\)`, "g"),
+    ]
+
+    for (const pattern of aliasPatterns) {
+      for (const match of source.matchAll(pattern)) {
+        const specifier = match[2]
+
+        if (specifier !== undefined) {
+          specifiers.add(specifier)
+        }
+      }
+    }
+  }
+
   return [...specifiers]
+}
+
+/** @param {string} source @returns {string[]} */
+function listCreateRequireAliases(source) {
+  /** @type {Set<string>} */
+  const factories = new Set()
+  const identifier = String.raw`[A-Za-z_$][\w$]*`
+  const namedImportPattern = /\bimport\s*\{([\s\S]*?)\}\s*from\s*(["'])(?:node:)?module\2/g
+
+  for (const match of source.matchAll(namedImportPattern)) {
+    const imports = match[1]
+
+    if (imports === undefined) {
+      continue
+    }
+
+    const bindingPattern = new RegExp(
+      String.raw`(?:^|,)\s*createRequire(?:\s+as\s+(${identifier}))?\s*(?=,|$)`,
+      "g"
+    )
+
+    for (const binding of imports.matchAll(bindingPattern)) {
+      factories.add(binding[1] ?? "createRequire")
+    }
+  }
+
+  const namespaceImportPattern = new RegExp(
+    String.raw`\bimport\s*\*\s*as\s*(${identifier})\s*from\s*(["'])(?:node:)?module\2`,
+    "g"
+  )
+
+  for (const match of source.matchAll(namespaceImportPattern)) {
+    const namespace = match[1]
+
+    if (namespace !== undefined) {
+      factories.add(`${namespace}.createRequire`)
+    }
+  }
+
+  if (factories.size === 0) {
+    return []
+  }
+
+  const factoryPattern = [...factories].map(escapeRegularExpression).join("|")
+  const aliasPattern = new RegExp(
+    String.raw`\b(?:const|let|var)\s+(${identifier})\s*=\s*(?:${factoryPattern})\s*\(\s*import\.meta\.url\s*\)`,
+    "g"
+  )
+
+  return [...source.matchAll(aliasPattern)].flatMap((match) =>
+    match[1] === undefined ? [] : [match[1]]
+  )
+}
+
+/** @param {string} value */
+function escapeRegularExpression(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 }
 
 /**
