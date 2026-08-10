@@ -46,12 +46,14 @@ const repository = "conacts/harness-template"
 
 /**
  * @param {string[]} bodies
- * @param {{ author?: string, pullRequestAuthor?: string, pullRequest?: number, repository?: string }} [options]
+ * @param {{ author?: string, pullRequestAuthor?: string, pullRequest?: number, repository?: string, base?: string, head?: string }} [options]
  */
 function makeCommentTranscript(bodies, options = {}) {
   return {
     repository: options.repository ?? repository,
     pullRequest: options.pullRequest ?? 240,
+    baseSha: options.base ?? baseSha,
+    headSha: options.head ?? headSha,
     pullRequestAuthor: { login: options.pullRequestAuthor ?? "pull-request-author" },
     comments: bodies.map((body, index) => ({
       id: `comment:${String(index + 1)}`,
@@ -63,7 +65,16 @@ function makeCommentTranscript(bodies, options = {}) {
 
 /** @param {ReviewProgressManifest[]} manifests */
 function makeManifestTranscript(manifests) {
-  return makeCommentTranscript(manifests.map((manifest) => serializeReviewProgressMarker(manifest)))
+  const latest = manifests.at(-1)
+  return makeCommentTranscript(
+    manifests.map((manifest) => serializeReviewProgressMarker(manifest)),
+    {
+      repository: latest?.repository,
+      pullRequest: latest?.pullRequest,
+      base: latest?.baseSha,
+      head: latest?.headSha,
+    }
+  )
 }
 
 /**
@@ -1630,6 +1641,23 @@ void test("exposes a read-only JSON validator command with an optional completio
   assert.ok(isPlainObject(report.action))
   assert.equal(report.action.mergeAuthorized, false)
 
+  const staleKey = spawnSync(
+    process.execPath,
+    ["scripts/review-progress-cli.mjs", "--require-complete"],
+    {
+      cwd: process.cwd(),
+      input: JSON.stringify(
+        makeCommentTranscript(
+          [initial, complete].map((manifest) => serializeReviewProgressMarker(manifest)),
+          { base: nextBaseSha, head: nextHeadSha }
+        )
+      ),
+      encoding: "utf8",
+    }
+  )
+  assert.equal(staleKey.status, 1)
+  assert.match(staleKey.stderr, /does not match current base\/head/u)
+
   const incomplete = spawnSync(
     process.execPath,
     ["scripts/review-progress-cli.mjs", "--require-complete"],
@@ -1713,4 +1741,35 @@ void test("exposes an idempotent parent-keyed command that creates and advances 
   assert.equal(replayed.alreadyPresent, true)
   assert.equal(replayed.manifestHash, advanced.manifestHash)
   assert.equal(replayed.marker, advanced.marker)
+
+  const changedHeadSnapshot = makeSnapshot({
+    recordedAt: "2026-08-10T12:30:00.000Z",
+    base: nextBaseSha,
+    head: nextHeadSha,
+  })
+  changedHeadSnapshot.collections = makeFreshCollections(changedHeadSnapshot, "cli-head-v2")
+  const changedHeadRequest = {
+    parentManifestHash: advanced.manifestHash,
+    transcript: makeCommentTranscript([created.marker, advanced.marker], {
+      base: nextBaseSha,
+      head: nextHeadSha,
+    }),
+    snapshot: changedHeadSnapshot,
+    pass: {
+      coveredChunkIds: [],
+      collectionPages: pageLedger(changedHeadSnapshot.collections),
+    },
+  }
+  const changedHeadAdvance = spawnSync(
+    process.execPath,
+    ["scripts/review-progress-advance-cli.mjs"],
+    {
+      cwd: process.cwd(),
+      input: JSON.stringify(changedHeadRequest),
+      encoding: "utf8",
+    }
+  )
+  assert.equal(changedHeadAdvance.status, 0, changedHeadAdvance.stderr)
+  const changedHeadAdvanced = parseObjectJson(changedHeadAdvance.stdout)
+  assert.equal(changedHeadAdvanced.key, `${nextBaseSha}:${nextHeadSha}`)
 })

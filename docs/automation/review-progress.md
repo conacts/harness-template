@@ -10,8 +10,8 @@ The executable schema/reconciler, validator, and marker-chain parser live in
 `scripts/review-progress.mjs`, `scripts/review-progress-validation.mjs`, and
 `scripts/review-progress-marker.mjs`. The parser consumes structured GitHub
 comment metadata rather than untrusted Markdown. Validate a JSON transcript
-containing the normalized lowercase GitHub `owner/name`, PR number, PR author
-login, and ordered conversation comments with:
+containing the normalized lowercase GitHub `owner/name`, PR number, current
+base/head SHAs, PR author login, and ordered conversation comments with:
 
 ```bash
 pnpm review-progress:check -- <comments.json
@@ -21,6 +21,8 @@ pnpm review-progress:check -- --require-complete <comments.json
 Both commands are read-only and emit one JSON result. `--require-complete`
 fails until the latest manifest proves complete current coverage. It does not
 approve or merge the PR; the ordinary exact-head review gates still apply.
+The transcript's trusted current base/head must equal the latest manifest key,
+so a previously complete chain fails after either ref advances.
 
 Every comment containing a marker must be authored by an identity in
 `scripts/review-progress-policy.mjs`, and that identity must differ from the PR
@@ -40,6 +42,8 @@ pnpm review-progress:advance -- <advance-request.json
   "transcript": {
     "repository": "owner/repository",
     "pullRequest": 123,
+    "baseSha": "<current-40-hex-base-sha>",
+    "headSha": "<current-40-hex-head-sha>",
     "pullRequestAuthor": { "login": "author" },
     "comments": [
       {
@@ -59,9 +63,12 @@ The request contains `transcript`, the complete current `snapshot`, an explicit
 `parentManifestHash: null` only to create pass 0. The command reconciles and
 seals the next manifest, validates the complete trusted chain, and emits one
 parseable JSON result whose `marker` is the exact PR-comment body to append.
-It does not mutate GitHub. Replaying a request after its marker appears returns
-that same marker with `alreadyPresent: true`; a different child for the parent
-fails instead of creating a fork.
+Unlike the read-only checker, the advance command may ingest a chain whose
+latest key is stale, but its newly sealed candidate must match the transcript's
+current base/head. This is the only path that converts old coverage into a
+validated current-key child. It does not mutate GitHub. Replaying a request
+after its marker appears returns that same marker with `alreadyPresent: true`;
+a different child for the parent fails instead of creating a fork.
 
 ## Resource Budgets, Not Eligibility Gates
 

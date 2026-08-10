@@ -51,7 +51,10 @@ if (args.length > 1) {
     const parsed = JSON.parse(readFileSync(inputPath === "-" ? 0 : inputPath, "utf8"))
     assertAdvanceRequest(parsed)
     const request = parsed
-    const manifests = parseReviewProgressMarkers(request.transcript, { allowEmpty: true })
+    const manifests = parseReviewProgressMarkers(request.transcript, {
+      allowEmpty: true,
+      allowStaleReviewKey: true,
+    })
     /** @type {ReviewProgressManifest} */
     let candidate
     let alreadyPresent = false
@@ -111,6 +114,14 @@ if (args.length > 1) {
     if (candidate.repository !== request.transcript.repository) {
       throw new ReviewProgressValidationError([
         `advance transcript repository ${String(request.transcript.repository)} does not match candidate ${candidate.repository}`,
+      ])
+    }
+    if (
+      candidate.baseSha !== request.transcript.baseSha ||
+      candidate.headSha !== request.transcript.headSha
+    ) {
+      throw new ReviewProgressValidationError([
+        `advance candidate key ${candidate.key} does not match current transcript base/head ${String(request.transcript.baseSha)}:${String(request.transcript.headSha)}`,
       ])
     }
 

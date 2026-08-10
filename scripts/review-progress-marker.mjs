@@ -6,6 +6,7 @@ import {
   hashReviewProgressValue,
   isPlainObject,
   repositoryPattern,
+  sha1Pattern,
 } from "./review-progress-shared.mjs"
 import { TRUSTED_REVIEW_PROGRESS_AUTHORS } from "./review-progress-policy.mjs"
 import { assertReviewProgressManifest } from "./review-progress-validation.mjs"
@@ -359,6 +360,10 @@ function assertReviewProgressCommentTranscript(value) {
     !repositoryPattern.test(value.repository) ||
     !Number.isInteger(value.pullRequest) ||
     value.pullRequest <= 0 ||
+    typeof value.baseSha !== "string" ||
+    !sha1Pattern.test(value.baseSha) ||
+    typeof value.headSha !== "string" ||
+    !sha1Pattern.test(value.headSha) ||
     !isPlainObject(value.pullRequestAuthor) ||
     typeof value.pullRequestAuthor.login !== "string" ||
     value.pullRequestAuthor.login.length === 0 ||
@@ -395,7 +400,7 @@ function assertReviewProgressCommentTranscript(value) {
 
 /**
  * @param {unknown} transcriptInput
- * @param {{ allowEmpty?: boolean }} [options]
+ * @param {{ allowEmpty?: boolean, allowStaleReviewKey?: boolean }} [options]
  */
 export function parseReviewProgressMarkers(transcriptInput, options = {}) {
   assertReviewProgressCommentTranscript(transcriptInput)
@@ -465,6 +470,15 @@ export function parseReviewProgressMarkers(transcriptInput, options = {}) {
     if (manifests[0].pullRequest !== transcript.pullRequest) {
       throw new ReviewProgressValidationError([
         `review-progress transcript pull request ${String(transcript.pullRequest)} does not match marker ${String(manifests[0].pullRequest)}`,
+      ])
+    }
+    const latest = manifests.at(-1)
+    if (
+      options.allowStaleReviewKey !== true &&
+      (latest?.baseSha !== transcript.baseSha || latest.headSha !== transcript.headSha)
+    ) {
+      throw new ReviewProgressValidationError([
+        `review-progress latest key ${String(latest?.key)} does not match current base/head ${transcript.baseSha}:${transcript.headSha}`,
       ])
     }
   }

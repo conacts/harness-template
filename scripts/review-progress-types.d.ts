@@ -162,6 +162,8 @@ export interface ReviewProgressPassInput {
 export interface ReviewProgressCommentTranscript {
   repository: string
   pullRequest: number
+  baseSha: string
+  headSha: string
   pullRequestAuthor: { login: string }
   comments: Array<{
     id: string | number
