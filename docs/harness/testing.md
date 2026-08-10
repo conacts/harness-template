@@ -541,6 +541,9 @@ be cleaned and retried once only for a non-mutating navigation, read, or wait;
 click, fill, check, select, cookie, and in-page write commands are never replayed.
 Session close uses its own bounded deadline, closes the isolated namespace, and
 removes the owned profile even when the close command fails.
+The committed adapter pins the daemon idle timeout to one hour so intentional
+multi-session gaps cannot kill mutated sessions, while orphaned daemons remain
+bounded independently of per-command timeouts and guaranteed scenario cleanup.
 
 Driver and runner failures are structured and redact command output, arguments,
 and configuration values. Preserve the categories `tool-version`,

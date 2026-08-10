@@ -39,8 +39,26 @@ describe("browser session command contract", () => {
       "--namespace",
       calls[0]?.args[5],
       "--idle-timeout",
-      "10s",
+      "1h",
     ])
+  })
+
+  it("keeps isolated daemons alive across intentional multi-session gaps", async () => {
+    const calls: AgentBrowserExecutionRequest[] = []
+    const browser = createBrowserSession(env, "long-lived-session-test", {
+      execute: recordSuccessfulCommands(calls),
+    })
+
+    await browser.clickButton("Continue")
+
+    const request = calls[0]
+    expect(request).toBeDefined()
+    if (request === undefined) {
+      throw new Error("Expected one browser command.")
+    }
+    const idleTimeoutIndex = request.args.indexOf("--idle-timeout")
+    expect(idleTimeoutIndex).toBeGreaterThanOrEqual(0)
+    expect(request.args[idleTimeoutIndex + 1]).toBe("1h")
   })
 
   it("uses native accessible locators for button, checkbox, menu, and label actions", async () => {

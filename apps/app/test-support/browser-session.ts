@@ -45,7 +45,7 @@ export function createBrowserSession(
     "--namespace",
     driverSession,
     "--idle-timeout",
-    "10s",
+    "1h",
   ] as const
   let closePromise: Promise<unknown> | undefined
   let navigationToRestore: string[] | undefined
