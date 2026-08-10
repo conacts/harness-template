@@ -79,6 +79,8 @@ following recursively active Node export conditions in declaration order, then
 cold-imports each declared runtime-free public specifier so Node resolves the
 default branch and every reachable nested set of declared user conditions, such
 as `browser` plus `development` or `react-server`. Export-map targets are
+combined with conditions declared by package `imports` maps so the same
+consumer condition set reaches both boundaries. Export-map targets are
 canonicalized with file-URL semantics before existence and graph checks. It runs
 source imports with provider variables
 absent, with repository env keys set to malformed sentinel values, and with
@@ -113,7 +115,9 @@ module specifiers with URL query and fragment semantics, including import
 trivia, dynamic import options, and export-map roots, while ignoring commented
 examples, shadowed loader and `createRequire` factory names, and specifier-level
 type-only imports or re-exports. Real `createRequire` aliases remain recognized
-when declared in loop initializers. Literal absolute paths and `file:` URLs join
+when declared in loop initializers, while hoisted `var` declarations anywhere
+in an enclosing function or module retain JavaScript's scope semantics. Literal
+absolute paths and `file:` URLs join
 classified graphs only when their resolved files remain inside the repository.
 When a package export uses an array fallback, invalid package targets are
 skipped before the checker selects the same source or production target Node

@@ -258,7 +258,7 @@ export function checkRuntimeFreeEntrypoints(options) {
       nonRuntimeFreeSpecifiers.push(entrypointSpecifier(packageName, classifiedEntrypoint))
 
       for (const { exportValue } of expandedEntrypoints.get(classifiedEntrypoint) ?? []) {
-        for (const target of listExportTargets(exportValue)) {
+        for (const target of listResolvedRuntimeExportTargets(exportValue, packageDirectory)) {
           const resolvedTarget = resolvePackageExportTarget(packageDirectory, target)
           nonRuntimeFreeTargets.push(resolvedTarget)
           const workspaceTargets = nonRuntimeFreeTargetsByWorkspace.get(workspace) ?? []
@@ -288,7 +288,7 @@ export function checkRuntimeFreeEntrypoints(options) {
         }
 
         contracts.push({
-          conditionSets: listUserExportConditionSets(exportValue),
+          conditionSets: combineUserConditionSets(exportValue, packageJson.imports),
           entrypoint,
           exceptions: publicEntrypoints.exceptions
             .filter((exception) => exception.entrypoint === classifiedEntrypoint)
@@ -758,9 +758,10 @@ function normalizePackageExports(value) {
  * @param {unknown} exportValue
  * @param {"production" | "source"} mode
  * @param {string} packageDirectory
+ * @param {string[]} [userConditions]
  * @returns {string | null}
  */
-function resolveExportTarget(exportValue, mode, packageDirectory) {
+function resolveExportTarget(exportValue, mode, packageDirectory, userConditions = []) {
   const activeConditions = new Set([
     "default",
     "import",
@@ -768,9 +769,30 @@ function resolveExportTarget(exportValue, mode, packageDirectory) {
     "node",
     "node-addons",
     ...(mode === "production" ? ["production"] : []),
+    ...userConditions,
   ])
 
   return resolveActiveExportTarget(exportValue, activeConditions, packageDirectory, false)
+}
+
+/** @param {unknown} exportValue @param {string} packageDirectory @returns {string[]} */
+function listResolvedRuntimeExportTargets(exportValue, packageDirectory) {
+  /** @type {Set<string>} */
+  const targets = new Set()
+  /** @type {string[][]} */
+  const conditionSets = [[], ...listUserExportConditionSets(exportValue)]
+
+  for (const mode of ["source", "production"]) {
+    for (const conditions of conditionSets) {
+      const target = resolveExportTarget(exportValue, mode, packageDirectory, conditions)
+
+      if (target !== null) {
+        targets.add(target)
+      }
+    }
+  }
+
+  return [...targets].sort((left, right) => left.localeCompare(right))
 }
 
 /**
@@ -915,7 +937,9 @@ function listUserExportConditionSets(exportValue) {
 
     for (const [condition, target] of Object.entries(record)) {
       const nextUserConditions =
-        condition.startsWith(".") || automaticallyActiveConditions.has(condition)
+        condition.startsWith(".") ||
+        condition.startsWith("#") ||
+        automaticallyActiveConditions.has(condition)
           ? activeUserConditions
           : [...activeUserConditions, condition]
 
@@ -931,6 +955,30 @@ function listUserExportConditionSets(exportValue) {
   return [...conditionSets.values()].sort((left, right) =>
     left.join("\0").localeCompare(right.join("\0"))
   )
+}
+
+/** @param {...unknown} values @returns {string[][]} */
+function combineUserConditionSets(...values) {
+  const conditionGroups = values.map((value) => listUserExportConditionSets(value))
+  /** @type {string[][]} */
+  let combinations = [[]]
+
+  for (const conditionGroup of conditionGroups) {
+    combinations = combinations.flatMap((existing) =>
+      [[], ...conditionGroup].map((conditions) => [...new Set([...existing, ...conditions])])
+    )
+  }
+
+  /** @type {Map<string, string[]>} */
+  const unique = new Map()
+
+  for (const conditions of combinations) {
+    if (conditions.length > 0) {
+      unique.set(conditions.join("\0"), conditions)
+    }
+  }
+
+  return [...unique.values()].sort((left, right) => left.join("\0").localeCompare(right.join("\0")))
 }
 
 /** @param {string} packageDirectory @param {string} target */
@@ -1349,7 +1397,8 @@ function isIdentifierShadowed(identifier, ignoredDeclarations = new Set()) {
           bindingNameContains(parameter.name, identifier.text)
         ) ||
         ((ts.isFunctionDeclaration(scope) || ts.isFunctionExpression(scope)) &&
-          scope.name?.text === identifier.text)
+          scope.name?.text === identifier.text) ||
+        scopeContainsHoistedVar(scope, identifier.text, ignoredDeclarations)
       ) {
         return true
       }
@@ -1373,6 +1422,13 @@ function isIdentifierShadowed(identifier, ignoredDeclarations = new Set()) {
     }
 
     if (ts.isSourceFile(scope) || ts.isBlock(scope)) {
+      if (
+        ts.isSourceFile(scope) &&
+        scopeContainsHoistedVar(scope, identifier.text, ignoredDeclarations)
+      ) {
+        return true
+      }
+
       for (const statement of scope.statements) {
         if (statementDeclaresName(statement, identifier.text, ignoredDeclarations)) {
           return true
@@ -1388,6 +1444,45 @@ function isIdentifierShadowed(identifier, ignoredDeclarations = new Set()) {
   }
 
   return false
+}
+
+/**
+ * @param {import("typescript").FunctionLikeDeclaration | import("typescript").SourceFile} scope
+ * @param {string} name
+ * @param {ReadonlySet<import("typescript").Node>} ignoredDeclarations
+ */
+function scopeContainsHoistedVar(scope, name, ignoredDeclarations) {
+  const body = ts.isSourceFile(scope) ? scope : scope.body
+
+  if (body === undefined) {
+    return false
+  }
+
+  let found = false
+
+  /** @param {import("typescript").Node} node */
+  const visit = (node) => {
+    if (found || (node !== body && ts.isFunctionLike(node))) {
+      return
+    }
+
+    if (
+      ts.isVariableDeclarationList(node) &&
+      (node.flags & ts.NodeFlags.BlockScoped) === 0 &&
+      node.declarations.some(
+        (declaration) =>
+          !ignoredDeclarations.has(declaration) && bindingNameContains(declaration.name, name)
+      )
+    ) {
+      found = true
+      return
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(body)
+  return found
 }
 
 /**

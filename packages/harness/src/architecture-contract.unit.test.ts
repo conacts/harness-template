@@ -164,6 +164,62 @@ describe("architecture contract checker", () => {
     }
   })
 
+  it("probes user conditions declared by package import maps", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = readFixturePackageJson(packageJsonPath)
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          imports: {
+            ...(isUnknownRecord(packageJson.imports) ? packageJson.imports : {}),
+            "#conditional": {
+              browser: "provider-sdk",
+              default: "./src/conditional-safe.mjs",
+            },
+          },
+        })
+      )
+      fs.writeFileSync(
+        path.join(packageDirectory, "src/conditional-safe.mjs"),
+        "export const safe = true\n"
+      )
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "#conditional"\nexport const contract = true\n'
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.probes).toBe(12)
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            condition: "browser",
+            dependency: "provider-sdk",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            condition: "browser",
+            dependency: "provider-sdk",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("discovers malformed probe keys read through runtimeEnv parameters", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
@@ -1545,6 +1601,44 @@ fs.copyFileSync(
     }
   })
 
+  it("skips invalid adapter array targets before selecting graph roots", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+    const sharedTarget = path.join(tempRoot, "packages/shared.mjs")
+
+    try {
+      const packageJson = readFixturePackageJson(packageJsonPath)
+      const runtimeExport = packageJson.exports["./runtime"]
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          exports: {
+            ...packageJson.exports,
+            "./runtime": ["../shared.mjs", runtimeExport],
+          },
+        })
+      )
+      fs.writeFileSync(sharedTarget, "export const shared = true\n")
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "../../shared.mjs"\nexport const contract = true\n'
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(6)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it.each([
     {
       format: "absolute filesystem paths",
@@ -1616,6 +1710,16 @@ fs.copyFileSync(
       loader: "createRequire factory-object parameter",
       runtimeSource:
         'import module from "node:module"\nexport const invoke = (module) => {\n  const load = module.createRequire(import.meta.url)\n  return load("./runtime-internal.mjs")\n}\n',
+    },
+    {
+      loader: "nested function-scoped var require",
+      runtimeSource:
+        'export function invoke(flag) {\n  if (flag) {\n    var require = () => undefined\n  }\n  return require("./runtime-internal.mjs")\n}\n',
+    },
+    {
+      loader: "nested module-scoped var require",
+      runtimeSource:
+        'if (false) {\n  var require = () => undefined\n}\nrequire("./runtime-internal.mjs")\nexport const runtime = true\n',
     },
   ])("ignores calls through a shadowed $loader", ({ runtimeSource }) => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
