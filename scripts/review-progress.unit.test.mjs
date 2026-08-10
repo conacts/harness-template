@@ -14,6 +14,7 @@ import {
   hashReviewProgressValue,
 } from "./review-progress.mjs"
 import {
+  assertReviewProgressChain,
   parseReviewProgressMarkers,
   serializeReviewProgressMarker,
 } from "./review-progress-marker.mjs"
@@ -21,7 +22,12 @@ import {
   assertReviewProgressComplete,
   validateReviewProgressManifest,
 } from "./review-progress-validation.mjs"
-import { isPlainObject } from "./review-progress-shared.mjs"
+import {
+  calculateInventoryHash,
+  calculateStatus,
+  collectCoverage,
+  isPlainObject,
+} from "./review-progress-shared.mjs"
 
 /**
  * @typedef {import("./review-progress-types.d.ts").ReviewProgressCollection} ReviewProgressCollection
@@ -436,6 +442,27 @@ void test("binds the page ledger to actual cursor advancement", () => {
     collections: [nextOpenComments],
   })
 
+  const skippedCursor = makeCollection("pr_comments", [prCommentsSource.id], {
+    pageCount: 2,
+    lastCursor: "cursor:pr-comments:unrelated",
+    nextCursor: "cursor:pr-comments:201",
+    exhausted: false,
+  })
+  assert.throws(
+    () =>
+      advanceReviewProgress(
+        reviewed,
+        makeSnapshot({ sources: [prCommentsSource], collections: [skippedCursor] }),
+        {
+          coveredChunkIds: [],
+          collectionPages: { "collection:pr_comments": 1 },
+        }
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("did not continue from its prior nextCursor")
+  )
+
   assert.throws(
     () =>
       advanceReviewProgress(reviewed, nextOpenSnapshot, {
@@ -718,6 +745,107 @@ void test("preserves findings and failures across rehashed marker-chain transiti
     (error) =>
       error instanceof ReviewProgressValidationError &&
       error.message.includes("failure failure:checks:durable was removed from the marker chain")
+  )
+})
+
+void test("rejects collection-source removal before replacement-scan exhaustion", () => {
+  const oldComment = makeSource({
+    kind: "pr_comments",
+    id: "source:pr_comments:old",
+    tokens: [1],
+  })
+  const initialSnapshot = makeSnapshot({ sources: [oldComment] })
+  const initial = createReviewProgressManifest(initialSnapshot)
+  const complete = advanceReviewProgress(initial, initialSnapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+  })
+
+  const replacementComment = makeSource({
+    kind: "pr_comments",
+    id: "source:pr_comments:replacement",
+    tokens: [1],
+  })
+  const replacementCollection = makeCollection("pr_comments", [replacementComment.id], {
+    scanId: "scan:pr_comments:replacement",
+    snapshotHash: hashReviewProgressValue("replacement comments"),
+  })
+  const replacementSnapshot = makeSnapshot({
+    recordedAt: "2026-08-10T12:10:00.000Z",
+    sources: [replacementComment],
+    collections: [replacementCollection],
+  })
+  const exhaustedReplacement = advanceReviewProgress(complete, replacementSnapshot, {
+    coveredChunkIds: [replacementComment.chunks[0].id],
+    collectionPages: { "collection:pr_comments": 1 },
+  })
+  assert.ok(exhaustedReplacement.lineage.removedSourceIds.includes(oldComment.id))
+
+  const forgedOpenReplacement = structuredClone(exhaustedReplacement)
+  const forgedCollection = forgedOpenReplacement.collections.find(
+    (collection) => collection.id === "collection:pr_comments"
+  )
+  assert.ok(forgedCollection)
+  forgedCollection.exhausted = false
+  forgedCollection.nextCursor = "cursor:pr-comments:next"
+  forgedOpenReplacement.inventoryHash = calculateInventoryHash(forgedOpenReplacement)
+  forgedOpenReplacement.status = calculateStatus(forgedOpenReplacement)
+  forgedOpenReplacement.manifestHash = hashReviewProgressManifest(forgedOpenReplacement)
+
+  const transcript = [initial, complete, forgedOpenReplacement]
+    .map((manifest) => serializeReviewProgressMarker(manifest))
+    .join("\n")
+  assert.throws(
+    () => parseReviewProgressMarkers(transcript),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes(
+        `source ${oldComment.id} was removed before collection collection:pr_comments was exhausted`
+      )
+  )
+})
+
+void test("matches pass-ledger token counts to current covered chunks", () => {
+  const snapshot = makeSnapshot({ diffTokens: Array.from({ length: 13 }, () => 10_000) })
+  const initial = createReviewProgressManifest(snapshot)
+  const forged = structuredClone(initial)
+  for (const source of forged.sources) {
+    for (const chunk of source.chunks) {
+      chunk.coveredAtPass = 1
+      chunk.coveredContentHash = chunk.contentHash
+    }
+  }
+  forged.pass = 1
+  forged.recordedAt = "2026-08-10T12:10:00.000Z"
+  forged.parentManifestHash = initial.manifestHash
+  forged.passes = [
+    {
+      number: 1,
+      key: forged.key,
+      coveredChunks: forged.sources.flatMap((source) =>
+        source.chunks.map((chunk) => ({
+          id: chunk.id,
+          contentHash: chunk.contentHash,
+          tokens: 0,
+        }))
+      ),
+      tokenCount: 0,
+      collectionPages: {},
+    },
+  ]
+  const coverage = collectCoverage(forged)
+  forged.completedChunks = coverage.completedChunks
+  forged.completedSourceIds = coverage.completedSourceIds
+  forged.remainingChunkIds = coverage.remainingChunkIds
+  forged.coverageHash = hashReviewProgressValue(coverage.completedChunks)
+  forged.status = calculateStatus(forged)
+  forged.manifestHash = hashReviewProgressManifest(forged)
+
+  assert.throws(
+    () => assertReviewProgressChain([initial, forged]),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("coverage has no matching pass-ledger entry")
   )
 })
 

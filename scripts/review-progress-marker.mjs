@@ -49,6 +49,14 @@ function assertReconciliationLineage(previous, current) {
   for (const previousSource of previous.sources) {
     const currentSource = currentSources.get(previousSource.id)
     if (currentSource === undefined) {
+      const currentCollection = current.collections.find(
+        (collection) => collection.id === previousSource.collectionId
+      )
+      if (previousSource.collectionId !== null && currentCollection?.exhausted !== true) {
+        throw new ReviewProgressValidationError([
+          `review-progress source ${previousSource.id} was removed before collection ${previousSource.collectionId} was exhausted`,
+        ])
+      }
       removedSourceIds.push(previousSource.id)
     }
     for (const previousChunk of previousSource.chunks) {

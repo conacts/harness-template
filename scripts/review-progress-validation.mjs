@@ -504,7 +504,9 @@ export function validateReviewProgressManifest(manifest) {
               failures
             ).some(
               (covered) =>
-                covered.id === chunk.id && covered.contentHash === chunk.coveredContentHash
+                covered.id === chunk.id &&
+                covered.contentHash === chunk.coveredContentHash &&
+                covered.tokens === chunk.tokens
             )
         )
       ) {

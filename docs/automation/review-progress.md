@@ -37,7 +37,8 @@ for each continuing scan, or the complete page count for a newly identified
 scan. A cursor, snapshot, item inventory, or exhaustion change without that
 page advancement is invalid. Omitted advancement, a larger jump, or claiming
 exhaustion without reading a page fails validation rather than creating false
-progress.
+progress. A continuing scan must start at its previously recorded
+`nextCursor`; page counts cannot hide a skipped or unrelated cursor.
 
 When the next required chunk or page would exceed a pass budget, stop before
 reading it, append the next valid `codex-review-progress` manifest, release the
@@ -163,6 +164,8 @@ when reconciliation records its chunk-hash invalidation. Required-input
 failures remain present permanently. Finding and failure identities are
 immutable, resolutions move only from open to resolved in the current pass,
 and resolved outcomes cannot reopen or change their resolution pass.
+Likewise, a collection source cannot appear in removal lineage while its
+replacement scan is still open; exhaustion must first prove the item absent.
 
 A base or head change creates a new `baseSha:headSha` key and requires every
 required collection to use a fresh scan id that did not appear in the prior
@@ -229,6 +232,8 @@ review of the response head.
 - each collection item count fits within its scanned-page capacity and exactly
   matches its unique observed source inventory;
 - completed and remaining coverage exactly match the source inventory;
+- every pass-ledger chunk matches the current source chunk's id, content hash,
+  and token count;
 - no finding or required-input failure remains open; and
 - every manifest and parent hash validates.
 

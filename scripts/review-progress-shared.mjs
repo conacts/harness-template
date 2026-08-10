@@ -274,6 +274,9 @@ export function collectReviewProgressCollectionTransitionFailures(
       if (pagesAdvanced > 0 && previousCollection.exhausted) {
         failures.push(`collection ${collection.id} advanced after its scan was exhausted`)
       }
+      if (pagesAdvanced > 0 && collection.lastCursor !== previousCollection.nextCursor) {
+        failures.push(`collection ${collection.id} did not continue from its prior nextCursor`)
+      }
       if (
         pagesAdvanced > 0 &&
         hashReviewProgressValue(collectionCursorState(previousCollection)) ===
