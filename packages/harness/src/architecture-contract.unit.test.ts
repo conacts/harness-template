@@ -603,6 +603,7 @@ fs.copyFileSync(
         "turbo",
         "build",
         "--filter=@fixture/contract",
+        "--filter=@fixture/provider",
       ])
       expect(report.failures).toEqual([])
       expect(report.probes).toBe(6)
@@ -611,6 +612,126 @@ fs.copyFileSync(
         delete process.env.PATH
       } else {
         process.env.PATH = previousPath
+      }
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("rebuilds adapter-only workspaces before collecting production graphs", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const contractDirectory = path.join(tempRoot, "packages/contract")
+    const fakeBin = path.join(tempRoot, "fake-bin")
+    const buildInvocation = path.join(tempRoot, "build-invocation.json")
+    const previousPath = process.env.PATH
+
+    try {
+      fs.writeFileSync(path.join(tempRoot, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n")
+      fs.writeFileSync(
+        path.join(contractDirectory, "dist/core.mjs"),
+        'import "../../provider/dist/runtime-child.mjs"\nexport const contract = true\n'
+      )
+      fs.mkdirSync(fakeBin)
+      fs.writeFileSync(
+        path.join(fakeBin, "pnpm"),
+        `#!/usr/bin/env node
+const fs = require("node:fs")
+const path = require("node:path")
+const root = process.cwd()
+const args = process.argv.slice(2)
+fs.writeFileSync(path.join(root, "build-invocation.json"), JSON.stringify(args))
+if (args.includes("--filter=@fixture/provider")) {
+  fs.writeFileSync(
+    path.join(root, "packages/provider/dist/runtime.mjs"),
+    'import "./runtime-child.mjs"\\nexport const runtime = true\\n'
+  )
+  fs.writeFileSync(
+    path.join(root, "packages/provider/dist/runtime-child.mjs"),
+    "export const internal = true\\n"
+  )
+}
+`
+      )
+      fs.chmodSync(path.join(fakeBin, "pnpm"), 0o755)
+      process.env.PATH = `${fakeBin}${path.delimiter}${previousPath ?? ""}`
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(fs.existsSync(buildInvocation)).toBe(true)
+      expect(JSON.parse(fs.readFileSync(buildInvocation, "utf8"))).toEqual([
+        "exec",
+        "turbo",
+        "build",
+        "--filter=@fixture/contract",
+        "--filter=@fixture/provider",
+      ])
+      expect(report.failures).toHaveLength(2)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "../provider/dist/runtime-child.mjs",
+            environment: "absent-env",
+            mode: "production",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "../provider/dist/runtime-child.mjs",
+            environment: "malformed-unrelated-env",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      if (previousPath === undefined) {
+        delete process.env.PATH
+      } else {
+        process.env.PATH = previousPath
+      }
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("redacts captured build output from production-build diagnostics", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const fakeBin = path.join(tempRoot, "fake-bin")
+    const previousPath = process.env.PATH
+    const previousSecret = process.env.RUNTIME_FREE_BUILD_SECRET
+    const secret = "build-secret-should-not-appear"
+
+    try {
+      fs.writeFileSync(path.join(tempRoot, "pnpm-workspace.yaml"), "packages:\n  - packages/*\n")
+      fs.mkdirSync(fakeBin)
+      fs.writeFileSync(
+        path.join(fakeBin, "pnpm"),
+        `#!/usr/bin/env node
+process.stdout.write(process.env.RUNTIME_FREE_BUILD_SECRET ?? "missing")
+process.stderr.write(process.env.RUNTIME_FREE_BUILD_SECRET ?? "missing")
+process.exit(23)
+`
+      )
+      fs.chmodSync(path.join(fakeBin, "pnpm"), 0o755)
+      process.env.PATH = `${fakeBin}${path.delimiter}${previousPath ?? ""}`
+      process.env.RUNTIME_FREE_BUILD_SECRET = secret
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([
+        expect.objectContaining({
+          code: "RUNTIME_FREE_PRODUCTION_BUILD_FAILED",
+          message: "Process exited with status 23.",
+        }),
+      ])
+      expect(JSON.stringify(report)).not.toContain(secret)
+    } finally {
+      if (previousPath === undefined) {
+        delete process.env.PATH
+      } else {
+        process.env.PATH = previousPath
+      }
+      if (previousSecret === undefined) {
+        delete process.env.RUNTIME_FREE_BUILD_SECRET
+      } else {
+        process.env.RUNTIME_FREE_BUILD_SECRET = previousSecret
       }
       fs.rmSync(tempRoot, { force: true, recursive: true })
     }
@@ -1701,6 +1822,10 @@ fs.copyFileSync(
     {
       loader: "CommonJS module.require",
       runtimeSource: 'module.require("./runtime-internal.mjs")\nexports.runtime = true\n',
+    },
+    {
+      loader: "computed CommonJS module require",
+      runtimeSource: 'module["require"]("./runtime-internal.mjs")\nexports.runtime = true\n',
     },
   ])("rejects static $loader edges in a runtime graph", ({ runtimeSource }) => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })

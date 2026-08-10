@@ -111,6 +111,8 @@ export function checkRuntimeFreeEntrypoints(options) {
   /** @type {EntrypointContract[]} */
   const contracts = []
   /** @type {string[]} */
+  const classifiedPackageNames = []
+  /** @type {string[]} */
   const nonRuntimeFreeSpecifiers = []
   /** @type {string[]} */
   const nonRuntimeFreeTargets = []
@@ -166,6 +168,8 @@ export function checkRuntimeFreeEntrypoints(options) {
       )
       continue
     }
+
+    classifiedPackageNames.push(packageName)
 
     const roleAssignments = createRoleAssignments(publicEntrypoints)
 
@@ -377,7 +381,7 @@ export function checkRuntimeFreeEntrypoints(options) {
     }
   }
 
-  const packageNames = [...new Set(contracts.map((contract) => contract.packageName))]
+  const packageNames = [...new Set(classifiedPackageNames)]
 
   if (packageNames.length > 0 && existsSync(path.join(options.root, "pnpm-workspace.yaml"))) {
     const build = spawnSync(
@@ -394,7 +398,7 @@ export function checkRuntimeFreeEntrypoints(options) {
       failures.push(
         failure({
           code: "RUNTIME_FREE_PRODUCTION_BUILD_FAILED",
-          message: compactProcessFailure(build),
+          message: processFailureStatus(build),
         })
       )
       const exceptions = listTrackedExceptions(contracts)
@@ -1494,12 +1498,20 @@ function isInlineCreateRequireLoader(expression, bindings) {
 
 /** @param {import("typescript").LeftHandSideExpression} expression */
 function isUnshadowedModuleRequire(expression) {
+  const receiver = ts.isPropertyAccessExpression(expression)
+    ? expression.name.text === "require"
+      ? expression.expression
+      : null
+    : ts.isElementAccessExpression(expression) &&
+        readStaticModuleSpecifier(expression.argumentExpression) === "require"
+      ? expression.expression
+      : null
+
   return (
-    ts.isPropertyAccessExpression(expression) &&
-    ts.isIdentifier(expression.expression) &&
-    expression.expression.text === "module" &&
-    expression.name.text === "require" &&
-    !isIdentifierShadowed(expression.expression)
+    receiver !== null &&
+    ts.isIdentifier(receiver) &&
+    receiver.text === "module" &&
+    !isIdentifierShadowed(receiver)
   )
 }
 
@@ -2328,6 +2340,19 @@ function compactProcessFailure(result) {
   }
 
   return [...lines.slice(0, 6), "...", ...lines.slice(-6)].join("\n")
+}
+
+/** @param {import("node:child_process").SpawnSyncReturns<string>} result */
+function processFailureStatus(result) {
+  if (result.status !== null) {
+    return `Process exited with status ${String(result.status)}.`
+  }
+
+  if (result.signal !== null) {
+    return `Process terminated by signal ${result.signal}.`
+  }
+
+  return "Process failed before reporting an exit status."
 }
 
 /**

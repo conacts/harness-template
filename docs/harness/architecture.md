@@ -114,9 +114,9 @@ entrypoint directly, by reaching that child through the owning package's
 Static binding imports, re-exports, side-effect imports, dynamic imports, and
 static calls through aliases created from named, namespace, or default
 `node:module` imports of `createRequire`, plus unshadowed CommonJS
-`module.require` calls and inline calls through `createRequire` results, remain
-part of that graph. The checker parses decoded
-module specifiers with URL query and fragment semantics, including import
+`module.require` or statically named `module["require"]` calls and inline calls
+through `createRequire` results, remain part of that graph. The checker parses
+decoded module specifiers with URL query and fragment semantics, including import
 trivia, dynamic import options, and export-map roots, while ignoring commented
 examples, shadowed loader and `createRequire` factory names, and erased
 clause-level or specifier-level type-only imports or re-exports. Real
@@ -144,7 +144,10 @@ Production probes retain the absent and malformed provider-variable cases while
 setting `NODE_ENV=production` so production-only dependency edges are exercised.
 Production targets are rebuilt through the owning Turbo package closure before
 every probe, allowing Turbo to reuse valid cache entries without trusting stale
-local `dist` output.
+local `dist` output. The build includes every participating adapter and
+framework owner even when it declares no runtime-free entrypoint. A failed
+build reports only secret-free process status metadata rather than captured
+stdout or stderr.
 Each cold-import child has a ten-second timeout. A child that exceeds that
 limit is terminated with an uncatchable signal, and a child that times out or
 terminates by signal produces the same secret-free, machine-readable entrypoint
