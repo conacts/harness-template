@@ -540,6 +540,111 @@ describe("executeAgentToolEffect", () => {
     })
   )
 
+  it.effect("closes a running invocation after its run completes during product execution", () =>
+    Effect.gen(function* () {
+      let completeRun: () => Effect.Effect<void, unknown> = () => Effect.void
+      const definition = createDefinition(() =>
+        Effect.gen(function* () {
+          yield* completeRun()
+          return { exportId: "export_after_run_completion" }
+        })
+      )
+      const fixture = yield* createFixtureEffect(definition)
+      completeRun = () =>
+        fixture.service
+          .completeAgentRunEffect(context, { agentRunId: fixture.runId })
+          .pipe(Effect.asVoid)
+
+      const result = yield* executeAgentToolEffect({
+        agentRunId: fixture.runId,
+        agents: fixture.service,
+        context,
+        definition,
+        executionContext,
+        input: { title: "Evidence Packet" },
+        toolCallId: "tool_call_terminal_run_closure",
+      })
+      const unrelatedClosureError = yield* Effect.flip(
+        fixture.service.recordAgentToolInvocationEffect(context, {
+          agentRunId: fixture.runId,
+          errorMessage: "This invocation was never started.",
+          status: "failed",
+          toolCallId: "tool_call_terminal_run_unrelated",
+          toolId: definition.id,
+          toolName: definition.toolName,
+        })
+      )
+
+      assert.strictEqual(fixture.repository.listRuns()[0]?.status, "completed")
+      assert.strictEqual(result.toolInvocation.status, "completed")
+      assert.strictEqual(fixture.repository.listToolInvocations()[0]?.status, "completed")
+      assert.instanceOf(unrelatedClosureError, AgentsStateError)
+    })
+  )
+
+  it.effect("preserves explicit undefined input across approval and execution", () =>
+    Effect.gen(function* () {
+      let executionCount = 0
+      const definition = defineTool({
+        executeEffect: () =>
+          Effect.sync(() => {
+            executionCount += 1
+            return { exportId: "export_zero_argument" }
+          }),
+        id: "test.create_zero_argument_export",
+        inputSchema: z.undefined(),
+        needsApproval: true,
+        outputSchema: createExportOutputSchema,
+        requiredActionIds: ["test_export.create"],
+        requiredPermissions: [{ permissions: ["create"], resource: "test_export" }],
+      })
+      const fixture = yield* createFixtureEffect(definition)
+      const toolCallId = "tool_call_undefined_approval"
+
+      const firstError = yield* Effect.flip(
+        executeAgentToolEffect({
+          agentRunId: fixture.runId,
+          agents: fixture.service,
+          approvalRequired: true,
+          context,
+          definition,
+          executionContext,
+          input: undefined,
+          toolCallId,
+        })
+      )
+      const requested = yield* fixture.service.requestAgentToolApprovalEffect(context, {
+        agentRunId: fixture.runId,
+        input: undefined,
+        reason: "Zero-argument export requires approval.",
+        toolCallId,
+        toolId: definition.id,
+        toolName: definition.toolName,
+      })
+
+      yield* fixture.service.resolveAgentApprovalEffect(context, {
+        approvalRequestId: requested.approval.id,
+        status: "approved",
+      })
+
+      const result = yield* executeAgentToolEffect({
+        agentRunId: fixture.runId,
+        agents: fixture.service,
+        approvalRequired: true,
+        context,
+        definition,
+        executionContext,
+        input: undefined,
+        toolCallId,
+      })
+
+      assert.instanceOf(firstError, AgentsToolApprovalRequiredError)
+      assert.strictEqual(executionCount, 1)
+      assert.strictEqual(result.toolInvocation.id, requested.toolInvocation.id)
+      assert.strictEqual(result.toolInvocation.status, "completed")
+    })
+  )
+
   it.effect("rejects terminal toolCallId replays before product execution", () =>
     Effect.gen(function* () {
       let executionCount = 0
@@ -643,8 +748,8 @@ function createDefinition<TError>(
   })
 }
 
-function createFixtureEffect<TError>(
-  definition: ToolDefinition<CreateExportInput, { exportId: string }, TError>
+function createFixtureEffect<TInput, TError>(
+  definition: ToolDefinition<TInput, { exportId: string }, TError>
 ) {
   return Effect.gen(function* () {
     const repository = createMemoryAgentsRepository({ now: () => testDate })

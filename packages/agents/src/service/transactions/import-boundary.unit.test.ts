@@ -168,11 +168,13 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
         values: ["AgentsInputError", "AgentsNotFoundError", "AgentsStateError"],
       }),
       allowedImport("../repository/index.js", {
-        types: ["AgentToolInvocationRecord"],
+        types: ["AgentRunRecord", "AgentToolInvocationRecord"],
       }),
       allowedImport("./dependencies.js", { types: ["AgentsServiceDependencies"] }),
       allowedImport("./json.js", { values: ["snapshotAgentJsonObject"] }),
-      allowedImport("./records.js", { values: ["getNonTerminalRunRecordEffect"] }),
+      allowedImport("./records.js", {
+        values: ["getNonTerminalRunRecordEffect", "getRunRecordEffect"],
+      }),
       allowedImport("./scope.js", {
         values: [
           "assertContextEffect",
@@ -181,7 +183,11 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
         ],
       }),
       allowedImport("./status.js", {
-        values: ["isTerminalToolInvocationStatus", "normalizeToolInvocationTimestampsEffect"],
+        values: [
+          "isTerminalRunStatus",
+          "isTerminalToolInvocationStatus",
+          "normalizeToolInvocationTimestampsEffect",
+        ],
       }),
       allowedImport("./tool-policy.js", {
         values: [

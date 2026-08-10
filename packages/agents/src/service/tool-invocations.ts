@@ -12,10 +12,10 @@ import {
 } from "../agents.js"
 import { recordAgentToolInvokedAuditEffect } from "../audit/index.js"
 import { AgentsInputError, AgentsNotFoundError, AgentsStateError } from "../errors.js"
-import type { AgentToolInvocationRecord } from "../repository/index.js"
+import type { AgentRunRecord, AgentToolInvocationRecord } from "../repository/index.js"
 import type { AgentsServiceDependencies } from "./dependencies.js"
 import { snapshotAgentJsonObject } from "./json.js"
-import { getNonTerminalRunRecordEffect } from "./records.js"
+import { getNonTerminalRunRecordEffect, getRunRecordEffect } from "./records.js"
 import {
   assertContextEffect,
   assertNonEmptyStringEffect,
@@ -23,6 +23,7 @@ import {
 } from "./scope.js"
 import type { AgentsLifecycleRepository } from "./transactions/types.js"
 import {
+  isTerminalRunStatus,
   isTerminalToolInvocationStatus,
   normalizeToolInvocationTimestampsEffect,
 } from "./status.js"
@@ -259,6 +260,7 @@ export function createAgentToolInvocationOperations(
     function* (context: AgentOrganizationContext, input: RecordAgentToolInvocationInput) {
       const preparedContext = snapshotAgentOrganizationContext(context)
       const preparedIdentity = snapshotAgentToolInvocationIdentity(input)
+      const allowTerminalRun = isToolInvocationClosure(preparedIdentity)
 
       yield* assertContextEffect(preparedContext)
       yield* assertNonEmptyStringEffect(preparedIdentity.toolId, "toolId")
@@ -267,7 +269,8 @@ export function createAgentToolInvocationOperations(
       yield* preflightAgentToolInvocationAccessEffect(
         rootRepository,
         preparedContext,
-        preparedIdentity.agentRunId
+        preparedIdentity.agentRunId,
+        { allowTerminalRun }
       )
       const descriptor = yield* getToolDescriptorEffect(
         dependencies.toolsService,
@@ -278,6 +281,12 @@ export function createAgentToolInvocationOperations(
         descriptor,
         input: preparedIdentity,
         repository: rootRepository,
+        allowTerminalRun,
+      })
+      yield* assertTerminalRunToolInvocationClosureEffect({
+        existing: rootPolicy.existing,
+        input: preparedIdentity,
+        run: rootPolicy.run,
       })
       if (
         preparedIdentity.aiGenerationId !== null &&
@@ -322,6 +331,7 @@ export function createAgentToolInvocationOperations(
             descriptor,
             input: preparedInput,
             repository,
+            allowTerminalRun,
           })
       )
     }
@@ -375,12 +385,19 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
   readonly descriptor: ToolDescriptor
   readonly input: PreparedAgentToolInvocationInput
   readonly repository: AgentsLifecycleRepository
+  readonly allowTerminalRun?: boolean
 }) {
   const policy = yield* resolveToolInvocationPolicyEffect({
+    allowTerminalRun: input.allowTerminalRun,
     context: input.context,
     descriptor: input.descriptor,
     input: input.input,
     repository: input.repository,
+  })
+  yield* assertTerminalRunToolInvocationClosureEffect({
+    existing: policy.existing,
+    input: input.input,
+    run: policy.run,
   })
 
   if (policy.existing) {
@@ -467,10 +484,8 @@ export function prepareAgentToolInvocationInput(
   const errorCode = input.errorCode
   const errorMessage = input.errorMessage
   const failedAt = snapshotOptionalDate(input.failedAt)
-  const inputValue = Object.prototype.hasOwnProperty.call(input, "input")
-    ? Reflect.get(input, "input")
-    : undefined
-  const hasInput = inputValue !== undefined
+  const hasInput = Object.prototype.hasOwnProperty.call(input, "input")
+  const inputValue = hasInput ? Reflect.get(input, "input") : undefined
   const inputHash = input.inputHash
   const hasOutput = Object.prototype.hasOwnProperty.call(input, "output")
   const outputValue = hasOutput ? Reflect.get(input, "output") : undefined
@@ -518,9 +533,9 @@ export function prepareAgentToolInvocationInput(
       errorCode !== undefined ||
       errorMessage !== undefined ||
       failedAt !== undefined ||
-      inputValue !== undefined ||
+      hasInput ||
       inputHash !== undefined ||
-      outputValue !== undefined ||
+      hasOutput ||
       outputHash !== undefined ||
       redactedInputJson !== undefined ||
       redactedOutputJson !== undefined ||
@@ -541,6 +556,7 @@ export function prepareAgentToolInvocationInput(
 
 const resolveToolInvocationPolicyEffect = Effect.fn("agents.service.resolveToolInvocationPolicy")(
   function* (input: {
+    readonly allowTerminalRun?: boolean
     readonly context: AgentOrganizationContext
     readonly descriptor: ToolDescriptor
     readonly input: AgentToolInvocationPolicyInput
@@ -549,7 +565,8 @@ const resolveToolInvocationPolicyEffect = Effect.fn("agents.service.resolveToolI
     const run = yield* preflightAgentToolInvocationAccessEffect(
       input.repository,
       input.context,
-      input.input.agentRunId
+      input.input.agentRunId,
+      { allowTerminalRun: input.allowTerminalRun }
     )
     const permissionSnapshot = yield* getRunPermissionSnapshotEffect(
       input.repository,
@@ -602,14 +619,18 @@ export const preflightAgentToolInvocationAccessEffect = Effect.fn(
 )(function* (
   repository: AgentsLifecycleRepository,
   context: AgentOrganizationContext,
-  agentRunId: string
+  agentRunId: string,
+  options?: { readonly allowTerminalRun?: boolean }
 ) {
-  const run = yield* getNonTerminalRunRecordEffect(
-    repository,
-    context,
-    agentRunId,
-    "record tool invocation"
-  )
+  const run =
+    options?.allowTerminalRun === true
+      ? yield* getRunRecordEffect(repository, context, agentRunId)
+      : yield* getNonTerminalRunRecordEffect(
+          repository,
+          context,
+          agentRunId,
+          "record tool invocation"
+        )
 
   yield* requireAgentActionAccessEffect({
     actionId: "agents.tool.invoke",
@@ -624,6 +645,46 @@ export const preflightAgentToolInvocationAccessEffect = Effect.fn(
 
   return run
 })
+
+const assertTerminalRunToolInvocationClosureEffect = Effect.fn(
+  "agents.service.assertTerminalRunToolInvocationClosure"
+)(function* (input: {
+  readonly existing: AgentToolInvocationRecord | null
+  readonly input: AgentToolInvocationPolicyInput
+  readonly run: AgentRunRecord
+}) {
+  if (!isTerminalRunStatus(input.run.status)) {
+    return
+  }
+
+  const requestedStatus = input.input.status
+  const closesRunningInvocation =
+    input.existing?.status === "running" &&
+    (requestedStatus === "completed" || requestedStatus === "failed")
+  const repeatsTerminalClosure =
+    input.existing !== null &&
+    requestedStatus === input.existing.status &&
+    (requestedStatus === "completed" || requestedStatus === "failed")
+
+  if (!closesRunningInvocation && !repeatsTerminalClosure) {
+    return yield* Effect.fail(
+      new AgentsStateError({
+        action: "record tool invocation",
+        resourceId: input.run.id,
+        resourceType: "agent run",
+        status: input.run.status,
+      })
+    )
+  }
+})
+
+function isToolInvocationClosure(input: AgentToolInvocationPolicyInput): boolean {
+  return (
+    input.toolCallId !== undefined &&
+    input.toolCallId !== null &&
+    (input.status === "completed" || input.status === "failed")
+  )
+}
 
 const getToolInvocationForClaimEffect = Effect.fn("agents.service.getToolInvocationForClaim")(
   function* (existing: AgentToolInvocationRecord | null, toolCallId: string) {
