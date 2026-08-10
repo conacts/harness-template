@@ -61,143 +61,69 @@ execFileSync(
 const downstreamProviderComposition = runDownstreamProviderCompositionProbe()
 
 const providerFreeProbe = `
-  const core = await import("@repo/storage/core")
-  const memory = await import("@repo/storage/providers/memory")
+  const testing = await import("@repo/storage/testing")
   const { Effect } = await import("effect")
 
   const now = new Date("2026-01-01T00:00:00.000Z")
-  const records = new Map()
-  const repository = {
-    createStorageObjectEffect: (input) =>
-      Effect.sync(() => {
-        const record = {
-          availableAt: null,
-          bucket: input.bucket ?? "default",
-          byteSize: input.byteSize,
-          checksumSha256: input.checksumSha256 ?? null,
-          contentType: input.contentType,
-          createdAt: now,
-          createdByUserId: input.createdByUserId ?? null,
-          deletedAt: null,
-          id: input.id,
-          objectKey: input.objectKey,
-          organizationId: input.organizationId ?? null,
-          originalFilename: input.originalFilename ?? null,
-          ownerId: input.ownerId,
-          ownerType: input.ownerType,
-          provider: input.provider ?? "vercel_blob",
-          purpose: input.purpose,
-          status: input.status ?? "pending",
-          uploadAttemptedAt: null,
-          uploadSettledAt: null,
-          updatedAt: now,
-          visibility: input.visibility ?? "private",
-        }
-
-        records.set(record.id, record)
-        return record
-      }),
-    findStorageObjectByIdEffect: (input) =>
-      Effect.sync(() => {
-        const record = records.get(input.storageObjectId)
-        return record &&
-          record.organizationId === input.organizationId &&
-          record.ownerId === input.ownerId &&
-          record.ownerType === input.ownerType
-          ? record
-          : null
-      }),
-    listStorageObjectsEffect: (input) =>
-      Effect.sync(() =>
-        [...records.values()].filter(
-          (record) =>
-            record.organizationId === input.organizationId &&
-            record.ownerId === input.ownerId &&
-            record.ownerType === input.ownerType
-        )
-      ),
-    updateStorageObjectStatusEffect: (input) =>
-      Effect.sync(() => {
-        const record = records.get(input.storageObjectId)
-
-        if (
-          !record ||
-          record.organizationId !== input.organizationId ||
-          record.ownerId !== input.ownerId ||
-          record.ownerType !== input.ownerType ||
-          (input.expectedStatus !== undefined && record.status !== input.expectedStatus) ||
-          (input.expectedUploadAttemptedAt !== undefined &&
-            record.uploadAttemptedAt?.getTime() !==
-              input.expectedUploadAttemptedAt?.getTime()) ||
-          (input.expectedUploadSettledAt !== undefined &&
-            record.uploadSettledAt?.getTime() !== input.expectedUploadSettledAt?.getTime())
-        ) {
-          return null
-        }
-
-        const updated = {
-          ...record,
-          ...(input.availableAt === undefined ? {} : { availableAt: input.availableAt }),
-          ...(input.checksumSha256 === undefined
-            ? {}
-            : { checksumSha256: input.checksumSha256 }),
-          ...(input.deletedAt === undefined ? {} : { deletedAt: input.deletedAt }),
-          ...(input.uploadAttemptedAt === undefined
-            ? {}
-            : { uploadAttemptedAt: input.uploadAttemptedAt }),
-          ...(input.uploadSettledAt === undefined
-            ? {}
-            : { uploadSettledAt: input.uploadSettledAt }),
-          status: input.status,
-          updatedAt: now,
-        }
-
-        records.set(record.id, updated)
-        return updated
-      }),
-  }
+  let idIndex = 0
+  const { storageService } = testing.createStorageTestHarness({
+    createId: () => "obj_import_boundary_" + String(++idIndex),
+    now: () => now,
+  })
   const owner = {
     organizationId: "org_import_boundary",
     type: "organization",
   }
-  const blobService = memory.createInMemoryStorageBlobService()
-  const service = core.createStorageService({
-    createId: () => "obj_import_boundary",
-    getBlobService: () => blobService,
-    getRepository: () => repository,
-    now: () => now,
-  })
 
   const result = await Effect.runPromise(
     Effect.gen(function* () {
-      yield* service.reserveStorageObjectEffect({
+      const reserved = yield* storageService.reserveStorageObjectEffect({
         byteSize: 5,
         contentType: "text/plain",
         originalFilename: "proof.txt",
         owner,
         purpose: "document",
       })
-      const upload = yield* service.uploadReservedStorageObjectEffect({
+      const upload = yield* storageService.uploadReservedStorageObjectEffect({
         body: "hello",
         owner,
-        storageObjectId: "obj_import_boundary",
+        storageObjectId: reserved.id,
       })
-      const read = yield* service.readStorageObjectTextEffect({
+      const read = yield* storageService.readStorageObjectTextEffect({
         owner,
-        storageObjectId: "obj_import_boundary",
+        storageObjectId: reserved.id,
+      })
+      const listed = yield* storageService.listStorageObjectsEffect({ owner })
+      const repairable = yield* storageService.reserveStorageObjectEffect({
+        byteSize: 0,
+        contentType: "text/plain",
+        owner,
+        purpose: "document",
+      })
+      const repaired = yield* storageService.repairStorageObjectEffect({
+        owner,
+        storageObjectId: repairable.id,
+      })
+      const deleted = yield* storageService.deleteStorageObjectEffect({
+        owner,
+        storageObjectId: reserved.id,
       })
 
       return {
         contentText: read.contentText,
-        status: upload.storageObject.status,
+        deletedStatus: deleted.status,
+        listedIds: listed.map((record) => record.id),
+        repairedDisposition: repaired.disposition,
+        repairedStatus: repaired.storageObject.status,
+        uploadedStatus: upload.storageObject.status,
       }
     })
   )
 
   process.stdout.write(JSON.stringify({
-    createStorageService: typeof core.createStorageService,
+    createStorageTestHarness: typeof testing.createStorageTestHarness,
     lifecycle: result,
-    memoryProvider: typeof memory.createInMemoryStorageBlobService,
+    memoryRepository: typeof testing.createMemoryStorageObjectRepository,
   }))
 `
 const defaultProviderFailureProbe = `(async () => {
@@ -523,11 +449,17 @@ function runSuccessfulProbe(args, envOverrides) {
 
   if (
     !isUnknownRecord(parsed) ||
-    parsed.createStorageService !== "function" ||
-    parsed.memoryProvider !== "function" ||
+    parsed.createStorageTestHarness !== "function" ||
+    parsed.memoryRepository !== "function" ||
     !isUnknownRecord(parsed.lifecycle) ||
     parsed.lifecycle.contentText !== "hello" ||
-    parsed.lifecycle.status !== "available"
+    parsed.lifecycle.deletedStatus !== "deleted" ||
+    !Array.isArray(parsed.lifecycle.listedIds) ||
+    parsed.lifecycle.listedIds.length !== 1 ||
+    parsed.lifecycle.listedIds[0] !== "obj_import_boundary_1" ||
+    parsed.lifecycle.repairedDisposition !== "abandoned_unattempted_reservation" ||
+    parsed.lifecycle.repairedStatus !== "deleted" ||
+    parsed.lifecycle.uploadedStatus !== "available"
   ) {
     throw new Error("Expected the Storage import-boundary probe to return the validated result.")
   }

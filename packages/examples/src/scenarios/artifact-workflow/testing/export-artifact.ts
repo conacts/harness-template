@@ -5,10 +5,10 @@ import {
   createMarkdownExportRenderer,
   type ExportArtifactRecord,
 } from "@repo/exports"
-import type { StorageObjectRecord, StorageService } from "@repo/storage"
+import type { StorageObjectRecord } from "@repo/storage"
 
 import type { MaterializedArtifactWorkflowDocumentEvidence } from "./document-evidence.js"
-import type { ArtifactWorkflowActor, ArtifactWorkflowAuditContext } from "./types.js"
+import type { ArtifactWorkflowMaterializationContext } from "./types.js"
 import { createSequenceIdFactory, requireTextEffect } from "./utilities.js"
 
 export type MaterializedArtifactWorkflowExport = {
@@ -19,27 +19,22 @@ export type MaterializedArtifactWorkflowExport = {
 export const materializeArtifactWorkflowExportEffect = Effect.fn(
   "examples.local.materializeArtifactWorkflowExport"
 )(function* (input: {
-  readonly actor: ArtifactWorkflowActor
-  readonly auditContext: ArtifactWorkflowAuditContext
+  readonly context: ArtifactWorkflowMaterializationContext
   readonly documentEvidence: MaterializedArtifactWorkflowDocumentEvidence
-  readonly organizationId: string
-  readonly runId: string
-  readonly storageService: StorageService
-  readonly userId: string
-  readonly workspaceId: string
 }) {
+  const { context } = input
   const exportsService = createExportsService({
-    createId: createSequenceIdFactory(`export_artifact_examples_int_${input.runId}`),
-    storage: input.storageService,
+    createId: createSequenceIdFactory(`export_artifact_examples_int_${context.runId}`),
+    storage: context.storageService,
   })
   const exportArtifact = yield* exportsService.renderAndStoreExportEffect({
-    actor: input.actor,
+    actor: context.actor,
     authorization: {
       actor: {
-        organizationId: input.organizationId,
+        organizationId: context.organizationId,
         type: "user",
-        userId: input.userId,
-        workspaceId: input.workspaceId,
+        userId: context.userId,
+        workspaceId: context.workspaceId,
       },
       permissionGrants: [
         {
@@ -48,10 +43,10 @@ export const materializeArtifactWorkflowExportEffect = Effect.fn(
         },
       ],
     },
-    context: input.auditContext,
-    createdByUserId: input.userId,
+    context: context.auditContext,
+    createdByUserId: context.userId,
     fileName: "evidence-packet.md",
-    organizationId: input.organizationId,
+    organizationId: context.organizationId,
     renderer: createMarkdownExportRenderer(),
     rendererInput: {
       body: [
@@ -68,15 +63,15 @@ export const materializeArtifactWorkflowExportEffect = Effect.fn(
       type: "evidence.claim",
     },
     title: "Evidence Packet",
-    workspaceId: input.workspaceId,
+    workspaceId: context.workspaceId,
   })
   const exportStorageObjectId = yield* requireTextEffect(
     exportArtifact.storageObjectId,
     "Expected completed export to reference storage."
   )
-  const exportStorageObject = yield* input.storageService.getStorageObjectEffect({
+  const exportStorageObject = yield* context.storageService.getStorageObjectEffect({
     owner: {
-      organizationId: input.organizationId,
+      organizationId: context.organizationId,
       type: "organization",
     },
     storageObjectId: exportStorageObjectId,

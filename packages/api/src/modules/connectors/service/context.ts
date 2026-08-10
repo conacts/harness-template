@@ -4,7 +4,7 @@ import { ConnectorsInputError, type ConnectorAccessAuthorizationInput } from "@r
 import type { DocumentsAccessAuthorizationInput } from "@repo/documents"
 import { Effect } from "effect"
 
-import { createApiKeyAccessAuthorization } from "../../../access-authorization.js"
+import { createProductActorAccessAuthorization } from "../../../access-authorization.js"
 import { ConnectorsOrganizationForbiddenError } from "../errors.js"
 import type { CreateConnectorConnectionRequest } from "../schemas.js"
 
@@ -45,11 +45,11 @@ export function createAuditActor(actor: ApiActorContext): AuditActor {
 export function createDocumentAccessAuthorization(
   actor: ApiActorContext
 ): DocumentsAccessAuthorizationInput {
-  return createApiKeyAccessAuthorization(actor)
+  return createProductActorAccessAuthorization(actor)
 }
 
 export function createConnectorAccessAuthorization(
   actor: ApiActorContext
 ): ConnectorAccessAuthorizationInput {
-  return createApiKeyAccessAuthorization(actor)
+  return createProductActorAccessAuthorization(actor)
 }

@@ -18,7 +18,7 @@ import type { MemberInsert, OrganizationInsert, UserInsert } from "@repo/db/test
 import type { DocumentChunkRecord, DocumentRecord } from "@repo/documents"
 import type { EvidenceClaimRecord } from "@repo/evidence"
 import type { ExportArtifactRecord } from "@repo/exports"
-import type { StorageObjectRecord } from "@repo/storage"
+import type { StorageObjectRecord, StorageService } from "@repo/storage"
 import type { WorkspaceRecord } from "@repo/workspaces"
 
 import type { ResolvedExample } from "../../../resolved-examples/index.js"
@@ -33,6 +33,16 @@ export type ArtifactWorkflowAuditContext = {
 export type ArtifactWorkflowActor = {
   readonly id: string
   readonly type: "user"
+}
+
+export type ArtifactWorkflowMaterializationContext = {
+  readonly actor: ArtifactWorkflowActor
+  readonly auditContext: ArtifactWorkflowAuditContext
+  readonly organizationId: string
+  readonly runId: string
+  readonly storageService: StorageService
+  readonly userId: string
+  readonly workspaceId: string
 }
 
 export type MaterializedArtifactWorkflow = {
@@ -59,7 +69,7 @@ export type MaterializedArtifactWorkflow = {
   readonly exportStorageObject: StorageObjectRecord
   readonly member: MemberInsert
   readonly organization: OrganizationInsert
-  readonly resolvedExample: ResolvedExample
+  readonly resolvedExample: ResolvedExample<"artifact-workflow">
   readonly sourceStorageObject: StorageObjectRecord
   readonly user: UserInsert
   readonly workspace: WorkspaceRecord

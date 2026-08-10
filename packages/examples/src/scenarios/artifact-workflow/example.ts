@@ -43,7 +43,7 @@ export type ArtifactWorkflowExample = {
   readonly document: ParsedTextDocumentScenario
   readonly evidence: SupportedEvidenceClaimScenario
   readonly exportArtifact: CompletedMarkdownExportScenario
-  readonly resolvedExample: ResolvedExample
+  readonly resolvedExample: ResolvedExample<typeof artifactWorkflowExampleName>
   readonly organization: OrganizationInsert
   readonly user: UserInsert
   readonly workspace: WorkspaceRecord

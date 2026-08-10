@@ -36,7 +36,7 @@ type ExampleCatalogEntry = {
   readonly definition: ExampleDefinition
 }
 
-const exampleCatalog = defineExampleCatalog([
+const exampleCatalog = [
   {
     createEffect: (input) => createArtifactWorkflowExampleEffect(input.artifactWorkflow),
     definition: artifactWorkflowExampleDefinition,
@@ -45,7 +45,7 @@ const exampleCatalog = defineExampleCatalog([
     createEffect: (input) => createReferenceOrganizationExampleEffect(input.referenceOrganization),
     definition: referenceOrganizationExampleDefinition,
   },
-])
+] as const satisfies readonly ExampleCatalogEntry[]
 
 export type ExampleName = (typeof exampleCatalog)[number]["definition"]["name"]
 
@@ -55,7 +55,7 @@ export const exampleNames: readonly ExampleName[] = exampleCatalog.map(
 
 export const defaultExampleName = exampleCatalog[0].definition.name
 
-export const exampleDefinitions: readonly ExampleDefinition[] = exampleCatalog.map(
+export const exampleDefinitions: readonly ExampleDefinition<ExampleName>[] = exampleCatalog.map(
   (entry) => entry.definition
 )
 
@@ -63,7 +63,7 @@ export function isExampleName(value: string): value is ExampleName {
   return exampleNames.some((exampleName) => exampleName === value)
 }
 
-export function getExampleDefinition(name: string): ExampleDefinition | null {
+export function getExampleDefinition(name: string): ExampleDefinition<ExampleName> | null {
   return exampleDefinitions.find((exampleDefinition) => exampleDefinition.name === name) ?? null
 }
 
@@ -82,10 +82,4 @@ export function createExampleEffect(
       exampleName,
     })
   )
-}
-
-function defineExampleCatalog<const Entries extends readonly ExampleCatalogEntry[]>(
-  entries: Entries
-): Entries {
-  return entries
 }

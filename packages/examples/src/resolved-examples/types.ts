@@ -1,5 +1,3 @@
-import type { ExampleName } from "../examples.js"
-
 export const resolvedExampleContractVersion = 1
 
 export type ExampleCleanupOperation = "archive" | "delete" | "manual" | "reset"
@@ -65,21 +63,21 @@ export type ExampleMetadata = {
   readonly values: Readonly<Record<string, unknown>>
 }
 
-export type ResolvedExample = {
+export type ResolvedExample<Name extends string = string> = {
   readonly contractVersion: typeof resolvedExampleContractVersion
   readonly createdAt: Date
   readonly graph: ExampleGraph
   readonly id: string
   readonly kind: "resolved_example"
   readonly metadata: ExampleMetadata
-  readonly name: ExampleName
+  readonly name: Name
 }
 
-export type CreateResolvedExampleInput = {
+export type CreateResolvedExampleInput<Name extends string = string> = {
   readonly cleanupHints?: readonly ExampleCleanupHintInput[]
   readonly createdAt: Date
   readonly graph: ExampleGraphInput
   readonly id: string
   readonly metadataValues?: Readonly<Record<string, unknown>>
-  readonly name: ExampleName
+  readonly name: Name
 }
