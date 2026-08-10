@@ -107,7 +107,8 @@ entrypoint directly, by reaching that child through the owning package's
 Static binding imports, re-exports, side-effect imports, dynamic imports, and
 static calls through aliases created from named, namespace, or default
 `node:module` imports of `createRequire`, plus unshadowed CommonJS
-`module.require` calls, remain part of that graph. The checker parses decoded
+`module.require` calls and inline calls through `createRequire` results, remain
+part of that graph. The checker parses decoded
 module specifiers with URL query and fragment semantics, including import
 trivia, dynamic import options, and export-map roots, while ignoring commented
 examples, shadowed loader and `createRequire` factory names, and specifier-level
@@ -116,7 +117,8 @@ when declared in loop initializers. Literal absolute paths and `file:` URLs join
 classified graphs only when their resolved files remain inside the repository.
 When a package export uses an array fallback, invalid package targets are
 skipped before the checker selects the same source or production target Node
-would import.
+would import. Explicit `null` export-map entries remain private exclusions: they
+need no public role and suppress matching wildcard files from concrete probes.
 Runtime-free targets contained in that transitive graph remain denied; their
 runtime-free classification does not subtract them from the adapter or
 framework graph.

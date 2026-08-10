@@ -1312,6 +1312,50 @@ fs.copyFileSync(
     }
   })
 
+  it("excludes null-blocked wildcard subpaths from public role checks and probes", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+    const classificationPath = path.join(tempRoot, "repository.classification.json")
+
+    try {
+      const packageJsonSource = fs.readFileSync(packageJsonPath, "utf8")
+      const wildcardPackageJson = packageJsonSource.replace(
+        '"./runtime":',
+        '"./features/*":{"production":{"default":"./dist/features/*.mjs"},"default":"./src/features/*.mjs"},"./features/private/*":null,"./runtime":'
+      )
+      const classificationSource = fs.readFileSync(classificationPath, "utf8")
+      const wildcardClassification = classificationSource.replace(
+        '"runtimeFree":["."]',
+        '"runtimeFree":[".","./features/*"]'
+      )
+
+      expect(wildcardPackageJson).not.toBe(packageJsonSource)
+      expect(wildcardClassification).not.toBe(classificationSource)
+      fs.writeFileSync(packageJsonPath, wildcardPackageJson)
+      fs.writeFileSync(classificationPath, wildcardClassification)
+
+      for (const mode of ["src", "dist"]) {
+        fs.mkdirSync(path.join(packageDirectory, mode, "features/private"), { recursive: true })
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "features/public.mjs"),
+          "export const feature = true\n"
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "features/private/secret.mjs"),
+          'import "provider-sdk"\nexport const secret = true\n'
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(12)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it.each([
     {
       loader: "block-comment-bearing static import",
@@ -1651,6 +1695,62 @@ fs.copyFileSync(
             }),
             expect.objectContaining({
               code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+              dependency: "dist/runtime-internal.cjs",
+              mode: "production",
+            }),
+          ])
+        )
+      } finally {
+        fs.rmSync(tempRoot, { force: true, recursive: true })
+      }
+    }
+  )
+
+  it.each([
+    {
+      importForm: "named imports",
+      runtimeSource:
+        'import { createRequire } from "node:module"\ncreateRequire(import.meta.url)("./runtime-internal.cjs")\nexport const runtime = true\n',
+    },
+    {
+      importForm: "namespace imports",
+      runtimeSource:
+        'import * as module from "node:module"\nmodule.createRequire(import.meta.url)("./runtime-internal.cjs")\nexport const runtime = true\n',
+    },
+    {
+      importForm: "default imports",
+      runtimeSource:
+        'import module from "node:module"\nmodule.createRequire(import.meta.url)("./runtime-internal.cjs")\nexport const runtime = true\n',
+    },
+  ])(
+    "follows inline createRequire calls from $importForm inside a classified runtime graph",
+    ({ runtimeSource }) => {
+      const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+      const packageDirectory = path.join(tempRoot, "packages/contract")
+
+      try {
+        for (const mode of ["src", "dist"]) {
+          fs.writeFileSync(
+            path.join(packageDirectory, mode, "core.mjs"),
+            'import "./runtime-internal.cjs"\nexport const contract = true\n'
+          )
+          fs.writeFileSync(path.join(packageDirectory, mode, "runtime.mjs"), runtimeSource)
+          fs.writeFileSync(
+            path.join(packageDirectory, mode, "runtime-internal.cjs"),
+            "exports.internal = true\n"
+          )
+        }
+
+        const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+        expect(report.failures).toHaveLength(6)
+        expect(report.failures).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              dependency: "src/runtime-internal.cjs",
+              mode: "source",
+            }),
+            expect.objectContaining({
               dependency: "dist/runtime-internal.cjs",
               mode: "production",
             }),

@@ -190,8 +190,8 @@ export function checkRuntimeFreeEntrypoints(options) {
       }
     }
 
-    for (const entrypoint of Object.keys(exportsMap)) {
-      if (!roleAssignments.roles.has(entrypoint)) {
+    for (const [entrypoint, exportValue] of Object.entries(exportsMap)) {
+      if (exportValue !== null && !roleAssignments.roles.has(entrypoint)) {
         failures.push(
           failure({
             code: "PUBLIC_ENTRYPOINT_ROLE_MISSING",
@@ -232,6 +232,7 @@ export function checkRuntimeFreeEntrypoints(options) {
       const expansions = expandClassifiedEntrypoint({
         entrypoint,
         exportValue,
+        exportsMap,
         packageDirectory,
       })
 
@@ -949,7 +950,12 @@ function resolvePackageExportTarget(packageDirectory, target) {
 }
 
 /**
- * @param {{ entrypoint: string, exportValue: unknown, packageDirectory: string }} input
+ * @param {{
+ *   entrypoint: string
+ *   exportValue: unknown
+ *   exportsMap: Record<string, unknown>
+ *   packageDirectory: string
+ * }} input
  * @returns {Array<{ entrypoint: string, exportValue: unknown }>}
  */
 function expandClassifiedEntrypoint(input) {
@@ -971,7 +977,13 @@ function expandClassifiedEntrypoint(input) {
       const target = `./${relative(input.packageDirectory, file)}`
       const capture = matchRepeatedWildcard(targetPattern, target)
 
-      if (capture !== null) {
+      const concreteEntrypoint = capture === null ? null : input.entrypoint.replaceAll("*", capture)
+      const resolvedExport =
+        concreteEntrypoint === null
+          ? null
+          : resolvePackageMapping(input.exportsMap, concreteEntrypoint)
+
+      if (capture !== null && resolvedExport !== null && resolvedExport.value !== null) {
         captures.add(capture)
       }
     }
@@ -1105,6 +1117,7 @@ function listRuntimeImportSpecifiers(file) {
         node.expression.kind === ts.SyntaxKind.ImportKeyword ||
         (ts.isIdentifier(node.expression) &&
           isUnshadowedIdentifierLoader(node.expression, createRequireAliases)) ||
+        isInlineCreateRequireLoader(node.expression, createRequireBindings) ||
         isUnshadowedModuleRequire(node.expression)
 
       if (isStaticLoader) {
@@ -1297,6 +1310,17 @@ function isCreateRequireFactory(expression, bindings) {
   }
 
   return false
+}
+
+/**
+ * @param {import("typescript").LeftHandSideExpression} expression
+ * @param {{
+ *   factoryIdentifiers: Map<string, Set<import("typescript").Identifier>>
+ *   factoryObjects: Map<string, Set<import("typescript").Identifier>>
+ * }} bindings
+ */
+function isInlineCreateRequireLoader(expression, bindings) {
+  return ts.isCallExpression(expression) && isCreateRequireFactory(expression.expression, bindings)
 }
 
 /** @param {import("typescript").LeftHandSideExpression} expression */
