@@ -230,6 +230,15 @@ export function validateReviewProgressManifest(manifest) {
     }
     if (!Number.isInteger(collection.itemCount) || collection.itemCount < 0) {
       failures.push(`collection ${String(collection.id)} has an invalid itemCount`)
+    } else if (
+      Number.isInteger(collection.pageCount) &&
+      collection.pageCount >= 0 &&
+      collection.pageSize === REVIEW_COLLECTION_PAGE_SIZE &&
+      collection.itemCount > collection.pageCount * collection.pageSize
+    ) {
+      failures.push(
+        `collection ${String(collection.id)} itemCount exceeds its scanned-page capacity`
+      )
     }
     if (typeof collection.exhausted !== "boolean") {
       failures.push(`collection ${String(collection.id)} is missing exhausted state`)
@@ -253,6 +262,15 @@ export function validateReviewProgressManifest(manifest) {
     )
     if (new Set(observedSourceIds).size !== observedSourceIds.length) {
       failures.push(`collection ${String(collection.id)} has duplicate observedSourceIds`)
+    }
+    if (
+      Number.isInteger(collection.itemCount) &&
+      collection.itemCount >= 0 &&
+      collection.itemCount !== observedSourceIds.length
+    ) {
+      failures.push(
+        `collection ${String(collection.id)} itemCount does not match observedSourceIds`
+      )
     }
   }
 
@@ -540,6 +558,9 @@ export function validateReviewProgressManifest(manifest) {
     if (finding.status !== "open" && finding.status !== "resolved") {
       failures.push(`finding ${finding.id} has an invalid status`)
     }
+    if (finding.status === "open" && finding.resolvedAtPass !== undefined) {
+      failures.push(`finding ${finding.id} is open but has a resolvedAtPass`)
+    }
     if (
       finding.status === "resolved" &&
       (!Number.isInteger(finding.resolvedAtPass) ||
@@ -580,6 +601,9 @@ export function validateReviewProgressManifest(manifest) {
     }
     if (failure.status !== "open" && failure.status !== "resolved") {
       failures.push(`failure ${failure.id} has an invalid status`)
+    }
+    if (failure.status === "open" && failure.resolvedAtPass !== undefined) {
+      failures.push(`failure ${failure.id} is open but has a resolvedAtPass`)
     }
     if (
       failure.status === "resolved" &&

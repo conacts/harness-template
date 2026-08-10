@@ -560,6 +560,34 @@ void test("limits the initial collection scan to one pass budget", () => {
   )
 })
 
+void test("binds collection item counts to scanned pages and observed sources", () => {
+  const source = makeSource({ kind: "pr_comments", tokens: [1] })
+  const overCapacity = makeCollection("pr_comments", [source.id], { itemCount: 101 })
+  assert.throws(
+    () =>
+      createReviewProgressManifest(
+        makeSnapshot({ sources: [source], collections: [overCapacity] })
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("itemCount exceeds its scanned-page capacity")
+  )
+
+  const inventoryMismatch = makeCollection("pr_comments", [source.id], {
+    pageCount: 2,
+    itemCount: 2,
+  })
+  assert.throws(
+    () =>
+      createReviewProgressManifest(
+        makeSnapshot({ sources: [source], collections: [inventoryMismatch] })
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("itemCount does not match observedSourceIds")
+  )
+})
+
 void test("routes a finding from an incomplete pass through normal changes requested", () => {
   const snapshot = makeSnapshot()
   const initial = createReviewProgressManifest(snapshot)
@@ -587,6 +615,110 @@ void test("routes a finding from an incomplete pass through normal changes reque
     mergeAuthorized: false,
   })
   assert.ok(reviewed.remainingChunkIds.length > 0)
+})
+
+void test("preserves findings and failures across rehashed marker-chain transitions", () => {
+  const snapshot = makeSnapshot()
+  const initial = createReviewProgressManifest(snapshot)
+  const diffChunk = initial.sources.find((source) => source.kind === "diff").chunks[0]
+  const findingPass = advanceReviewProgress(initial, snapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+    findings: [
+      {
+        id: "finding:diff:durable",
+        chunkId: diffChunk.id,
+        summaryHash: hashReviewProgressValue("durable finding"),
+      },
+    ],
+  })
+  const retainedFinding = advanceReviewProgress(
+    findingPass,
+    { ...snapshot, recordedAt: "2026-08-10T12:10:00.000Z" },
+    { coveredChunkIds: [], collectionPages: {} }
+  )
+  const droppedFinding = structuredClone(retainedFinding)
+  droppedFinding.findings = []
+  droppedFinding.status = "complete"
+  droppedFinding.manifestHash = hashReviewProgressManifest(droppedFinding)
+  const findingTranscript = [initial, findingPass, droppedFinding]
+    .map((manifest) => serializeReviewProgressMarker(manifest))
+    .join("\n")
+  assert.throws(
+    () => parseReviewProgressMarkers(findingTranscript),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes(
+        "finding finding:diff:durable was removed without invalidation lineage"
+      )
+  )
+
+  const resolvedFinding = advanceReviewProgress(
+    findingPass,
+    { ...snapshot, recordedAt: "2026-08-10T12:10:00.000Z" },
+    {
+      coveredChunkIds: [],
+      collectionPages: {},
+      resolvedFindingIds: ["finding:diff:durable"],
+    }
+  )
+  assert.doesNotThrow(() =>
+    parseReviewProgressMarkers(
+      [initial, findingPass, resolvedFinding]
+        .map((manifest) => serializeReviewProgressMarker(manifest))
+        .join("\n")
+    )
+  )
+
+  const changedDiff = makeSource({ kind: "diff", version: "v2" })
+  const changedSnapshot = makeSnapshot({
+    recordedAt: "2026-08-10T12:10:00.000Z",
+    sources: [changedDiff],
+  })
+  const invalidatedFinding = advanceReviewProgress(findingPass, changedSnapshot, {
+    coveredChunkIds: [changedDiff.chunks[0].id],
+    collectionPages: {},
+  })
+  assert.deepEqual(invalidatedFinding.lineage.invalidatedFindingIds, ["finding:diff:durable"])
+  assert.doesNotThrow(() =>
+    parseReviewProgressMarkers(
+      [initial, findingPass, invalidatedFinding]
+        .map((manifest) => serializeReviewProgressMarker(manifest))
+        .join("\n")
+    )
+  )
+
+  const failureInitial = createReviewProgressManifest(snapshot)
+  const failurePass = advanceReviewProgress(failureInitial, snapshot, {
+    coveredChunkIds: allRemainingChunkIds(failureInitial),
+    collectionPages: {},
+    failures: [
+      {
+        id: "failure:checks:durable",
+        sourceId: "source:checks:primary",
+        code: "unreadable",
+        evidenceHash: hashReviewProgressValue("durable failure"),
+      },
+    ],
+  })
+  const retainedFailure = advanceReviewProgress(
+    failurePass,
+    { ...snapshot, recordedAt: "2026-08-10T12:10:00.000Z" },
+    { coveredChunkIds: [], collectionPages: {} }
+  )
+  const droppedFailure = structuredClone(retainedFailure)
+  droppedFailure.failures = []
+  droppedFailure.status = "complete"
+  droppedFailure.manifestHash = hashReviewProgressManifest(droppedFailure)
+  const failureTranscript = [failureInitial, failurePass, droppedFailure]
+    .map((manifest) => serializeReviewProgressMarker(manifest))
+    .join("\n")
+  assert.throws(
+    () => parseReviewProgressMarkers(failureTranscript),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("failure failure:checks:durable was removed from the marker chain")
+  )
 })
 
 void test("fails closed for unreadable evidence but rejects size as a blocker code", () => {

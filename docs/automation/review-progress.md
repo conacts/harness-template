@@ -157,6 +157,13 @@ Reconcile the complete current inventory by stable id and content hash:
 - record every reused, invalidated, removed, or finding-invalidated id in the
   new manifest lineage.
 
+The append-only marker chain also preserves outcome history. An unchanged
+finding remains present until a later pass resolves it; it may disappear only
+when reconciliation records its chunk-hash invalidation. Required-input
+failures remain present permanently. Finding and failure identities are
+immutable, resolutions move only from open to resolved in the current pass,
+and resolved outcomes cannot reopen or change their resolution pass.
+
 A base or head change creates a new `baseSha:headSha` key and requires every
 required collection to use a fresh scan id that did not appear in the prior
 manifest and to read at least one page under the new key. A prior exhausted
@@ -219,6 +226,8 @@ review of the response head.
 - every required collection is exhausted with `nextCursor: null`;
 - the first collection inventory and every later collection transition stay
   within their per-pass page budgets, with exact page-ledger and cursor proof;
+- each collection item count fits within its scanned-page capacity and exactly
+  matches its unique observed source inventory;
 - completed and remaining coverage exactly match the source inventory;
 - no finding or required-input failure remains open; and
 - every manifest and parent hash validates.

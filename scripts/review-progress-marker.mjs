@@ -96,6 +96,138 @@ function assertReconciliationLineage(previous, current) {
   }
 }
 
+/**
+ * @param {ReviewProgressManifest} previous
+ * @param {ReviewProgressManifest} current
+ */
+function assertOutcomeTransitions(previous, current) {
+  const previousFindings = new Map(previous.findings.map((finding) => [finding.id, finding]))
+  const currentFindings = new Map(current.findings.map((finding) => [finding.id, finding]))
+  const invalidatedFindingIds = new Set(current.lineage.invalidatedFindingIds)
+
+  for (const previousFinding of previous.findings) {
+    const currentFinding = currentFindings.get(previousFinding.id)
+    if (currentFinding === undefined) {
+      if (!invalidatedFindingIds.has(previousFinding.id)) {
+        throw new ReviewProgressValidationError([
+          `review-progress finding ${previousFinding.id} was removed without invalidation lineage`,
+        ])
+      }
+      continue
+    }
+
+    const previousIdentity = {
+      sourceId: previousFinding.sourceId,
+      chunkId: previousFinding.chunkId,
+      contentHash: previousFinding.contentHash,
+      summaryHash: previousFinding.summaryHash,
+      foundAtPass: previousFinding.foundAtPass,
+    }
+    const currentIdentity = {
+      sourceId: currentFinding.sourceId,
+      chunkId: currentFinding.chunkId,
+      contentHash: currentFinding.contentHash,
+      summaryHash: currentFinding.summaryHash,
+      foundAtPass: currentFinding.foundAtPass,
+    }
+    if (hashReviewProgressValue(currentIdentity) !== hashReviewProgressValue(previousIdentity)) {
+      throw new ReviewProgressValidationError([
+        `review-progress finding ${previousFinding.id} changed its immutable identity`,
+      ])
+    }
+    if (previousFinding.status === "resolved") {
+      if (
+        currentFinding.status !== "resolved" ||
+        currentFinding.resolvedAtPass !== previousFinding.resolvedAtPass
+      ) {
+        throw new ReviewProgressValidationError([
+          `review-progress finding ${previousFinding.id} cannot reopen or change its resolution pass`,
+        ])
+      }
+    } else if (
+      currentFinding.status === "resolved" &&
+      currentFinding.resolvedAtPass !== current.pass
+    ) {
+      throw new ReviewProgressValidationError([
+        `review-progress finding ${previousFinding.id} must resolve in the current pass`,
+      ])
+    }
+  }
+
+  for (const currentFinding of current.findings) {
+    if (
+      !previousFindings.has(currentFinding.id) &&
+      (currentFinding.foundAtPass !== current.pass ||
+        currentFinding.status !== "open" ||
+        currentFinding.resolvedAtPass !== undefined)
+    ) {
+      throw new ReviewProgressValidationError([
+        `review-progress finding ${currentFinding.id} must be discovered open in the current pass`,
+      ])
+    }
+  }
+
+  const previousFailures = new Map(previous.failures.map((failure) => [failure.id, failure]))
+  const currentFailures = new Map(current.failures.map((failure) => [failure.id, failure]))
+
+  for (const previousFailure of previous.failures) {
+    const currentFailure = currentFailures.get(previousFailure.id)
+    if (currentFailure === undefined) {
+      throw new ReviewProgressValidationError([
+        `review-progress failure ${previousFailure.id} was removed from the marker chain`,
+      ])
+    }
+
+    const previousIdentity = {
+      sourceId: previousFailure.sourceId,
+      code: previousFailure.code,
+      evidenceHash: previousFailure.evidenceHash,
+      detectedAtPass: previousFailure.detectedAtPass,
+    }
+    const currentIdentity = {
+      sourceId: currentFailure.sourceId,
+      code: currentFailure.code,
+      evidenceHash: currentFailure.evidenceHash,
+      detectedAtPass: currentFailure.detectedAtPass,
+    }
+    if (hashReviewProgressValue(currentIdentity) !== hashReviewProgressValue(previousIdentity)) {
+      throw new ReviewProgressValidationError([
+        `review-progress failure ${previousFailure.id} changed its immutable identity`,
+      ])
+    }
+    if (previousFailure.status === "resolved") {
+      if (
+        currentFailure.status !== "resolved" ||
+        currentFailure.resolvedAtPass !== previousFailure.resolvedAtPass
+      ) {
+        throw new ReviewProgressValidationError([
+          `review-progress failure ${previousFailure.id} cannot reopen or change its resolution pass`,
+        ])
+      }
+    } else if (
+      currentFailure.status === "resolved" &&
+      currentFailure.resolvedAtPass !== current.pass
+    ) {
+      throw new ReviewProgressValidationError([
+        `review-progress failure ${previousFailure.id} must resolve in the current pass`,
+      ])
+    }
+  }
+
+  for (const currentFailure of current.failures) {
+    if (
+      !previousFailures.has(currentFailure.id) &&
+      (currentFailure.detectedAtPass !== current.pass ||
+        currentFailure.status !== "open" ||
+        currentFailure.resolvedAtPass !== undefined)
+    ) {
+      throw new ReviewProgressValidationError([
+        `review-progress failure ${currentFailure.id} must be detected open in the current pass`,
+      ])
+    }
+  }
+}
+
 /** @param {ReviewProgressManifest} manifest */
 export function serializeReviewProgressMarker(manifest) {
   assertReviewProgressManifest(manifest)
@@ -160,6 +292,7 @@ export function assertReviewProgressChain(manifests) {
         throw new ReviewProgressValidationError(transitionFailures)
       }
       assertReconciliationLineage(previous, manifest)
+      assertOutcomeTransitions(previous, manifest)
     }
     previous = manifest
   }
