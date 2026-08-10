@@ -832,6 +832,33 @@ function resolveExportTarget(
   userConditions = [],
   moduleKind = "import"
 ) {
+  return resolvePackageMappingTarget(
+    exportValue,
+    mode,
+    packageDirectory,
+    userConditions,
+    moduleKind,
+    "exports"
+  )
+}
+
+/**
+ * @param {unknown} value
+ * @param {"production" | "source"} mode
+ * @param {string} packageDirectory
+ * @param {string[]} userConditions
+ * @param {"import" | "require"} moduleKind
+ * @param {"exports" | "imports"} mappingKind
+ * @returns {string | null}
+ */
+function resolvePackageMappingTarget(
+  value,
+  mode,
+  packageDirectory,
+  userConditions,
+  moduleKind,
+  mappingKind
+) {
   const activeConditions = new Set([
     "default",
     moduleKind,
@@ -842,25 +869,42 @@ function resolveExportTarget(
     ...userConditions,
   ])
 
-  return resolveActiveExportTarget(exportValue, activeConditions, packageDirectory, false)
+  return resolveActivePackageMappingTarget(
+    value,
+    activeConditions,
+    packageDirectory,
+    mappingKind,
+    false
+  )
 }
 
 /** @param {unknown} exportValue @param {string} packageDirectory @returns {string[]} */
 function listResolvedRuntimeExportTargets(exportValue, packageDirectory) {
+  return listResolvedPackageMappingTargets(exportValue, packageDirectory, "exports")
+}
+
+/**
+ * @param {unknown} value
+ * @param {string} packageDirectory
+ * @param {"exports" | "imports"} mappingKind
+ * @returns {string[]}
+ */
+function listResolvedPackageMappingTargets(value, packageDirectory, mappingKind) {
   /** @type {Set<string>} */
   const targets = new Set()
   /** @type {string[][]} */
-  const conditionSets = [[], ...listUserExportConditionSets(exportValue)]
+  const conditionSets = [[], ...listUserExportConditionSets(value)]
 
   for (const mode of ["source", "production"]) {
     for (const conditions of conditionSets) {
       for (const moduleKind of ["import", "require"]) {
-        const target = resolveExportTarget(
-          exportValue,
+        const target = resolvePackageMappingTarget(
+          value,
           mode,
           packageDirectory,
           conditions,
-          moduleKind
+          moduleKind,
+          mappingKind
         )
 
         if (target !== null) {
@@ -877,24 +921,33 @@ function listResolvedRuntimeExportTargets(exportValue, packageDirectory) {
  * @param {unknown} exportValue
  * @param {ReadonlySet<string>} activeConditions
  * @param {string} packageDirectory
+ * @param {"exports" | "imports"} mappingKind
  * @param {boolean} validateArrayTarget
  * @returns {string | null}
  */
-function resolveActiveExportTarget(
+function resolveActivePackageMappingTarget(
   exportValue,
   activeConditions,
   packageDirectory,
+  mappingKind,
   validateArrayTarget
 ) {
   if (typeof exportValue === "string") {
-    return !validateArrayTarget || isValidPackageExportTarget(packageDirectory, exportValue)
-      ? exportValue
-      : null
+    const validArrayTarget =
+      !validateArrayTarget ||
+      isValidPackageMappingTarget(packageDirectory, exportValue, mappingKind)
+    return validArrayTarget ? exportValue : null
   }
 
   if (Array.isArray(exportValue)) {
     for (const fallback of exportValue) {
-      const target = resolveActiveExportTarget(fallback, activeConditions, packageDirectory, true)
+      const target = resolveActivePackageMappingTarget(
+        fallback,
+        activeConditions,
+        packageDirectory,
+        mappingKind,
+        true
+      )
 
       if (target !== null) {
         return target
@@ -915,10 +968,11 @@ function resolveActiveExportTarget(
       continue
     }
 
-    const target = resolveActiveExportTarget(
+    const target = resolveActivePackageMappingTarget(
       targetValue,
       activeConditions,
       packageDirectory,
+      mappingKind,
       validateArrayTarget
     )
 
@@ -928,6 +982,19 @@ function resolveActiveExportTarget(
   }
 
   return null
+}
+
+/**
+ * @param {string} packageDirectory
+ * @param {string} target
+ * @param {"exports" | "imports"} mappingKind
+ */
+function isValidPackageMappingTarget(packageDirectory, target, mappingKind) {
+  if (mappingKind === "exports" || target.startsWith(".")) {
+    return isValidPackageExportTarget(packageDirectory, target)
+  }
+
+  return !path.isAbsolute(target) && !/^file:/i.test(target)
 }
 
 /** @param {string} packageDirectory @param {string} target */
@@ -1595,6 +1662,10 @@ function statementDeclaresName(statement, name, ignoredDeclarations) {
 
   const clause = statement.importClause
 
+  if (clause.phaseModifier === ts.SyntaxKind.TypeKeyword) {
+    return false
+  }
+
   if (clause.name?.text === name && !ignoredDeclarations.has(clause.name)) {
     return true
   }
@@ -1610,7 +1681,8 @@ function statementDeclaresName(statement, name, ignoredDeclarations) {
   }
 
   return clause.namedBindings.elements.some(
-    (element) => element.name.text === name && !ignoredDeclarations.has(element.name)
+    (element) =>
+      !element.isTypeOnly && element.name.text === name && !ignoredDeclarations.has(element.name)
   )
 }
 
@@ -1720,7 +1792,11 @@ function resolveRepositoryImportWithAliases(input, seenAliases) {
 
     const nextSeenAliases = new Set(seenAliases).add(aliasKey)
 
-    return listExportTargets(resolvedImport.value).flatMap((target) => {
+    return listResolvedPackageMappingTargets(
+      resolvedImport.value,
+      packageDirectory,
+      "imports"
+    ).flatMap((target) => {
       const substitutedTarget =
         resolvedImport.pattern === null ? target : target.replaceAll("*", resolvedImport.pattern)
 
@@ -1757,7 +1833,11 @@ function resolveRepositoryImportWithAliases(input, seenAliases) {
     return []
   }
 
-  return listExportTargets(resolvedExport.value).flatMap((target) => {
+  return listResolvedPackageMappingTargets(
+    resolvedExport.value,
+    packageDirectory,
+    "exports"
+  ).flatMap((target) => {
     const substitutedTarget =
       resolvedExport.pattern === null ? target : target.replaceAll("*", resolvedExport.pattern)
     const resolved = resolveModuleFile(

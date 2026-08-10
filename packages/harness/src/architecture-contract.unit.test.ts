@@ -1805,6 +1805,67 @@ fs.copyFileSync(
     }
   })
 
+  it("does not treat an erased type-only import as a CommonJS loader shadow", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = readFixturePackageJson(packageJsonPath)
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          exports: {
+            ...packageJson.exports,
+            "./runtime": {
+              production: { default: "./dist/runtime.cts" },
+              default: "./src/runtime.cts",
+            },
+          },
+        })
+      )
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./runtime-internal.cjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime.cts"),
+          'import { type Loader as require } from "./types.js"\nrequire("./runtime-internal.cjs")\nexport const runtime = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "types.ts"),
+          "export type Loader = (specifier: string) => unknown\n"
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime-internal.cjs"),
+          "exports.internal = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            dependency: "src/runtime-internal.cjs",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            dependency: "dist/runtime-internal.cjs",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it.each([
     {
       importForm: "named imports",
@@ -1994,6 +2055,57 @@ fs.copyFileSync(
     }
   })
 
+  it("skips invalid nested package-import array targets", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = readFixtureRecord(packageJsonPath)
+      const imports = isUnknownRecord(packageJson.imports) ? packageJson.imports : {}
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          imports: {
+            ...imports,
+            "#runtime-internal": [
+              "../shared.mjs",
+              {
+                production: "./dist/runtime-internal.mjs",
+                default: "./src/runtime-internal.mjs",
+              },
+            ],
+          },
+        })
+      )
+      fs.writeFileSync(path.join(tempRoot, "packages/shared.mjs"), "export const shared = true\n")
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "../../shared.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime.mjs"),
+          'import "#runtime-internal"\nexport const runtime = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime-internal.mjs"),
+          "export const internal = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(6)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("resolves wildcard workspace exports inside a classified runtime-adapter graph", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const contractDirectory = path.join(tempRoot, "packages/contract")
@@ -2071,6 +2183,71 @@ fs.copyFileSync(
           }),
         ])
       )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("skips invalid nested workspace-export array targets", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const contractDirectory = path.join(tempRoot, "packages/contract")
+    const sharedDirectory = path.join(tempRoot, "packages/shared")
+
+    try {
+      const classificationPath = path.join(tempRoot, "repository.classification.json")
+      const classification = readFixtureClassification(classificationPath)
+
+      fs.writeFileSync(
+        classificationPath,
+        JSON.stringify({
+          ...classification,
+          workspaces: [...classification.workspaces, { workspace: "packages/shared" }],
+        })
+      )
+      fs.mkdirSync(sharedDirectory, { recursive: true })
+      fs.writeFileSync(
+        path.join(sharedDirectory, "package.json"),
+        JSON.stringify({
+          exports: {
+            "./item": [
+              "../outside-shared.mjs",
+              {
+                production: "./dist/item.mjs",
+                default: "./src/item.mjs",
+              },
+            ],
+          },
+          name: "@fixture/shared",
+          type: "module",
+        })
+      )
+      fs.writeFileSync(
+        path.join(tempRoot, "packages/outside-shared.mjs"),
+        "export const shared = true\n"
+      )
+
+      for (const mode of ["src", "dist"]) {
+        fs.mkdirSync(path.join(sharedDirectory, mode), { recursive: true })
+        fs.writeFileSync(
+          path.join(contractDirectory, mode, "core.mjs"),
+          'import "../../outside-shared.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(contractDirectory, mode, "runtime.mjs"),
+          'import "@fixture/shared/item"\nexport const runtime = true\n'
+        )
+        fs.writeFileSync(path.join(sharedDirectory, mode, "item.mjs"), "export const item = true\n")
+      }
+      fs.symlinkSync(
+        sharedDirectory,
+        path.join(contractDirectory, "node_modules/@fixture/shared"),
+        "dir"
+      )
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(6)
     } finally {
       fs.rmSync(tempRoot, { force: true, recursive: true })
     }

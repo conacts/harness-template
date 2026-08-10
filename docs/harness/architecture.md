@@ -116,16 +116,19 @@ static calls through aliases created from named, namespace, or default
 part of that graph. The checker parses decoded
 module specifiers with URL query and fragment semantics, including import
 trivia, dynamic import options, and export-map roots, while ignoring commented
-examples, shadowed loader and `createRequire` factory names, and specifier-level
-type-only imports or re-exports. Real `createRequire` aliases remain recognized
+examples, shadowed loader and `createRequire` factory names, and erased
+clause-level or specifier-level type-only imports or re-exports. Real
+`createRequire` aliases remain recognized
 when declared in loop initializers, while hoisted `var` declarations anywhere
 in an enclosing function or module retain JavaScript's scope semantics. Literal
 absolute paths and `file:` URLs join
 classified graphs only when their resolved files remain inside the repository.
-When a package export uses an array fallback, invalid package targets are
+When a package mapping uses an array fallback, invalid package targets are
 skipped before the checker selects the same source or production target Node
-would import. Explicit `null` export-map entries remain private exclusions: they
-need no public role and suppress matching wildcard files from concrete probes.
+would load, including nested package `imports` aliases and workspace `exports`
+traversed inside classified graphs. Explicit `null` export-map entries remain
+private exclusions: they need no public role and suppress matching wildcard
+files from concrete probes.
 Runtime-free targets contained in that transitive graph remain denied; their
 runtime-free classification does not subtract them from the adapter or
 framework graph.
