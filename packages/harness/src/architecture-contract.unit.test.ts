@@ -958,6 +958,16 @@ fs.copyFileSync(
         'await import(\n  // Runtime-only edge.\n  "./runtime-internal.mjs"\n)\nexport const runtime = true\n',
     },
     {
+      loader: "block comment before dynamic-import parentheses",
+      runtimeSource:
+        'await import /* runtime-only edge */ ("./runtime-internal.mjs")\nexport const runtime = true\n',
+    },
+    {
+      loader: "line comment before require parentheses",
+      runtimeSource:
+        'require // Runtime-only edge.\n  ("./runtime-internal.mjs")\nexport const runtime = true\n',
+    },
+    {
       loader: "option-bearing dynamic import",
       runtimeSource:
         'await import("./runtime-internal.mjs", { with: {} })\nexport const runtime = true\n',

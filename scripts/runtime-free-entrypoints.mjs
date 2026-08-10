@@ -678,6 +678,7 @@ function listRuntimeImportSpecifiers(file) {
   /** @type {Set<string>} */
   const specifiers = new Set()
   const moduleTrivia = String.raw`(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*(?:\r?\n|$))`
+  const optionalModuleTrivia = `${moduleTrivia}*`
   const requiredModuleTrivia = `${moduleTrivia}+`
   const patterns = [
     new RegExp(
@@ -688,10 +689,21 @@ function listRuntimeImportSpecifiers(file) {
       String.raw`\bexport${requiredModuleTrivia}(?!type\b)(?:\*[^"'\`;]*|\{[^}]*\})${requiredModuleTrivia}from${requiredModuleTrivia}(["'])([^"']+)\1`,
       "g"
     ),
-    /\bimport\s*\((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*(?:\r?\n|$))*(["'])([^"']+)\1(?=\s*[,)])/g,
-    /\brequire\s*\(\s*(["'])([^"']+)\1\s*\)/g,
-    /\bimport\s*\((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*(?:\r?\n|$))*(`)((?:(?!\$\{)[^`\r\n])+)\1(?=\s*[,)])/g,
-    /\brequire\s*\(\s*(`)((?:(?!\$\{)[^`\r\n])+)\1\s*\)/g,
+    new RegExp(
+      String.raw`\bimport${optionalModuleTrivia}\(${optionalModuleTrivia}(["'])([^"']+)\1(?=\s*[,)])`,
+      "g"
+    ),
+    new RegExp(String.raw`\brequire${optionalModuleTrivia}\(\s*(["'])([^"']+)\1\s*\)`, "g"),
+    new RegExp(
+      String.raw`\bimport${optionalModuleTrivia}\(${optionalModuleTrivia}` +
+        "(`)((?:(?!\\$\\{)[^`\\r\\n])+)\\1(?=\\s*[,)])",
+      "g"
+    ),
+    new RegExp(
+      String.raw`\brequire${optionalModuleTrivia}\(\s*` +
+        "(`)((?:(?!\\$\\{)[^`\\r\\n])+)\\1\\s*\\)",
+      "g"
+    ),
   ]
 
   for (const pattern of patterns) {

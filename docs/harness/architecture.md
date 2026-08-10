@@ -95,8 +95,8 @@ entrypoint directly, by reaching that child through the owning package's
 `imports` aliases, or by selecting a non-default Node export branch.
 Static binding imports, re-exports, side-effect imports, dynamic imports, and
 static calls through aliases created from Node's imported `createRequire` remain
-part of that graph when comments precede the module specifier; dynamic import
-options or attributes are also supported.
+part of that graph when comments precede the loader call's opening parenthesis
+or the module specifier; dynamic import options or attributes are also supported.
 Runtime-free targets contained in that transitive graph remain denied; their
 runtime-free classification does not subtract them from the adapter or
 framework graph.
