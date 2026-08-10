@@ -1025,7 +1025,7 @@ function listRuntimeImportSpecifiers(file) {
       const isStaticLoader =
         node.expression.kind === ts.SyntaxKind.ImportKeyword ||
         (ts.isIdentifier(node.expression) &&
-          (node.expression.text === "require" || createRequireAliases.has(node.expression.text))) ||
+          isUnshadowedIdentifierLoader(node.expression, createRequireAliases)) ||
         isUnshadowedModuleRequire(node.expression)
 
       if (isStaticLoader) {
@@ -1139,10 +1139,11 @@ function collectCreateRequireBindings(sourceFile) {
 /**
  * @param {import("typescript").SourceFile} sourceFile
  * @param {{ factoryIdentifiers: Set<string>, factoryObjects: Set<string> }} bindings
+ * @returns {Map<string, Set<import("typescript").VariableDeclaration>>}
  */
 function collectCreateRequireAliases(sourceFile, bindings) {
-  /** @type {Set<string>} */
-  const aliases = new Set()
+  /** @type {Map<string, Set<import("typescript").VariableDeclaration>>} */
+  const aliases = new Map()
 
   /** @param {import("typescript").Node} node */
   const visit = (node) => {
@@ -1153,7 +1154,9 @@ function collectCreateRequireAliases(sourceFile, bindings) {
       ts.isCallExpression(node.initializer) &&
       isCreateRequireFactory(node.initializer.expression, bindings)
     ) {
-      aliases.add(node.name.text)
+      const declarations = aliases.get(node.name.text) ?? new Set()
+      declarations.add(node)
+      aliases.set(node.name.text, declarations)
     }
 
     ts.forEachChild(node, visit)
@@ -1161,6 +1164,19 @@ function collectCreateRequireAliases(sourceFile, bindings) {
 
   visit(sourceFile)
   return aliases
+}
+
+/**
+ * @param {import("typescript").Identifier} identifier
+ * @param {Map<string, Set<import("typescript").VariableDeclaration>>} createRequireAliases
+ */
+function isUnshadowedIdentifierLoader(identifier, createRequireAliases) {
+  if (identifier.text === "require") {
+    return !isIdentifierShadowed(identifier)
+  }
+
+  const aliasDeclarations = createRequireAliases.get(identifier.text)
+  return aliasDeclarations !== undefined && !isIdentifierShadowed(identifier, aliasDeclarations)
 }
 
 /**
@@ -1188,8 +1204,11 @@ function isUnshadowedModuleRequire(expression) {
   )
 }
 
-/** @param {import("typescript").Identifier} identifier */
-function isIdentifierShadowed(identifier) {
+/**
+ * @param {import("typescript").Identifier} identifier
+ * @param {Set<import("typescript").VariableDeclaration>} [ignoredDeclarations]
+ */
+function isIdentifierShadowed(identifier, ignoredDeclarations = new Set()) {
   /** @type {import("typescript").Node} */
   let scope = identifier.parent
 
@@ -1223,7 +1242,7 @@ function isIdentifierShadowed(identifier) {
 
     if (ts.isSourceFile(scope) || ts.isBlock(scope)) {
       for (const statement of scope.statements) {
-        if (statementDeclaresName(statement, identifier.text)) {
+        if (statementDeclaresName(statement, identifier.text, ignoredDeclarations)) {
           return true
         }
       }
@@ -1239,11 +1258,16 @@ function isIdentifierShadowed(identifier) {
   return false
 }
 
-/** @param {import("typescript").Statement} statement @param {string} name */
-function statementDeclaresName(statement, name) {
+/**
+ * @param {import("typescript").Statement} statement
+ * @param {string} name
+ * @param {Set<import("typescript").VariableDeclaration>} ignoredDeclarations
+ */
+function statementDeclaresName(statement, name, ignoredDeclarations) {
   if (ts.isVariableStatement(statement)) {
-    return statement.declarationList.declarations.some((declaration) =>
-      bindingNameContains(declaration.name, name)
+    return statement.declarationList.declarations.some(
+      (declaration) =>
+        !ignoredDeclarations.has(declaration) && bindingNameContains(declaration.name, name)
     )
   }
 

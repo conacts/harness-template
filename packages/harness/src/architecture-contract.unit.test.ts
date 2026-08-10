@@ -1309,7 +1309,21 @@ fs.copyFileSync(
     }
   })
 
-  it("ignores module.require calls on a shadowed module parameter", () => {
+  it.each([
+    {
+      loader: "bare require parameter",
+      runtimeSource: 'export const load = (require) => require("./runtime-internal.mjs")\n',
+    },
+    {
+      loader: "module.require parameter",
+      runtimeSource: 'export const load = (module) => module.require("./runtime-internal.mjs")\n',
+    },
+    {
+      loader: "createRequire alias parameter",
+      runtimeSource:
+        'import { createRequire } from "node:module"\nconst load = createRequire(import.meta.url)\nexport const invoke = (load) => load("./runtime-internal.mjs")\n',
+    },
+  ])("ignores calls through a shadowed $loader", ({ runtimeSource }) => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
 
@@ -1319,10 +1333,7 @@ fs.copyFileSync(
           path.join(packageDirectory, mode, "core.mjs"),
           'import "./runtime-internal.mjs"\nexport const contract = true\n'
         )
-        fs.writeFileSync(
-          path.join(packageDirectory, mode, "runtime.mjs"),
-          'export const load = (module) => module.require("./runtime-internal.mjs")\n'
-        )
+        fs.writeFileSync(path.join(packageDirectory, mode, "runtime.mjs"), runtimeSource)
         fs.writeFileSync(
           path.join(packageDirectory, mode, "runtime-internal.mjs"),
           "export const internal = true\n"
