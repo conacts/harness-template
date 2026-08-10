@@ -757,13 +757,31 @@ function normalizePackageExports(value) {
  * @returns {string | null}
  */
 function resolveExportTarget(exportValue, mode) {
+  const activeConditions = new Set([
+    "default",
+    "import",
+    "module-sync",
+    "node",
+    "node-addons",
+    ...(mode === "production" ? ["production"] : []),
+  ])
+
+  return resolveActiveExportTarget(exportValue, activeConditions)
+}
+
+/**
+ * @param {unknown} exportValue
+ * @param {ReadonlySet<string>} activeConditions
+ * @returns {string | null}
+ */
+function resolveActiveExportTarget(exportValue, activeConditions) {
   if (typeof exportValue === "string") {
     return exportValue
   }
 
   if (Array.isArray(exportValue)) {
     for (const fallback of exportValue) {
-      const target = resolveExportTarget(fallback, mode)
+      const target = resolveActiveExportTarget(fallback, activeConditions)
 
       if (target !== null) {
         return target
@@ -779,29 +797,19 @@ function resolveExportTarget(exportValue, mode) {
     return null
   }
 
-  return resolveDefaultExportTarget(mode === "production" ? record.production : record.default)
-}
-
-/** @param {unknown} exportValue @returns {string | null} */
-function resolveDefaultExportTarget(exportValue) {
-  if (typeof exportValue === "string") {
-    return exportValue
-  }
-
-  if (Array.isArray(exportValue)) {
-    for (const fallback of exportValue) {
-      const target = resolveDefaultExportTarget(fallback)
-
-      if (target !== null) {
-        return target
-      }
+  for (const [condition, targetValue] of Object.entries(record)) {
+    if (!activeConditions.has(condition)) {
+      continue
     }
 
-    return null
+    const target = resolveActiveExportTarget(targetValue, activeConditions)
+
+    if (target !== null) {
+      return target
+    }
   }
 
-  const record = readRecord(exportValue)
-  return record === null ? null : resolveDefaultExportTarget(record.default)
+  return null
 }
 
 /** @param {unknown} exportValue @returns {string[]} */
@@ -1089,13 +1097,26 @@ function exportDeclarationHasRuntimeEdge(declaration) {
 
 /**
  * @param {import("typescript").SourceFile} sourceFile
- * @returns {{ factoryIdentifiers: Set<string>, factoryObjects: Set<string> }}
+ * @returns {{
+ *   factoryIdentifiers: Map<string, Set<import("typescript").Identifier>>
+ *   factoryObjects: Map<string, Set<import("typescript").Identifier>>
+ * }}
  */
 function collectCreateRequireBindings(sourceFile) {
-  /** @type {Set<string>} */
-  const factoryIdentifiers = new Set()
-  /** @type {Set<string>} */
-  const factoryObjects = new Set()
+  /** @type {Map<string, Set<import("typescript").Identifier>>} */
+  const factoryIdentifiers = new Map()
+  /** @type {Map<string, Set<import("typescript").Identifier>>} */
+  const factoryObjects = new Map()
+
+  /**
+   * @param {Map<string, Set<import("typescript").Identifier>>} bindings
+   * @param {import("typescript").Identifier} identifier
+   */
+  const addBinding = (bindings, identifier) => {
+    const declarations = bindings.get(identifier.text) ?? new Set()
+    declarations.add(identifier)
+    bindings.set(identifier.text, declarations)
+  }
 
   for (const statement of sourceFile.statements) {
     if (
@@ -1111,7 +1132,7 @@ function collectCreateRequireBindings(sourceFile) {
     const clause = statement.importClause
 
     if (clause.name !== undefined) {
-      factoryObjects.add(clause.name.text)
+      addBinding(factoryObjects, clause.name)
     }
 
     if (clause.namedBindings === undefined) {
@@ -1119,7 +1140,7 @@ function collectCreateRequireBindings(sourceFile) {
     }
 
     if (ts.isNamespaceImport(clause.namedBindings)) {
-      factoryObjects.add(clause.namedBindings.name.text)
+      addBinding(factoryObjects, clause.namedBindings.name)
       continue
     }
 
@@ -1128,7 +1149,7 @@ function collectCreateRequireBindings(sourceFile) {
         !element.isTypeOnly &&
         (element.propertyName?.text ?? element.name.text) === "createRequire"
       ) {
-        factoryIdentifiers.add(element.name.text)
+        addBinding(factoryIdentifiers, element.name)
       }
     }
   }
@@ -1138,7 +1159,10 @@ function collectCreateRequireBindings(sourceFile) {
 
 /**
  * @param {import("typescript").SourceFile} sourceFile
- * @param {{ factoryIdentifiers: Set<string>, factoryObjects: Set<string> }} bindings
+ * @param {{
+ *   factoryIdentifiers: Map<string, Set<import("typescript").Identifier>>
+ *   factoryObjects: Map<string, Set<import("typescript").Identifier>>
+ * }} bindings
  * @returns {Map<string, Set<import("typescript").VariableDeclaration>>}
  */
 function collectCreateRequireAliases(sourceFile, bindings) {
@@ -1181,16 +1205,27 @@ function isUnshadowedIdentifierLoader(identifier, createRequireAliases) {
 
 /**
  * @param {import("typescript").LeftHandSideExpression} expression
- * @param {{ factoryIdentifiers: Set<string>, factoryObjects: Set<string> }} bindings
+ * @param {{
+ *   factoryIdentifiers: Map<string, Set<import("typescript").Identifier>>
+ *   factoryObjects: Map<string, Set<import("typescript").Identifier>>
+ * }} bindings
  */
 function isCreateRequireFactory(expression, bindings) {
-  return (
-    (ts.isIdentifier(expression) && bindings.factoryIdentifiers.has(expression.text)) ||
-    (ts.isPropertyAccessExpression(expression) &&
-      ts.isIdentifier(expression.expression) &&
-      bindings.factoryObjects.has(expression.expression.text) &&
-      expression.name.text === "createRequire")
-  )
+  if (ts.isIdentifier(expression)) {
+    const declarations = bindings.factoryIdentifiers.get(expression.text)
+    return declarations !== undefined && !isIdentifierShadowed(expression, declarations)
+  }
+
+  if (
+    ts.isPropertyAccessExpression(expression) &&
+    ts.isIdentifier(expression.expression) &&
+    expression.name.text === "createRequire"
+  ) {
+    const declarations = bindings.factoryObjects.get(expression.expression.text)
+    return declarations !== undefined && !isIdentifierShadowed(expression.expression, declarations)
+  }
+
+  return false
 }
 
 /** @param {import("typescript").LeftHandSideExpression} expression */
@@ -1206,7 +1241,7 @@ function isUnshadowedModuleRequire(expression) {
 
 /**
  * @param {import("typescript").Identifier} identifier
- * @param {Set<import("typescript").VariableDeclaration>} [ignoredDeclarations]
+ * @param {ReadonlySet<import("typescript").Node>} [ignoredDeclarations]
  */
 function isIdentifierShadowed(identifier, ignoredDeclarations = new Set()) {
   /** @type {import("typescript").Node} */
@@ -1261,7 +1296,7 @@ function isIdentifierShadowed(identifier, ignoredDeclarations = new Set()) {
 /**
  * @param {import("typescript").Statement} statement
  * @param {string} name
- * @param {Set<import("typescript").VariableDeclaration>} ignoredDeclarations
+ * @param {ReadonlySet<import("typescript").Node>} ignoredDeclarations
  */
 function statementDeclaresName(statement, name, ignoredDeclarations) {
   if (ts.isVariableStatement(statement)) {
@@ -1290,12 +1325,22 @@ function statementDeclaresName(statement, name, ignoredDeclarations) {
 
   const clause = statement.importClause
 
-  return (
-    clause.name?.text === name ||
-    (clause.namedBindings !== undefined &&
-      (ts.isNamespaceImport(clause.namedBindings)
-        ? clause.namedBindings.name.text === name
-        : clause.namedBindings.elements.some((element) => element.name.text === name)))
+  if (clause.name?.text === name && !ignoredDeclarations.has(clause.name)) {
+    return true
+  }
+
+  if (clause.namedBindings === undefined) {
+    return false
+  }
+
+  if (ts.isNamespaceImport(clause.namedBindings)) {
+    return (
+      clause.namedBindings.name.text === name && !ignoredDeclarations.has(clause.namedBindings.name)
+    )
+  }
+
+  return clause.namedBindings.elements.some(
+    (element) => element.name.text === name && !ignoredDeclarations.has(element.name)
   )
 }
 

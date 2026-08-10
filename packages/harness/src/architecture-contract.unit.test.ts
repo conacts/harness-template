@@ -69,6 +69,41 @@ describe("architecture contract checker", () => {
     }
   })
 
+  it.each(["import", "node"])(
+    "resolves source and production targets through nested %s export conditions",
+    (condition) => {
+      const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+      const packageJsonPath = path.join(tempRoot, "packages/contract/package.json")
+
+      try {
+        const packageJson = readFixturePackageJson(packageJsonPath)
+
+        fs.writeFileSync(
+          packageJsonPath,
+          JSON.stringify({
+            ...packageJson,
+            exports: {
+              ...packageJson.exports,
+              ".": {
+                [condition]: {
+                  production: "./dist/core.mjs",
+                  default: "./src/core.mjs",
+                },
+              },
+            },
+          })
+        )
+
+        const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+        expect(report.failures).toEqual([])
+        expect(report.probes).toBe(6)
+      } finally {
+        fs.rmSync(tempRoot, { force: true, recursive: true })
+      }
+    }
+  )
+
   it("discovers malformed probe keys read through runtimeEnv parameters", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
@@ -1322,6 +1357,16 @@ fs.copyFileSync(
       loader: "createRequire alias parameter",
       runtimeSource:
         'import { createRequire } from "node:module"\nconst load = createRequire(import.meta.url)\nexport const invoke = (load) => load("./runtime-internal.mjs")\n',
+    },
+    {
+      loader: "createRequire factory parameter",
+      runtimeSource:
+        'import { createRequire } from "node:module"\nexport const invoke = (createRequire) => {\n  const load = createRequire(import.meta.url)\n  return load("./runtime-internal.mjs")\n}\n',
+    },
+    {
+      loader: "createRequire factory-object parameter",
+      runtimeSource:
+        'import module from "node:module"\nexport const invoke = (module) => {\n  const load = module.createRequire(import.meta.url)\n  return load("./runtime-internal.mjs")\n}\n',
     },
   ])("ignores calls through a shadowed $loader", ({ runtimeSource }) => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })

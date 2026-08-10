@@ -74,10 +74,11 @@ Source and production targets cannot be shared between `runtimeFree` and an
 adapter or framework role; the checker rejects that incompatible classification
 instead of subtracting the shared target from its deny graph.
 
-`pnpm architecture:check` derives source and production-default targets from
-the export map, then cold-imports each declared runtime-free public specifier so
-Node resolves the default branch and every declared user condition, such as
-`browser` or `react-server`. It runs source imports with provider variables
+`pnpm architecture:check` derives source and production-default targets by
+following recursively active Node export conditions in declaration order, then
+cold-imports each declared runtime-free public specifier so Node resolves the
+default branch and every declared user condition, such as `browser` or
+`react-server`. It runs source imports with provider variables
 absent, with repository env keys set to malformed sentinel values, and with
 `NODE_ENV=development` and `NODE_ENV=test` while provider variables remain
 absent. Env-key discovery covers `env.ts` and `env/index.ts` owners, direct
@@ -107,7 +108,8 @@ static calls through aliases created from named, namespace, or default
 `module.require` calls, remain part of that graph. The checker parses decoded
 module specifiers with URL query and fragment semantics, including import
 trivia and dynamic import options, while ignoring commented examples,
-shadowed loader names, and specifier-level type-only imports or re-exports.
+shadowed loader and `createRequire` factory names, and specifier-level type-only
+imports or re-exports.
 Runtime-free targets contained in that transitive graph remain denied; their
 runtime-free classification does not subtract them from the adapter or
 framework graph.
