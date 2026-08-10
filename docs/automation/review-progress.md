@@ -1,0 +1,215 @@
+# Resumable Review Progress
+
+This document defines durable, append-only review progress for pull requests
+whose complete evidence cannot fit one reviewer pass. Read it with
+[`reviewer-automation.md`](./reviewer-automation.md),
+[`durable-handoffs.md`](./durable-handoffs.md), and
+[`../harness/signoff.md`](../harness/signoff.md).
+
+The executable schema/reconciler, validator, and marker-chain parser live in
+`scripts/review-progress.mjs`, `scripts/review-progress-validation.mjs`, and
+`scripts/review-progress-marker.mjs`. Validate a file containing the ordered PR
+comments with:
+
+```bash
+pnpm review-progress:check -- <comments.md
+pnpm review-progress:check -- --require-complete <comments.md
+```
+
+Both commands are read-only and emit one JSON result. `--require-complete`
+fails until the latest manifest proves complete current coverage. It does not
+approve or merge the PR; the ordinary exact-head review gates still apply.
+
+## Resource Budgets, Not Eligibility Gates
+
+One review pass may admit at most:
+
+- 10,000 normalized tokens for one lossless chunk; and
+- 120,000 normalized tokens across the pass.
+
+One collection page contains at most 100 items, and one pass may advance at
+most 10 pages in any collection. These limits bound one model invocation. They
+do not limit the total evidence a pull request may require and do not make a
+large pull request ineligible for review.
+
+When the next required chunk or page would exceed a pass budget, stop before
+reading it, append the next valid `codex-review-progress` manifest, release the
+review lease, and let a later independent read-only pass resume. Size alone
+must not produce `verdict: blocked`, `status:needs-human`, Linear
+`Needs Human Assistance`, or a required split. A coherent split may still be
+recommended after the change is reviewed when it materially improves delivery.
+
+## Required Inventory
+
+The current manifest names every required source kind:
+
+- base-to-head diff;
+- changed-file collection;
+- Linear description, relations, acceptance criteria, and other issue context;
+- Linear comments;
+- PR conversation comments;
+- submitted reviews;
+- review threads;
+- required and optional checks;
+- root, package, and change-specific contracts; and
+- issue-required verification evidence.
+
+Empty collections remain explicit exhausted sources; they are not omitted.
+Every collection records a stable collection id, scan id, snapshot hash, page
+size, page and item counts, last cursor, next cursor, exhaustion, and the
+stable source ids observed in that scan. Reaching the per-pass page budget is
+progress, not exhaustion.
+
+Use normalized stable ids derived from provider identity, never list position:
+
+```text
+diff:path:<percent-encoded-path>
+file:path:<percent-encoded-path>
+linear:issue:HAR-N
+linear:comment:<uuid>
+github:comment:<database-id>
+github:review:<database-id>
+github:thread:<graphql-node-id>
+github:check:<suite-or-run-id>:<context>
+contract:path:<percent-encoded-path>
+verification:<stable-evidence-id>
+```
+
+Each source records its normalized-content SHA-256 and complete content length.
+Each lossless chunk records a source-prefixed id, zero-based index, contiguous
+start/end offsets, SHA-256, and normalized token count. Chunk positions must
+cover the source from offset zero through its full length without a gap,
+overlap, duplicate id, or oversized item. These facts make a missing or stale
+chunk mechanically detectable.
+
+## Manifest Chain
+
+The first inventory is pass `0`. Every completed pass appends one new PR
+comment; never edit an older progress marker. Each manifest records:
+
+- schema version, Linear issue, PR number, base SHA, head SHA, and the exact
+  `baseSha:headSha` key;
+- pass number, timestamp, parent-manifest hash, inventory hash, and current
+  manifest hash;
+- required source and collection kinds, sources, chunks, collections, and
+  cursor exhaustion;
+- the per-pass chunk/token/page ledger;
+- current-hash completed chunks and sources, remaining chunks, and a coverage
+  hash;
+- stable findings and fail-closed input failures; and
+- reconciliation evidence naming reused, invalidated, and removed coverage.
+
+The payload is canonical JSON inside the HTML marker:
+
+```md
+<!-- codex-review-progress
+{
+  "schemaVersion": 1,
+  "linearIssue": "HAR-N",
+  "pullRequest": 123,
+  "baseSha": "<40-hex>",
+  "headSha": "<40-hex>",
+  "key": "<base-sha>:<head-sha>",
+  "pass": 2,
+  "parentManifestHash": "<sha256>",
+  "inventoryHash": "<sha256>",
+  "coverageHash": "<sha256>",
+  "status": "in_progress|changes_requested|blocked|complete",
+  "sources": [],
+  "collections": [],
+  "passes": [],
+  "findings": [],
+  "failures": [],
+  "completedChunks": [],
+  "completedSourceIds": [],
+  "remainingChunkIds": [],
+  "lineage": {}
+}
+-->
+```
+
+The full field contract is enforced by the source-owned review-progress
+modules; prose and external prompts must not maintain a second permissive
+parser. A truncated
+marker, broken parent chain, duplicate source/chunk/pass, non-contiguous source
+coverage, stale coverage hash, unsupported failure code, incorrect derived
+status, or mismatched inventory/coverage/manifest hash fails validation.
+
+## Reconciliation And Reuse
+
+Before every pass, re-read the PR base/head and collection freshness facts.
+Reconcile the complete current inventory by stable id and content hash:
+
+- reuse a covered chunk only when its stable id and SHA-256 are unchanged;
+- queue a new or changed chunk;
+- remove a source only after its current collection scan is exhausted;
+- retain an unseen source as pending, non-complete evidence while a restarted
+  collection scan is still open;
+- preserve a finding only while its referenced chunk hash is unchanged; and
+- record every reused, invalidated, removed, or finding-invalidated id in the
+  new manifest lineage.
+
+A base or head change creates a new `baseSha:headSha` key and requires a current
+diff, changed-file inventory, checks, contracts, and exact-head verification
+inventory. Unchanged chunks from those and other sources may be reused only by
+id-and-hash equality. A conversation, Linear comment, review, thread, or check
+change starts a new collection scan; unchanged items may be reused, while new
+or changed items remain queued. Deletion is accepted only after exhaustion
+proves the item is absent.
+
+Immediately before a final decision, refresh the PR head, base, collection
+freshness facts, unresolved threads, and checks. Any change requires another
+reconciliation manifest. Cursor position or a prior exhaustion claim from an
+older snapshot never proves current exhaustion by itself.
+
+## Outcomes
+
+Progress has four outcomes:
+
+- `in_progress`: keep Linear `In Review`, add no response or human-assistance
+  label, and leave the next bounded pass to a reviewer;
+- `changes_requested`: immediately publish the normal
+  `codex-review-decision`, add `status:needs-review-response`, keep Linear
+  `In Review`, and route the finding to the responder even when other coverage
+  remains;
+- `blocked`: use only for genuinely unreadable, truncated, collection-error,
+  or integrity-invalid required evidence and follow the normal ticket-blocker
+  path; and
+- `complete`: the coverage gate is satisfied, but merge remains unauthorized
+  until the independent reviewer also proves exact-head signoff, required
+  checks and evidence, no actionable thread, mergeability, and every ordinary
+  acceptance invariant.
+
+The schema deliberately has no size failure code. Exceeding a per-pass token or
+page budget rejects that pass plan so the reviewer selects less work; it does
+not create a blocker manifest.
+
+## Findings And Response
+
+A finding records a stable id, source id, chunk id and content hash, summary
+hash, and discovery pass. The reviewer publishes a normal
+`changes_requested` decision that cites the manifest hash and finding ids. The
+responder fixes the selected signal on the existing PR branch and leaves its
+ordinary exact-head handoff.
+
+The response commit does not inherit approval or complete coverage. A later
+reviewer creates a new head-keyed manifest, reuses only unchanged chunk hashes,
+queues the changed diff/check/conversation inputs, and completes independent
+review of the response head.
+
+## Completion Invariants
+
+`status: complete` is valid only when:
+
+- every required source and collection kind exists;
+- every source is fully chunked and every current chunk is covered at its
+  current hash;
+- no source is pending reconciliation;
+- every required collection is exhausted with `nextCursor: null`;
+- completed and remaining coverage exactly match the source inventory;
+- no finding or required-input failure remains open; and
+- every manifest and parent hash validates.
+
+Only after that machine check passes may the reviewer apply the unchanged merge
+contract in `reviewer-automation.md`. Partial coverage can request changes, but
+it can never approve or merge.

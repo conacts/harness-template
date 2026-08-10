@@ -1,0 +1,519 @@
+import assert from "node:assert/strict"
+import { spawnSync } from "node:child_process"
+import test from "node:test"
+
+import {
+  REQUIRED_REVIEW_COLLECTION_KINDS,
+  REQUIRED_REVIEW_SOURCE_KINDS,
+  REVIEW_PASS_TOTAL_TOKEN_BUDGET,
+  ReviewProgressValidationError,
+  advanceReviewProgress,
+  createReviewProgressManifest,
+  getReviewProgressAction,
+  hashReviewProgressManifest,
+  hashReviewProgressValue,
+} from "./review-progress.mjs"
+import {
+  parseReviewProgressMarkers,
+  serializeReviewProgressMarker,
+} from "./review-progress-marker.mjs"
+import {
+  assertReviewProgressComplete,
+  validateReviewProgressManifest,
+} from "./review-progress-validation.mjs"
+import { isPlainObject } from "./review-progress-shared.mjs"
+
+/**
+ * @typedef {import("./review-progress-types.d.ts").ReviewProgressCollection} ReviewProgressCollection
+ * @typedef {import("./review-progress-types.d.ts").ReviewProgressManifest} ReviewProgressManifest
+ * @typedef {import("./review-progress-types.d.ts").ReviewProgressSnapshot} ReviewProgressSnapshot
+ * @typedef {import("./review-progress-types.d.ts").ReviewProgressSnapshotSource} ReviewProgressSnapshotSource
+ */
+
+const baseSha = "a".repeat(40)
+const headSha = "b".repeat(40)
+const nextBaseSha = "c".repeat(40)
+const nextHeadSha = "d".repeat(40)
+const initialTime = "2026-08-10T12:00:00.000Z"
+
+/**
+ * @param {{ kind: string, id?: string, tokens?: number[], version?: string }} options
+ * @returns {ReviewProgressSnapshotSource}
+ */
+function makeSource({ kind, id = `source:${kind}:primary`, tokens = [1], version = "v1" }) {
+  const collectionId = REQUIRED_REVIEW_COLLECTION_KINDS.includes(kind) ? `collection:${kind}` : null
+  let start = 0
+  const chunks = tokens.map((tokenCount, index) => {
+    const length = tokenCount === 0 ? 0 : 10
+    const end = start + length
+    const chunk = {
+      id: `${id}#${String(index).padStart(4, "0")}:${start}-${end}`,
+      index,
+      start,
+      end,
+      contentHash: hashReviewProgressValue({ id, version, index, tokenCount }),
+      tokens: tokenCount,
+    }
+    start = end
+    return chunk
+  })
+
+  return {
+    id,
+    kind,
+    contentHash: hashReviewProgressValue({ id, version, chunks }),
+    contentLength: start,
+    collectionId,
+    chunks,
+  }
+}
+
+/**
+ * @param {string} kind
+ * @param {string[]} sourceIds
+ * @param {{ scanId?: string, snapshotHash?: string, pageSize?: number, pageCount?: number, itemCount?: number, lastCursor?: string | null, nextCursor?: string | null, exhausted?: boolean, observedSourceIds?: string[] }} [overrides]
+ * @returns {ReviewProgressCollection}
+ */
+function makeCollection(kind, sourceIds, overrides = {}) {
+  return {
+    id: `collection:${kind}`,
+    kind,
+    scanId: `scan:${kind}:v1`,
+    snapshotHash: hashReviewProgressValue({ kind, sourceIds, version: "v1" }),
+    pageSize: 100,
+    pageCount: 1,
+    itemCount: sourceIds.length,
+    lastCursor: `cursor:${kind}:end`,
+    nextCursor: null,
+    exhausted: true,
+    observedSourceIds: sourceIds,
+    ...overrides,
+  }
+}
+
+/**
+ * @param {{ diffTokens?: number[], recordedAt?: string, sources?: ReviewProgressSnapshotSource[], collections?: ReviewProgressCollection[], base?: string, head?: string }} [options]
+ * @returns {ReviewProgressSnapshot}
+ */
+function makeSnapshot({
+  diffTokens = [1],
+  recordedAt = initialTime,
+  sources: sourceOverrides = [],
+  collections: collectionOverrides = [],
+  base = baseSha,
+  head = headSha,
+} = {}) {
+  const overrideByKind = new Map(sourceOverrides.map((source) => [source.kind, source]))
+  const sources = REQUIRED_REVIEW_SOURCE_KINDS.map(
+    (kind) =>
+      overrideByKind.get(kind) ?? makeSource({ kind, tokens: kind === "diff" ? diffTokens : [0] })
+  )
+  for (const source of sourceOverrides) {
+    if (!REQUIRED_REVIEW_SOURCE_KINDS.includes(source.kind)) {
+      sources.push(source)
+    }
+  }
+
+  const collectionOverrideByKind = new Map(
+    collectionOverrides.map((collection) => [collection.kind, collection])
+  )
+  const collections = REQUIRED_REVIEW_COLLECTION_KINDS.map((kind) => {
+    const sourceIds = sources
+      .filter((source) => source.collectionId === `collection:${kind}`)
+      .map((source) => source.id)
+      .sort((left, right) => left.localeCompare(right))
+    return collectionOverrideByKind.get(kind) ?? makeCollection(kind, sourceIds)
+  })
+
+  return {
+    linearIssue: "HAR-229",
+    pullRequest: 240,
+    baseSha: base,
+    headSha: head,
+    recordedAt,
+    sources,
+    collections,
+  }
+}
+
+/**
+ * @param {ReviewProgressManifest} manifest
+ * @returns {string[]}
+ */
+function allRemainingChunkIds(manifest) {
+  return [...manifest.remainingChunkIds]
+}
+
+void test("advances a review larger than 120k through bounded passes without human routing", () => {
+  const snapshot = makeSnapshot({ diffTokens: Array.from({ length: 13 }, () => 10_000) })
+  const initial = createReviewProgressManifest(snapshot)
+  const diffSource = initial.sources.find((source) => source.kind === "diff")
+  const firstPassChunkIds = diffSource.chunks.slice(0, 12).map((chunk) => chunk.id)
+
+  assert.throws(
+    () =>
+      advanceReviewProgress(initial, snapshot, {
+        coveredChunkIds: diffSource.chunks.map((chunk) => chunk.id),
+        collectionPages: {},
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("120000-token per-pass budget")
+  )
+
+  const firstPass = advanceReviewProgress(
+    initial,
+    { ...snapshot, recordedAt: "2026-08-10T12:10:00.000Z" },
+    { coveredChunkIds: firstPassChunkIds, collectionPages: {} }
+  )
+
+  assert.equal(firstPass.passes[0].tokenCount, REVIEW_PASS_TOTAL_TOKEN_BUDGET)
+  assert.equal(firstPass.status, "in_progress")
+  assert.deepEqual(getReviewProgressAction(firstPass), {
+    action: "continue_review",
+    verdict: null,
+    linearState: "In Review",
+    nextOwner: "reviewer",
+    addLabels: [],
+    removeLabels: [],
+    mergeAuthorized: false,
+  })
+
+  const secondPass = advanceReviewProgress(
+    firstPass,
+    { ...snapshot, recordedAt: "2026-08-10T12:20:00.000Z" },
+    { coveredChunkIds: allRemainingChunkIds(firstPass), collectionPages: {} }
+  )
+
+  assert.equal(secondPass.status, "complete")
+  assert.equal(secondPass.passes[1].tokenCount, 10_000)
+  assert.equal(secondPass.completedChunks.length, 22)
+  assert.deepEqual(secondPass.remainingChunkIds, [])
+  const finalAction = getReviewProgressAction(secondPass)
+  assert.equal(finalAction.mergeAuthorized, false)
+  if (finalAction.action !== "coverage_complete") {
+    assert.fail("complete coverage must return the coverage_complete action")
+  }
+  assert.ok(finalAction.requiredExternalGates.includes("exact-head-signoff"))
+  assert.equal(assertReviewProgressComplete(secondPass), secondPass)
+
+  const markdown = [initial, firstPass, secondPass]
+    .map((manifest) => serializeReviewProgressMarker(manifest))
+    .join("\n\n")
+  const parsed = parseReviewProgressMarkers(markdown)
+  assert.equal(parsed.length, 3)
+  assert.equal(parsed.at(-1).manifestHash, secondPass.manifestHash)
+})
+
+void test("requires every collection to be exhausted before completion", () => {
+  const prCommentsSource = makeSource({ kind: "pr_comments", tokens: [1] })
+  const openComments = makeCollection("pr_comments", [prCommentsSource.id], {
+    pageCount: 10,
+    lastCursor: "cursor:pr-comments:1000",
+    nextCursor: "cursor:pr-comments:1001",
+    exhausted: false,
+  })
+  const snapshot = makeSnapshot({
+    sources: [prCommentsSource],
+    collections: [openComments],
+  })
+  const initial = createReviewProgressManifest(snapshot)
+  const reviewed = advanceReviewProgress(initial, snapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: { "collection:pr_comments": 10 },
+  })
+
+  assert.equal(reviewed.status, "in_progress")
+  assert.throws(
+    () => assertReviewProgressComplete(reviewed),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("collection collection:pr_comments is not exhausted")
+  )
+  assert.throws(
+    () =>
+      advanceReviewProgress(initial, snapshot, {
+        coveredChunkIds: [],
+        collectionPages: { "collection:pr_comments": 11 },
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("invalid per-pass page count")
+  )
+})
+
+void test("reuses unchanged evidence while queueing head, base, check, and conversation changes", () => {
+  const initialSnapshot = makeSnapshot()
+  const initial = createReviewProgressManifest(initialSnapshot)
+  const complete = advanceReviewProgress(initial, initialSnapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+  })
+  assert.equal(complete.status, "complete")
+
+  const changedDiff = makeSource({ kind: "diff", tokens: [2], version: "v2" })
+  const changedChecks = makeSource({ kind: "checks", tokens: [1], version: "v2" })
+  const originalPrComments = initialSnapshot.sources.find((source) => source.kind === "pr_comments")
+  const newPrComment = makeSource({
+    kind: "pr_comments",
+    id: "source:pr_comments:new-42",
+    tokens: [1],
+    version: "v2",
+  })
+  const conversationCollection = makeCollection(
+    "pr_comments",
+    [originalPrComments.id, newPrComment.id],
+    {
+      scanId: "scan:pr_comments:v2",
+      snapshotHash: hashReviewProgressValue({ comments: [originalPrComments.id, newPrComment.id] }),
+      itemCount: 2,
+    }
+  )
+  const changedSnapshot = makeSnapshot({
+    base: nextBaseSha,
+    head: nextHeadSha,
+    recordedAt: "2026-08-10T13:00:00.000Z",
+    sources: [changedDiff, changedChecks, newPrComment],
+    collections: [conversationCollection],
+  })
+  changedSnapshot.sources.push(originalPrComments)
+  changedSnapshot.sources.sort((left, right) => left.id.localeCompare(right.id))
+
+  const reconciled = advanceReviewProgress(complete, changedSnapshot, {
+    coveredChunkIds: [],
+    collectionPages: {},
+  })
+
+  assert.equal(reconciled.key, `${nextBaseSha}:${nextHeadSha}`)
+  assert.equal(reconciled.status, "in_progress")
+  assert.ok(reconciled.lineage.reusedChunkIds.includes("source:contracts:primary#0000:0-0"))
+  assert.ok(reconciled.lineage.invalidatedChunkIds.includes(changedDiff.chunks[0].id))
+  assert.ok(reconciled.remainingChunkIds.includes(changedDiff.chunks[0].id))
+  assert.ok(reconciled.remainingChunkIds.includes(changedChecks.chunks[0].id))
+  assert.ok(reconciled.remainingChunkIds.includes(newPrComment.chunks[0].id))
+  assert.equal(getReviewProgressAction(reconciled).action, "continue_review")
+
+  const dishonestLineage = structuredClone(reconciled)
+  dishonestLineage.lineage.reusedChunkIds = []
+  dishonestLineage.manifestHash = hashReviewProgressManifest(dishonestLineage)
+  const dishonestTranscript = [initial, complete, dishonestLineage]
+    .map((manifest) => serializeReviewProgressMarker(manifest))
+    .join("\n")
+  assert.throws(
+    () => parseReviewProgressMarkers(dishonestTranscript),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("reusedChunkIds does not match the prior manifest")
+  )
+
+  const completedChangedHead = advanceReviewProgress(
+    reconciled,
+    { ...changedSnapshot, recordedAt: "2026-08-10T13:10:00.000Z" },
+    { coveredChunkIds: allRemainingChunkIds(reconciled), collectionPages: {} }
+  )
+  assert.equal(completedChangedHead.status, "complete")
+})
+
+void test("routes a finding from an incomplete pass through normal changes requested", () => {
+  const snapshot = makeSnapshot()
+  const initial = createReviewProgressManifest(snapshot)
+  const diffChunk = initial.sources.find((source) => source.kind === "diff").chunks[0]
+  const reviewed = advanceReviewProgress(initial, snapshot, {
+    coveredChunkIds: [diffChunk.id],
+    collectionPages: {},
+    findings: [
+      {
+        id: "finding:diff:unsafe-merge",
+        chunkId: diffChunk.id,
+        summaryHash: hashReviewProgressValue("unsafe merge behavior"),
+      },
+    ],
+  })
+
+  assert.equal(reviewed.status, "changes_requested")
+  assert.deepEqual(getReviewProgressAction(reviewed), {
+    action: "changes_requested",
+    verdict: "changes_requested",
+    linearState: "In Review",
+    nextOwner: "responder",
+    addLabels: ["status:needs-review-response"],
+    removeLabels: [],
+    mergeAuthorized: false,
+  })
+  assert.ok(reviewed.remainingChunkIds.length > 0)
+})
+
+void test("fails closed for unreadable evidence but rejects size as a blocker code", () => {
+  const snapshot = makeSnapshot()
+  const initial = createReviewProgressManifest(snapshot)
+  const blocked = advanceReviewProgress(initial, snapshot, {
+    coveredChunkIds: [],
+    collectionPages: {},
+    failures: [
+      {
+        id: "failure:checks:unreadable",
+        sourceId: "source:checks:primary",
+        code: "unreadable",
+        evidenceHash: hashReviewProgressValue("provider returned invalid bytes"),
+      },
+    ],
+  })
+
+  assert.equal(blocked.status, "blocked")
+  assert.deepEqual(getReviewProgressAction(blocked), {
+    action: "ticket_blocker",
+    verdict: "blocked",
+    linearState: "Needs Human Assistance",
+    nextOwner: "recovery-operator",
+    addLabels: ["status:needs-human"],
+    removeLabels: ["status:needs-review-response"],
+    mergeAuthorized: false,
+  })
+  assert.throws(
+    () =>
+      advanceReviewProgress(initial, snapshot, {
+        coveredChunkIds: [],
+        collectionPages: {},
+        failures: [
+          {
+            id: "failure:diff:large",
+            sourceId: "source:diff:primary",
+            code: "size",
+            evidenceHash: hashReviewProgressValue("130000 tokens"),
+          },
+        ],
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("unsupported code size")
+  )
+})
+
+void test("rejects duplicate, missing, and stale chunk coverage", () => {
+  assert.throws(
+    () =>
+      createReviewProgressManifest({
+        ...makeSnapshot(),
+        requiredSourceKinds: ["diff"],
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("requiredSourceKinds cannot omit changed_files")
+  )
+
+  const duplicateSource = makeSource({ kind: "diff" })
+  const duplicateSnapshot = makeSnapshot({ sources: [duplicateSource] })
+  duplicateSnapshot.sources.push(structuredClone(duplicateSource))
+  assert.throws(
+    () => createReviewProgressManifest(duplicateSnapshot),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("duplicate source id")
+  )
+
+  const gapSource = makeSource({ kind: "diff" })
+  gapSource.chunks[0].start = 1
+  const gapSnapshot = makeSnapshot({ sources: [gapSource] })
+  assert.throws(
+    () => createReviewProgressManifest(gapSnapshot),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("source-position gap or overlap")
+  )
+
+  const snapshot = makeSnapshot()
+  const initial = createReviewProgressManifest(snapshot)
+  const complete = advanceReviewProgress(initial, snapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+  })
+  const stale = structuredClone(complete)
+  const staleChunk = stale.sources.find((source) => source.kind === "diff").chunks[0]
+  staleChunk.contentHash = hashReviewProgressValue("changed without invalidation")
+  stale.manifestHash = hashReviewProgressManifest(stale)
+  const staleFailures = validateReviewProgressManifest(stale)
+  assert.ok(staleFailures.some((failure) => failure.includes("stale coverage")))
+
+  const missing = structuredClone(complete)
+  missing.completedChunks = missing.completedChunks.slice(1)
+  missing.manifestHash = hashReviewProgressManifest(missing)
+  assert.ok(
+    validateReviewProgressManifest(missing).includes(
+      "completedChunks does not match current hashed coverage"
+    )
+  )
+})
+
+void test("rejects malformed, truncated, or duplicated marker chains", () => {
+  const initial = createReviewProgressManifest(makeSnapshot())
+  const marker = serializeReviewProgressMarker(initial)
+
+  assert.throws(
+    () => parseReviewProgressMarkers(`${marker}\n${marker}`),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("duplicate review-progress manifest")
+  )
+  assert.throws(
+    () => parseReviewProgressMarkers('<!-- codex-review-progress\n{"schemaVersion":1}'),
+    (error) => error instanceof ReviewProgressValidationError && error.message.includes("truncated")
+  )
+  assert.throws(
+    () => parseReviewProgressMarkers("<!-- codex-review-progress\nnot-json\n-->"),
+    (error) =>
+      error instanceof ReviewProgressValidationError && error.message.includes("invalid JSON")
+  )
+})
+
+void test("serializes stable identifiers containing double hyphens without breaking the marker", () => {
+  const specialContract = makeSource({
+    kind: "contracts",
+    id: "source:contracts:alpha--beta",
+    tokens: [0],
+  })
+  const initial = createReviewProgressManifest(makeSnapshot({ sources: [specialContract] }))
+  const marker = serializeReviewProgressMarker(initial)
+
+  assert.ok(marker.includes("\\u002d\\u002d"))
+  assert.equal(
+    parseReviewProgressMarkers(marker)[0].sources.find((source) => source.kind === "contracts").id,
+    specialContract.id
+  )
+})
+
+void test("exposes a read-only JSON validator command with an optional completion gate", () => {
+  const snapshot = makeSnapshot()
+  const initial = createReviewProgressManifest(snapshot)
+  const complete = advanceReviewProgress(initial, snapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+  })
+  const completeTranscript = [initial, complete]
+    .map((manifest) => serializeReviewProgressMarker(manifest))
+    .join("\n")
+  const success = spawnSync(
+    process.execPath,
+    ["scripts/review-progress-cli.mjs", "--require-complete"],
+    { cwd: process.cwd(), input: completeTranscript, encoding: "utf8" }
+  )
+
+  assert.equal(success.status, 0, success.stderr)
+  /** @type {unknown} */
+  const report = JSON.parse(success.stdout)
+  assert.ok(isPlainObject(report))
+  assert.equal(report.ok, true)
+  assert.equal(report.status, "complete")
+  assert.ok(isPlainObject(report.action))
+  assert.equal(report.action.mergeAuthorized, false)
+
+  const incomplete = spawnSync(
+    process.execPath,
+    ["scripts/review-progress-cli.mjs", "--require-complete"],
+    { cwd: process.cwd(), input: serializeReviewProgressMarker(initial), encoding: "utf8" }
+  )
+  assert.equal(incomplete.status, 1)
+  /** @type {unknown} */
+  const incompleteReport = JSON.parse(incomplete.stderr)
+  assert.ok(isPlainObject(incompleteReport))
+  assert.equal(incompleteReport.ok, false)
+})

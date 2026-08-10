@@ -6,6 +6,11 @@ Automation roles also read it with
 [`autonomous-development.md`](./autonomous-development.md) and the selected role
 document.
 
+Read-only review passes use the separate append-only contract in
+[`review-progress.md`](./review-progress.md). A `codex-review-progress` marker
+is durable evidence for one bounded reviewer pass; it is not implementation,
+publication, approval, a blocker, or a `codex-published-partial`.
+
 ## Core Rule
 
 A coherent, bounded change should not exist only in a worktree after its focused
@@ -236,3 +241,23 @@ dispatch a responder prompt so this publication contract becomes active.
 GitHub comments are the durable coordination events emitted by these
 repository-owned rules. They are evidence and handoff state, not a substitute
 for the rules themselves.
+
+## Resuming Read-only Review
+
+An oversized review remains on its existing PR and exact head. A later reviewer
+must read the complete ordered `codex-review-progress` chain, validate it with
+`pnpm review-progress:check`, confirm the recorded base/head still matches, and
+resume only current-hash remaining chunks or collection cursors. It never
+adopts a reviewer's unrecorded local memory.
+
+Each valid appended progress marker releases only that bounded review pass and
+leaves Linear `In Review`. It does not add a routing label or authorize code
+changes. Different independent reviewers may advance the same chain without
+sharing a worktree because the PR comments contain the inventory, hashes,
+cursors, coverage, findings, remaining work, and parent chain.
+
+When the head, base, conversation, reviews, threads, checks, Linear context, or
+required contracts change, append a reconciled manifest. Reuse is limited to
+stable source/chunk ids with identical content hashes. Size alone never enters
+the blocked-after-fix or partial-adoption paths; only the real unreadable or
+external blocker does.

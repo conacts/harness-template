@@ -209,6 +209,7 @@ pnpm registry:validate
 pnpm registry:check
 pnpm repo:health
 pnpm repo:health:benchmark
+pnpm review-progress:check -- --require-complete <comments.md
 pnpm security:advisories
 pnpm rename "Acme Platform" --dry-run
 pnpm workspace:check

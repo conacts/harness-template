@@ -477,10 +477,13 @@ hard linter rules until existing packages fully converge.
 
 `pnpm lint` includes a non-failing line-count advisory for non-test files above
 800 lines. Treat the warning as a prompt to consider a subdirectory with
-smaller cohesive modules, not as a hard rule. Generated artifacts, migrations,
-snapshots, local build output, archived thread docs, and tests are excluded from
-the default advisory; run `pnpm file-lines:check:tests` when test size is the
-specific question.
+smaller cohesive modules, not as a hard rule or a review-eligibility gate. A
+file or PR above the threshold remains fully reviewable. Review the complete
+change first, then recommend the smallest coherent staging or module split only
+when it materially improves delivery; never require a split solely to satisfy
+the advisory. Generated artifacts, migrations, snapshots, local build output,
+archived thread docs, and tests are excluded from the default advisory; run
+`pnpm file-lines:check:tests` when test size is the specific question.
 
 `pnpm lint` is the fast standard-rule loop. `pnpm lint:type-aware` runs Oxlint
 with the separately installed `oxlint-tsgolint` backend, builds the TypeScript

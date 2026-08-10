@@ -65,7 +65,7 @@ const ignoredPathPrefixes = [
 const testFilePattern = /\.(?:e2e|test|spec)\.[cm]?[jt]sx?$/
 
 const advisory =
-  "File exceeds recommended line count. Consider creating a subdirectory and splitting it into smaller cohesive modules. This is advisory only; keep the file as-is when a single file is clearer or required."
+  "File exceeds the advisory line count but remains reviewable. Review it completely, then recommend a smaller cohesive module only when that materially improves delivery; never require a split solely for this threshold."
 
 /** @type {Array<{ lineCount: number, path: string }>} */
 const longFiles = []

@@ -97,6 +97,8 @@ document for the change and the complete rule set that applies.
     scheduled agent behavior.
 37. `docs/automation/durable-handoffs.md` before running or changing unattended
     builder, responder, blocker, publication, or handoff behavior.
+    Read `docs/automation/review-progress.md` before changing reviewer input
+    budgets, source/chunk coverage, cursor exhaustion, or progress markers.
 38. `docs/harness/linear.md` before creating, triaging, or automating Linear
     issues for this repository.
 39. `docs/harness/deployment-support-policy.md` before adding or expanding a
@@ -275,8 +277,11 @@ document for the change and the complete rule set that applies.
 - Use Oxlint for linting through the root `pnpm lint` command and root
   `.oxlintrc.json` configuration. `pnpm lint` is the fast standard-rule loop
   and also runs the non-failing file line-count advisory for non-test files
-  above 800 lines; use `pnpm file-lines:check:tests` when you explicitly want
-  to include tests in that advisory. Keep `import/no-cycle` enabled so runtime
+  above 800 lines. Large files and PRs remain reviewable; inspect the complete
+  change, then recommend a coherent split only when it materially improves
+  delivery. Never use the advisory itself as a review gate. Use
+  `pnpm file-lines:check:tests` when you explicitly want to include tests in
+  that advisory. Keep `import/no-cycle` enabled so runtime
   dependency cycles fail the lint gate while type-only imports remain exempt.
   Use `pnpm lint:type-aware` for the slower Oxlint/tsgolint project-graph pass
   and `pnpm lint:all` for the full lint contract. `ci:pr`, `verify`, and

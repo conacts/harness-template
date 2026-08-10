@@ -16,6 +16,8 @@ pnpm --filter <workspace> test
 pnpm --filter <workspace> test:unit
 pnpm --filter <workspace> test:int
 pnpm --filter <workspace> test:e2e
+node --test scripts/review-progress.unit.test.mjs
+pnpm review-progress:check -- --require-complete <comments.md
 ```
 
 Before choosing test scope, run the affected-change workflow in
@@ -38,6 +40,14 @@ After the pull-request branch is committed and pushed, use `pnpm signoff:ci` as
 the handoff gate. It runs `pnpm ci:pr`, verifies the repository did not change,
 and publishes `signoff/ci` for the exact pushed SHA. See
 [`signoff.md`](./signoff.md).
+
+Repository automation markers with executable parsers need deterministic root
+script tests. The review-progress suite proves multi-pass budgets above 120,000
+tokens, current-hash reuse/invalidation, collection exhaustion, finding and
+failure routing, and rejection of malformed, duplicated, missing, or stale
+coverage. The read-only operator command validates the same parser against an
+ordered PR-comment transcript; it does not replace exact-head signoff or
+independent review.
 
 Pair the signoff handoff with targeted DB or e2e checks when the change touches
 persistence, migrations, API runtime behavior, or cross-package journeys. Prefer

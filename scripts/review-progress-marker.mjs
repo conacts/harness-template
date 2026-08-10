@@ -1,0 +1,200 @@
+import {
+  ReviewProgressValidationError,
+  canonicalize,
+  hashReviewProgressValue,
+  isPlainObject,
+} from "./review-progress-shared.mjs"
+import { assertReviewProgressManifest } from "./review-progress-validation.mjs"
+
+/** @typedef {import("./review-progress-types.d.ts").ReviewProgressChunk} ReviewProgressChunk */
+/** @typedef {import("./review-progress-types.d.ts").ReviewProgressManifest} ReviewProgressManifest */
+
+/**
+ * @param {ReviewProgressManifest} previous
+ * @param {ReviewProgressManifest} current
+ */
+function assertReconciliationLineage(previous, current) {
+  const previousSources = new Map(previous.sources.map((source) => [source.id, source]))
+  const currentSources = new Map(current.sources.map((source) => [source.id, source]))
+  /** @type {Map<string, ReviewProgressChunk>} */
+  const currentChunks = new Map()
+  /** @type {string[]} */
+  const reusedChunkIds = []
+  /** @type {string[]} */
+  const invalidatedChunkIds = []
+  /** @type {string[]} */
+  const removedSourceIds = []
+  /** @type {string[]} */
+  const invalidatedFindingIds = []
+
+  for (const source of current.sources) {
+    const previousSource = previousSources.get(source.id)
+    for (const chunk of source.chunks) {
+      currentChunks.set(chunk.id, chunk)
+      const previousChunk = previousSource?.chunks.find((candidate) => candidate.id === chunk.id)
+      if (
+        !source.pendingReconciliation &&
+        previousChunk?.coveredAtPass !== null &&
+        previousChunk?.coveredAtPass !== undefined &&
+        previousChunk.contentHash === chunk.contentHash &&
+        previousChunk.coveredAtPass === chunk.coveredAtPass &&
+        previousChunk.coveredContentHash === chunk.coveredContentHash
+      ) {
+        reusedChunkIds.push(chunk.id)
+      }
+    }
+  }
+
+  for (const previousSource of previous.sources) {
+    const currentSource = currentSources.get(previousSource.id)
+    if (currentSource === undefined) {
+      removedSourceIds.push(previousSource.id)
+    }
+    for (const previousChunk of previousSource.chunks) {
+      if (previousChunk.coveredAtPass === null) {
+        continue
+      }
+      const currentChunk = currentSource?.chunks.find(
+        (candidate) => candidate.id === previousChunk.id
+      )
+      if (currentChunk === undefined || currentChunk.contentHash !== previousChunk.contentHash) {
+        invalidatedChunkIds.push(previousChunk.id)
+      }
+    }
+  }
+
+  for (const previousFinding of previous.findings) {
+    const currentChunk = currentChunks.get(previousFinding.chunkId)
+    if (currentChunk?.contentHash !== previousFinding.contentHash) {
+      invalidatedFindingIds.push(previousFinding.id)
+    }
+  }
+
+  const expected = {
+    reusedChunkIds,
+    invalidatedChunkIds,
+    removedSourceIds,
+    invalidatedFindingIds,
+  }
+  const lineageFields = /** @type {const} */ ([
+    "reusedChunkIds",
+    "invalidatedChunkIds",
+    "removedSourceIds",
+    "invalidatedFindingIds",
+  ])
+  for (const lineageField of lineageFields) {
+    expected[lineageField].sort((left, right) => left.localeCompare(right))
+    if (
+      hashReviewProgressValue(current.lineage[lineageField]) !==
+      hashReviewProgressValue(expected[lineageField])
+    ) {
+      throw new ReviewProgressValidationError([
+        `review-progress ${lineageField} does not match the prior manifest`,
+      ])
+    }
+  }
+}
+
+/** @param {ReviewProgressManifest} manifest */
+export function serializeReviewProgressMarker(manifest) {
+  assertReviewProgressManifest(manifest)
+  const payload = JSON.stringify(canonicalize(manifest), null, 2).replaceAll("--", "\\u002d\\u002d")
+  return `<!-- codex-review-progress\n${payload}\n-->`
+}
+
+/** @param {readonly ReviewProgressManifest[]} manifests */
+export function assertReviewProgressChain(manifests) {
+  /** @type {Set<string>} */
+  const seenHashes = new Set()
+  /** @type {ReviewProgressManifest | null} */
+  let previous = null
+
+  for (const manifest of manifests) {
+    assertReviewProgressManifest(manifest)
+    if (seenHashes.has(manifest.manifestHash)) {
+      throw new ReviewProgressValidationError([
+        `duplicate review-progress manifest ${String(manifest.manifestHash)}`,
+      ])
+    }
+    seenHashes.add(manifest.manifestHash)
+
+    if (previous === null) {
+      if (manifest.pass !== 0 || manifest.parentManifestHash !== null) {
+        throw new ReviewProgressValidationError([
+          "the first review-progress manifest must be pass 0 with no parent",
+        ])
+      }
+    } else {
+      if (manifest.pass !== previous.pass + 1) {
+        throw new ReviewProgressValidationError(["review-progress pass numbers must be contiguous"])
+      }
+      if (manifest.parentManifestHash !== previous.manifestHash) {
+        throw new ReviewProgressValidationError([
+          "review-progress parent hash does not match the previous manifest",
+        ])
+      }
+      if (
+        hashReviewProgressValue(manifest.passes.slice(0, -1)) !==
+        hashReviewProgressValue(previous.passes)
+      ) {
+        throw new ReviewProgressValidationError([
+          "review-progress pass ledger does not preserve the previous manifest",
+        ])
+      }
+      if (
+        manifest.linearIssue !== previous.linearIssue ||
+        manifest.pullRequest !== previous.pullRequest
+      ) {
+        throw new ReviewProgressValidationError([
+          "review-progress chain changed its Linear issue or pull request",
+        ])
+      }
+      assertReconciliationLineage(previous, manifest)
+    }
+    previous = manifest
+  }
+
+  return manifests
+}
+
+/** @param {string} markdown */
+export function parseReviewProgressMarkers(markdown) {
+  const openingCount = [...markdown.matchAll(/<!--\s*codex-review-progress\b/gu)].length
+  /** @type {ReviewProgressManifest[]} */
+  const manifests = []
+  const markerPattern = /<!--\s*codex-review-progress\s*\n(?<payload>[\s\S]*?)\n-->/gu
+
+  for (const match of markdown.matchAll(markerPattern)) {
+    const payload = match.groups?.payload
+    if (payload === undefined) {
+      continue
+    }
+    /** @type {unknown} */
+    let parsed
+    try {
+      parsed = JSON.parse(payload)
+    } catch (error) {
+      throw new ReviewProgressValidationError([
+        `review-progress marker contains invalid JSON: ${error instanceof Error ? error.message : String(error)}`,
+      ])
+    }
+    if (!isPlainObject(parsed)) {
+      throw new ReviewProgressValidationError([
+        "review-progress marker payload must be a JSON object",
+      ])
+    }
+    manifests.push(assertReviewProgressManifest(parsed))
+  }
+
+  if (openingCount !== manifests.length) {
+    throw new ReviewProgressValidationError([
+      "review-progress marker is truncated or missing its closing delimiter",
+    ])
+  }
+  if (manifests.length === 0) {
+    throw new ReviewProgressValidationError(["no codex-review-progress marker was found"])
+  }
+
+  assertReviewProgressChain(manifests)
+  return manifests
+}

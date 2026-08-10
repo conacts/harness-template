@@ -12,6 +12,9 @@ Implementation roles must also follow
 [`durable-handoffs.md`](./durable-handoffs.md). It defines the distinction
 between a preflight no-op and publishing an already-complete fix before a late
 blocker stops the run.
+Independent reviewers also follow
+[`review-progress.md`](./review-progress.md) when required evidence needs more
+than one bounded read-only pass.
 
 The loop is intentionally a small pipeline of independent roles:
 
@@ -133,6 +136,12 @@ head. This lets the same role claim a different remaining signal immediately
 without allowing two runs to overlap the same work. Leases are append-only
 handoff records. They do not override Linear relations, PR state, or exact-SHA
 evidence.
+
+For a reviewer lease, a valid later `codex-review-progress` manifest naming the
+same PR and exact head is terminal for that one bounded pass. It keeps the issue
+`In Review` and makes the remaining inventory available to a later reviewer.
+Progress does not reserve a reviewer, add a label, or become a blocker merely
+because more passes remain.
 
 ## Common Preflight
 
@@ -438,10 +447,20 @@ The reviewer must not edit implementation code or push to the PR branch. It
 independently reads the issue, diff, relevant contracts, PR discussion,
 review threads, checks, and exact-head status.
 
+When those required inputs exceed one pass, the reviewer appends and validates
+the chained `codex-review-progress` manifest defined in
+`review-progress.md`. The 10,000-token item, 120,000-token total, and collection
+page limits bound each pass only. Size never makes the PR ineligible, requests
+human assistance, or forces a split. A finding still routes immediately to the
+normal responder loop; no-finding approval or merge waits for 100% current-hash
+coverage and exhausted collections.
+
 A PR is mergeable only when:
 
 - the linked Linear issue is `In Review` and its acceptance criteria are met;
 - the PR head still matches the reviewed SHA;
+- the latest review-progress manifest is complete for the refreshed current
+  base/head and required collections;
 - `signoff/ci` is successful for that exact head;
 - required targeted evidence named by the issue is present and credible;
 - no required checks are failing or pending;

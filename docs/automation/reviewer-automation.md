@@ -3,6 +3,7 @@
 The reviewer independently validates one Codex pull request and either requests
 bounded changes, records a ticket blocker, or squash-merges it. Read this with
 [`autonomous-development.md`](./autonomous-development.md),
+[`review-progress.md`](./review-progress.md),
 [`../harness/linear.md`](../harness/linear.md), and
 [`../harness/signoff.md`](../harness/signoff.md).
 
@@ -58,7 +59,9 @@ for a particular builder or weakening independent review. Skip legacy
 
 Before detailed review, leave a one-hour review lease comment containing agent
 id, host, PR, Linear issue, branch, head SHA, and expiry. Re-read the PR head
-after the lease; stop if it changed.
+after the lease; stop if it changed. A valid later `codex-review-progress`
+manifest for that exact head makes this lease terminal for one bounded pass and
+leaves the PR available to the next reviewer pass.
 
 ## Review Inputs
 
@@ -79,28 +82,32 @@ Use read-only commands and rerun focused verification when evidence is missing
 or risk warrants it. The reviewer may choose additional checks, but it should
 not require broad verification by habit when targeted proof is sufficient.
 
-### Bounded input envelope
+### Resumable bounded passes
 
-The reviewer must prove that every required collection was exhausted before it
-records a decision. Paginate issue comments, PR conversation, reviews, review
-threads, checks, and changed files at no more than 100 items per page and 10
-pages per collection. Record the final cursor or explicit end-of-collection
-result in the review evidence; reaching a page cap is not exhaustion.
+Follow [`review-progress.md`](./review-progress.md). The 10,000-token item,
+120,000-token total, 100-item page, and 10-page collection limits are per-pass
+resource budgets, never PR eligibility gates. Inventory every required source
+with stable source/chunk ids and content hashes, append a chained
+`codex-review-progress` manifest, and continue across as many independent
+read-only passes as complete coverage requires.
 
-Model-visible inputs must also stay within both of these hard limits:
+Keep Linear `In Review` while progress is incomplete. Do not add
+`status:needs-human`, move to `Needs Human Assistance`, require a split, or
+record `verdict: blocked` solely because a PR, item, or collection is large.
+Reaching a pass budget records progress and the next cursor; it is not
+collection exhaustion. Do not summarize, sample, or omit required evidence.
 
-- at most 10,000 tokens for one normalized item or lossless chunk; and
-- at most 120,000 tokens across all issue, diff, contract, discussion, check,
-  and verification inputs in one review run.
+Before a final decision, validate the complete ordered manifest chain with
+`pnpm review-progress:check -- --require-complete`, then re-read base/head,
+conversation/review/thread/check freshness, exact-head signoff, and
+mergeability. Reconcile any change into a new manifest. Reuse coverage only
+when stable ids and hashes match; queue every changed or new input.
 
-Chunk oversized text with stable source and position identifiers so omissions
-are detectable. Do not summarize, sample, or drop required evidence to fit the
-envelope. If a collection reaches its page cap, an item cannot be chunked
-losslessly, or the complete review would exceed the total budget, stop before
-`changes_requested` or `merge`. Record `verdict: blocked`, follow the ticket
-blocker protocol, add `status:needs-human`, and request either a bounded PR split
-or a named manual review of the oversize evidence. Include measured item,
-page, and token counts plus the exact uninspected sources in that handoff.
+If any pass finds a defect, stop additional coverage work and use the normal
+`changes_requested` path immediately. Genuinely unreadable or truncated
+required evidence, an unresumable collection error, or invalid progress
+integrity still fails closed through the ticket-blocker path. The progress
+schema has no size blocker code.
 
 ## Decision
 
@@ -111,6 +118,8 @@ Record one parseable PR comment:
 linear_issue: HAR-N
 head_sha: <sha>
 verdict: changes_requested|blocked|merge
+progress_manifest_hash: <sha256>
+coverage: partial|complete
 reviewed_at: <timestamp>
 -->
 ```
@@ -121,6 +130,7 @@ Use this when the issue remains clear and the finding is fixable on the current
 branch.
 
 - leave concise, actionable findings with file/line references when possible;
+- cite the progress manifest and stable finding ids that produced the signal;
 - distinguish correctness, security, acceptance, and evidence gaps from style;
 - add `status:needs-review-response`;
 - keep the Linear issue `In Review`; and
@@ -132,7 +142,9 @@ criteria.
 ### Ticket blocker
 
 Use this when a decision, credential, external dependency, unsafe scope change,
-or unresolved relation prevents safe completion.
+unreadable required input, invalid progress chain, or unresolved relation
+prevents safe completion. Size and an unfinished but valid progress manifest
+are not ticket blockers.
 
 - follow the shared ticket-blocker protocol;
 - add `status:needs-human` and remove `status:needs-review-response` when human
@@ -155,6 +167,9 @@ Merge only when all of these are true:
 
 - the Linear issue is `In Review` and its acceptance criteria are satisfied;
 - the reviewed head still equals the PR head;
+- the latest valid `codex-review-progress` manifest is `complete` for the exact
+  current base/head key, every required source is covered, and every required
+  collection is exhausted at the refreshed snapshot;
 - `signoff/ci` is successful for that exact head;
 - issue-required targeted evidence is present and credible;
 - no required check is failing or pending;
