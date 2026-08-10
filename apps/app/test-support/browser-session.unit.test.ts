@@ -202,6 +202,53 @@ describe("browser session command contract", () => {
     expect(cleanedProfiles).toEqual(["/tmp/browser-test-profile/stale-navigation-test"])
   })
 
+  it("records navigation before recovering a stale initial network wait", async () => {
+    const calls: AgentBrowserExecutionRequest[] = []
+    const cleanedProfiles: string[] = []
+    let firstWait = true
+    const browser = createBrowserSession(env, "stale-initial-wait-test", {
+      cleanupProfile: async (profile) => {
+        cleanedProfiles.push(profile)
+      },
+      execute: async (request) => {
+        calls.push(request)
+
+        if (request.command === "wait" && firstWait) {
+          firstWait = false
+          throw new BrowserCommandError({
+            category: "stale-session-profile-lock",
+            command: "wait",
+          })
+        }
+
+        return successfulOutput()
+      },
+    })
+
+    await browser.openWithHeaders("/settings", { "Next-Test-Data": "fixture" })
+
+    expect(calls.map((call) => call.command)).toEqual([
+      "open",
+      "wait",
+      "close",
+      "open",
+      "wait",
+      "wait",
+    ])
+    const restoredOpen = calls[3]
+    expect(restoredOpen).toBeDefined()
+    if (restoredOpen === undefined) {
+      throw new Error("Expected recovery to restore the initial navigation.")
+    }
+    expect(readActionArgs(restoredOpen)).toEqual([
+      "open",
+      `${env.HARNESS_APP_URL}/settings`,
+      "--headers",
+      '{"Next-Test-Data":"fixture"}',
+    ])
+    expect(cleanedProfiles).toEqual(["/tmp/browser-test-profile/stale-initial-wait-test"])
+  })
+
   it("fails stale reads without cleanup when prior mutations make restoration unsafe", async () => {
     const calls: AgentBrowserExecutionRequest[] = []
     const cleanedProfiles: string[] = []
