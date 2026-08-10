@@ -536,14 +536,15 @@ pnpm --filter app browser:driver --version
 Browser sessions use worktree-provided profiles plus a unique session namespace.
 Actions should use native accessible role or label locators and observable page
 or network waits. Do not add DOM-evaluation click/fill helpers or fixed sleeps.
-Every driver command has a bounded deadline. A stale session or profile lock may
-be cleaned and retried once only for a non-mutating navigation, read, or wait;
-click, fill, check, select, cookie, and in-page write commands are never replayed.
-Session close uses its own bounded deadline, closes the isolated namespace, and
-removes the owned profile even when the close command fails.
-The committed adapter pins the daemon idle timeout to one hour so intentional
-multi-session gaps cannot kill mutated sessions, while orphaned daemons remain
-bounded independently of per-command timeouts and guaranteed scenario cleanup.
+Every driver command has a bounded caller-side deadline. The deadline terminates
+the CLI child invocation and bounds how long the test runner waits; it does not
+prove that agent-browser's persistent daemon exited. Stale-session and profile-lock
+failures are reported immediately and are never replayed. Session cleanup attempts
+a bounded close for the isolated namespace, then always attempts to remove only its
+owned profile and reports a profile-cleanup failure. The committed adapter requests
+a one-hour daemon idle shutdown so ordinary multi-session gaps do not use a short
+auto-shutdown window. That idle setting is a fallback, not proof that a timed-out
+command terminated the daemon or that no daemon remains.
 
 Driver and runner failures are structured and redact command output, arguments,
 and configuration values. Preserve the categories `tool-version`,

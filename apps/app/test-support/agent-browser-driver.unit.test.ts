@@ -102,7 +102,7 @@ describe("agent-browser driver diagnostics", () => {
     expect(String(validError)).not.toContain(secret)
   })
 
-  it("kills an over-deadline command and emits only safe timeout metadata", async () => {
+  it("bounds the caller wait for an over-deadline CLI command", async () => {
     const secret = "timed-command-secret"
     const startedAt = Date.now()
     const error = await captureRejectedError(() =>

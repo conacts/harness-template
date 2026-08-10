@@ -31,7 +31,6 @@ export type BrowserFailureDetails = {
   readonly exitCode?: number
   readonly expectedVersion?: string
   readonly observedVersion?: string
-  readonly recoveryAttempted?: boolean
   readonly session?: string
   readonly signal?: string
   readonly timeoutMs?: number
@@ -104,7 +103,7 @@ export async function preflightAgentBrowser(
 export function parseAgentBrowserCommandOutput(
   stdout: string,
   args: readonly string[],
-  context: Pick<BrowserFailureDetails, "recoveryAttempted" | "session"> = {}
+  context: Pick<BrowserFailureDetails, "session"> = {}
 ) {
   const command = args[0] ?? "command"
   let decoded: unknown
@@ -128,16 +127,13 @@ export function parseAgentBrowserCommandOutput(
 export function normalizeBrowserFailure(
   cause: unknown,
   defaults: Pick<BrowserFailureDetails, "category" | "command"> &
-    Partial<Pick<BrowserFailureDetails, "recoveryAttempted" | "session">>
+    Partial<Pick<BrowserFailureDetails, "session">>
 ): BrowserCommandError {
   if (cause instanceof BrowserCommandError) {
     return new BrowserCommandError({
       ...cause.details,
       command: defaults.command,
       ...(defaults.session === undefined ? {} : { session: defaults.session }),
-      ...(defaults.recoveryAttempted === undefined
-        ? {}
-        : { recoveryAttempted: defaults.recoveryAttempted }),
     })
   }
 
@@ -153,6 +149,8 @@ export function executeBoundedCommand(
   executableArgs: readonly string[],
   request: Pick<AgentBrowserExecutionRequest, "command" | "timeoutMs">
 ): Promise<string> {
+  // This timeout bounds the CLI child invocation. agent-browser's persistent daemon has its own
+  // lifecycle; the adapter separately requests an explicit close and a daemon idle timeout.
   return new Promise((resolve, reject) => {
     execFile(
       executable,
@@ -254,7 +252,7 @@ function classifyBrowserFailure(command: string, output: string): BrowserFailure
 function browserCommandFailure(
   command: string,
   category: BrowserFailureCategory,
-  context: Pick<BrowserFailureDetails, "recoveryAttempted" | "session">
+  context: Pick<BrowserFailureDetails, "session">
 ) {
   return new BrowserCommandError({ category, command, ...context })
 }
