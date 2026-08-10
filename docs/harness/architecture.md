@@ -79,7 +79,9 @@ the export map, then cold-imports each declared runtime-free public specifier so
 Node resolves any applicable condition-specific branch normally. It runs source
 imports with provider variables absent, with repository env keys set to
 malformed sentinel values, and with `NODE_ENV=development` while provider
-variables remain absent.
+variables remain absent. Repository env-key discovery includes both literal
+`process.env.KEY` reads and injected `runtimeEnv.KEY` reads in owner `env.ts`
+contracts.
 External provider package specifiers declared by any participating workspace
 form one repository-wide deny set. Repository-owned cross-owner edges remain
 scoped to their declaring workspace, and tracked exceptions remain scoped to

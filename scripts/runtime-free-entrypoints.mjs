@@ -505,7 +505,11 @@ function createRoleAssignments(publicEntrypoints) {
 function discoverRepositoryEnvironmentKeys(root) {
   /** @type {NodeJS.ProcessEnv} */
   const environment = {}
-  const variablePattern = /process\.env\.([A-Z][A-Z0-9_]*)/g
+  const variablePatterns = [
+    /process\.env\.([A-Z][A-Z0-9_]*)/g,
+    /\bruntimeEnv(?:\.|\?\.)([A-Z][A-Z0-9_]*)/g,
+    /\bruntimeEnv(?:\?\.)?\[\s*["']([A-Z][A-Z0-9_]*)["']\s*\]/g,
+  ]
 
   for (const directory of [path.join(root, "apps"), path.join(root, "packages")]) {
     for (const file of walkFiles(directory)) {
@@ -513,11 +517,15 @@ function discoverRepositoryEnvironmentKeys(root) {
         continue
       }
 
-      for (const match of readFileSync(file, "utf8").matchAll(variablePattern)) {
-        const key = match[1]
+      const source = readFileSync(file, "utf8")
 
-        if (key !== undefined) {
-          environment[key] = "malformed-runtime-free-probe"
+      for (const variablePattern of variablePatterns) {
+        for (const match of source.matchAll(variablePattern)) {
+          const key = match[1]
+
+          if (key !== undefined) {
+            environment[key] = "malformed-runtime-free-probe"
+          }
         }
       }
     }
