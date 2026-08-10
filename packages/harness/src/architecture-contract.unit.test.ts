@@ -104,6 +104,66 @@ describe("architecture contract checker", () => {
     }
   )
 
+  it("probes nested combinations of custom export conditions", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = readFixturePackageJson(packageJsonPath)
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          exports: {
+            ...packageJson.exports,
+            ".": {
+              browser: {
+                development: {
+                  production: "./dist/conditional-runtime.mjs",
+                  default: "./src/conditional-runtime.mjs",
+                },
+                production: "./dist/core.mjs",
+                default: "./src/core.mjs",
+              },
+              production: "./dist/core.mjs",
+              default: "./src/core.mjs",
+            },
+          },
+        })
+      )
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "conditional-runtime.mjs"),
+          'import "provider-sdk"\nexport const contract = true\n'
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.probes).toBe(18)
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            condition: "browser,development",
+            dependency: "provider-sdk",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            condition: "browser,development",
+            dependency: "provider-sdk",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("discovers malformed probe keys read through runtimeEnv parameters", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
@@ -1344,6 +1404,69 @@ fs.copyFileSync(
     }
   })
 
+  it("resolves URL-bearing export targets before walking runtime graphs", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = readFixturePackageJson(packageJsonPath)
+      const runtimeExport = packageJson.exports["./runtime"]
+
+      if (!isUnknownRecord(runtimeExport)) {
+        throw new Error("The fixture runtime export must be a conditional object.")
+      }
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          exports: {
+            ...packageJson.exports,
+            "./runtime": {
+              ...runtimeExport,
+              production: "./dist/runtime.mjs?adapter#classified",
+              default: "./src/runtime.mjs?adapter#classified",
+            },
+          },
+        })
+      )
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./runtime-internal.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime.mjs"),
+          'import "./runtime-internal.mjs"\nexport const runtime = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime-internal.mjs"),
+          "export const internal = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            dependency: "src/runtime-internal.mjs",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            dependency: "dist/runtime-internal.mjs",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it.each([
     {
       loader: "bare require parameter",
@@ -1409,6 +1532,11 @@ fs.copyFileSync(
       importForm: "named imports with call trivia",
       runtimeSource:
         'import { createRequire } from "node:module"\nconst load = createRequire(import.meta.url)\nload(/* runtime edge */ `./runtime-internal.cjs` /* runtime target */)\nexport const runtime = true\n',
+    },
+    {
+      importForm: "loop-initializer aliases",
+      runtimeSource:
+        'import { createRequire } from "node:module"\nfor (let load = createRequire(import.meta.url), once = 0; once < 1; once += 1) {\n  load("./runtime-internal.cjs")\n}\nexport const runtime = true\n',
     },
   ])(
     "follows createRequire aliases from $importForm inside a classified runtime-adapter graph",

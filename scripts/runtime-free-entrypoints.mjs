@@ -34,7 +34,7 @@ const defaultProbeTimeoutMs = 10_000
  * }} PublicEntrypoints
  *
  * @typedef {{
- *   conditions: string[]
+ *   conditionSets: string[][]
  *   entrypoint: string
  *   exceptions: EntrypointException[]
  *   packageDirectory: string
@@ -258,7 +258,7 @@ export function checkRuntimeFreeEntrypoints(options) {
 
       for (const { exportValue } of expandedEntrypoints.get(classifiedEntrypoint) ?? []) {
         for (const target of listExportTargets(exportValue)) {
-          const resolvedTarget = path.resolve(packageDirectory, target)
+          const resolvedTarget = resolvePackageExportTarget(packageDirectory, target)
           nonRuntimeFreeTargets.push(resolvedTarget)
           const workspaceTargets = nonRuntimeFreeTargetsByWorkspace.get(workspace) ?? []
           workspaceTargets.push(resolvedTarget)
@@ -287,16 +287,16 @@ export function checkRuntimeFreeEntrypoints(options) {
         }
 
         contracts.push({
-          conditions: listUserExportConditions(exportValue),
+          conditionSets: listUserExportConditionSets(exportValue),
           entrypoint,
           exceptions: publicEntrypoints.exceptions
             .filter((exception) => exception.entrypoint === classifiedEntrypoint)
             .map((exception) => ({ ...exception, entrypoint })),
           packageDirectory,
           packageName,
-          productionTarget: path.resolve(packageDirectory, productionTarget),
+          productionTarget: resolvePackageExportTarget(packageDirectory, productionTarget),
           providerDependencies: publicEntrypoints.providerDependencies,
-          sourceTarget: path.resolve(packageDirectory, sourceTarget),
+          sourceTarget: resolvePackageExportTarget(packageDirectory, sourceTarget),
           workspace,
         })
       }
@@ -462,14 +462,16 @@ export function checkRuntimeFreeEntrypoints(options) {
         environments.push(["test-env", { NODE_ENV: "test" }])
       }
 
-      for (const condition of [null, ...contract.conditions]) {
+      for (const conditions of [[], ...contract.conditionSets]) {
+        const condition = conditions.length === 0 ? null : conditions.join(",")
+
         for (const [environmentMode, environment] of environments) {
           probes += 1
           const result = runImportProbe({
             classifiedNonRuntimeFreeSpecifiers,
             classifiedNonRuntimeFreeRootTargets,
             classifiedNonRuntimeFreeTargets: probeClassifiedNonRuntimeFreeTargets,
-            condition,
+            conditions,
             contract,
             environment,
             mode,
@@ -837,10 +839,10 @@ function isDeclarationTarget(target) {
   return /(?:^|\/)\.?[^/]+\.d\.(?:cts|mts|ts)$/.test(target)
 }
 
-/** @param {unknown} exportValue @returns {string[]} */
-function listUserExportConditions(exportValue) {
-  /** @type {Set<string>} */
-  const conditions = new Set()
+/** @param {unknown} exportValue @returns {string[][]} */
+function listUserExportConditionSets(exportValue) {
+  /** @type {Map<string, string[]>} */
+  const conditionSets = new Map()
   const automaticallyActiveConditions = new Set([
     "default",
     "import",
@@ -852,10 +854,12 @@ function listUserExportConditions(exportValue) {
     "types",
   ])
 
-  /** @param {unknown} value */
-  const visit = (value) => {
+  /** @param {unknown} value @param {string[]} activeUserConditions */
+  const visit = (value, activeUserConditions) => {
     if (Array.isArray(value)) {
-      value.forEach(visit)
+      value.forEach((item) => {
+        visit(item, activeUserConditions)
+      })
       return
     }
 
@@ -866,16 +870,39 @@ function listUserExportConditions(exportValue) {
     }
 
     for (const [condition, target] of Object.entries(record)) {
-      if (!condition.startsWith(".") && !automaticallyActiveConditions.has(condition)) {
-        conditions.add(condition)
+      const nextUserConditions =
+        condition.startsWith(".") || automaticallyActiveConditions.has(condition)
+          ? activeUserConditions
+          : [...activeUserConditions, condition]
+
+      if (nextUserConditions.length > activeUserConditions.length) {
+        conditionSets.set(nextUserConditions.join("\0"), nextUserConditions)
       }
 
-      visit(target)
+      visit(target, nextUserConditions)
     }
   }
 
-  visit(exportValue)
-  return [...conditions].sort()
+  visit(exportValue, [])
+  return [...conditionSets.values()].sort((left, right) =>
+    left.join("\0").localeCompare(right.join("\0"))
+  )
+}
+
+/** @param {string} packageDirectory @param {string} target */
+function resolvePackageExportTarget(packageDirectory, target) {
+  try {
+    const baseUrl = pathToFileURL(`${path.resolve(packageDirectory)}${path.sep}`)
+    const targetUrl = new URL(target, baseUrl)
+
+    if (targetUrl.protocol === "file:") {
+      return fileURLToPath(targetUrl)
+    }
+  } catch {
+    // Invalid package targets retain the prior missing-target diagnostic.
+  }
+
+  return path.resolve(packageDirectory, target)
 }
 
 /**
@@ -1268,8 +1295,10 @@ function isIdentifierShadowed(identifier, ignoredDeclarations = new Set()) {
       (ts.isForStatement(scope) || ts.isForInStatement(scope) || ts.isForOfStatement(scope)) &&
       scope.initializer !== undefined &&
       ts.isVariableDeclarationList(scope.initializer) &&
-      scope.initializer.declarations.some((declaration) =>
-        bindingNameContains(declaration.name, identifier.text)
+      scope.initializer.declarations.some(
+        (declaration) =>
+          !ignoredDeclarations.has(declaration) &&
+          bindingNameContains(declaration.name, identifier.text)
       )
     ) {
       return true
@@ -1447,7 +1476,9 @@ function resolveRepositoryImportWithAliases(input, seenAliases) {
         resolvedImport.pattern === null ? target : target.replaceAll("*", resolvedImport.pattern)
 
       if (substitutedTarget.startsWith(".")) {
-        const resolved = resolveModuleFile(path.resolve(packageDirectory, substitutedTarget))
+        const resolved = resolveModuleFile(
+          resolvePackageExportTarget(packageDirectory, substitutedTarget)
+        )
         return resolved === null ? [] : [resolved]
       }
 
@@ -1480,7 +1511,9 @@ function resolveRepositoryImportWithAliases(input, seenAliases) {
   return listExportTargets(resolvedExport.value).flatMap((target) => {
     const substitutedTarget =
       resolvedExport.pattern === null ? target : target.replaceAll("*", resolvedExport.pattern)
-    const resolved = resolveModuleFile(path.resolve(packageDirectory, substitutedTarget))
+    const resolved = resolveModuleFile(
+      resolvePackageExportTarget(packageDirectory, substitutedTarget)
+    )
     return resolved === null ? [] : [resolved]
   })
 }
@@ -1604,7 +1637,7 @@ function isRepositoryModule(repositoryRoot, target) {
  *   classifiedNonRuntimeFreeSpecifiers: string[]
  *   classifiedNonRuntimeFreeRootTargets: string[]
  *   classifiedNonRuntimeFreeTargets: string[]
- *   condition: string | null
+ *   conditions: string[]
  *   contract: EntrypointContract
  *   environment: NodeJS.ProcessEnv
  *   mode: "production" | "source"
@@ -1620,7 +1653,7 @@ function runImportProbe({
   classifiedNonRuntimeFreeSpecifiers,
   classifiedNonRuntimeFreeRootTargets,
   classifiedNonRuntimeFreeTargets,
-  condition,
+  conditions,
   contract,
   environment,
   mode,
@@ -1630,6 +1663,7 @@ function runImportProbe({
   repositoryRoot,
   target,
 }) {
+  const condition = conditions.length === 0 ? null : conditions.join(",")
   const violationDirectory = mkdtempSync(path.join(tmpdir(), "runtime-free-probe-"))
   const completionFile = path.join(violationDirectory, "completed")
   const violationFile = path.join(violationDirectory, "violations.jsonl")
@@ -1667,8 +1701,8 @@ function runImportProbe({
       args.push("--conditions=production")
     }
 
-    if (condition !== null) {
-      args.push(`--conditions=${condition}`)
+    for (const activeCondition of conditions) {
+      args.push(`--conditions=${activeCondition}`)
     }
 
     args.push("--import", denyHook)
