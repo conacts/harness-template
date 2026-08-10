@@ -470,7 +470,11 @@ function createTestTool(): RegisteredTool {
     inputSchema: {},
     outputSchema: {},
     prepareExecutionEffect: () =>
-      Effect.succeed({ approvalRequired: false, executeEffect: Effect.succeed({ ok: true }) }),
+      Effect.succeed({
+        approvalRequired: false,
+        executeEffect: Effect.succeed({ ok: true }),
+        preparedInput: {},
+      }),
   }
 }
 

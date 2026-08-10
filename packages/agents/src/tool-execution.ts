@@ -24,7 +24,10 @@ import type {
   RecordAgentToolInvocationInput,
 } from "./service.js"
 import { createAgentRunActor, createAgentRunAuthorization } from "./service/tool-authorization.js"
-import { registeredToolApprovalPolicyDecision } from "./service/tool-policy.js"
+import {
+  createPreparedToolInputHash,
+  registeredToolApprovalPolicyDecision,
+} from "./service/tool-policy.js"
 
 export type ExecuteAgentToolInput<TInput, TOutput, TError> = {
   readonly agentRunId: string
@@ -45,6 +48,11 @@ export type ExecuteAgentToolInput<TInput, TOutput, TError> = {
 export type ExecuteAgentToolResult<TOutput> = {
   readonly output: TOutput
   readonly toolInvocation: AgentToolInvocationRecord
+}
+
+export type PrepareAgentToolApprovalResult = {
+  readonly approvalRequired: boolean
+  readonly inputHash: string | null
 }
 
 type RegisteredPolicyToolInvocationInput = RecordAgentToolInvocationInput & {
@@ -73,21 +81,22 @@ type PrepareAgentToolApprovalInput<TInput, TOutput, TError> = EvaluateAgentToolA
 
 export function prepareAgentToolApprovalEffect<TInput, TOutput, TError>(
   input: PrepareAgentToolApprovalInput<TInput, TOutput, TError>
-): Effect.Effect<boolean, AgentsToolExecutionKernelError> {
+): Effect.Effect<PrepareAgentToolApprovalResult, AgentsToolExecutionKernelError> {
   return Effect.gen(function* () {
     const { preflight, preparedExecution } = yield* prepareAgentToolExecutionEffect(input)
+    const preparedInputHash = resolvePreparedInputHash(input, preflight, preparedExecution)
 
-    if (preparedExecution.approvalRequired) {
-      return true
+    if (preparedExecution.approvalRequired && preparedInputHash === null) {
+      return { approvalRequired: true, inputHash: null }
     }
 
     const pendingInput = {
       [registeredToolApprovalPolicyDecision]: true,
       agentRunId: input.agentRunId,
-      approvalRequired: false,
-      input: input.input,
+      approvalRequired: preparedExecution.approvalRequired,
+      ...(preparedInputHash === null ? { input: input.input } : { inputHash: preparedInputHash }),
       redactedInputJson: resolveRedactedInputJson(input, preflight),
-      status: "pending",
+      status: preparedExecution.approvalRequired ? "waiting_for_approval" : "pending",
       toolCallId: input.toolCallId,
       toolId: input.definition.id,
       toolName: input.definition.toolName,
@@ -95,7 +104,10 @@ export function prepareAgentToolApprovalEffect<TInput, TOutput, TError>(
 
     yield* input.agents.recordAgentToolInvocationEffect(input.context, pendingInput)
 
-    return false
+    return {
+      approvalRequired: preparedExecution.approvalRequired,
+      inputHash: preparedInputHash,
+    }
   })
 }
 
@@ -107,13 +119,14 @@ export function executeAgentToolEffect<TInput, TOutput, TError>(
   return Effect.gen(function* () {
     const { preflight, preparedExecution } = yield* prepareAgentToolExecutionEffect(input)
     const approvalRequired = preparedExecution.approvalRequired || input.approvalRequired === true
+    const preparedInputHash = resolvePreparedInputHash(input, preflight, preparedExecution)
 
     const pendingInput = {
       [registeredToolApprovalPolicyDecision]: true,
       agentRunId: input.agentRunId,
       aiGenerationId: input.aiGenerationId,
       approvalRequired,
-      input: input.input,
+      ...(preparedInputHash === null ? { input: input.input } : { inputHash: preparedInputHash }),
       redactedInputJson: resolveRedactedInputJson(input, preflight),
       status: "pending",
       toolCallId: input.toolCallId,
@@ -237,6 +250,23 @@ export function executeAgentToolEffect<TInput, TOutput, TError>(
         },
       })
     )
+  })
+}
+
+function resolvePreparedInputHash<TInput, TOutput, TError>(
+  input: EvaluateAgentToolApprovalInput<TInput, TOutput, TError>,
+  preflight: PreflightAgentToolInvocationResult,
+  preparedExecution: { readonly preparedInput: unknown }
+): string | null {
+  if (preflight.registeredTool.descriptor.needsApproval !== "dynamic") {
+    return null
+  }
+
+  return createPreparedToolInputHash({
+    agentRunId: input.agentRunId,
+    preparedInput: preparedExecution.preparedInput,
+    rawInput: input.input,
+    toolId: input.definition.id,
   })
 }
 

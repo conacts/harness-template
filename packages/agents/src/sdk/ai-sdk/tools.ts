@@ -96,7 +96,7 @@ export function createAgentAiSdkToolApproval<TInput, TOutput, TError>(
   ): Promise<boolean> => {
     const context = createAgentWorkflowServiceContext(executionOptions.context)
     const executionContext = createAgentToolExecutionContext(executionOptions.context)
-    const approvalRequired = await Effect.runPromise(
+    const approval = await Effect.runPromise(
       prepareAgentToolApprovalEffect({
         agents: options.agents,
         agentRunId: executionOptions.context.agentRunId,
@@ -122,7 +122,7 @@ export function createAgentAiSdkToolApproval<TInput, TOutput, TError>(
       )
     )
 
-    if (!approvalRequired) {
+    if (!approval.approvalRequired) {
       return false
     }
 
@@ -130,7 +130,9 @@ export function createAgentAiSdkToolApproval<TInput, TOutput, TError>(
       options.agents
         .requestAgentToolApprovalEffect(context, {
           agentRunId: executionOptions.context.agentRunId,
-          input: toolInput,
+          ...(approval.inputHash === null
+            ? { input: toolInput }
+            : { inputHash: approval.inputHash }),
           metadataJson: createAiSdkApprovalMetadata({
             toolCallId: executionOptions.toolCallId,
             toolId: definition.id,

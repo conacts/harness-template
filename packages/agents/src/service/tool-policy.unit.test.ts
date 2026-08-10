@@ -1,7 +1,12 @@
 import assert from "node:assert/strict"
 import { describe, it } from "vitest"
 
-import { createInvocationHash, createSanitizedToolErrorSummary } from "./tool-policy.js"
+import {
+  createInvocationHash,
+  createPreparedToolInputHash,
+  createSanitizedToolErrorSummary,
+  isPreparedToolInputHash,
+} from "./tool-policy.js"
 
 describe("agent tool policy", () => {
   it("binds sensitive input values into invocation hashes", () => {
@@ -50,6 +55,26 @@ describe("agent tool policy", () => {
     assert.match(nullHash ?? "", /^sha256:[a-f0-9]{64}$/)
     assert.match(undefinedHash ?? "", /^sha256:[a-f0-9]{64}$/)
     assert.strictEqual(omittedHash, null)
+  })
+
+  it("binds dynamic policy decisions to raw and prepared inputs", () => {
+    const reviewed = createPreparedToolInputHash({
+      agentRunId: "agent_run_1",
+      preparedInput: { amount: 100 },
+      rawInput: { amount: "100" },
+      toolId: "billing.charge",
+    })
+    const changedPreparedInput = createPreparedToolInputHash({
+      agentRunId: "agent_run_1",
+      preparedInput: { amount: 101 },
+      rawInput: { amount: "100" },
+      toolId: "billing.charge",
+    })
+
+    assert.notStrictEqual(reviewed, changedPreparedInput)
+    assert.match(reviewed, /^sha256:prepared-input-v1:[a-f0-9]{64}$/)
+    assert.strictEqual(isPreparedToolInputHash(reviewed), true)
+    assert.strictEqual(isPreparedToolInputHash("sha256:unprepared"), false)
   })
 
   it("still redacts sensitive keys from object error summaries", () => {

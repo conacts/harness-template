@@ -439,7 +439,9 @@ describe("tools", () => {
       })
 
       assert.isFalse(lowValueExecution.approvalRequired)
+      assert.deepStrictEqual(lowValueExecution.preparedInput, { amount: 99 })
       assert.isTrue(highValueExecution.approvalRequired)
+      assert.deepStrictEqual(highValueExecution.preparedInput, { amount: 100 })
       assert.isFalse(preservedLowValueExecution.approvalRequired)
       assert.isTrue(preservedHighValueExecution.approvalRequired)
       assert.strictEqual(policyEvaluationCount, 2)

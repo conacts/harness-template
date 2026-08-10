@@ -36,6 +36,7 @@ import {
   getRegisteredToolEffect,
   getRunPermissionSnapshotEffect,
   getToolDescriptorEffect,
+  isPreparedToolInputHash,
   registeredToolApprovalPolicyDecision,
   resolveToolApprovalRequiredEffect,
   resolveToolInvocationStatusEffect,
@@ -141,7 +142,11 @@ export function createAgentToolInvocationOperations(
         )
       }
 
-      if (policy.existing && Object.prototype.hasOwnProperty.call(input, "input")) {
+      if (
+        policy.existing &&
+        !isPreparedToolInputHash(policy.existing.inputHash) &&
+        Object.prototype.hasOwnProperty.call(input, "input")
+      ) {
         const requestedInputHash = createInvocationHash(
           {
             agentRunId: preparedInput.agentRunId,
@@ -735,7 +740,11 @@ const assertToolInvocationClaimableEffect = Effect.fn(
 const assertToolInvocationInputHashMatchesEffect = Effect.fn(
   "agents.service.assertToolInvocationInputHashMatches"
 )(function* (existing: AgentToolInvocationRecord, input: PreparedAgentToolInvocationInput) {
-  if (input.hasInput && existing.inputHash !== input.inputHash) {
+  if (
+    (input.hasInput || input.inputHash !== null) &&
+    input.inputHash !== undefined &&
+    existing.inputHash !== input.inputHash
+  ) {
     return yield* Effect.fail(
       new AgentsInputError({
         field: "input",

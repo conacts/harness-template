@@ -308,7 +308,7 @@ describe("AI SDK v7 agents adapter", () => {
 
   it.effect("records approval requests from the AI SDK approval policy before pausing", () =>
     Effect.gen(function* () {
-      const definition = createBillingTool()
+      const definition = createDynamicBillingTool()
       const { permissionSnapshot, repository, run, service } =
         yield* createStartedRunEffect(definition)
       const approval = createAgentAiSdkToolApproval(definition, {
@@ -344,6 +344,7 @@ describe("AI SDK v7 agents adapter", () => {
       assert.strictEqual(invocations.length, 1)
       assert.strictEqual(invocations[0]?.status, "waiting_for_approval")
       assert.strictEqual(invocations[0]?.toolCallId, "tool_call_approval_1")
+      assert.match(invocations[0]?.inputHash ?? "", /^sha256:prepared-input-v1:/)
       assert.strictEqual(approvals.length, 1)
       assert.strictEqual(approvals[0]?.toolInvocationId, invocations[0]?.id)
       assert.deepStrictEqual(approvals[0]?.metadataJson, {
@@ -438,6 +439,93 @@ describe("AI SDK v7 agents adapter", () => {
       assert.strictEqual(policyEvaluationCount, 1)
       assert.strictEqual(invocations.length, 1)
       assert.strictEqual(invocations[0]?.status, "completed")
+    })
+  )
+
+  it.effect("binds an AI SDK dynamic approval decision to the prepared input", () =>
+    Effect.gen(function* () {
+      let executionCount = 0
+      let transformCount = 0
+      const definition = defineTool({
+        id: "weather.prepared-input",
+        inputSchema: z.object({ city: z.string() }).transform(({ city }) => {
+          transformCount += 1
+          return { city: `${city}:${transformCount}` }
+        }),
+        needsApproval: () => false,
+        outputSchema: z.object({ city: z.string(), forecast: z.string() }),
+        requiredPermissions: [{ permissions: ["read"], resource: "weather" }],
+        executeEffect: ({ input }) => {
+          executionCount += 1
+
+          return Effect.succeed({
+            city: input.city,
+            forecast: "sunny",
+          })
+        },
+      })
+      const { permissionSnapshot, repository, run, service } =
+        yield* createStartedRunEffect(definition)
+      const aiTool = createAgentAiSdkTool(definition, {
+        agents: service,
+        context: testContext,
+        run,
+      })
+      const approval = createAgentAiSdkToolApproval(definition, {
+        agents: service,
+        context: testContext,
+        run,
+      })
+      const runtimeContext = createAgentWorkflowRuntimeContext({
+        context: testContext,
+        permissionSnapshot,
+        run,
+      })
+      const toolContext = {
+        ...runtimeContext,
+        toolId: definition.id,
+        toolName: definition.toolName,
+      }
+      const execute = aiTool.execute
+
+      assert.ok(execute)
+
+      const approvalRequired = yield* Effect.promise(() =>
+        Promise.resolve(
+          approval(
+            { city: "Chicago" },
+            {
+              context: toolContext,
+              messages: [],
+              toolCallId: "tool_call_prepared_input_binding",
+            }
+          )
+        )
+      )
+      const error = yield* Effect.flip(
+        Effect.tryPromise({
+          try: () =>
+            Promise.resolve(
+              execute(
+                { city: "Chicago" },
+                {
+                  context: toolContext,
+                  messages: [],
+                  toolCallId: "tool_call_prepared_input_binding",
+                }
+              )
+            ),
+          catch: (cause) => cause,
+        })
+      )
+      const invocation = repository.listToolInvocations()[0]
+
+      assert.isFalse(approvalRequired)
+      assert.instanceOf(error, AgentsSdkAdapterError)
+      assert.strictEqual(transformCount, 2)
+      assert.strictEqual(executionCount, 0)
+      assert.strictEqual(invocation?.status, "pending")
+      assert.match(invocation?.inputHash ?? "", /^sha256:prepared-input-v1:/)
     })
   )
 
@@ -864,6 +952,21 @@ function createBillingTool() {
     id: "billing.charge",
     inputSchema: z.object({ amount: z.number() }),
     needsApproval: true,
+    outputSchema: z.object({ charged: z.boolean() }),
+    requiredPermissions: [{ permissions: ["charge"], resource: "billing" }],
+    toolName: "billing_charge",
+    executeEffect: () =>
+      Effect.succeed({
+        charged: true,
+      }),
+  })
+}
+
+function createDynamicBillingTool() {
+  return defineTool({
+    id: "billing.charge",
+    inputSchema: z.object({ amount: z.number() }),
+    needsApproval: () => true,
     outputSchema: z.object({ charged: z.boolean() }),
     requiredPermissions: [{ permissions: ["charge"], resource: "billing" }],
     toolName: "billing_charge",

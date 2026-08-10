@@ -382,6 +382,7 @@ function createTestTools(): readonly RegisteredTool[] {
         Effect.succeed({
           approvalRequired: false,
           executeEffect: Effect.succeed({ forecast: "sunny" }),
+          preparedInput: {},
         }),
     },
     {
@@ -401,6 +402,7 @@ function createTestTools(): readonly RegisteredTool[] {
         Effect.succeed({
           approvalRequired: true,
           executeEffect: Effect.succeed({ charged: true }),
+          preparedInput: {},
         }),
     },
   ]

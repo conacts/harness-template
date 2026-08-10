@@ -188,7 +188,9 @@ the pending no-approval decision and the waiting approval-required decision.
 Execution reuses that durable result instead of recomputing a stateful or
 message-sensitive policy. Generic ledger callers cannot establish a dynamic
 pending approval decision; the reusable decision must come from the internal
-registered-policy evaluation path.
+registered-policy evaluation path. The durable decision is bound to a hash of
+both the raw request and the schema-prepared semantic input, so a stateful or
+nondeterministic transform cannot authorize one value and execute another.
 
 Minimum tool boundary:
 

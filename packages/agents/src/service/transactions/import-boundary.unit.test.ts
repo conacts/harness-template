@@ -199,6 +199,7 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
           "getRegisteredToolEffect",
           "getRunPermissionSnapshotEffect",
           "getToolDescriptorEffect",
+          "isPreparedToolInputHash",
           "registeredToolApprovalPolicyDecision",
           "resolveToolApprovalRequiredEffect",
           "resolveToolInvocationStatusEffect",
@@ -274,7 +275,9 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
           "validateToolInvocationExecutionLinkEffect",
         ],
       }),
-      allowedImport("./tool-policy.js", { values: ["getToolDescriptorEffect"] }),
+      allowedImport("./tool-policy.js", {
+        values: ["getToolDescriptorEffect", "isPreparedToolInputHash"],
+      }),
       allowedImport("./transactions/types.js", {
         types: ["AgentsLifecycleRepository"],
       }),

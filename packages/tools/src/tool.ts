@@ -142,6 +142,7 @@ export type PrepareRegisteredToolExecutionRequest = ToolApprovalOptions & {
 export type PreparedRegisteredToolExecution<TOutput> = {
   readonly approvalRequired: boolean
   readonly executeEffect: Effect.Effect<TOutput, ToolsServiceError>
+  readonly preparedInput: unknown
 }
 
 export function defineTool<TInput, TOutput, TError = never>(
@@ -242,6 +243,7 @@ function prepareRegisteredToolExecutionEffect<TInput, TOutput, TError>(
           input,
         })
       ),
+      preparedInput: input,
     }
   })
 }

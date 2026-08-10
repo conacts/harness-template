@@ -31,6 +31,8 @@ export const registeredToolApprovalPolicyDecision = Symbol(
   "agents.registeredToolApprovalPolicyDecision"
 )
 
+const preparedToolInputHashPrefix = "sha256:prepared-input-v1:"
+
 export const getToolDescriptorEffect = Effect.fn("agents.service.getToolDescriptor")(function* (
   toolsService: ToolsService,
   toolId: string
@@ -258,6 +260,26 @@ export function createInvocationHash(
   }
 
   return null
+}
+
+export function createPreparedToolInputHash(input: {
+  readonly agentRunId: string
+  readonly preparedInput: unknown
+  readonly rawInput: unknown
+  readonly toolId: string
+}): string {
+  const hash = hashUnknown({
+    agentRunId: input.agentRunId,
+    preparedInput: input.preparedInput,
+    rawInput: input.rawInput,
+    toolId: input.toolId,
+  })
+
+  return `${preparedToolInputHashPrefix}${hash.slice("sha256:".length)}`
+}
+
+export function isPreparedToolInputHash(value: string | null | undefined): boolean {
+  return value?.startsWith(preparedToolInputHashPrefix) === true
 }
 
 export function createSanitizedToolErrorSummary(
