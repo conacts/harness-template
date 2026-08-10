@@ -16,7 +16,7 @@
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
     "test": "vitest run --passWithNoTests",
-    "test:e2e": "pnpm --dir ../.. harness exec sh -c 'if [ -z \"$NODE_EXTRA_CA_CERTS\" ] && [ -f \"$PORTLESS_STATE_DIR/ca.pem\" ]; then export NODE_EXTRA_CA_CERTS=\"$PORTLESS_STATE_DIR/ca.pem\"; fi; exec pnpm --filter app exec tsx e2e/run-e2e.ts'",
+    "test:e2e": "pnpm --dir ../.. harness exec pnpm --filter app exec tsx e2e/run-e2e.ts",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
     "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
     "test:watch": "vitest --watch --passWithNoTests",

@@ -295,7 +295,6 @@ describe("createDoctorReport", () => {
       path.join(context.resources.portlessStateDir, "proxy.port"),
       String(context.resources.portlessProxyPort)
     )
-    fs.writeFileSync(path.join(context.resources.portlessStateDir, "proxy.tls"), "1")
     fs.writeFileSync(
       path.join(context.resources.portlessStateDir, "routes.json"),
       `${JSON.stringify(
@@ -322,11 +321,13 @@ describe("createDoctorReport", () => {
     expect(report.ok).toBe(true)
     expect(report.portless.proxy).toMatchObject({
       expectedPort: context.resources.portlessProxyPort,
+      expectedTls: false,
       port: context.resources.portlessProxyPort,
       portMatches: true,
       running: true,
       status: "running",
-      tls: true,
+      tls: false,
+      tlsMatches: true,
     })
     expect(report.portless.routes.api).toMatchObject({
       hostname: context.resources.apiHost,
@@ -343,6 +344,23 @@ describe("createDoctorReport", () => {
       reachable: false,
       status: "stale-route",
     })
+
+    fs.writeFileSync(path.join(context.resources.portlessStateDir, "proxy.tls"), "1")
+    const mismatchedReport = await createDoctorReport(context, {
+      checkTcpPort: async ({ port }) =>
+        port === context.resources.portlessProxyPort ? listeningPort : closedPort,
+      checkPostgres: async () => connectedPostgres,
+      checkMigrations: async () => currentMigrations,
+      checkTool,
+    })
+
+    expect(mismatchedReport.portless.proxy).toMatchObject({
+      expectedTls: false,
+      status: "misconfigured",
+      tls: true,
+      tlsMatches: false,
+    })
+    expect(mismatchedReport.portless.proxy.error).toContain("configured for HTTPS; expected HTTP")
   })
 })
 
