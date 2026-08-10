@@ -32,6 +32,10 @@ most 10 pages in any collection. These limits bound one model invocation. They
 do not limit the total evidence a pull request may require and do not make a
 large pull request ineligible for review.
 
+The initial pass-0 manifest has no pass ledger, so it may contain at most one
+page per collection. Every later pass may use the full 10-page budget with the
+page and cursor-transition ledgers below.
+
 The per-pass page ledger must equal the actual cumulative `pageCount` increase
 for each continuing scan, or the complete page count for a newly identified
 scan. A cursor, snapshot, item inventory, or exhaustion change without that
@@ -43,6 +47,8 @@ across pages; page counts cannot hide a skipped cursor or discarded earlier
 evidence. A pass that reads more than one page also records every page's input
 and output cursor. The cursor ledger must start at the prior `nextCursor`, chain
 without gaps, and end at the collection's recorded cursor state.
+Collection scan IDs are append-only history: a new scan ID is recorded once and
+cannot be replayed after a later scan supersedes it.
 
 When the next required chunk or page would exceed a pass budget, stop before
 reading it, append the next valid `codex-review-progress` manifest, release the

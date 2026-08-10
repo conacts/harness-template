@@ -92,6 +92,7 @@ function hasManifestContainerShape(value) {
     Array.isArray(value.requiredCollectionKinds) &&
     Array.isArray(value.sources) &&
     Array.isArray(value.collections) &&
+    Array.isArray(value.collectionScanHistory) &&
     Array.isArray(value.passes) &&
     Array.isArray(value.findings) &&
     Array.isArray(value.failures) &&
@@ -184,6 +185,14 @@ export function validateReviewProgressManifest(manifest) {
   }
 
   const collections = objectArray(manifest.collections, "collections", failures)
+  const collectionScanHistory = stringArray(
+    manifest.collectionScanHistory,
+    "collectionScanHistory",
+    failures
+  )
+  if (new Set(collectionScanHistory).size !== collectionScanHistory.length) {
+    failures.push("collectionScanHistory contains duplicates")
+  }
   /** @type {Set<string>} */
   const collectionIds = new Set()
   /** @type {Set<string>} */
@@ -212,6 +221,9 @@ export function validateReviewProgressManifest(manifest) {
     } else {
       collectionScanIds.add(collection.scanId)
     }
+    if (!collectionScanHistory.includes(collection.scanId)) {
+      failures.push(`collection ${String(collection.id)} scanId is missing from scan history`)
+    }
     if (
       typeof collection.snapshotHash !== "string" ||
       !sha256Pattern.test(collection.snapshotHash)
@@ -225,8 +237,8 @@ export function validateReviewProgressManifest(manifest) {
     }
     if (!Number.isInteger(collection.pageCount) || collection.pageCount < 0) {
       failures.push(`collection ${String(collection.id)} has an invalid pageCount`)
-    } else if (manifest.pass === 0 && collection.pageCount > REVIEW_COLLECTION_PASS_PAGE_BUDGET) {
-      failures.push(`collection ${String(collection.id)} exceeds the pass-0 collection page budget`)
+    } else if (manifest.pass === 0 && collection.pageCount > 1) {
+      failures.push(`collection ${String(collection.id)} pass 0 cannot contain more than one page`)
     }
     if (!Number.isInteger(collection.itemCount) || collection.itemCount < 0) {
       failures.push(`collection ${String(collection.id)} has an invalid itemCount`)
@@ -272,6 +284,15 @@ export function validateReviewProgressManifest(manifest) {
         `collection ${String(collection.id)} itemCount does not match observedSourceIds`
       )
     }
+  }
+  if (
+    manifest.pass === 0 &&
+    hashReviewProgressValue(collectionScanHistory) !==
+      hashReviewProgressValue(
+        [...collectionScanIds].sort((left, right) => left.localeCompare(right))
+      )
+  ) {
+    failures.push("pass 0 collectionScanHistory must exactly match its collection scan IDs")
   }
 
   const sources = objectArray(manifest.sources, "sources", failures)

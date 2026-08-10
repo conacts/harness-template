@@ -243,8 +243,20 @@ export function collectReviewProgressCollectionTransitionFailures(
     previous.collections.map((collection) => [collection.id, collection])
   )
   const currentCollectionIds = new Set(current.collections.map((collection) => collection.id))
-  const previousScanIds = new Set(previous.collections.map((collection) => collection.scanId))
+  const previousScanIds = new Set(previous.collectionScanHistory)
   const reviewKeyChanged = previous.key !== current.key
+  const expectedScanHistory = normalizeStringArray([
+    ...previous.collectionScanHistory,
+    ...current.collections
+      .filter((collection) => previousCollections.get(collection.id)?.scanId !== collection.scanId)
+      .map((collection) => collection.scanId),
+  ])
+  if (
+    hashReviewProgressValue(current.collectionScanHistory) !==
+    hashReviewProgressValue(expectedScanHistory)
+  ) {
+    failures.push("collectionScanHistory does not match the prior manifest")
+  }
 
   for (const [collectionId, pageCount] of Object.entries(collectionPages)) {
     if (!currentCollectionIds.has(collectionId)) {
@@ -442,6 +454,7 @@ export function calculateInventoryHash(manifest) {
     key: manifest.key,
     requiredSourceKinds: manifest.requiredSourceKinds,
     requiredCollectionKinds: manifest.requiredCollectionKinds,
+    collectionScanHistory: manifest.collectionScanHistory,
     sources: manifest.sources.map(sourceInventoryRecord),
     collections: manifest.collections,
   })

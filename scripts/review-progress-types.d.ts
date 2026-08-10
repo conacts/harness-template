@@ -108,6 +108,7 @@ export interface ReviewProgressManifest {
   requiredCollectionKinds: string[]
   sources: ReviewProgressSource[]
   collections: ReviewProgressCollection[]
+  collectionScanHistory: string[]
   passes: ReviewProgressPassRecord[]
   findings: ReviewProgressFinding[]
   failures: ReviewProgressFailure[]

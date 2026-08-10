@@ -81,10 +81,11 @@ function makeSource({ kind, id = `source:${kind}:primary`, tokens = [1], version
  * @returns {ReviewProgressCollection}
  */
 function makeCollection(kind, sourceIds, overrides = {}) {
+  const scanId = overrides.scanId ?? `scan:${kind}:v1`
   return {
     id: `collection:${kind}`,
     kind,
-    scanId: `scan:${kind}:v1`,
+    scanId,
     snapshotHash: hashReviewProgressValue({ kind, sourceIds, version: "v1" }),
     pageSize: 100,
     pageCount: 1,
@@ -758,15 +759,93 @@ void test("preserves expanded required kinds across reconciliation and marker ch
   )
 })
 
-void test("limits the initial collection scan to one pass budget", () => {
+void test("limits the unledgered initial collection scan to one page", () => {
   const source = makeSource({ kind: "pr_comments", tokens: [1] })
-  const collection = makeCollection("pr_comments", [source.id], { pageCount: 11 })
+  const collection = makeCollection("pr_comments", [source.id], { pageCount: 2 })
   assert.throws(
     () =>
       createReviewProgressManifest(makeSnapshot({ sources: [source], collections: [collection] })),
     (error) =>
       error instanceof ReviewProgressValidationError &&
-      error.message.includes("exceeds the pass-0 collection page budget")
+      error.message.includes("pass 0 cannot contain more than one page")
+  )
+})
+
+void test("rejects collection scan ids replayed from earlier in the chain", () => {
+  const comment = makeSource({ kind: "pr_comments", tokens: [1] })
+  const scanA = makeCollection("pr_comments", [comment.id], {
+    scanId: "scan:pr_comments:A",
+  })
+  const snapshotA = makeSnapshot({ sources: [comment], collections: [scanA] })
+  const initial = createReviewProgressManifest(snapshotA)
+  const completeA = advanceReviewProgress(initial, snapshotA, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+  })
+
+  const scanB = makeCollection("pr_comments", [comment.id], {
+    scanId: "scan:pr_comments:B",
+    snapshotHash: hashReviewProgressValue("scan B"),
+  })
+  const snapshotB = makeSnapshot({
+    recordedAt: "2026-08-10T12:10:00.000Z",
+    sources: [comment],
+    collections: [scanB],
+  })
+  const completeB = advanceReviewProgress(completeA, snapshotB, {
+    coveredChunkIds: [],
+    collectionPages: { "collection:pr_comments": 1 },
+  })
+  assert.deepEqual(
+    completeB.collectionScanHistory.filter((scanId) => scanId.startsWith("scan:pr_comments:")),
+    ["scan:pr_comments:A", "scan:pr_comments:B"]
+  )
+
+  const replaySnapshot = makeSnapshot({
+    recordedAt: "2026-08-10T12:20:00.000Z",
+    sources: [comment],
+    collections: [scanA],
+  })
+  assert.throws(
+    () =>
+      advanceReviewProgress(completeB, replaySnapshot, {
+        coveredChunkIds: [],
+        collectionPages: { "collection:pr_comments": 1 },
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("reuses historical scanId scan:pr_comments:A")
+  )
+
+  const forgedReplay = structuredClone(completeB)
+  forgedReplay.pass = 3
+  forgedReplay.recordedAt = "2026-08-10T12:20:00.000Z"
+  forgedReplay.parentManifestHash = completeB.manifestHash
+  forgedReplay.collections = forgedReplay.collections.map((collection) =>
+    collection.kind === "pr_comments" ? structuredClone(scanA) : collection
+  )
+  forgedReplay.collectionScanHistory = forgedReplay.collectionScanHistory.filter(
+    (scanId) => scanId !== "scan:pr_comments:B"
+  )
+  forgedReplay.passes.push({
+    number: 3,
+    key: forgedReplay.key,
+    coveredChunks: [],
+    tokenCount: 0,
+    collectionPages: { "collection:pr_comments": 1 },
+    collectionCursorTransitions: {},
+  })
+  forgedReplay.inventoryHash = calculateInventoryHash(forgedReplay)
+  forgedReplay.status = calculateStatus(forgedReplay)
+  forgedReplay.manifestHash = hashReviewProgressManifest(forgedReplay)
+  assert.equal(forgedReplay.status, "complete")
+
+  assert.throws(
+    () => assertReviewProgressChain([initial, completeA, completeB, forgedReplay]),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      (error.message.includes("reuses a prior scanId") ||
+        error.message.includes("scanHistory does not match the prior manifest"))
   )
 })
 

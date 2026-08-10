@@ -89,6 +89,9 @@ export function createReviewProgressManifest(snapshot) {
         : normalizeStringArray(snapshot.requiredCollectionKinds),
     sources: snapshot.sources.map(normalizeSnapshotSource),
     collections: snapshot.collections.map(normalizeSnapshotCollection),
+    collectionScanHistory: normalizeStringArray(
+      snapshot.collections.map((collection) => collection.scanId)
+    ),
     passes: [],
     findings: [],
     failures: [],
@@ -168,9 +171,25 @@ function reconcileManifest(manifest, snapshot) {
 
   const next = clone(manifest)
   const previousSources = new Map(next.sources.map((source) => [source.id, source]))
+  const previousCollections = new Map(
+    next.collections.map((collection) => [collection.id, collection])
+  )
   const previousFindings = next.findings
   const incomingSources = snapshot.sources.map(normalizeSnapshotSource)
   const incomingCollections = snapshot.collections.map(normalizeSnapshotCollection)
+  const collectionScanHistory = new Set(next.collectionScanHistory)
+  for (const incomingCollection of incomingCollections) {
+    const previousCollection = previousCollections.get(incomingCollection.id)
+    if (incomingCollection.scanId === previousCollection?.scanId) {
+      continue
+    }
+    if (collectionScanHistory.has(incomingCollection.scanId)) {
+      throw new ReviewProgressValidationError([
+        `collection ${incomingCollection.id} reuses historical scanId ${incomingCollection.scanId}`,
+      ])
+    }
+    collectionScanHistory.add(incomingCollection.scanId)
+  }
   const incomingSourceIds = new Set(incomingSources.map((source) => source.id))
   const incomingCollectionMap = new Map(
     incomingCollections.map((collection) => [collection.id, collection])
@@ -271,6 +290,7 @@ function reconcileManifest(manifest, snapshot) {
   next.requiredCollectionKinds = requiredCollectionKinds
   next.sources = reconciledSources
   next.collections = incomingCollections
+  next.collectionScanHistory = normalizeStringArray([...collectionScanHistory])
   next.findings = retainedFindings
   next.lineage = {
     reusedChunkIds: normalizeStringArray(reusedChunkIds),
