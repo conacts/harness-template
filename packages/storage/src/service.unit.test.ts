@@ -13,12 +13,7 @@ import {
   StorageProviderResolutionError,
 } from "./errors.js"
 import type { StorageProviderTextResult, StorageProviderUploadResult } from "./blob.js"
-import type {
-  CreateStorageObjectRecordInput,
-  StorageObjectRecord,
-  StorageObjectRepository,
-  UpdateStorageObjectStatusInput,
-} from "./repository.js"
+import type { StorageObjectRecord, StorageObjectRepository } from "./repository.js"
 import type {
   DeleteStorageProviderObjectInput,
   ReadStorageProviderObjectTextInput,
@@ -27,11 +22,12 @@ import type {
   UploadStorageProviderObjectInput,
 } from "./providers/types.js"
 import { createStorageService, STORAGE_UPLOAD_SETTLEMENT_LEASE_MS } from "./service.js"
+import { createMemoryStorageObjectRepository } from "./testing/index.js"
 
 describe("createStorageService", () => {
   it.effect("reserves pending storage object metadata", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const service = createStorageService({
         createId: () => "obj_1",
         getRepository: () => repository,
@@ -78,7 +74,7 @@ describe("createStorageService", () => {
 
   it.effect("uploads bytes to a reserved deterministic object key and marks it available", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const blobService = createMemoryStorageBlobService()
       const abortController = new AbortController()
       const service = createStorageService({
@@ -131,7 +127,7 @@ describe("createStorageService", () => {
 
   it.effect("accepts a provider-neutral lifecycle service without Vercel alias methods", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const storedText = new Map<string, string>()
       const requestedProviders: string[] = []
       const provider: StorageLifecycleProviderService = {
@@ -218,7 +214,7 @@ describe("createStorageService", () => {
 
   it.effect("preserves a custom provider error through the generic lifecycle contract", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const providerError = new TestStorageProviderError("s3 upload unavailable")
       const provider: StorageLifecycleProviderService<TestStorageProviderError> = {
         deleteStorageObjectEffect: () => Effect.void,
@@ -265,7 +261,7 @@ describe("createStorageService", () => {
   it.effect("classifies injected provider resolution failures as provider errors", () =>
     Effect.gen(function* () {
       const providerError = new TestStorageProviderError("s3 credentials unavailable")
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const service = createStorageService({
         createId: () => "obj_1",
         getBlobService: () => Promise.reject(providerError),
@@ -303,7 +299,7 @@ describe("createStorageService", () => {
 
   it.effect("allows only one concurrent upload to claim a pending reservation", () =>
     Effect.gen(function* () {
-      const memoryRepository = createMemoryStorageObjectRepository()
+      const memoryRepository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const repository = synchronizeInitialUploadReads(memoryRepository)
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
@@ -353,7 +349,7 @@ describe("createStorageService", () => {
 
   it.effect("uploads ArrayBufferView bodies by snapshotting the viewed bytes", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
         createId: () => "obj_1",
@@ -397,7 +393,7 @@ describe("createStorageService", () => {
 
   it.effect("rejects upload bodies that do not match reserved byte metadata", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
         createId: () => "obj_1",
@@ -441,7 +437,7 @@ describe("createStorageService", () => {
 
   it.effect("rejects upload bodies that do not match reserved checksum metadata", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
         createId: () => "obj_1",
@@ -478,7 +474,7 @@ describe("createStorageService", () => {
 
   it.effect("marks a reserved object failed when provider upload fails", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const blobService = createMemoryStorageBlobService({
         uploadError: new Error("blob unavailable"),
       })
@@ -525,7 +521,7 @@ describe("createStorageService", () => {
 
   it.effect("repairs provider failures after both inline settlement writes fail", () =>
     Effect.gen(function* () {
-      const memoryRepository = createMemoryStorageObjectRepository()
+      const memoryRepository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const repository = failStorageObjectUploadSettlementUpdates(memoryRepository, 2)
       const uploadCause = new Error("blob unavailable")
       const blobService = createMemoryStorageBlobService({
@@ -608,7 +604,7 @@ describe("createStorageService", () => {
 
   it.effect("surfaces a failed metadata transition after provider upload failure", () =>
     Effect.gen(function* () {
-      const memoryRepository = createMemoryStorageObjectRepository()
+      const memoryRepository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const repository = failStorageObjectStatusUpdate(memoryRepository, "failed")
       const blobService = createMemoryStorageBlobService({
         uploadError: new Error("blob unavailable"),
@@ -657,7 +653,7 @@ describe("createStorageService", () => {
 
   it.effect("deletes provider bytes by reserved key before marking metadata deleted", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
         createId: () => "obj_1",
@@ -701,7 +697,7 @@ describe("createStorageService", () => {
 
   it.effect("marks pending objects deleted without deleting provider bytes first", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
         createId: () => "obj_1",
@@ -737,7 +733,7 @@ describe("createStorageService", () => {
 
   it.effect("reports an unattempted reservation disposition without provider deletion", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
         createId: () => "obj_1",
@@ -773,7 +769,7 @@ describe("createStorageService", () => {
 
   it.effect("tombstones failed rows without upload markers and makes repair idempotent", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
         createId: () => "obj_1",
@@ -828,7 +824,7 @@ describe("createStorageService", () => {
 
   it.effect("keeps a raced unsettled upload repairable across repeated deletes", () =>
     Effect.gen(function* () {
-      const memoryRepository = createMemoryStorageObjectRepository()
+      const memoryRepository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const repository = racePendingDeleteWithUploadAttempt(memoryRepository)
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
@@ -874,7 +870,7 @@ describe("createStorageService", () => {
 
   it.effect("cleans up uploaded bytes when final metadata transition loses to delete", () =>
     Effect.gen(function* () {
-      const memoryRepository = createMemoryStorageObjectRepository()
+      const memoryRepository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const repository = rejectAvailableTransitionAsDeleted(memoryRepository)
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
@@ -925,7 +921,7 @@ describe("createStorageService", () => {
 
   it.effect("fails loudly when uploaded bytes cannot be marked available", () =>
     Effect.gen(function* () {
-      const memoryRepository = createMemoryStorageObjectRepository()
+      const memoryRepository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const repository = failStorageObjectStatusUpdate(memoryRepository, "available")
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
@@ -975,7 +971,7 @@ describe("createStorageService", () => {
 
   it.effect("repairs successful uploads after both inline settlement writes fail", () =>
     Effect.gen(function* () {
-      const memoryRepository = createMemoryStorageObjectRepository()
+      const memoryRepository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const repository = failStorageObjectUploadSettlementUpdates(memoryRepository, 2)
       const blobService = createMemoryStorageBlobService()
       let currentTime = stableDate
@@ -1042,7 +1038,7 @@ describe("createStorageService", () => {
 
   it.effect("repairs a possible uploaded orphan by deleting bytes and tombstoning metadata", () =>
     Effect.gen(function* () {
-      const memoryRepository = createMemoryStorageObjectRepository()
+      const memoryRepository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const repository = failStorageObjectStatusUpdate(memoryRepository, "available")
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
@@ -1108,7 +1104,7 @@ describe("createStorageService", () => {
 
   it.effect("keeps possible bytes discoverable when repair deletion fails", () =>
     Effect.gen(function* () {
-      const memoryRepository = createMemoryStorageObjectRepository()
+      const memoryRepository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const repository = failStorageObjectStatusUpdate(memoryRepository, "available")
       const blobService = createMemoryStorageBlobService({
         deleteError: new Error("provider unavailable"),
@@ -1165,7 +1161,7 @@ describe("createStorageService", () => {
   )
 
   it("keeps an in-flight upload repairable until uploader cleanup settles", async () => {
-    const repository = createMemoryStorageObjectRepository()
+    const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
     const blobService = createInFlightUploadRepairBlobService()
     const service = createStorageService({
       createId: () => "obj_1",
@@ -1246,7 +1242,7 @@ describe("createStorageService", () => {
 
   it.effect("does not call the provider when upload-attempt persistence fails", () =>
     Effect.gen(function* () {
-      const memoryRepository = createMemoryStorageObjectRepository()
+      const memoryRepository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const repository = failStorageObjectStatusUpdate(memoryRepository, "pending")
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
@@ -1285,7 +1281,7 @@ describe("createStorageService", () => {
 
   it.effect("rejects a blind upload retry while possible bytes require repair", () =>
     Effect.gen(function* () {
-      const memoryRepository = createMemoryStorageObjectRepository()
+      const memoryRepository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const repository = failStorageObjectStatusUpdate(memoryRepository, "available")
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
@@ -1334,7 +1330,7 @@ describe("createStorageService", () => {
 
   it.effect("surfaces provider cleanup failure after an upload loses to delete", () =>
     Effect.gen(function* () {
-      const memoryRepository = createMemoryStorageObjectRepository()
+      const memoryRepository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const repository = rejectAvailableTransitionAsDeleted(memoryRepository)
       const blobService = createMemoryStorageBlobService({
         deleteError: new Error("blob cleanup unavailable"),
@@ -1385,7 +1381,7 @@ describe("createStorageService", () => {
 
   it.effect("leaves metadata non-deleted when provider deletion fails", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const blobService = createMemoryStorageBlobService({
         deleteError: new Error("blob delete unavailable"),
       })
@@ -1439,7 +1435,7 @@ describe("createStorageService", () => {
 
   it.effect("fails loudly when deleted bytes cannot be tombstoned", () =>
     Effect.gen(function* () {
-      const memoryRepository = createMemoryStorageObjectRepository()
+      const memoryRepository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const repository = failStorageObjectStatusUpdate(memoryRepository, "deleted")
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
@@ -1492,7 +1488,7 @@ describe("createStorageService", () => {
 
   it.effect("allows metadata-only deletion when the caller owns byte cleanup", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const blobService = createMemoryStorageBlobService({
         deleteError: new Error("provider deletion must not be called"),
       })
@@ -1535,7 +1531,7 @@ describe("createStorageService", () => {
 
   it.effect("reads available storage object text through owner-scoped metadata", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const blobService = createMemoryStorageBlobService({
         textByObjectKey: new Map([["orgs/org_1/documents/obj_1/notes.txt", "hello\nworld"]]),
       })
@@ -1581,7 +1577,7 @@ describe("createStorageService", () => {
 
   it.effect("rejects byte operations for unsupported providers without an injected service", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const service = createStorageService({
         createId: () => "obj_1",
         getRepository: () => repository,
@@ -1646,7 +1642,7 @@ describe("createStorageService", () => {
 
   it.effect("rejects text reads for unavailable storage objects", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const blobService = createMemoryStorageBlobService()
       const service = createStorageService({
         createId: () => "obj_1",
@@ -1683,7 +1679,7 @@ describe("createStorageService", () => {
 
   it.effect("marks storage objects available with checksum metadata", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const service = createStorageService({
         createId: () => "obj_1",
         getRepository: () => repository,
@@ -1715,7 +1711,7 @@ describe("createStorageService", () => {
 
   it.effect("marks pending storage objects failed", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const service = createStorageService({
         createId: () => "obj_1",
         getRepository: () => repository,
@@ -1745,7 +1741,7 @@ describe("createStorageService", () => {
 
   it.effect("rejects invalid storage object lifecycle transitions", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const service = createStorageService({
         createId: () => "obj_1",
         getRepository: () => repository,
@@ -1782,7 +1778,7 @@ describe("createStorageService", () => {
 
   it.effect("gets and lists storage object metadata through owner input", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const service = createStorageService({
         createId: createIdSequence(["obj_1", "obj_2"]),
         getRepository: () => repository,
@@ -1831,7 +1827,7 @@ describe("createStorageService", () => {
 
   it.effect("requires owner scope for reads and lifecycle transitions", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const service = createStorageService({
         createId: () => "obj_1",
         getRepository: () => repository,
@@ -1882,7 +1878,7 @@ describe("createStorageService", () => {
 
   it.effect("keeps list queries scoped to the normalized organization", () =>
     Effect.gen(function* () {
-      const repository = createMemoryStorageObjectRepository()
+      const repository = createMemoryStorageObjectRepository({ now: () => stableDate })
       const service = createStorageService({
         createId: createIdSequence(["obj_1", "obj_2", "obj_3"]),
         getRepository: () => repository,
@@ -1941,7 +1937,7 @@ describe("createStorageService", () => {
   it.effect("fails with typed errors for invalid reservations", () =>
     Effect.gen(function* () {
       const service = createStorageService({
-        getRepository: () => createMemoryStorageObjectRepository(),
+        getRepository: () => createMemoryStorageObjectRepository({ now: () => stableDate }),
       })
       const error = yield* Effect.flip(
         service.reserveStorageObjectEffect({
@@ -1961,7 +1957,7 @@ describe("createStorageService", () => {
   it.effect("validates custom object keys during reservation", () =>
     Effect.gen(function* () {
       const service = createStorageService({
-        getRepository: () => createMemoryStorageObjectRepository(),
+        getRepository: () => createMemoryStorageObjectRepository({ now: () => stableDate }),
       })
       const error = yield* Effect.flip(
         service.reserveStorageObjectEffect({
@@ -1983,7 +1979,7 @@ describe("createStorageService", () => {
   it.effect("fails when marking a missing object deleted", () =>
     Effect.gen(function* () {
       const service = createStorageService({
-        getRepository: () => createMemoryStorageObjectRepository(),
+        getRepository: () => createMemoryStorageObjectRepository({ now: () => stableDate }),
       })
       const error = yield* Effect.flip(
         service.markStorageObjectDeletedEffect({
@@ -2022,68 +2018,6 @@ function createIdSequence(ids: string[]): () => string {
     index += 1
 
     return id
-  }
-}
-
-function createMemoryStorageObjectRepository(): StorageObjectRepository {
-  const records = new Map<string, StorageObjectRecord>()
-
-  return {
-    createStorageObjectEffect: (input) =>
-      Effect.sync(() => {
-        const record = createStorageObjectRecord(input)
-
-        records.set(record.id, record)
-
-        return record
-      }),
-    findStorageObjectByIdEffect: (input) =>
-      Effect.sync(() => {
-        const record = records.get(input.storageObjectId)
-
-        return record && storageObjectMatchesScope(record, input) ? record : null
-      }),
-    listStorageObjectsEffect: (input) =>
-      Effect.sync(() =>
-        [...records.values()].filter(
-          (record) =>
-            record.organizationId === input.organizationId &&
-            record.ownerId === input.ownerId &&
-            record.ownerType === input.ownerType
-        )
-      ),
-    updateStorageObjectStatusEffect: (input) =>
-      Effect.sync(() => {
-        const record = records.get(input.storageObjectId)
-
-        if (!record || !storageObjectMatchesScope(record, input)) {
-          return null
-        }
-
-        if (input.expectedStatus && record.status !== input.expectedStatus) {
-          return null
-        }
-
-        if (
-          input.expectedUploadAttemptedAt !== undefined &&
-          record.uploadAttemptedAt?.getTime() !== input.expectedUploadAttemptedAt?.getTime()
-        ) {
-          return null
-        }
-
-        if (
-          input.expectedUploadSettledAt !== undefined &&
-          record.uploadSettledAt?.getTime() !== input.expectedUploadSettledAt?.getTime()
-        ) {
-          return null
-        }
-
-        const updated = updateStorageObjectRecord(record, input)
-
-        records.set(record.id, updated)
-
-        return updated
-      }),
   }
 }
 
@@ -2221,66 +2155,6 @@ function failStorageObjectUploadSettlementUpdates(
 
       return repository.updateStorageObjectStatusEffect(input)
     },
-  }
-}
-
-function storageObjectMatchesScope(
-  record: StorageObjectRecord,
-  input: {
-    readonly organizationId: string | null
-    readonly ownerId: string
-    readonly ownerType: string
-  }
-): boolean {
-  return (
-    record.organizationId === input.organizationId &&
-    record.ownerId === input.ownerId &&
-    record.ownerType === input.ownerType
-  )
-}
-
-function createStorageObjectRecord(input: CreateStorageObjectRecordInput): StorageObjectRecord {
-  return {
-    availableAt: null,
-    bucket: input.bucket ?? "default",
-    byteSize: input.byteSize,
-    checksumSha256: input.checksumSha256 ?? null,
-    contentType: input.contentType,
-    createdAt: stableDate,
-    createdByUserId: input.createdByUserId ?? null,
-    deletedAt: null,
-    id: input.id,
-    objectKey: input.objectKey,
-    organizationId: input.organizationId ?? null,
-    originalFilename: input.originalFilename ?? null,
-    ownerId: input.ownerId,
-    ownerType: input.ownerType,
-    provider: input.provider ?? "vercel_blob",
-    purpose: input.purpose,
-    status: input.status ?? "pending",
-    uploadAttemptedAt: null,
-    uploadSettledAt: null,
-    updatedAt: stableDate,
-    visibility: input.visibility ?? "private",
-  }
-}
-
-function updateStorageObjectRecord(
-  record: StorageObjectRecord,
-  input: UpdateStorageObjectStatusInput
-): StorageObjectRecord {
-  return {
-    ...record,
-    availableAt: input.availableAt === undefined ? record.availableAt : input.availableAt,
-    checksumSha256:
-      input.checksumSha256 === undefined ? record.checksumSha256 : input.checksumSha256,
-    deletedAt: input.deletedAt === undefined ? record.deletedAt : input.deletedAt,
-    status: input.status,
-    uploadAttemptedAt:
-      input.uploadAttemptedAt === undefined ? record.uploadAttemptedAt : input.uploadAttemptedAt,
-    uploadSettledAt:
-      input.uploadSettledAt === undefined ? record.uploadSettledAt : input.uploadSettledAt,
-    updatedAt: stableDate,
   }
 }
 

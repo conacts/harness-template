@@ -284,6 +284,58 @@ Use the declared package entrypoints to keep that boundary observable:
   re-exports provider-owned APIs and may therefore evaluate their runtime
   requirements; new provider-neutral consumers should use `/core`.
 
+### DB-free testing fixture
+
+`@repo/storage/testing` exports `createMemoryStorageObjectRepository` and the
+narrow `createStorageTestHarness`. The harness composes that repository, the
+existing process-local memory byte adapter, and the real `StorageService` with
+deterministic ids and time. It is intended for package tests and disposable
+consumer probes that need the complete reserve, upload, read, list, repair, and
+delete lifecycle without Postgres or provider environment variables.
+
+```ts
+import { createStorageTestHarness } from "@repo/storage/testing"
+import { Effect } from "effect"
+
+const { storageService } = createStorageTestHarness()
+const owner = {
+  organizationId: "org_storage_test",
+  type: "organization" as const,
+}
+
+const contentText = await Effect.runPromise(
+  Effect.gen(function* () {
+    const reserved = yield* storageService.reserveStorageObjectEffect({
+      byteSize: 5,
+      contentType: "text/plain",
+      owner,
+      purpose: "document",
+    })
+
+    yield* storageService.uploadReservedStorageObjectEffect({
+      body: "hello",
+      owner,
+      storageObjectId: reserved.id,
+    })
+
+    const read = yield* storageService.readStorageObjectTextEffect({
+      owner,
+      storageObjectId: reserved.id,
+    })
+
+    return read.contentText
+  })
+)
+```
+
+The memory repository preserves exact owner scope, lifecycle compare-and-set
+fields, settlement and repair metadata, production list ordering, typed
+uniqueness failures, and defensive copies of returned records. The harness
+models memory bytes as a testing substitution for records tagged
+`vercel_blob`; it does not add a durable `local_fake` provider, choose a
+self-hosted storage backend, or create any runtime fallback. Applications must
+still select and configure a documented durable provider explicitly.
+
 `createStorageService()` defers the default Vercel adapter import until a byte
 operation needs it. The adapter resolves `BLOB_READ_WRITE_TOKEN` lazily only
 when that operation does not supply its own token, so app-owned explicit
