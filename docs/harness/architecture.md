@@ -93,9 +93,9 @@ graph, enters the repository-wide deny set. A runtime-free export therefore
 cannot bypass the boundary by importing an internal child of a classified
 entrypoint directly, by reaching that child through the owning package's
 `imports` aliases, or by selecting a non-default Node export branch.
-Static side-effect and dynamic imports remain part of that graph when comments
-precede the module specifier; dynamic import options or attributes are also
-supported.
+Static re-exports, side-effect imports, and dynamic imports remain part of that
+graph when comments precede the module specifier; dynamic import options or
+attributes are also supported.
 Runtime-free targets contained in that transitive graph remain denied; their
 runtime-free classification does not subtract them from the adapter or
 framework graph.

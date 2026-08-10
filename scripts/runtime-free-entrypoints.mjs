@@ -677,9 +677,14 @@ function listRuntimeImportSpecifiers(file) {
   const source = readFileSync(file, "utf8")
   /** @type {Set<string>} */
   const specifiers = new Set()
+  const moduleTrivia = String.raw`(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*(?:\r?\n|$))`
+  const requiredModuleTrivia = `${moduleTrivia}+`
   const patterns = [
     /\bimport(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*(?:\r?\n|$))+(?!type\b)(?:[^"'`;]+?\s+from\s+)?(["'])([^"']+)\1/g,
-    /\bexport\s+(?!type\b)(?:\*[^"'`;]*|\{[^}]*\})\s+from\s+(["'])([^"']+)\1/g,
+    new RegExp(
+      String.raw`\bexport${requiredModuleTrivia}(?!type\b)(?:\*[^"'\`;]*|\{[^}]*\})${requiredModuleTrivia}from${requiredModuleTrivia}(["'])([^"']+)\1`,
+      "g"
+    ),
     /\bimport\s*\((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*(?:\r?\n|$))*(["'])([^"']+)\1(?=\s*[,)])/g,
     /\brequire\s*\(\s*(["'])([^"']+)\1\s*\)/g,
     /\bimport\s*\((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*(?:\r?\n|$))*(`)((?:(?!\$\{)[^`\r\n])+)\1(?=\s*[,)])/g,
