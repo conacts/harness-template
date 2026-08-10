@@ -1842,10 +1842,90 @@ function isLoaderCapturedBeforeRange(identifier, range) {
     const functionContainsDeclaration =
       current.getStart() <= range.declaration.getStart() && current.end >= range.declaration.end
 
-    return !functionContainsDeclaration && current.end <= range.start
+    return (
+      !functionContainsDeclaration &&
+      current.end <= range.start &&
+      isFunctionInvokedDuringRange(current, range)
+    )
   }
 
   return false
+}
+
+/**
+ * @param {import("typescript").FunctionLikeDeclaration} functionLike
+ * @param {{ declaration: import("typescript").VariableDeclaration, end: number, start: number }} range
+ */
+function isFunctionInvokedDuringRange(functionLike, range) {
+  const binding = readFunctionBinding(functionLike)
+
+  if (binding === null) {
+    return false
+  }
+
+  let invoked = false
+
+  /** @param {import("typescript").Node} node */
+  const visit = (node) => {
+    if (
+      !invoked &&
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      node.expression.text === binding.name &&
+      node.getStart() >= range.start &&
+      node.getStart() < range.end &&
+      functionBindingScopesIdentifier(binding.declaration, node.expression) &&
+      !isIdentifierShadowed(node.expression, new Set([binding.declaration]))
+    ) {
+      invoked = true
+      return
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(functionLike.getSourceFile())
+  return invoked
+}
+
+/**
+ * @param {import("typescript").FunctionLikeDeclaration} functionLike
+ * @returns {{ declaration: import("typescript").FunctionDeclaration | import("typescript").VariableDeclaration, name: string } | null}
+ */
+function readFunctionBinding(functionLike) {
+  if (ts.isFunctionDeclaration(functionLike) && functionLike.name !== undefined) {
+    return { declaration: functionLike, name: functionLike.name.text }
+  }
+
+  const parent = functionLike.parent
+
+  return ts.isVariableDeclaration(parent) &&
+    parent.initializer === functionLike &&
+    ts.isIdentifier(parent.name)
+    ? { declaration: parent, name: parent.name.text }
+    : null
+}
+
+/**
+ * @param {import("typescript").FunctionDeclaration | import("typescript").VariableDeclaration} declaration
+ * @param {import("typescript").Identifier} identifier
+ */
+function functionBindingScopesIdentifier(declaration, identifier) {
+  if (ts.isVariableDeclaration(declaration)) {
+    return variableDeclarationScopesIdentifier(declaration, identifier)
+  }
+
+  const scope = declaration.parent
+
+  for (let current = identifier.parent; ; current = current.parent) {
+    if (current === scope) {
+      return true
+    }
+
+    if (ts.isSourceFile(current)) {
+      return false
+    }
+  }
 }
 
 /**
@@ -2068,7 +2148,9 @@ function statementDeclaresName(statement, name, ignoredDeclarations) {
     (ts.isFunctionDeclaration(statement) ||
       ts.isClassDeclaration(statement) ||
       ts.isEnumDeclaration(statement)) &&
-    statement.name?.text === name
+    statement.name?.text === name &&
+    !ignoredDeclarations.has(statement) &&
+    !ignoredDeclarations.has(statement.name)
   ) {
     return true
   }

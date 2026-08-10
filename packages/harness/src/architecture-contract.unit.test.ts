@@ -2655,6 +2655,11 @@ process.exit(23)
       runtimeSource:
         'import { createRequire } from "node:module"\nlet load\nconst invoke = () => load("./runtime-internal.cjs")\nload = createRequire(import.meta.url)\ninvoke()\nexport const runtime = true\n',
     },
+    {
+      importForm: "pre-assignment function captures",
+      runtimeSource:
+        'import { createRequire } from "node:module"\nlet load\nfunction invoke() { return load("./runtime-internal.cjs") }\nload = createRequire(import.meta.url)\ninvoke()\nexport const runtime = true\n',
+    },
   ])(
     "follows createRequire aliases from $importForm inside a classified runtime-adapter graph",
     ({ runtimeSource }) => {
@@ -2710,6 +2715,35 @@ process.exit(23)
         fs.writeFileSync(
           path.join(packageDirectory, mode, "runtime.mjs"),
           'import { createRequire } from "node:module"\nconst localLoader = () => undefined\nlet load = localLoader\nload("./shared.mjs")\nload = createRequire(import.meta.url)\nexport const runtime = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "shared.mjs"),
+          "export const shared = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(6)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("limits captured createRequire aliases to invocations after assignment", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+
+    try {
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./shared.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime.mjs"),
+          'import { createRequire } from "node:module"\nconst localLoader = () => undefined\nlet load = localLoader\nconst invoke = () => load("./shared.mjs")\ninvoke()\nload = createRequire(import.meta.url)\nexport const runtime = true\n'
         )
         fs.writeFileSync(
           path.join(packageDirectory, mode, "shared.mjs"),
