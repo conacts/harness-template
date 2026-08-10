@@ -69,6 +69,50 @@ describe("architecture contract checker", () => {
     }
   })
 
+  it("discovers malformed probe keys read through runtimeEnv parameters", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const guardedEntrypoint = `
+if (process.env.RUNTIME_ENV_PARAMETER_ONLY === "malformed-runtime-free-probe") {
+  throw new Error("malformed runtimeEnv parameter value")
+}
+export const contract = true
+`
+
+    try {
+      fs.writeFileSync(
+        path.join(packageDirectory, "src/env.ts"),
+        `
+type RuntimeEnv = { readonly RUNTIME_ENV_PARAMETER_ONLY?: string }
+export const readRuntimeEnv = (runtimeEnv: RuntimeEnv = process.env) =>
+  runtimeEnv.RUNTIME_ENV_PARAMETER_ONLY
+`
+      )
+      fs.writeFileSync(path.join(packageDirectory, "src/core.mjs"), guardedEntrypoint)
+      fs.writeFileSync(path.join(packageDirectory, "dist/core.mjs"), guardedEntrypoint)
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(
+        report.failures.map(({ code, environment, mode }) => ({ code, environment, mode }))
+      ).toEqual([
+        {
+          code: "RUNTIME_FREE_COLD_IMPORT_FAILED",
+          environment: "malformed-unrelated-env",
+          mode: "source",
+        },
+        {
+          code: "RUNTIME_FREE_COLD_IMPORT_FAILED",
+          environment: "malformed-unrelated-env",
+          mode: "production",
+        },
+      ])
+      expect(report.probes).toBe(6)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("bounds a cold import that retains an event-loop handle", () => {
     const tempRoot = createEntrypointFixture({
       eagerImport: "development-persistent-handle",
