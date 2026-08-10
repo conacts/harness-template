@@ -918,6 +918,16 @@ fs.copyFileSync(
 
   it.each([
     {
+      loader: "comment-bearing dynamic import",
+      runtimeSource:
+        'await import(/* webpackChunkName: "runtime" */ "./runtime-internal.mjs")\nexport const runtime = true\n',
+    },
+    {
+      loader: "line-comment-bearing dynamic import",
+      runtimeSource:
+        'await import(\n  // Runtime-only edge.\n  "./runtime-internal.mjs"\n)\nexport const runtime = true\n',
+    },
+    {
       loader: "option-bearing dynamic import",
       runtimeSource:
         'await import("./runtime-internal.mjs", { with: {} })\nexport const runtime = true\n',
