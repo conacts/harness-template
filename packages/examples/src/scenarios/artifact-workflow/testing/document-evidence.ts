@@ -15,10 +15,10 @@ import {
   type EvidenceCitationRecord,
   type EvidenceClaimRecord,
 } from "@repo/evidence"
-import type { StorageObjectRecord, StorageService } from "@repo/storage"
+import type { StorageObjectRecord } from "@repo/storage"
 
 import { reserveAndUploadTextEffect } from "./storage.js"
-import type { ArtifactWorkflowActor, ArtifactWorkflowAuditContext } from "./types.js"
+import type { ArtifactWorkflowMaterializationContext } from "./types.js"
 import { createSequenceIdFactory, requireFirstEffect, sha256 } from "./utilities.js"
 
 const sourceText =
@@ -38,57 +38,49 @@ export type MaterializedArtifactWorkflowDocumentEvidence = {
 
 export const materializeArtifactWorkflowDocumentEvidenceEffect = Effect.fn(
   "examples.local.materializeArtifactWorkflowDocumentEvidence"
-)(function* (input: {
-  readonly actor: ArtifactWorkflowActor
-  readonly auditContext: ArtifactWorkflowAuditContext
-  readonly organizationId: string
-  readonly runId: string
-  readonly storageService: StorageService
-  readonly userId: string
-  readonly workspaceId: string
-}) {
+)(function* (context: ArtifactWorkflowMaterializationContext) {
   const sourceStorageObject = yield* reserveAndUploadTextEffect({
     body: sourceText,
     contentType: "text/plain",
-    createdByUserId: input.userId,
+    createdByUserId: context.userId,
     originalFilename: "security-policy.txt",
-    organizationId: input.organizationId,
+    organizationId: context.organizationId,
     purpose: "document",
-    storageService: input.storageService,
+    storageService: context.storageService,
   })
   const documentsService = createDocumentsService({
-    createChunkId: createSequenceIdFactory(`docchunk_examples_int_${input.runId}`),
-    createDocumentId: createSequenceIdFactory(`doc_examples_int_${input.runId}`),
-    createParseRunId: createSequenceIdFactory(`docparse_examples_int_${input.runId}`),
-    createSourceSpanId: createSequenceIdFactory(`docspan_examples_int_${input.runId}`),
-    createVersionId: createSequenceIdFactory(`docver_examples_int_${input.runId}`),
-    storage: input.storageService,
+    createChunkId: createSequenceIdFactory(`docchunk_examples_int_${context.runId}`),
+    createDocumentId: createSequenceIdFactory(`doc_examples_int_${context.runId}`),
+    createParseRunId: createSequenceIdFactory(`docparse_examples_int_${context.runId}`),
+    createSourceSpanId: createSequenceIdFactory(`docspan_examples_int_${context.runId}`),
+    createVersionId: createSequenceIdFactory(`docver_examples_int_${context.runId}`),
+    storage: context.storageService,
   })
-  const documentsAuthorization = createDocumentAuthorization(input.organizationId)
+  const documentsAuthorization = createDocumentAuthorization(context.organizationId)
   const documentRecord = yield* documentsService.createDocumentEffect({
-    actor: input.actor,
+    actor: context.actor,
     authorization: documentsAuthorization,
-    context: input.auditContext,
-    createdByUserId: input.userId,
-    organizationId: input.organizationId,
+    context: context.auditContext,
+    createdByUserId: context.userId,
+    organizationId: context.organizationId,
     sourceType: "upload",
     title: "Security Policy",
   })
   const documentVersion = yield* documentsService.createUploadDocumentVersionEffect({
-    actor: input.actor,
+    actor: context.actor,
     authorization: documentsAuthorization,
-    context: input.auditContext,
+    context: context.auditContext,
     documentId: documentRecord.id,
-    organizationId: input.organizationId,
+    organizationId: context.organizationId,
     storageObjectId: sourceStorageObject.id,
   })
   const parseResult = yield* documentsService.parseUploadedTextDocumentVersionEffect({
-    actor: input.actor,
+    actor: context.actor,
     authorization: documentsAuthorization,
-    context: input.auditContext,
+    context: context.auditContext,
     documentVersionId: documentVersion.id,
     maxChunkCharacters: 2_000,
-    organizationId: input.organizationId,
+    organizationId: context.organizationId,
   })
   const documentChunk = yield* requireFirstEffect(
     parseResult.chunks,
@@ -99,49 +91,49 @@ export const materializeArtifactWorkflowDocumentEvidenceEffect = Effect.fn(
     "Expected uploaded text parsing to create a source span."
   )
   const evidenceService = createEvidenceService({
-    createCitationId: createSequenceIdFactory(`ecite_examples_int_${input.runId}`),
-    createClaimId: createSequenceIdFactory(`eclaim_examples_int_${input.runId}`),
+    createCitationId: createSequenceIdFactory(`ecite_examples_int_${context.runId}`),
+    createClaimId: createSequenceIdFactory(`eclaim_examples_int_${context.runId}`),
   })
   const claim = yield* evidenceService.createClaimEffect({
-    actor: input.actor,
-    authorization: createEvidenceAuthorization(input.organizationId),
+    actor: context.actor,
+    authorization: createEvidenceAuthorization(context.organizationId),
     claimText: "Customer data is encrypted at rest.",
-    context: input.auditContext,
-    createdByUserId: input.userId,
-    organizationId: input.organizationId,
+    context: context.auditContext,
+    createdByUserId: context.userId,
+    organizationId: context.organizationId,
     sourceResource: {
       id: documentRecord.id,
       type: "document",
     },
-    workspaceId: input.workspaceId,
+    workspaceId: context.workspaceId,
   })
   const evidenceCitation = yield* evidenceService.attachCitationEffect({
-    actor: input.actor,
-    authorization: createEvidenceAuthorization(input.organizationId),
-    context: input.auditContext,
+    actor: context.actor,
+    authorization: createEvidenceAuthorization(context.organizationId),
+    context: context.auditContext,
     documentChunkId: documentChunk.id,
     documentId: documentRecord.id,
     documentSourceSpanId: documentSourceSpan.id,
     documentVersionId: documentVersion.id,
     evidenceClaimId: claim.id,
-    organizationId: input.organizationId,
+    organizationId: context.organizationId,
     quoteHash: sha256(documentChunk.contentText),
     quoteText: documentChunk.contentText,
     relation: "supports",
   })
   const supportedClaim = yield* evidenceService.updateClaimSupportStatusEffect({
-    actor: input.actor,
-    authorization: createEvidenceAuthorization(input.organizationId),
+    actor: context.actor,
+    authorization: createEvidenceAuthorization(context.organizationId),
     confidenceScore: 94,
-    context: input.auditContext,
+    context: context.auditContext,
     evidenceClaimId: claim.id,
-    organizationId: input.organizationId,
+    organizationId: context.organizationId,
     supportStatus: "supported",
   })
   const documentChunks = yield* documentsService.listDocumentChunksEffect({
     authorization: documentsAuthorization,
     documentVersionId: documentVersion.id,
-    organizationId: input.organizationId,
+    organizationId: context.organizationId,
   })
 
   return {

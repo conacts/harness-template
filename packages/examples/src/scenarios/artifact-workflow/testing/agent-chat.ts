@@ -28,11 +28,10 @@ import {
   exportToolSurfaceIds,
   exportToolSurfaceNames,
 } from "@repo/exports"
-import type { StorageService } from "@repo/storage"
 import { createToolsService } from "@repo/tools"
 
 import type { MaterializedArtifactWorkflowExport } from "./export-artifact.js"
-import type { ArtifactWorkflowActor, ArtifactWorkflowAuditContext } from "./types.js"
+import type { ArtifactWorkflowMaterializationContext } from "./types.js"
 import { createSequenceIdFactory } from "./utilities.js"
 
 export type MaterializedArtifactWorkflowAgentChat = {
@@ -57,20 +56,15 @@ export type MaterializedArtifactWorkflowAgentChat = {
 export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
   "examples.local.materializeArtifactWorkflowAgentChat"
 )(function* (input: {
-  readonly actor: ArtifactWorkflowActor
-  readonly auditContext: ArtifactWorkflowAuditContext
+  readonly context: ArtifactWorkflowMaterializationContext
   readonly exportResult: MaterializedArtifactWorkflowExport
-  readonly organizationId: string
-  readonly runId: string
-  readonly storageService: StorageService
-  readonly userId: string
-  readonly workspaceId: string
 }) {
+  const { context } = input
   const agentToolsService = createToolsService({
     tools: [
       createRegisteredMarkdownExportTool(
         createExportsService({
-          storage: input.storageService,
+          storage: context.storageService,
         })
       ),
     ],
@@ -89,56 +83,56 @@ export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
       storageObject: (link) =>
         Effect.succeed(
           link.resourceId === input.exportResult.exportStorageObject.id
-            ? { organizationId: input.organizationId }
+            ? { organizationId: context.organizationId }
             : null
         ),
     }),
-    createArtifactId: createSequenceIdFactory(`agent_artifact_examples_int_${input.runId}`),
-    createPermissionSnapshotId: createSequenceIdFactory(`agent_perm_examples_int_${input.runId}`),
-    createProfileId: createSequenceIdFactory(`agent_profile_examples_int_${input.runId}`),
-    createRunId: createSequenceIdFactory(`agent_run_examples_int_${input.runId}`),
-    createStepId: createSequenceIdFactory(`agent_step_examples_int_${input.runId}`),
-    createToolInvocationId: createSequenceIdFactory(`agent_tool_examples_int_${input.runId}`),
+    createArtifactId: createSequenceIdFactory(`agent_artifact_examples_int_${context.runId}`),
+    createPermissionSnapshotId: createSequenceIdFactory(`agent_perm_examples_int_${context.runId}`),
+    createProfileId: createSequenceIdFactory(`agent_profile_examples_int_${context.runId}`),
+    createRunId: createSequenceIdFactory(`agent_run_examples_int_${context.runId}`),
+    createStepId: createSequenceIdFactory(`agent_step_examples_int_${context.runId}`),
+    createToolInvocationId: createSequenceIdFactory(`agent_tool_examples_int_${context.runId}`),
     tools: agentToolsService,
   })
   const agentContext = {
-    actor: input.actor,
+    actor: context.actor,
     authorization: {
       actor: {
-        organizationId: input.organizationId,
+        organizationId: context.organizationId,
         type: "user",
-        userId: input.actor.id,
-        workspaceId: input.workspaceId,
+        userId: context.actor.id,
+        workspaceId: context.workspaceId,
       },
       permissionGrants: createAgentPermissionGrants(),
     },
-    correlationId: input.auditContext.correlationId,
-    organizationId: input.organizationId,
-    requestId: input.auditContext.requestId,
-    workspaceId: input.workspaceId,
+    correlationId: context.auditContext.correlationId,
+    organizationId: context.organizationId,
+    requestId: context.auditContext.requestId,
+    workspaceId: context.workspaceId,
   } satisfies AgentOrganizationContext
   const profile = yield* agentsService.createAgentProfileEffect(agentContext, {
     defaultModelProfile: "fast",
     description: "Materialized artifact workflow test profile.",
     name: "Artifact Workflow Agent",
-    slug: `artifact-workflow-${input.runId}`,
+    slug: `artifact-workflow-${context.runId}`,
   })
   const chatService = createChatService({
-    createChatId: createSequenceIdFactory(`chat_examples_int_${input.runId}`),
-    createMessageId: createSequenceIdFactory(`chatmsg_examples_int_${input.runId}`),
-    createParticipantId: createSequenceIdFactory(`chatpart_examples_int_${input.runId}`),
-    createStreamId: createSequenceIdFactory(`chatstream_examples_int_${input.runId}`),
+    createChatId: createSequenceIdFactory(`chat_examples_int_${context.runId}`),
+    createMessageId: createSequenceIdFactory(`chatmsg_examples_int_${context.runId}`),
+    createParticipantId: createSequenceIdFactory(`chatpart_examples_int_${context.runId}`),
+    createStreamId: createSequenceIdFactory(`chatstream_examples_int_${context.runId}`),
     executionLinks: createChatExecutionLinkValidator({
       agentRuns: createAgentRunTargetReader(agentsService),
     }),
   })
   const chatContext = {
-    actor: input.actor,
+    actor: context.actor,
     authorization: {
       actor: {
-        organizationId: input.organizationId,
+        organizationId: context.organizationId,
         type: "user",
-        userId: input.actor.id,
+        userId: context.actor.id,
       },
       permissionGrants: [
         { permissions: ["create", "read"], resource: "chat" },
@@ -147,28 +141,28 @@ export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
         { permissions: ["create", "update"], resource: "chat_stream" },
       ],
     },
-    context: input.auditContext,
-    organizationId: input.organizationId,
-    workspaceId: input.workspaceId,
+    context: context.auditContext,
+    organizationId: context.organizationId,
+    workspaceId: context.workspaceId,
   } satisfies ChatOrganizationContext
   const chat = yield* chatService.createChatEffect(chatContext, {
-    ownerUserId: input.userId,
+    ownerUserId: context.userId,
     title: "Evidence Packet Request",
     visibility: "private",
-    workspaceId: input.workspaceId,
+    workspaceId: context.workspaceId,
   })
   const chatUserParticipant = yield* chatService.addChatParticipantEffect(chatContext, {
     chatId: chat.id,
     participantType: "user",
-    userId: input.userId,
-    workspaceId: input.workspaceId,
+    userId: context.userId,
+    workspaceId: context.workspaceId,
   })
   const chatAgentParticipant = yield* chatService.addChatParticipantEffect(chatContext, {
     agentProfileId: profile.id,
     chatId: chat.id,
     displayName: "Artifact Workflow Agent",
     participantType: "agent",
-    workspaceId: input.workspaceId,
+    workspaceId: context.workspaceId,
   })
   const userMessage = yield* chatService.postChatMessageEffect(chatContext, {
     chatId: chat.id,
@@ -180,7 +174,7 @@ export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
     ],
     role: "user",
     source: "human",
-    workspaceId: input.workspaceId,
+    workspaceId: context.workspaceId,
   })
   const startedRun = yield* agentsService.startAgentRunEffect(agentContext, {
     agentProfileId: profile.id,
@@ -191,12 +185,12 @@ export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
     origin: "chat",
     permissions: ["export_artifact:create"],
     triggerMessageId: userMessage.id,
-    workspaceId: input.workspaceId,
+    workspaceId: context.workspaceId,
   })
   const stream = yield* chatService.startChatStreamEffect(chatContext, {
     agentRunId: startedRun.run.id,
     chatId: chat.id,
-    workspaceId: input.workspaceId,
+    workspaceId: context.workspaceId,
   })
   const toolInvocation = yield* agentsService.recordAgentToolInvocationEffect(agentContext, {
     agentRunId: startedRun.run.id,
@@ -222,7 +216,7 @@ export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
       status: "completed",
     },
     status: "completed",
-    toolCallId: `tool_call_examples_int_${input.runId}`,
+    toolCallId: `tool_call_examples_int_${context.runId}`,
     toolId: exportToolSurfaceIds.createMarkdownExport,
     toolName: exportToolSurfaceNames.createMarkdownExport,
   })
@@ -258,7 +252,7 @@ export const materializeArtifactWorkflowAgentChatEffect = Effect.fn(
     ],
     role: "assistant",
     source: "agent",
-    workspaceId: input.workspaceId,
+    workspaceId: context.workspaceId,
   })
   const completedStream = yield* chatService.completeChatStreamEffect(chatContext, {
     chatId: chat.id,
