@@ -153,7 +153,7 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
     allowedImportSignatures: [
       allowedImport("effect", { values: ["Effect"] }),
       allowedImport("@repo/audit", { types: ["AuditService"] }),
-      allowedImport("@repo/tools", { types: ["ToolDescriptor"] }),
+      allowedImport("@repo/tools", { types: ["RegisteredTool", "ToolDescriptor"] }),
       allowedImport("../access.js", {
         values: ["agentToolAccessResource", "requireAgentActionAccessEffect"],
       }),
@@ -168,11 +168,13 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
         values: ["AgentsInputError", "AgentsNotFoundError", "AgentsStateError"],
       }),
       allowedImport("../repository/index.js", {
-        types: ["AgentToolInvocationRecord"],
+        types: ["AgentRunRecord", "AgentToolInvocationRecord"],
       }),
       allowedImport("./dependencies.js", { types: ["AgentsServiceDependencies"] }),
       allowedImport("./json.js", { values: ["snapshotAgentJsonObject"] }),
-      allowedImport("./records.js", { values: ["getNonTerminalRunRecordEffect"] }),
+      allowedImport("./records.js", {
+        values: ["getNonTerminalRunRecordEffect", "getRunRecordEffect"],
+      }),
       allowedImport("./scope.js", {
         values: [
           "assertContextEffect",
@@ -181,7 +183,11 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
         ],
       }),
       allowedImport("./status.js", {
-        values: ["isTerminalToolInvocationStatus", "normalizeToolInvocationTimestampsEffect"],
+        values: [
+          "isTerminalRunStatus",
+          "isTerminalToolInvocationStatus",
+          "normalizeToolInvocationTimestampsEffect",
+        ],
       }),
       allowedImport("./tool-policy.js", {
         values: [
@@ -190,8 +196,11 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
           "assertToolPermissionsEffect",
           "createInvocationHash",
           "createSanitizedToolErrorSummary",
+          "getRegisteredToolEffect",
           "getRunPermissionSnapshotEffect",
           "getToolDescriptorEffect",
+          "isPreparedToolInputHash",
+          "registeredToolApprovalPolicyDecision",
           "resolveToolApprovalRequiredEffect",
           "resolveToolInvocationStatusEffect",
         ],
@@ -202,6 +211,7 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
       allowedImport("./types.js", {
         types: [
           "AgentsService",
+          "ClaimAgentToolInvocationInput",
           "PreflightAgentToolInvocationInput",
           "RecordAgentToolInvocationInput",
         ],
@@ -209,7 +219,7 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
     ],
     allowedAdditionalLifecycleBindings: ["createToolInvocationId"],
     expectedFactoryName: "createAgentToolInvocationOperations",
-    expectedLifecycleCalls: 1,
+    expectedLifecycleCalls: 2,
     relativePath: "tool-invocations.ts",
   },
   {
@@ -265,7 +275,9 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
           "validateToolInvocationExecutionLinkEffect",
         ],
       }),
-      allowedImport("./tool-policy.js", { values: ["getToolDescriptorEffect"] }),
+      allowedImport("./tool-policy.js", {
+        values: ["getToolDescriptorEffect", "isPreparedToolInputHash"],
+      }),
       allowedImport("./transactions/types.js", {
         types: ["AgentsLifecycleRepository"],
       }),

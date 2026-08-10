@@ -6,7 +6,11 @@ import { Argument, CliError, Command, Flag } from "effect/unstable/cli"
 import { setupRootLocalEnvEffect } from "../bootstrap-env.js"
 import { setupCodexLocalEnvEffect, startCodexEffect } from "../codex.js"
 import { loadHarnessConfigEffect } from "../config.js"
-import { resolveHarnessContextEffect, resolveHarnessRepoRootEffect } from "../context.js"
+import {
+  HARNESS_INTERNAL_WORKSPACE_SOURCE_ENV_VAR,
+  resolveHarnessContextEffect,
+  resolveHarnessRepoRootEffect,
+} from "../context.js"
 import { setupHarnessDatabaseEffect } from "../database.js"
 import { cleanupHarnessDevProcessesEffect } from "../dev-cleanup.js"
 import { createDoctorReportEffect } from "../doctor.js"
@@ -88,10 +92,13 @@ export function mergeHarnessExecEnv(options: {
   readonly nodeExtraCaCerts?: string
   readonly runtimeEnv: Record<string, string>
   readonly shellEnv: NodeJS.ProcessEnv
+  readonly workspaceSource: "explicit" | "implicit"
 }): NodeJS.ProcessEnv {
   return {
     ...options.runtimeEnv,
     ...options.shellEnv,
+    [HARNESS_INTERNAL_WORKSPACE_SOURCE_ENV_VAR]: options.workspaceSource,
+    PORTLESS_HTTPS: options.runtimeEnv.PORTLESS_HTTPS,
     PORTLESS_STATE_DIR: options.runtimeEnv.PORTLESS_STATE_DIR,
     HARNESS_PORTLESS_PROXY_PORT: options.runtimeEnv.HARNESS_PORTLESS_PROXY_PORT,
     ...(options.nodeExtraCaCerts !== undefined && options.nodeExtraCaCerts.length > 0
@@ -645,6 +652,7 @@ const runExecCommandEffect = Effect.fn("harness.cli.exec")(function* (
       context,
     })
     const nodeExtraCaCerts = yield* resolveNodeExtraCaCertsEffect({
+      portlessHttps: runtimeEnv.PORTLESS_HTTPS,
       portlessStateDir: runtimeEnv.PORTLESS_STATE_DIR,
       shellEnv: options.env,
     })
@@ -653,6 +661,7 @@ const runExecCommandEffect = Effect.fn("harness.cli.exec")(function* (
       nodeExtraCaCerts,
       runtimeEnv,
       shellEnv: options.env,
+      workspaceSource: context.workspace.source,
     })
     childCwd = context.repoRoot
   }
@@ -706,6 +715,7 @@ const runPortlessServiceCommandEffect = Effect.fn("harness.cli.portless.service"
   const context = yield* resolveContextEffect({ options })
   const runtimeEnv = yield* readRuntimeEnvEffect({ context })
   const nodeExtraCaCerts = yield* resolveNodeExtraCaCertsEffect({
+    portlessHttps: runtimeEnv.PORTLESS_HTTPS,
     portlessStateDir: runtimeEnv.PORTLESS_STATE_DIR,
     shellEnv: options.env,
   })
@@ -713,6 +723,7 @@ const runPortlessServiceCommandEffect = Effect.fn("harness.cli.portless.service"
     nodeExtraCaCerts,
     runtimeEnv,
     shellEnv: options.env,
+    workspaceSource: context.workspace.source,
   })
   const service = context.resources.services[config.serviceKey]
   const exitCode = yield* launchPortlessServiceEffect({
@@ -757,6 +768,7 @@ const readRuntimeEnvEffect = Effect.fn("harness.cli.readRuntimeEnv")(function* (
 })
 
 function resolveNodeExtraCaCertsEffect(options: {
+  readonly portlessHttps: string | undefined
   readonly portlessStateDir: string | undefined
   readonly shellEnv: NodeJS.ProcessEnv
 }): Effect.Effect<string | undefined> {
@@ -769,6 +781,10 @@ function resolveNodeExtraCaCertsEffect(options: {
         options.shellEnv.NODE_EXTRA_CA_CERTS.length > 0
       ) {
         return options.shellEnv.NODE_EXTRA_CA_CERTS
+      }
+
+      if (options.portlessHttps !== "1") {
+        return undefined
       }
 
       if (options.portlessStateDir === undefined || options.portlessStateDir.length === 0) {

@@ -22,6 +22,8 @@ import {
 import { createHarnessRuntimeEnvRecord } from "./runtime-env.js"
 import { resolveResourceWorkspaceSlug, resolveWorkspaceIdentity } from "./workspace.js"
 
+export const HARNESS_INTERNAL_WORKSPACE_SOURCE_ENV_VAR = "HARNESS_INTERNAL_WORKSPACE_SOURCE"
+
 export type HarnessContext = {
   config: ResolvedHarnessConfig
   env: {
@@ -211,6 +213,7 @@ const resolveHarnessContextProgram = Effect.fn("harness.context.resolve.program"
           databasePrefix: config.postgres.databasePrefix,
           email: config.email,
           leasedPorts: resourceLease.ports,
+          portlessProtocol: config.portless.protocol,
           privateSeed,
           stateDir,
           studio: config.studio,
@@ -347,17 +350,39 @@ const resolveConfiguredWorkspaceIdentityEffect = Effect.fn(
 }) {
   return yield* mapContextError(
     Effect.try({
-      try: () =>
-        resolveWorkspaceIdentity({
+      try: () => {
+        const processWorkspace = options.processEnv[options.config.workspace.envVar]
+        const configuredOverride =
+          processWorkspace ??
+          options.localEnv[options.config.workspace.envVar] ??
+          options.config.workspace.slug
+        const implicitIdentity = resolveWorkspaceIdentity({
           canonicalRepoRoot: options.repoRoot,
           cwdBasename: path.basename(options.repoRoot),
           cwdParentBasename: path.basename(path.dirname(options.repoRoot)),
-          override:
-            options.processEnv[options.config.workspace.envVar] ??
-            options.localEnv[options.config.workspace.envVar] ??
-            options.config.workspace.slug,
+          override: undefined,
           projectName: options.config.projectName,
-        }),
+        })
+        const inheritedSource = options.processEnv[HARNESS_INTERNAL_WORKSPACE_SOURCE_ENV_VAR]
+        const inheritedImplicitIdentity =
+          inheritedSource === "implicit" &&
+          processWorkspace !== undefined &&
+          resolveWorkspaceIdentity({
+            canonicalRepoRoot: options.repoRoot,
+            cwdBasename: path.basename(options.repoRoot),
+            cwdParentBasename: path.basename(path.dirname(options.repoRoot)),
+            override: processWorkspace,
+            projectName: options.config.projectName,
+          }).slug === implicitIdentity.slug
+
+        return resolveWorkspaceIdentity({
+          canonicalRepoRoot: options.repoRoot,
+          cwdBasename: path.basename(options.repoRoot),
+          cwdParentBasename: path.basename(path.dirname(options.repoRoot)),
+          override: inheritedImplicitIdentity ? undefined : configuredOverride,
+          projectName: options.config.projectName,
+        })
+      },
       catch: (cause) => cause,
     })
   )

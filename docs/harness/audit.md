@@ -284,7 +284,10 @@ it.effect("records redacted audit history", () =>
 `createAuditTestHarness` returns `{ auditService, auditRepository }`. It builds
 the real `createAuditService` over `createMemoryAuditEventRepository`, so
 normalization, metadata redaction, limits, and typed repository failures stay on
-the production code path. Each harness owns a fresh monotonic
+the production code path. The injected testing composition does not load the
+Drizzle repository or database schema; the service loads its live default
+repository only when an operation runs without an injected repository. Each
+harness owns a fresh monotonic
 `audit_test_<n>` id sequence. The default service and repository clocks both use
 fresh `Date` instances initialized from `auditTestDate`, so mutating a returned
 test record cannot change a later event's clock. Callers may override `createId`

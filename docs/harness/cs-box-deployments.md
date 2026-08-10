@@ -39,8 +39,8 @@ normal merge boundary.
 | Deploy-trigger implementation | A repository-owned GitHub Actions workflow; this does not exist yet |
 | Dokploy project, database, deployment history, and runtime state | Dokploy on `cs-box` |
 | Deployment credentials and application secrets | GitHub and Dokploy secret stores, never Git |
-| Codex prompts, host overlays, runner, and systemd units | The private `.codex/automations` submodule |
-| Installed Codex automation configuration | Rendered host files under `~/.codex`; installed files are never edited directly |
+| Future Codex automation catalog and runtime | [`conacts/codex-server`](https://github.com/conacts/codex-server), including its root `automations/` catalog |
+| Currently installed Codex transition runtime | Existing `cs-box` systemd user units and support files; frozen until a separately proven scheduler cutover |
 
 Repository docs own durable boundaries. Dokploy, GitHub Actions, and systemd
 own current execution evidence. Linear owns changing issue status and
@@ -70,8 +70,9 @@ performing host operations.
 - A repository-scoped GitHub Actions runner named `cs-box-dokploy` is online.
   Its labels include `cs-box` and `dokploy-deploy`, and its unprivileged
   systemd user service is enabled and active.
-- The Codex automation submodule is installed at its repository-pinned
-  revision, and its systemd timers are enabled.
+- Legacy Codex delivery timers remain enabled from the previously installed
+  transition runtime. They are operational host state, not a source that this
+  repository updates.
 
 ### Not Implemented
 
@@ -85,6 +86,9 @@ performing host operations.
   pre-migration backup, failed-deploy recovery, or rollback has been proven.
 - No end-to-end staging journey has correlated a pushed Git SHA with the
   running SHA and verified browser auth plus durable state across a redeploy.
+- `codex-server` has not been deployed through Dokploy on `cs-box`, and no
+  authoritative scheduler cutover from the installed systemd timers has been
+  performed.
 
 The host still has a standalone `harness-template-postgres` container outside
 Dokploy's application topology. It is not the target staging database and must
@@ -172,33 +176,28 @@ Before calling automatic deployment complete, record evidence for:
 Until this proof exists, describe the application path as **prepared** or
 **partially implemented**, not automatic.
 
-## Codex Automation Deployment
+## Codex Automation Transition
 
-The Codex delivery control plane is already versioned separately in
-`.codex/automations`. Its configuration deployment is an operator action:
+[`conacts/codex-server`](https://github.com/conacts/codex-server) is the sole
+source for future server-hosted Codex automation. Its root `automations/`
+directory owns repository registrations, automation metadata, coordination
+configuration, and prompts. This harness keeps the repository-specific delivery
+contracts that those prompts instruct Codex to read; it does not pin or copy the
+deployable catalog.
 
-```bash
-.codex/automations/scripts/check
-.codex/automations/scripts/diff-host cs-box
-.codex/automations/scripts/deploy cs-box --apply
-```
+The systemd timers and runner already installed on `cs-box` remain a frozen
+transition runtime. They may continue operating until the replacement proves
+manual admission, isolated worktree setup, narrow `codex exec` execution,
+durable run records, and authenticated inspection. Do not render new
+configuration through the retired path, edit installed support files or units
+directly, or treat those timers as the source for future changes.
 
-The apply command validates the source, renders the `cs-box` overlay, creates a
-timestamped backup outside the repository, installs the prompts and runner,
-reloads the systemd user manager, and enables or disables the declared timers.
-Once installed, systemd starts the scheduled Codex roles automatically.
-
-Do not edit `~/.codex/automations`, the installed runner, or installed systemd
-units directly. Change the private submodule, validate it there, deploy it
-through the guarded script, and update this repository's gitlink.
-
-At the snapshot date, eight timers are enabled, but the installed runner's
-execution allowlist contains only the five delivery roles. The backlog curator,
-weekly planner, and sprint review/retro timers are installed but their role ids
-are rejected by that runner. Treat those three governance schedules as
-unavailable until the automation source and installed runner are reconciled.
-This discrepancy does not enable or block application deployment, but it does
-affect claims that the full Codex control plane is active.
+Authoritative scheduling belongs in `codex-server` only after manual execution
+is reliable. Its scheduler cutover is a separate, reversible host operation
+with explicit acceptance evidence; source consolidation alone neither deploys
+`codex-server` nor disables the installed timers. The Harness application
+deployment and Codex delivery runtime remain separate Dokploy workloads and
+must not call or bypass each other's review and merge boundaries.
 
 ## Safe Inspection
 

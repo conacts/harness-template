@@ -1,6 +1,18 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from "node:fs"
+import os from "node:os"
+import path from "node:path"
 
+import { HarnessCommandError } from "./errors.js"
 import {
   runSignoffCiEffect,
   setupSignoffEffect,
@@ -11,6 +23,7 @@ import {
   type SignoffCommandRunner,
   type SignoffCommandSpec,
 } from "./signoff.js"
+import { createSignoffTimingSession, type SignoffTimingRecord } from "./signoff-timing.js"
 
 const HEAD = "1234567890abcdef1234567890abcdef12345678"
 
@@ -88,7 +101,10 @@ describe("runSignoffCiEffect", () => {
   it.effect("runs checks before publishing signoff for the exact pushed head", () =>
     Effect.gen(function* () {
       const fake = createFakeRunner()
-      const report = yield* runSignoffCiEffect({ cwd: "/repo", env: {} }, fake.runner)
+      const report = yield* runSignoffCiEffect(
+        { cwd: "/repo", env: {}, timing: fake.timing },
+        fake.runner
+      )
 
       assert.isTrue(report.ok)
       assert.strictEqual(report.checkedHead, HEAD)
@@ -99,25 +115,224 @@ describe("runSignoffCiEffect", () => {
         fake.calls.indexOf("inherit gh signoff ci")
       )
       assert.strictEqual(fake.calls.at(-1)?.startsWith("capture gh api "), true)
+      assert.deepStrictEqual(fake.timingRecords, [
+        {
+          schemaVersion: 1,
+          kind: "signoff-timing",
+          recordedAt: "2026-08-01T00:00:00.000Z",
+          commit: HEAD,
+          status: "success",
+          totalMs: 50,
+          phases: [
+            { name: "preflight", status: "success", durationMs: 10 },
+            { name: "checks", status: "success", durationMs: 10 },
+            { name: "repository-readback", status: "success", durationMs: 10 },
+            { name: "publish", status: "success", durationMs: 10 },
+            { name: "status-readback", status: "success", durationMs: 10 },
+          ],
+        },
+      ])
+    })
+  )
+
+  it.effect("creates fresh timing state for each Effect execution", () =>
+    Effect.gen(function* () {
+      const fake = createFakeRunner()
+      const signoff = runSignoffCiEffect(
+        { cwd: "/repo", env: {}, timing: fake.timing },
+        fake.runner
+      )
+
+      fake.timing.now()
+      const first = yield* signoff
+      const second = yield* signoff
+
+      assert.isTrue(first.ok)
+      assert.isTrue(second.ok)
+      assert.strictEqual(fake.timingRecords.length, 2)
+      for (const record of fake.timingRecords) {
+        assert.strictEqual(record.totalMs, 50)
+        assert.deepStrictEqual(record.phases, [
+          { name: "preflight", status: "success", durationMs: 10 },
+          { name: "checks", status: "success", durationMs: 10 },
+          { name: "repository-readback", status: "success", durationMs: 10 },
+          { name: "publish", status: "success", durationMs: 10 },
+          { name: "status-readback", status: "success", durationMs: 10 },
+        ])
+      }
+    })
+  )
+
+  it.effect("writes default timing evidence at the resolved repository root", () =>
+    Effect.gen(function* () {
+      const temporaryRoot = mkdtempSync(path.join(os.tmpdir(), "harness-signoff-timing-test-"))
+      const repositoryRoot = path.join(temporaryRoot, "repository")
+      const packageDirectory = path.join(repositoryRoot, "packages", "harness")
+      mkdirSync(packageDirectory, { recursive: true })
+
+      try {
+        const fake = createFakeRunner({ repoRoot: repositoryRoot })
+        const report = yield* runSignoffCiEffect(
+          {
+            cwd: packageDirectory,
+            env: {},
+            timing: {
+              now: fake.timing.now,
+              recordedAt: fake.timing.recordedAt,
+            },
+          },
+          fake.runner
+        )
+
+        assert.isTrue(report.ok)
+        assert.isFalse(existsSync(path.join(packageDirectory, ".harness")))
+        const record: unknown = JSON.parse(
+          readFileSync(
+            path.join(repositoryRoot, ".harness", "logs", "signoff-timing.jsonl"),
+            "utf8"
+          )
+        )
+        if (!isUnknownRecord(record)) {
+          throw new Error("expected signoff timing record")
+        }
+        assert.strictEqual(record.commit, HEAD)
+        assert.strictEqual(record.status, "success")
+      } finally {
+        rmSync(temporaryRoot, { force: true, recursive: true })
+      }
+    })
+  )
+
+  it("creates and repairs private signoff timing paths under umask 022", () => {
+    const repositoryRoot = mkdtempSync(
+      path.join(os.tmpdir(), "harness-signoff-timing-permissions-test-")
+    )
+    const stateDirectory = path.join(repositoryRoot, ".harness")
+    const logDirectory = path.join(stateDirectory, "logs")
+    const logPath = path.join(logDirectory, "signoff-timing.jsonl")
+    mkdirSync(path.join(repositoryRoot, ".git"))
+
+    const originalUmask = process.umask(0o022)
+
+    try {
+      createSignoffTimingSession(repositoryRoot).finish({ commit: HEAD, ok: true })
+
+      assert.strictEqual(fileMode(stateDirectory), 0o700)
+      assert.strictEqual(fileMode(logDirectory), 0o700)
+      assert.strictEqual(fileMode(logPath), 0o600)
+
+      chmodSync(stateDirectory, 0o755)
+      chmodSync(logDirectory, 0o755)
+      chmodSync(logPath, 0o644)
+
+      createSignoffTimingSession(repositoryRoot).finish({ commit: HEAD, ok: true })
+
+      assert.strictEqual(fileMode(stateDirectory), 0o700)
+      assert.strictEqual(fileMode(logDirectory), 0o700)
+      assert.strictEqual(fileMode(logPath), 0o600)
+      assert.lengthOf(readFileSync(logPath, "utf8").trim().split("\n"), 2)
+    } finally {
+      process.umask(originalUmask)
+      rmSync(repositoryRoot, { force: true, recursive: true })
+    }
+  })
+
+  it.effect("keeps first-capture failure timing at the repository root", () =>
+    Effect.gen(function* () {
+      const temporaryRoot = mkdtempSync(path.join(os.tmpdir(), "harness-signoff-timing-test-"))
+      const repositoryRoot = path.join(temporaryRoot, "repository")
+      const packageDirectory = path.join(repositoryRoot, "packages", "harness")
+      mkdirSync(path.join(repositoryRoot, ".git"), { recursive: true })
+      mkdirSync(packageDirectory, { recursive: true })
+
+      try {
+        const fake = createFakeRunner({
+          captureFailure: "capture git rev-parse --show-toplevel",
+        })
+        const error = yield* Effect.flip(
+          runSignoffCiEffect(
+            {
+              cwd: packageDirectory,
+              env: {},
+              timing: {
+                now: fake.timing.now,
+                recordedAt: fake.timing.recordedAt,
+              },
+            },
+            fake.runner
+          )
+        )
+
+        assert.instanceOf(error, HarnessCommandError)
+        assert.isFalse(existsSync(path.join(packageDirectory, ".harness")))
+        const record: unknown = JSON.parse(
+          readFileSync(
+            path.join(repositoryRoot, ".harness", "logs", "signoff-timing.jsonl"),
+            "utf8"
+          )
+        )
+        if (!isUnknownRecord(record)) {
+          throw new Error("expected signoff timing record")
+        }
+        assert.strictEqual(record.commit, "unknown")
+        assert.strictEqual(record.status, "failure")
+      } finally {
+        rmSync(temporaryRoot, { force: true, recursive: true })
+      }
+    })
+  )
+
+  it.effect("records a failed attempt when the command runner fails", () =>
+    Effect.gen(function* () {
+      const fake = createFakeRunner({
+        captureFailure: "capture git rev-parse --show-toplevel",
+      })
+      const error = yield* Effect.flip(
+        runSignoffCiEffect({ cwd: "/repo", env: {}, timing: fake.timing }, fake.runner)
+      )
+
+      assert.instanceOf(error, HarnessCommandError)
+      assert.notInclude(fake.calls, "inherit pnpm ci:pr")
+      assert.notInclude(fake.calls, "inherit gh signoff ci")
+      assert.deepStrictEqual(fake.timingRecords, [
+        {
+          schemaVersion: 1,
+          kind: "signoff-timing",
+          recordedAt: "2026-08-01T00:00:00.000Z",
+          commit: "unknown",
+          status: "failure",
+          totalMs: 10,
+          phases: [{ name: "preflight", status: "failure", durationMs: 10 }],
+        },
+      ])
     })
   )
 
   it.effect("refuses a dirty tree before checks or publication", () =>
     Effect.gen(function* () {
       const fake = createFakeRunner({ dirty: true })
-      const report = yield* runSignoffCiEffect({ cwd: "/repo", env: {} }, fake.runner)
+      const report = yield* runSignoffCiEffect(
+        { cwd: "/repo", env: {}, timing: fake.timing },
+        fake.runner
+      )
 
       assert.isFalse(report.ok)
       assert.strictEqual(report.failure?.code, "dirty-worktree")
       assert.notInclude(fake.calls, "inherit pnpm ci:pr")
       assert.notInclude(fake.calls, "inherit gh signoff ci")
+      assert.deepStrictEqual(fake.timingRecords[0]?.phases, [
+        { name: "preflight", status: "failure", durationMs: 10 },
+      ])
     })
   )
 
   it.effect("never publishes a success status when the canonical gate fails", () =>
     Effect.gen(function* () {
       const fake = createFakeRunner({ checksExitCode: 1 })
-      const report = yield* runSignoffCiEffect({ cwd: "/repo", env: {} }, fake.runner)
+      const report = yield* runSignoffCiEffect(
+        { cwd: "/repo", env: {}, timing: fake.timing },
+        fake.runner
+      )
 
       assert.isFalse(report.ok)
       assert.strictEqual(report.failure?.code, "checks-failed")
@@ -131,7 +346,10 @@ describe("runSignoffCiEffect", () => {
       const fake = createFakeRunner({
         pushedHead: "abcdefabcdefabcdefabcdefabcdefabcdefabcd",
       })
-      const report = yield* runSignoffCiEffect({ cwd: "/repo", env: {} }, fake.runner)
+      const report = yield* runSignoffCiEffect(
+        { cwd: "/repo", env: {}, timing: fake.timing },
+        fake.runner
+      )
 
       assert.isFalse(report.ok)
       assert.strictEqual(report.failure?.code, "head-not-pushed")
@@ -143,7 +361,10 @@ describe("runSignoffCiEffect", () => {
   it.effect("refuses the repository default branch", () =>
     Effect.gen(function* () {
       const fake = createFakeRunner({ branch: "main" })
-      const report = yield* runSignoffCiEffect({ cwd: "/repo", env: {} }, fake.runner)
+      const report = yield* runSignoffCiEffect(
+        { cwd: "/repo", env: {}, timing: fake.timing },
+        fake.runner
+      )
 
       assert.isFalse(report.ok)
       assert.strictEqual(report.failure?.code, "default-branch-refused")
@@ -154,28 +375,42 @@ describe("runSignoffCiEffect", () => {
 
 type FakeRunnerOptions = {
   readonly branch?: string
+  readonly captureFailure?: string
   readonly checksExitCode?: number
   readonly dirty?: boolean
   readonly extensionInstalled?: boolean
   readonly extensionRepository?: string
   readonly extensionRevision?: string
   readonly pushedHead?: string
+  readonly repoRoot?: string
 }
 
 function createFakeRunner(options: FakeRunnerOptions = {}) {
   const calls: string[] = []
+  const timingRecords: SignoffTimingRecord[] = []
   const branch = options.branch ?? "codex/signoff"
+  let clockMs = 0
   let extensionInstalled = options.extensionInstalled ?? true
   let extensionRepository = options.extensionRepository ?? SIGNOFF_EXTENSION_REPOSITORY
   let extensionRevision = options.extensionRevision ?? SIGNOFF_EXTENSION_REVISION.slice(0, 8)
 
   const runner: SignoffCommandRunner = {
-    capture: (spec) =>
-      Effect.sync(() => {
-        calls.push(formatCall("capture", spec))
+    capture: (spec) => {
+      const call = formatCall("capture", spec)
+      calls.push(call)
 
+      if (options.captureFailure === call) {
+        return Effect.fail(
+          new HarnessCommandError({
+            cause: new Error("spawn failed"),
+            command: [spec.command, ...spec.args].join(" "),
+          })
+        )
+      }
+
+      return Effect.sync(() => {
         if (matches(spec, "git", ["rev-parse", "--show-toplevel"])) {
-          return outcome("/repo\n")
+          return outcome(`${options.repoRoot ?? "/repo"}\n`)
         }
 
         if (matches(spec, "gh", ["extension", "list"])) {
@@ -233,7 +468,8 @@ function createFakeRunner(options: FakeRunnerOptions = {}) {
         }
 
         return outcome("")
-      }),
+      })
+    },
     inherit: (spec) =>
       Effect.sync(() => {
         calls.push(formatCall("inherit", spec))
@@ -247,7 +483,20 @@ function createFakeRunner(options: FakeRunnerOptions = {}) {
       }),
   }
 
-  return { calls, runner }
+  return {
+    calls,
+    runner,
+    timing: {
+      now: () => {
+        const current = clockMs
+        clockMs += 10
+        return current
+      },
+      recordedAt: () => "2026-08-01T00:00:00.000Z",
+      write: (record: SignoffTimingRecord) => timingRecords.push(record),
+    },
+    timingRecords,
+  }
 }
 
 function formatCall(mode: "capture" | "inherit", spec: SignoffCommandSpec): string {
@@ -267,4 +516,12 @@ function matches(
 
 function outcome(stdout: string, exitCode = 0): SignoffCommandOutcome {
   return { exitCode, stderr: "", stdout }
+}
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function fileMode(filePath: string): number {
+  return statSync(filePath).mode & 0o777
 }

@@ -51,6 +51,139 @@ Environment contracts live with their owner. Use T3 Env in the app or package
 that consumes the variables. Raw `process.env` reads should stay inside the
 owner's `env.ts` unless wiring the strict runtime object for that contract.
 
+## Public Entrypoint Roles
+
+Architecture-sensitive packages classify every key in their package export map
+under `publicEntrypoints` in `repository.classification.json`:
+
+- `runtimeFree` is for provider-neutral core, policy, schema, fake, memory, and
+  testing surfaces that can be cold-imported without runtime configuration;
+- `runtimeAdapters` is for env modules, provider SDK adapters, default
+  repositories or services, and process-owned composition; and
+- `framework` is for framework-owned configuration, providers, components, or
+  request/runtime entrypoints.
+
+The role describes the whole transitive import graph, not the apparent purpose
+of the leaf export. A runtime-free export may accept an injected repository or
+provider interface, but it must not eagerly reach an env module, optional
+provider SDK, classified runtime adapter, default singleton, API server
+(including internal `server.ts` or `server/*` modules), or unrelated framework
+graph. Apps own default composition and import explicit adapter/framework
+entrypoints when they need those dependencies.
+Source and production targets cannot be shared between `runtimeFree` and an
+adapter or framework role; the checker rejects that incompatible classification
+instead of subtracting the shared target from its deny graph.
+
+`pnpm architecture:check` derives source and production-default targets by
+following recursively active Node export conditions in declaration order, then
+cold-imports each declared runtime-free public specifier so Node resolves the
+default branch and every reachable nested set of declared user conditions, such
+as `browser` plus `development` or `react-server`. When CommonJS `require`
+selects a distinct public target, the checker also cold-requires its source and
+production branches under the same environment and user-condition matrix. An
+export or import map that declares `node-addons` is also probed with Node's
+`--no-addons` mode so its fallback branch remains covered. Likewise, mappings
+that declare `module-sync` are probed with `--no-require-module` so disabling
+synchronous ESM loading cannot reveal an unchecked fallback.
+Export-map targets are combined with conditions declared by package `imports`
+maps, including combinations contributed by separate import-map aliases, so
+the same consumer condition set reaches every active boundary. The checker also
+walks repository-owned packages reachable from each runtime-free target and
+adds the export/import conditions accumulated along those dependency paths to
+the cold-import matrix. Export-map targets are canonicalized with file-URL
+semantics before existence and graph checks. It runs source imports with
+provider variables
+absent, with repository env keys set to malformed sentinel values, and with
+`NODE_ENV=development` and `NODE_ENV=test` while provider variables remain
+absent. Env-key discovery covers `env.ts` and `env/index.ts` owners, direct
+`process.env` reads, injected `runtimeEnv` reads, and `runtimeEnvStrict`
+contract keys.
+External provider package specifiers declared by any participating workspace
+form one repository-wide deny set. Repository-owned cross-owner edges remain
+scoped to their declaring workspace, and tracked exceptions remain scoped to
+their named runtime-free entrypoint.
+Resolved files are also checked against both installed dependency paths and
+realpathed repository package roots, so a package `imports` alias cannot hide a
+denied external or workspace provider behind an internal specifier.
+Every source, production, and condition-specific target declared by a
+classified adapter or framework export, plus its transitive repository module
+graph, enters the repository-wide deny set. Wildcard expansion collects
+concrete files from every reachable conditional target, even when a file exists
+only under a non-default condition, and canonicalizes target query and fragment
+suffixes before filesystem matching. Declaration-only `types` targets are
+excluded because they do not create executable edges. Wildcard role keys are
+expanded to the concrete package files they export before adapter graphs are
+walked or runtime-free public specifiers are probed; a wildcard role with no
+concrete executable target fails classification instead of silently running
+zero checks. A runtime-free export therefore
+cannot bypass the boundary by importing an internal child of a classified
+entrypoint directly, by reaching that child through the owning package's
+`imports` aliases, or by selecting a non-default Node export branch.
+Static binding imports, re-exports, side-effect imports, dynamic imports, and
+static calls through aliases created from named, namespace, default, or static
+CommonJS `node:module` bindings of `createRequire`, plus unshadowed CommonJS
+`module.require` or statically named `module["require"]` calls and inline calls
+through dot or computed `createRequire` results, remain part of that graph. The
+checker parses decoded module specifiers with URL query and fragment semantics,
+including import trivia, dynamic import options, and export-map roots, while
+ignoring commented examples, shadowed loader and `createRequire` factory names, and erased
+clause-level or specifier-level type-only imports or re-exports. Real
+`createRequire` aliases remain recognized
+when declared in loop initializers, while hoisted `var` declarations anywhere
+in an enclosing function or module and lexical declarations in switch cases
+retain JavaScript's scope semantics. Literal
+absolute paths and `file:` URLs join
+classified graphs only when their resolved files remain inside the repository.
+When a package mapping uses an array fallback, invalid package targets are
+skipped before the checker selects the same source or production target Node
+would load, including nested package `imports` aliases and workspace `exports`
+traversed inside classified graphs. Explicit `null` and recursively null-only
+export-map entries remain private exclusions: they need no public role and
+suppress matching wildcard files from concrete probes.
+Runtime-free targets contained in that transitive graph remain denied; their
+runtime-free classification does not subtract them from the adapter or
+framework graph.
+Classified adapter and framework public specifiers are also denied before Node
+resolution, so a caught import of an unavailable adapter cannot hide the
+declared dependency edge. A tracked exception naming that public specifier
+remains valid after Node resolves it to a file. Filename-based env, server, and
+default-composition checks apply only to files owned by the importing package,
+not similarly named files in installed dependencies.
+Production probes retain the absent and malformed provider-variable cases while
+setting `NODE_ENV=production` so production-only dependency edges are exercised.
+Production targets are rebuilt through the owning Turbo package closure before
+every probe, allowing Turbo to reuse valid cache entries without trusting stale
+local `dist` output. The build includes every participating adapter and
+framework owner even when it declares no runtime-free entrypoint. A failed
+build reports only secret-free process status metadata rather than captured
+stdout or stderr.
+Each cold-import child has a ten-second timeout. A child that exceeds that
+limit is terminated with an uncatchable signal, and a child that times out or
+terminates by signal produces the same secret-free, machine-readable entrypoint
+diagnostic instead of hanging the architecture gate.
+After the awaited public import returns, the child also writes an out-of-band
+completion marker. A status-zero exit without that marker produces a
+machine-readable incomplete-import diagnostic instead of being accepted as a
+successful probe.
+Each failure is a JSON diagnostic with the package, public entrypoint, source or
+production mode, selected module and user conditions, env probe, and exact dependency edge;
+environment values are never included.
+
+Temporary exceptions belong beside the entrypoint declaration and must name an
+exact normalized dependency edge, a `HAR-*` issue, and a reason. The success
+report lists every tracked exception so it cannot become invisible baseline
+behavior. The reserved `runtime-graph` dependency temporarily exempts only the
+transitive classified graph rooted in adapter or framework entrypoints from the
+same declaring workspace as the named runtime-free entrypoint. It does not
+exempt an unrelated workspace's graph, including a module shared by both the
+declaring workspace and another workspace graph. Use it only when a linked
+issue owns splitting an already-shared module graph. The separate reserved
+`runtime-graph-overlap` dependency may accompany `runtime-graph` only when that
+linked issue explicitly tracks the cross-workspace overlap; it keeps that known
+overlap visible without turning every transitive file into a separate
+exception. Provider, local runtime-boundary, and exact classified-target checks
+remain active. Remove the exceptions when the linked owner gap closes.
+
 Testing helpers live beside the package they support. Builders, factories, and
 scenario helpers belong in `src/testing/` and should be exported through a
 package `./testing` export when another workspace needs them.
@@ -320,6 +453,9 @@ review:
   transaction matrix;
 - registry item names must agree with registry eligibility;
 - runtime workspace dependencies must resolve to classified workspaces.
+- every export in a participating architecture-sensitive package must have one
+  public-entrypoint role, and runtime-free exports must pass the source,
+  production, and environment cold-import matrix.
 
 The invariant portion can be run alone with `pnpm invariants:check`. It prints
 advisory dependency-direction findings separately and does not fail for them.

@@ -533,7 +533,7 @@ Do not carry `Has Questions`, `Needs Human Assistance`, dependency-blocked,
 `deferred:registry`, or `delivery:discovery` work. Do not cancel, downgrade, or
 mark an issue late because 24 hours passed.
 
-Before rollover, require every expired lease affecting an active issue to have
+Before unattended rollover, require every expired lease affecting an active issue to have
 a valid post-expiry `codex-expired-lease-handoff`, and require every
 already-terminal PR fact to have been reconciled by the PR reconciler. If an
 expired lease lacks exact current-state evidence, leave the wave open, record
@@ -547,11 +547,27 @@ upcoming cycle. Read both cycles and every assignment back, using
 `linear_cycle_update_description` only for the complete marker. These
 `cs-box`-only tools hardcode `cycleStartUpcomingCycleToday` and
 description-only `cycleUpdate`, perform their own post-write readback, and are
-not available to other roles. Browser interaction is not a mutation path and
-its absence on `cs-box` is not a blocker. Mark the prior cohort `closed`, then
-form the successor immediately. If either mutation is unavailable or readback
-is inconsistent, stop and record one systemic blocker; never partially assign
-the successor or approximate rollover by editing dates.
+not available to other unattended roles. Mark the prior cohort `closed`, then
+form the successor immediately.
+
+An explicitly authorized interactive operator may use Linear's UI when no
+upcoming cycle exists, same-day provider semantics would idle ready work, or
+the authenticated helper is unavailable. The operator may repair cycle dates,
+activate the successor, or retain the current cycle and append a fresh cohort
+event before admitting the next ready wave. Preserve every prior marker event,
+use active-work capacity rather than lifetime cycle membership, and read back
+the exact current/next cycles plus every assignment through the authenticated
+connector. If readback is inconsistent, stop before further assignment and
+repair the visible partial state; otherwise continue delivery without opening
+a systemic blocker solely for the missing automation path.
+
+Linear's native editor may flatten a multiline cohort marker. When it does,
+discard the draft and preserve the marker. Record the fresh admission as a
+chained `codex-cycle-event` on the Operations Ledger instead. The event must
+name the current cycle, point back to the marker's current event, list the
+complete admitted cohort, and match exact live non-terminal membership after
+assignment. That proven event extends the derived active set for builders even
+when the description-only helper is unavailable.
 
 ## Ledger And Completion
 
@@ -564,5 +580,5 @@ per day.
 The maintenance suite is healthy when each transition has one observable owner,
 stale work becomes recoverable, already-merged PRs reach `Done`, systemic roles
 resume only after a proven recovery, ready successors return to `Todo` without
-promoting speculative work, and daily waves roll without browser dependence or
-historical cohort loss.
+promoting speculative work, and daily waves roll without historical cohort
+loss or avoidable downtime when browser-assisted recovery is required.

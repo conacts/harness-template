@@ -108,8 +108,8 @@ creating or triaging issues.
 
 The official Linear connector supports ordinary issue and cycle reads but does
 not currently expose the two mutations required for browser-free daily-wave
-rollover. The private `.codex/automations` control plane therefore installs a
-dependency-free `linear_cycle` STDIO server on `cs-box` and injects it only into
+rollover. The transition runtime currently installed on `cs-box` therefore
+provides a dependency-free `linear_cycle` STDIO server only to
 `harness-cycle-steward`. Its allowlist is deliberately smaller than raw
 GraphQL:
 
@@ -121,9 +121,13 @@ GraphQL:
   description and fails when exact readback differs.
 
 The runner inherits `LINEAR_API_KEY` from the host environment. The key is
-never rendered, deployed, passed as a command argument, or stored in either
-repository. Do not add this mutation server to global Codex configuration or
-expose it to builders, reviewers, responders, or other maintenance roles.
+never passed as a command argument or stored in a repository. The installed
+server is frozen transition state, not source maintained by this repository.
+Future scheduler ownership belongs to
+[`conacts/codex-server`](https://github.com/conacts/codex-server) and must
+preserve this narrow capability boundary before cutover. Do not add the
+mutation server to global Codex configuration or expose it to builders,
+reviewers, responders, or other maintenance roles.
 
 ## Production Safety
 

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { fileURLToPath } from "node:url"
 
-import { parse } from "yaml"
+import { parseDocument } from "yaml"
 import { describe, expect, it } from "vitest"
 
 const composePath = fileURLToPath(new URL("../../../deploy/dokploy/compose.yml", import.meta.url))
@@ -16,9 +16,21 @@ const packagePath = fileURLToPath(new URL("../../../package.json", import.meta.u
 
 const composeSource = readFileSync(composePath, "utf8")
 const composeTestSource = readFileSync(composeTestPath, "utf8")
-const composeDocument: unknown = parse(composeSource, { merge: true })
+const composeDocument = parseYamlDocument(composeSource)
 const compose = requireRecord(composeDocument, "Compose document")
 const services = requireRecord(compose.services, "Compose services")
+
+function parseYamlDocument(source: string): unknown {
+  const document = parseDocument(source, { merge: true })
+  const [error] = document.errors
+
+  if (error) {
+    throw error
+  }
+
+  const value: unknown = document.toJS()
+  return value
+}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value)
@@ -79,6 +91,12 @@ function parseEnvExample(source: string): Record<string, string> {
 }
 
 describe("Dokploy Compose topology", () => {
+  it("rejects recoverable YAML parse errors before checking topology", () => {
+    expect(() => parseYamlDocument("services:\n  api: {}\n  api: {}\n")).toThrow(
+      "Map keys must be unique"
+    )
+  })
+
   it("contains only the revision-scoped application jobs", () => {
     expect(Object.keys(services).sort()).toEqual(["api", "app", "migration", "web"])
 

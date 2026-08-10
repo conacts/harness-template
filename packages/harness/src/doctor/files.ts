@@ -143,6 +143,7 @@ function inspectWorkspaceManifestContents(
     "resources.emailUrl": context.resources.emailUrl,
     "resources.databaseName": context.resources.databaseName,
     "resources.databaseUrl": redactUrl(context.resources.databaseUrl),
+    "resources.portlessProtocol": context.resources.portlessProtocol,
     "resources.studioBridgeDirectUrl": context.resources.studioBridgeDirectUrl,
     "resources.studioDrizzleUrl": context.resources.studioDrizzleUrl,
     "resources.studioDirectUrl": context.resources.studioDirectUrl,

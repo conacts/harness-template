@@ -58,6 +58,29 @@ const repositoryInstallationStatusSchema = Schema.Literals(repositoryInstallatio
 const repositoryMaturitySchema = Schema.Literals(repositoryMaturities)
 const repositorySurfaceKindSchema = Schema.Literals(repositorySurfaceKinds)
 
+const repositoryPublicEntrypointPathSchema = Schema.String.check(
+  Schema.isPattern(/^(?:\.|\.\/(?![^*]*\*[^*]*\*)[a-z0-9*][a-z0-9._/*-]*)$/)
+)
+
+export class RepositoryPublicEntrypointException extends Schema.Class<RepositoryPublicEntrypointException>(
+  "RepositoryPublicEntrypointException"
+)({
+  dependency: Schema.String.check(Schema.isNonEmpty()),
+  entrypoint: repositoryPublicEntrypointPathSchema,
+  issue: Schema.String.check(Schema.isPattern(/^HAR-[1-9][0-9]*$/)),
+  reason: Schema.String.check(Schema.isNonEmpty()),
+}) {}
+
+export class RepositoryPublicEntrypoints extends Schema.Class<RepositoryPublicEntrypoints>(
+  "RepositoryPublicEntrypoints"
+)({
+  exceptions: Schema.optionalKey(Schema.Array(RepositoryPublicEntrypointException)),
+  framework: Schema.optionalKey(Schema.Array(repositoryPublicEntrypointPathSchema)),
+  providerDependencies: Schema.optionalKey(Schema.Array(Schema.String.check(Schema.isNonEmpty()))),
+  runtimeAdapters: Schema.optionalKey(Schema.Array(repositoryPublicEntrypointPathSchema)),
+  runtimeFree: Schema.Array(repositoryPublicEntrypointPathSchema),
+}) {}
+
 export class RepositoryRegistryClassification extends Schema.Class<RepositoryRegistryClassification>(
   "RepositoryRegistryClassification"
 )({
@@ -89,6 +112,7 @@ export class ClassifiedRepositoryWorkspace extends Schema.Class<ClassifiedReposi
   installationStatus: repositoryInstallationStatusSchema,
   intentionallyAbsentSurfaces: Schema.optionalKey(Schema.Array(repositorySurfaceKindSchema)),
   maturity: repositoryMaturitySchema,
+  publicEntrypoints: Schema.optionalKey(RepositoryPublicEntrypoints),
   registry: RepositoryRegistryClassification,
   requiredSurfaces: Schema.optionalKey(Schema.Array(repositorySurfaceKindSchema)),
   runtime: Schema.optionalKey(RepositoryRuntimeConstraints),

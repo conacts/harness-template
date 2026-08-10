@@ -2,6 +2,8 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
+import { checkRuntimeFreeEntrypoints } from "./runtime-free-entrypoints.mjs"
+
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const ignoredDirectories = new Set([
   ".cache",
@@ -270,6 +272,12 @@ const failures = [
   ...checkNoPackageImportsApps(),
 ]
 
+const runtimeFreeEntrypoints = checkRuntimeFreeEntrypoints({ root })
+
+for (const diagnostic of runtimeFreeEntrypoints.failures) {
+  failures.push(JSON.stringify({ kind: "runtime-free-entrypoint", ...diagnostic }))
+}
+
 if (failures.length > 0) {
   console.error("Architecture contract check failed:")
 
@@ -280,4 +288,13 @@ if (failures.length > 0) {
   process.exit(1)
 }
 
+console.log(
+  JSON.stringify({
+    kind: "runtime-free-entrypoints",
+    exceptions: runtimeFreeEntrypoints.exceptions,
+    ok: true,
+    probes: runtimeFreeEntrypoints.probes,
+    trackedExceptions: runtimeFreeEntrypoints.trackedExceptions,
+  })
+)
 console.log("Architecture contract check passed.")

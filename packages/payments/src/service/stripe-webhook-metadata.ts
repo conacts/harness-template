@@ -1,4 +1,4 @@
-import type { BillingMetadata } from "@repo/db/schema"
+import type { BillingMetadata } from "../schema.js"
 
 type StripeWebhookSubscriptionMetadataEvent = {
   readonly eventCreatedAt: Date

@@ -90,15 +90,30 @@ authenticated **Start cycle today** operation. Use
 `linear_cycle_update_description` only for the complete cohort marker. Each
 tool hardcodes its GraphQL mutation and performs a fresh readback; the runner
 injects them only into the cycle steward. Read both cycles and every carried
-assignment back before forming the successor. Browser interaction is neither
-required nor an acceptable substitute for missing API evidence. When the
-mutation or readback is unavailable, stop with one systemic blocker instead of
-partially assigning the successor.
+assignment back before forming the successor.
+
+When the helper has no upcoming cycle, Linear's calendar boundary prevents an
+immediate successor, or the helper is unavailable, an explicitly authorized
+interactive operator may use Linear's UI to keep delivery moving. The operator
+may repair cycle dates, activate a successor, or append a new cohort event to
+the current cycle and admit ready work there. Exact authenticated connector
+readback before and after the mutation is mandatory, the cohort marker remains
+append-only, and partial successor assignment is still forbidden. Record the
+fallback and its readback on the operations ledger; do not create a systemic
+pause solely because cycle automation cannot advance.
+
+If Linear's native editor would normalize or flatten the multiline cohort
+marker, leave that marker byte-for-byte intact. Append a `codex-cycle-event`
+admission to the Operations Ledger, chain it from the marker's current event,
+and assign exactly the event's issue list to the current cycle. The event is a
+valid active-cohort extension only when exact readback proves the full live
+non-terminal membership matches it; builders may then select from that event
+without waiting for a description-only helper.
 
 Form the next wave immediately from eligible carryovers and the highest-value
-ready issues, up to the measured capacity. Fewer is healthy when fewer are truly
-ready. Keep future cycles empty, and never delay early rollover merely to reach
-a nominal date.
+ready issues, up to the measured active-work capacity. Fewer is healthy when
+fewer are truly ready. Keep future cycles empty, and never delay delivery merely
+to reach a nominal date or wait for a provider-created successor.
 
 ## Working Day
 

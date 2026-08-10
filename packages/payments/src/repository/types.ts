@@ -1,20 +1,20 @@
 import type { Effect } from "effect"
 
+import type { PaymentsRepositoryError } from "../errors.js"
 import type {
-  billingCheckoutSession,
-  billingCustomer,
-  billingSubscription,
+  BillingCheckoutSessionRecord,
+  BillingCustomerRecord,
   BillingCustomerStatus,
   BillingMetadata,
   BillingProvider,
-} from "@repo/db/schema"
-import type { InferSelectModel } from "drizzle-orm"
+  BillingSubscriptionRecord,
+} from "../schema.js"
 
-import type { PaymentsRepositoryError } from "../errors.js"
-
-export type BillingCustomerRecord = InferSelectModel<typeof billingCustomer>
-export type BillingCheckoutSessionRecord = InferSelectModel<typeof billingCheckoutSession>
-export type BillingSubscriptionRecord = InferSelectModel<typeof billingSubscription>
+export type {
+  BillingCheckoutSessionRecord,
+  BillingCustomerRecord,
+  BillingSubscriptionRecord,
+} from "../schema.js"
 
 export type CreateBillingCustomerRecordInput = {
   readonly email?: string | null

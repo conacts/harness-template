@@ -127,7 +127,7 @@ const allowedExternalImportBindings = new Map<string, AllowedImportBindings>([
     resolve(transactionDirectory, "../../errors.js"),
     {
       runtime: new Set(["PaymentsRepositoryError"]),
-      typeOnly: new Set(["PaymentsRepositoryError"]),
+      typeOnly: new Set(["PaymentsAuditRecordError", "PaymentsRepositoryError"]),
     },
   ],
   [

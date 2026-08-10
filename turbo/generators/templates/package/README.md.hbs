@@ -32,6 +32,20 @@ Replace the starter record lifecycle with the package's real domain lifecycle
 before adding product consumers.
 {{/if}}
 
+## Public Entrypoint Contract
+
+The generated public exports start runtime-free: `.`{{#if isDurablePrimitive}}
+and `./testing`{{/if}}. When this package is added to
+`repository.classification.json`, classify every export as `runtimeFree`,
+`runtimeAdapters`, or `framework`. `pnpm architecture:check` cold-imports each
+runtime-free export from source and production output with absent and malformed
+provider environment values.
+
+Move an export to `runtimeAdapters` in the same change that makes it import an
+env module, provider SDK, database-backed repository, or default service. Use
+`framework` for framework-owned entrypoints such as Next.js configuration or
+React providers. Do not leave a new export unclassified.
+
 ## Generated Folder Contract
 
 {{#if isIncubator}}

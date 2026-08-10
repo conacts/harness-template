@@ -10,21 +10,22 @@ import {
 import {
   PaymentsLinkMismatchError,
   PaymentsNotFoundError,
+  PaymentsProviderError,
   type PaymentsRepositoryError,
   PaymentsStateError,
 } from "../errors.js"
-import type { StripePriceId } from "../env.js"
 import type {
   StripeCheckoutSessionCompletedWebhookEvent,
+  StripePriceId,
   StripeSubscriptionWebhookEvent,
-} from "../providers/stripe/billing.js"
+} from "../provider.js"
 import {
   createStripeCheckoutSessionIdempotencyKey,
   createStripeCustomerIdempotencyKey,
-} from "../providers/stripe/idempotency.js"
+} from "../idempotency.js"
 import { requirePaymentsActionAccessEffect } from "./access.js"
 import { createBillingAccessStatus } from "./billing-status.js"
-import { createPaymentsServiceDependencies } from "./dependencies.js"
+import { createPaymentsServiceDependencies, type PaymentsRuntimeAdapters } from "./dependencies.js"
 import {
   ensureBillingCustomerBelongsToOrganizationEffect,
   ensureProviderSubscriptionBelongsToOrganizationEffect,
@@ -71,7 +72,10 @@ const checkoutIntentProviderPriceIdMetadataKey = "providerPriceId"
 const checkoutProviderAttemptRetryableSummary =
   "Hosted Checkout provider attempt requires idempotent retry."
 
-export function createPaymentsService(options: CreatePaymentsServiceOptions = {}): PaymentsService {
+export function createPaymentsService(
+  options: CreatePaymentsServiceOptions = {},
+  runtimeAdapters?: PaymentsRuntimeAdapters
+): PaymentsService {
   const {
     createCheckoutSessionId,
     createCustomerId,
@@ -81,7 +85,7 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
     resolveRepositoryEffect,
     runLifecycleTransactionEffect,
     stripe: stripeProvider,
-  } = createPaymentsServiceDependencies(options)
+  } = createPaymentsServiceDependencies(options, runtimeAdapters)
 
   const checkHealthEffect = Effect.fn("payments.service.checkHealth")(() =>
     Effect.succeed({
@@ -306,7 +310,16 @@ export function createPaymentsService(options: CreatePaymentsServiceOptions = {}
       })
     const expiresAt =
       resumableCheckoutIntent?.expiresAt ?? createStripeCheckoutSessionExpiresAt(requestedAt)
-    const priceId = resumableCheckout?.priceId ?? stripeProvider.getFixedMonthlyPriceId()
+    const priceId =
+      resumableCheckout?.priceId ??
+      (yield* Effect.try({
+        try: () => stripeProvider.getFixedMonthlyPriceId(),
+        catch: (cause) =>
+          new PaymentsProviderError({
+            cause,
+            operation: "stripe.checkout.sessions.create",
+          }),
+      }))
     const checkoutIntent =
       resumableCheckoutIntent ??
       (yield* claimHostedCheckoutSessionRecordEffect({

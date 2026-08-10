@@ -178,6 +178,20 @@ the run permission snapshot. Permission snapshot entries use the canonical
 `resource:permission` format, for example `documents:parse` or
 `billing:charge`.
 
+Static and dynamic approval policy is evaluated from the registered definition
+against schema-validated input and the authorized run context. A caller may
+request stricter approval, but cannot disable registry-required approval. The
+registry returns a prepared execution that reuses the validated input so schema
+transformations are not applied again before the product effect runs. When a
+runtime adapter evaluates dynamic approval before execution, it persists both
+the pending no-approval decision and the waiting approval-required decision.
+Execution reuses that durable result instead of recomputing a stateful or
+message-sensitive policy. Generic ledger callers cannot establish a dynamic
+pending approval decision; the reusable decision must come from the internal
+registered-policy evaluation path. The durable decision is bound to a hash of
+both the raw request and the schema-prepared semantic input, so a stateful or
+nondeterministic transform cannot authorize one value and execute another.
+
 Minimum tool boundary:
 
 ```ts
@@ -193,6 +207,7 @@ type RegisteredAgentTool = {
   readonly needsApproval: boolean | "dynamic"
   readonly strict: boolean
   readonly executeEffect: unknown
+  readonly prepareExecutionEffect: unknown
 }
 ```
 

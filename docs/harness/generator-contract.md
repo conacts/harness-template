@@ -29,6 +29,14 @@ workspace remains visibly unclassified in `pnpm invariants:report` and fails
 describes implementation shape; it does not by itself mean the package belongs
 in the kernel or is ready for registry distribution.
 
+Generated package exports start runtime-free because the starter shapes own no
+env, provider SDK, database singleton, or framework composition. A durable
+package starts with both `.` and `./testing` in that role. The owning change
+must classify every generated export when it adds the workspace to
+`repository.classification.json`. Reclassify an export as `runtimeAdapters` or
+`framework` in the same change that introduces that boundary, and prove the
+rendered fixture with `pnpm generators:check` plus `pnpm architecture:check`.
+
 If a generated file looks complete while still needing product decisions, the
 generator is misleading. Prefer explicit rails and TODO decisions over fake
 completeness.
@@ -70,6 +78,39 @@ the same source as its generated unit test. `pnpm generators:check` materializes
 that package, compiles it, builds production declarations, typechecks the
 production export condition, and runs the recipe. This is a focused generator
 contract, not a general Markdown-fence testing system.
+
+The expensive rendered-workspace process fixture is the cached root Turbo task
+`//#generators:process-check`. `pnpm generators:check` still runs the generator
+TypeScript and structural snapshot checks directly before invoking that task.
+The process task declares the repository's complete default input set and no
+outputs: any unignored source, template, dependency, shared configuration,
+command, fixture, or verification change invalidates reuse conservatively.
+The wrapper also hashes the current operating system and architecture so a
+remote cache artifact cannot substitute one platform's proof for another.
+Missing or corrupt local cache evidence executes the process proof again. A
+warm identical input hash may replay the successful task result, but no remote
+cache is required and the proof remains inside `ci:pr` and exact-head signoff.
+The task wrapper appends one secret-free `generator-proof-timing` record with
+the pre-run commit, task hash, duration, and `executed` or `cached` outcome. It
+fails without recording when `HEAD` changes before the proof finishes, so the
+record cannot claim evidence for unchecked source. Repository health reports
+that result so a fast no-op execution cannot masquerade as a cache hit. The
+wrapper identifies its summary by the expected root proof task, so an unrelated
+concurrent Turbo run cannot make a successful proof ambiguous; multiple
+matching proof summaries still fail closed.
+
+The generated-workspace install is cache-first, not cache-only. Its cold pass
+uses pnpm's preferred-offline mode so a fresh worktree may resolve missing
+registry metadata for the exact declared versions. Its immediate warm pass
+uses strict offline mode against the same isolated state, proving that no
+second network request is required. Every pnpm command uses fixture-local home,
+cache, config, data, store, and empty user/global npm config paths under an
+allowlisted environment. The allowlist retains only basic process settings and
+standard proxy and certificate routing; npm registry credentials and ambient
+npm configuration remain excluded. Source-checkout `node_modules/.bin` entries
+are removed from the fixture `PATH`, while system and Corepack paths remain
+available. The fixture still ignores dependency lifecycle scripts and never
+reuses parent-checkout `node_modules`, npm credentials, or runtime state.
 
 ### 2. Status
 

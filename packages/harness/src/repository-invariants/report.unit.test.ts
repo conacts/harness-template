@@ -4,17 +4,27 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { assert, describe, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { Effect, Schema } from "effect"
 
 import {
   createRepositoryInvariantReportEffect,
   repositoryInvariantEvidenceLimit,
 } from "./report.js"
 import { evaluateRepositoryInvariantPolicy, getRepositoryInvariantGateFailures } from "./policy.js"
+import { RepositoryPublicEntrypoints } from "./schema.js"
 
 const repoRoot = fileURLToPath(new URL("../../../..", import.meta.url))
 
 describe("repository invariant report", () => {
+  it("accepts a single wildcard in classified public export keys", () => {
+    const decode = Schema.decodeUnknownSync(RepositoryPublicEntrypoints)
+
+    assert.deepStrictEqual(decode({ runtimeFree: ["./components/*"] }).runtimeFree, [
+      "./components/*",
+    ])
+    assert.throws(() => decode({ runtimeFree: ["./components/*/nested/*"] }))
+  })
+
   it.effect(
     "classifies every current workspace with a clean strict gate",
     () =>

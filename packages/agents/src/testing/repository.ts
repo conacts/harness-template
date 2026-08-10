@@ -429,6 +429,10 @@ function updateToolInvocationRecord(
     return null
   }
 
+  if (input.expectedStatus !== undefined && existing.status !== input.expectedStatus) {
+    return null
+  }
+
   const record = {
     ...existing,
     ...input.values,

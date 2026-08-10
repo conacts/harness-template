@@ -142,6 +142,11 @@ and resource derivation continue to come from the path or explicit
   production-style local paths in sequence, verify app/web canonical and direct
   health where applicable, prove their listeners reject a non-loopback
   interface, and require both process trees to release their ports.
+- `pnpm dev:smoke`: verify the already-running development services for the
+  current worktree without starting, stopping, or cleaning up that process. In
+  an HTTPS-opted-in worktree it waits briefly for the worktree-local Portless CA
+  before readiness probes, so a concurrent `pnpm dev` cannot race certificate
+  setup. Default HTTP worktrees skip the CA wait entirely.
 - `pnpm dev:cleanup`: stop current-worktree portless service processes after an
   interrupted dev session.
 - `pnpm harness portless service <service> -- <command>`: launch one
@@ -231,7 +236,11 @@ phase timings.
 - workspace, locked-skill, skill-source, tracked-file, and tracked-byte counts;
 - the latest explicit Git worktree checkout benchmark, including its age and
   commit;
-- the latest automatic Codex worktree setup total and phase breakdown.
+- the latest automatic Codex worktree setup total and phase breakdown; and
+- the latest local exact-head signoff total, status, commit, age, and phase
+  breakdown from `.harness/logs/signoff-timing.jsonl`; and
+- the latest executed or cached generator-proof outcome from
+  `.harness/logs/generator-proof-timing.jsonl`.
 
 The pre-push hook prints this cached summary as advisory output. It does not run
 the benchmark or setup, does not publish telemetry, and does not replace
@@ -267,9 +276,9 @@ watcher surface. Use `pnpm dev:all` for the supervised full stack or
 scripts own all portless registrations. The root supervisor runs worktree
 cleanup before launch and again when the service process tree exits.
 Use `pnpm portless:list` to inspect the current worktree's Portless routes.
-The picker, route registry, registration lock, certificate, and proxy state all
-live under `.harness/portless` for the current worktree and are never shared
-with sibling worktrees or another OS account.
+The picker, route registry, registration lock, proxy state, and any HTTPS
+certificate material all live under `.harness/portless` for the current
+worktree and are never shared with sibling worktrees or another OS account.
 Local dev commands enable the evlog filesystem drain and write structured
 events to the repository root `.evlog/logs` directory for agent analysis.
 `pnpm dev:direct` starts the same lightweight services on stable leased direct
@@ -351,12 +360,12 @@ The canonical service names are service-first subdomains:
 - `email.<workspace>.localhost`
 - `studio.<workspace>.localhost`
 
-The canonical URLs are Portless URLs on a worktree-specific leased HTTPS proxy
-port; they do not expose each application's direct port. For example,
+The canonical URLs are Portless URLs on a worktree-specific leased proxy port;
+they do not expose each application's direct port. HTTP is the default. For example,
 `HARNESS_APP_URL` resolves to
-`https://app.<workspace>.localhost:<portless-proxy-port>`, while
+`http://app.<workspace>.localhost:<portless-proxy-port>`, while
 `HARNESS_WEB_URL` resolves to
-`https://web.<workspace>.localhost:<portless-proxy-port>`. Direct URLs such as
+`http://web.<workspace>.localhost:<portless-proxy-port>`. Direct URLs such as
 `HARNESS_APP_DIRECT_URL=http://127.0.0.1:<port>` are stable leased fallback
 targets for direct runs, smoke tests, and diagnostics. Browser, auth, cookie,
 and agent workflows should prefer the canonical portless URLs.
@@ -372,14 +381,19 @@ Provider-backed local services should follow
 package boundaries, generated env, and portless routes stay consistent as new
 services are added.
 
-The root `pnpm dev` path starts the Portless proxy with HTTPS on an unprivileged
-worktree-specific port. `portless.proxyPort` and `portless.portRange` in
-`harness.config.ts` define the leased proxy range, and
+The root `pnpm dev` path starts the Portless proxy on an unprivileged,
+worktree-specific port. `portless.protocol` is one global `"http" | "https"`
+setting and defaults to `"http"`; service-level schemes are not configurable.
+`portless.proxyPort` and `portless.portRange` define the leased proxy range, and
 `HARNESS_PORTLESS_PROXY_PORT` carries the durable selected port into every
-Portless command. `PORTLESS_STATE_DIR` points Portless at that worktree's
-private `.harness/portless` state. The default range begins at port `1355`,
-avoiding `sudo` while retaining local TLS and named routes. Certificate trust
-may still require an explicit first-time operator approval.
+Portless command. The harness also generates and reasserts
+`PORTLESS_HTTPS=0|1`, so persisted Portless daemon state cannot override the
+selected protocol. `PORTLESS_STATE_DIR` points Portless at that worktree's
+private `.harness/portless` state. The default range begins at port `1355` and
+avoids `sudo`. HTTPS opt-in retains the CA-readiness and first-time trust flow;
+HTTP creates no certificate dependency. Browser profiles are stored below
+`.harness/browser/<protocol>/<workspace>` so a scheme change cannot reuse
+scheme-sensitive cookies or origin state.
 
 Each package `dev:services` command launches through
 `pnpm harness portless service`. The harness serializes the short registration
@@ -400,6 +414,15 @@ and `SIGHUP`, waits for the process tree to finish, and then runs
 `harness cleanup-dev` before it exits. This final cleanup is required for
 monorepo siblings such as API and web. A repeated signal force-kills the service
 process group, while final current-worktree cleanup still runs.
+
+Interrupted-session cleanup sends a process-group signal only when the group
+leader is proven to be the current repository's supervisor. Linux uses exact
+NUL-delimited argv; macOS uses a private, mode-specific ownership record held
+open by the isolated group leader. The record contains only that leader's PID,
+allowing cleanup to revalidate and stop the supervisor group even when Portless
+places a matched listener in a nested process group. A stale, malformed, reused,
+or unverifiable record is ignored, and cleanup falls back to the already guarded
+leaf-process path. Display-command substring matching is not an ownership proof.
 
 Service scripts should use `exec` when they introduce a shell wrapper so
 termination signals have a direct path to the long-running process. Root dev
@@ -431,6 +454,15 @@ The exact loader can evolve, but the contract should stay predictable:
 4. explicit shell environment overrides
 
 The final resolved output must be redacted in logs and diagnostics.
+
+`pnpm harness exec` also carries the resolved workspace identity source across
+repository-owned child commands. Its internal `HARNESS_INTERNAL_WORKSPACE_SOURCE`
+value preserves an implicit canonical-path lease when the generated
+`HARNESS_WORKSPACE` is re-exported. The marker is accepted as implicit only when
+that workspace value still equals the checkout's canonical implicit slug; a
+changed value remains an explicit operator request and continues to require a
+deliberate resource migration. Operator shells should not set the internal
+marker directly.
 
 `pnpm runtime:setup` should warn when no root `.env.local` was loaded and the
 harness is using its built-in `HARNESS_POSTGRES_URL` fallback. The warning is

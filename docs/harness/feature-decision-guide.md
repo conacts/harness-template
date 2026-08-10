@@ -94,6 +94,20 @@ If a route starts coordinating multiple durable packages, strongly consider
 creating a package-level service or module-local service that names that use
 case.
 
+### Which Public Entrypoint Owns Runtime Composition?
+
+For an architecture-sensitive package, classify every public export before
+adding a consumer. Provider-neutral core, policy, fake, memory, and testing
+exports belong in `runtimeFree`; provider SDK, env, default service/repository,
+and process composition belongs in `runtimeAdapters`; framework-owned exports
+belong in `framework`.
+
+Prefer an injected interface on a runtime-free surface and let the app import
+the explicit adapter. Do not make the package root convenient by eagerly
+pulling an optional provider or server graph into consumers that selected a
+narrow operation. Run `pnpm architecture:check` after the export map or its
+transitive imports change.
+
 ### Does It Need Audit?
 
 Use audit for product-visible lifecycle history, not for every internal read.

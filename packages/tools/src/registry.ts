@@ -116,6 +116,17 @@ const validateToolDescriptorEffect = Effect.fn("tools.registry.validateDescripto
     )
   }
 
+  for (const actionId of descriptor.requiredActionIds) {
+    if (!toolIdPattern.test(actionId)) {
+      return yield* Effect.fail(
+        new ToolDefinitionError({
+          toolId: descriptor.id,
+          reason: `Required action id ${actionId} is invalid.`,
+        })
+      )
+    }
+  }
+
   for (const requirement of descriptor.requiredPermissions) {
     if (!toolPermissionSegmentPattern.test(requirement.resource)) {
       return yield* Effect.fail(

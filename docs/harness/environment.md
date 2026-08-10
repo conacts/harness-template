@@ -21,6 +21,10 @@ Use T3 Env for typed environment variable contracts.
 - `pnpm lint` enforces this with Oxlint's `node/no-process-env` rule plus
   documented infrastructure overrides.
 - Prefer explicit validation and clear thrown errors over optional fallbacks.
+- Keep provider-neutral public entrypoints independent of env modules. Classify
+  env-owning and default-composition exports as runtime adapters, then run
+  `pnpm architecture:check`; its cold-import matrix checks absent and malformed
+  env without printing names paired with values.
 
 ## Current Contracts
 
@@ -128,6 +132,10 @@ Use T3 Env for typed environment variable contracts.
   that sibling live worktrees may share. Leave it unset for canonical-path
   identity derivation, or choose a unique value. Runtime setup fails instead of
   silently sharing service routes, databases, browser state, or direct ports.
+- `HARNESS_INTERNAL_WORKSPACE_SOURCE` is an internal child-process provenance
+  marker written by `pnpm harness exec`; operators should not set it. The
+  harness accepts its implicit value only while the propagated workspace still
+  matches the checkout's canonical implicit identity.
 - If root `.env.local` is absent, `pnpm runtime:setup` uses the harness built-in
   Postgres fallback and prints an advisory warning. Machines that run Postgres
   on a different local host or port should run
@@ -189,12 +197,17 @@ leased direct loopback URLs:
   `HARNESS_EMAIL_SERVICE_NAME`, and `HARNESS_STUDIO_SERVICE_NAME` are the
   portless route names without the `.localhost` suffix.
 - `HARNESS_PORTLESS_PROXY_PORT` is the worktree-specific, atomically leased
-  HTTPS proxy port included in every canonical service URL. It is selected from
+  proxy port included in every canonical service URL. It is selected from
   the `portless.proxyPort`/`portless.portRange` range in `harness.config.ts`;
   do not hand-author it.
+- `PORTLESS_HTTPS` is the generated, authoritative Portless mode: `0` for the
+  default HTTP contract and `1` for a global `portless.protocol: "https"`
+  opt-in. Harness commands reassert it so persisted proxy state cannot select a
+  different scheme.
 - `PORTLESS_STATE_DIR` is the private, worktree-scoped Portless route, lock,
-  certificate, and proxy-state directory. It is generated alongside the proxy
-  port and must be supplied to every Portless command.
+  and proxy-state directory. HTTPS mode also stores its certificate material
+  there. It is generated alongside the proxy port and must be supplied to every
+  Portless command.
 
 Direct service, Studio bridge, and Portless proxy ports are selected from the ranges in
 `harness.config.ts`, then persisted in the private worktree resource lease.
@@ -216,3 +229,5 @@ When adding a variable:
    worktree.
 4. Add a focused test when the variable affects resource isolation or command
    execution.
+5. Re-run `pnpm architecture:check` when an `env.ts` becomes reachable from a
+   package export; a runtime-free export must not acquire that edge.

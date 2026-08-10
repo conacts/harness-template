@@ -308,12 +308,28 @@ the successor and consume its capacity; unclaimed `Todo` returns to the ready
 horizon for re-ranking. Questions, human-assistance work, and dependency
 blockers remain cycle-free until recovery.
 
-Only the cycle steward may form or roll a wave. It uses Linear's authenticated
-`linear_cycle_start_upcoming_today` tool for
+The cycle steward owns unattended wave formation and rollover. It prefers
+Linear's authenticated `linear_cycle_start_upcoming_today` tool for
 `cycleStartUpcomingCycleToday`, and
 `linear_cycle_update_description` for the cohort marker. Both tools perform
-their own exact readback and are injected only into that role on `cs-box`;
-browser interaction is not a supported mutation path. See
+their own exact readback and are injected only into that role on `cs-box`.
+
+An explicitly authorized interactive operator may use Linear's UI as a
+velocity-preserving fallback when the authenticated helper has no upcoming
+cycle, Linear's calendar boundary would otherwise idle ready work, or the
+helper is unavailable. The operator may repair cycle dates, activate a
+successor, or append a fresh cohort event to the still-current cycle. Before
+and after every mutation, read back the current and next cycles, membership,
+and issue states through the authenticated connector. Preserve the append-only
+cohort history, keep ineligible work cycle-free, and do not leave a partially
+assigned successor. Missing cycle automation alone must not pause ready work.
+If the native editor would normalize the multiline marker, discard that edit
+and record a chained Operations Ledger admission event whose complete issue
+list exactly matches the current cycle's live non-terminal membership. That
+event is an authoritative active-cohort extension for builders until the
+description-only helper is available; it does not waive Ready Contract or
+blocker checks.
+See
 [`../automation/factory-cadence.md`](../automation/factory-cadence.md) and
 [`../automation/janitor-automation.md`](../automation/janitor-automation.md).
 

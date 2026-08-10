@@ -60,6 +60,7 @@ const createMarkdownExportToolContract = {
   inputSchema: createMarkdownExportToolInputSchema,
   needsApproval: false,
   outputSchema: createMarkdownExportToolOutputSchema,
+  requiredActionIds: ["exports.create"],
   requiredPermissions: [{ permissions: ["create"], resource: "export_artifact" }],
   strict: true,
   toolName: exportToolSurfaceNames.createMarkdownExport,
@@ -70,6 +71,7 @@ const createMarkdownExportToolContract = {
   | "inputSchema"
   | "needsApproval"
   | "outputSchema"
+  | "requiredActionIds"
   | "requiredPermissions"
   | "strict"
   | "toolName"

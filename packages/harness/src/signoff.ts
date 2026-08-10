@@ -1,8 +1,9 @@
 import { spawn, spawnSync } from "node:child_process"
 
-import { Effect } from "effect"
+import { Effect, Exit } from "effect"
 
 import { HarnessChildProcessError, HarnessCommandError } from "./errors.js"
+import { createSignoffTimingSession, type SignoffTimingDependencies } from "./signoff-timing.js"
 
 export const SIGNOFF_EXTENSION_REPOSITORY = "basecamp/gh-signoff"
 export const SIGNOFF_EXTENSION_REVISION = "e8bec4839cf7e01727fd5d53fd66d6f401f4105e"
@@ -83,6 +84,7 @@ export type SignoffEffectError = HarnessChildProcessError | HarnessCommandError
 type SignoffOptions = {
   readonly cwd: string
   readonly env: NodeJS.ProcessEnv
+  readonly timing?: SignoffTimingDependencies
 }
 
 const emptyExtensionReport: SignoffExtensionReport = {
@@ -221,37 +223,71 @@ export const setupSignoffEffect = Effect.fn("harness.signoff.setup")(function* (
       })
 })
 
-export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")(function* (
+export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")(
+  (options: SignoffOptions, runner: SignoffCommandRunner = createLiveSignoffCommandRunner()) =>
+    Effect.suspend(() => {
+      const timing = createSignoffTimingSession(options.cwd, options.timing)
+      const timingState = { commit: null as string | null }
+
+      return Effect.onExit(
+        runSignoffCiOperationEffect(options, runner, timing, timingState),
+        (exit) =>
+          Effect.sync(() => {
+            const report = Exit.isSuccess(exit) ? exit.value : null
+            timing.finish({
+              commit: report?.checkedHead ?? timingState.commit,
+              ok: report?.ok ?? false,
+            })
+          })
+      )
+    })
+)
+
+const runSignoffCiOperationEffect = Effect.fn("harness.signoff.ci.operation")(function* (
   options: SignoffOptions,
-  runner: SignoffCommandRunner = createLiveSignoffCommandRunner()
+  runner: SignoffCommandRunner,
+  timing: ReturnType<typeof createSignoffTimingSession>,
+  timingState: { commit: string | null }
 ) {
+  const finish = (report: SignoffCiReport): SignoffCiReport => report
   const repoRootResult = yield* capture(runner, options, "git", ["rev-parse", "--show-toplevel"])
   const repoRoot = repoRootResult.stdout.trim()
 
   if (repoRootResult.exitCode !== 0 || repoRoot.length === 0) {
-    return ciFailure(emptyExtensionReport, {
-      code: "not-a-git-repository",
-      message: "Run signoff from inside a Git repository.",
-    })
+    return finish(
+      ciFailure(emptyExtensionReport, {
+        code: "not-a-git-repository",
+        message: "Run signoff from inside a Git repository.",
+      })
+    )
   }
 
+  timing.setOutputCwd(repoRoot)
+
   const commandOptions = { ...options, cwd: repoRoot }
+  const timingHeadResult = yield* capture(runner, commandOptions, "git", ["rev-parse", "HEAD"])
+  timingState.commit =
+    timingHeadResult.exitCode === 0 ? timingHeadResult.stdout.trim() || null : null
   const extension = yield* inspectSignoffExtensionEffect(commandOptions, runner)
 
   if (!extension.pinned) {
-    return ciFailure(extension, {
-      code: "extension-not-pinned",
-      message: "Run `pnpm signoff:setup` before signing off.",
-    })
+    return finish(
+      ciFailure(extension, {
+        code: "extension-not-pinned",
+        message: "Run `pnpm signoff:setup` before signing off.",
+      })
+    )
   }
 
   const auth = yield* capture(runner, commandOptions, "gh", ["auth", "status"])
 
   if (auth.exitCode !== 0) {
-    return ciFailure(extension, {
-      code: "github-auth-missing",
-      message: "Authenticate GitHub CLI before signing off.",
-    })
+    return finish(
+      ciFailure(extension, {
+        code: "github-auth-missing",
+        message: "Authenticate GitHub CLI before signing off.",
+      })
+    )
   }
 
   const branchResult = yield* capture(runner, commandOptions, "git", [
@@ -262,10 +298,12 @@ export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")(function* (
   const branch = branchResult.stdout.trim()
 
   if (branchResult.exitCode !== 0 || branch.length === 0 || branch === "HEAD") {
-    return ciFailure(extension, {
-      code: "detached-head",
-      message: "Signoff requires a named pull-request branch.",
-    })
+    return finish(
+      ciFailure(extension, {
+        code: "detached-head",
+        message: "Signoff requires a named pull-request branch.",
+      })
+    )
   }
 
   const defaultBranchResult = yield* capture(runner, commandOptions, "gh", [
@@ -279,37 +317,43 @@ export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")(function* (
   const defaultBranch = defaultBranchResult.stdout.trim()
 
   if (defaultBranchResult.exitCode !== 0 || defaultBranch.length === 0) {
-    return ciFailure(
-      extension,
-      {
-        code: "default-branch-unavailable",
-        message: "Could not resolve the GitHub repository default branch.",
-      },
-      { branch }
+    return finish(
+      ciFailure(
+        extension,
+        {
+          code: "default-branch-unavailable",
+          message: "Could not resolve the GitHub repository default branch.",
+        },
+        { branch }
+      )
     )
   }
 
   if (branch === defaultBranch) {
-    return ciFailure(
-      extension,
-      {
-        code: "default-branch-refused",
-        message: "Signoff is for pushed pull-request branches, not the default branch.",
-      },
-      { branch, defaultBranch }
+    return finish(
+      ciFailure(
+        extension,
+        {
+          code: "default-branch-refused",
+          message: "Signoff is for pushed pull-request branches, not the default branch.",
+        },
+        { branch, defaultBranch }
+      )
     )
   }
 
   const dirtyResult = yield* capture(runner, commandOptions, "git", ["status", "--porcelain"])
 
   if (dirtyResult.exitCode !== 0 || dirtyResult.stdout.trim().length > 0) {
-    return ciFailure(
-      extension,
-      {
-        code: "dirty-worktree",
-        message: "Commit or remove all worktree changes before signing off.",
-      },
-      { branch, defaultBranch }
+    return finish(
+      ciFailure(
+        extension,
+        {
+          code: "dirty-worktree",
+          message: "Commit or remove all worktree changes before signing off.",
+        },
+        { branch, defaultBranch }
+      )
     )
   }
 
@@ -317,13 +361,15 @@ export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")(function* (
   const checkedHead = headResult.stdout.trim()
 
   if (headResult.exitCode !== 0 || checkedHead.length === 0) {
-    return ciFailure(
-      extension,
-      {
-        code: "head-unavailable",
-        message: "Could not resolve the current commit.",
-      },
-      { branch, defaultBranch }
+    return finish(
+      ciFailure(
+        extension,
+        {
+          code: "head-unavailable",
+          message: "Could not resolve the current commit.",
+        },
+        { branch, defaultBranch }
+      )
     )
   }
 
@@ -331,27 +377,32 @@ export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")(function* (
   const pushedHead = pushedHeadResult.stdout.trim()
 
   if (pushedHeadResult.exitCode !== 0 || pushedHead.length === 0) {
-    return ciFailure(
-      extension,
-      {
-        code: "push-branch-missing",
-        message: "Push the branch and configure its push remote before signing off.",
-      },
-      { branch, checkedHead, defaultBranch }
+    return finish(
+      ciFailure(
+        extension,
+        {
+          code: "push-branch-missing",
+          message: "Push the branch and configure its push remote before signing off.",
+        },
+        { branch, checkedHead, defaultBranch }
+      )
     )
   }
 
   if (checkedHead !== pushedHead) {
-    return ciFailure(
-      extension,
-      {
-        code: "head-not-pushed",
-        message: "Push the exact current commit before signing off.",
-      },
-      { branch, checkedHead, defaultBranch, pushedHead }
+    return finish(
+      ciFailure(
+        extension,
+        {
+          code: "head-not-pushed",
+          message: "Push the exact current commit before signing off.",
+        },
+        { branch, checkedHead, defaultBranch, pushedHead }
+      )
     )
   }
 
+  timing.transition("checks")
   const checks = yield* runner.inherit({
     args: ["ci:pr"],
     command: "pnpm",
@@ -360,16 +411,19 @@ export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")(function* (
   })
 
   if (checks.exitCode !== 0) {
-    return ciFailure(
-      extension,
-      {
-        code: "checks-failed",
-        message: "The canonical `pnpm ci:pr` gate failed; no signoff was published.",
-      },
-      { branch, checkedHead, defaultBranch, phase: "checks", pushedHead }
+    return finish(
+      ciFailure(
+        extension,
+        {
+          code: "checks-failed",
+          message: "The canonical `pnpm ci:pr` gate failed; no signoff was published.",
+        },
+        { branch, checkedHead, defaultBranch, phase: "checks", pushedHead }
+      )
     )
   }
 
+  timing.transition("repository-readback")
   const postCheck = yield* readPostCheckStateEffect(commandOptions, runner)
 
   if (
@@ -378,17 +432,20 @@ export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")(function* (
     postCheck.head !== checkedHead ||
     postCheck.pushedHead !== checkedHead
   ) {
-    return ciFailure(
-      extension,
-      {
-        code: "repository-changed-during-checks",
-        message:
-          "The branch, commit, push target, or worktree changed during checks; run signoff again.",
-      },
-      { branch, checkedHead, defaultBranch, phase: "verify", pushedHead }
+    return finish(
+      ciFailure(
+        extension,
+        {
+          code: "repository-changed-during-checks",
+          message:
+            "The branch, commit, push target, or worktree changed during checks; run signoff again.",
+        },
+        { branch, checkedHead, defaultBranch, phase: "verify", pushedHead }
+      )
     )
   }
 
+  timing.transition("publish")
   const publish = yield* runner.inherit({
     args: ["signoff", SIGNOFF_CONTEXT],
     command: "gh",
@@ -397,30 +454,35 @@ export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")(function* (
   })
 
   if (publish.exitCode !== 0) {
-    return ciFailure(
-      extension,
-      {
-        code: "publish-failed",
-        message: "Checks passed, but GitHub did not accept the signoff status.",
-      },
-      { branch, checkedHead, defaultBranch, phase: "publish", pushedHead }
+    return finish(
+      ciFailure(
+        extension,
+        {
+          code: "publish-failed",
+          message: "Checks passed, but GitHub did not accept the signoff status.",
+        },
+        { branch, checkedHead, defaultBranch, phase: "publish", pushedHead }
+      )
     )
   }
 
+  timing.transition("status-readback")
   const status = yield* readSignoffStatusEffect(commandOptions, runner, checkedHead)
 
   if (status !== "success") {
-    return ciFailure(
-      extension,
-      {
-        code: "status-verification-failed",
-        message: "GitHub did not report a successful signoff/ci status for the checked commit.",
-      },
-      { branch, checkedHead, defaultBranch, phase: "verify", pushedHead, status }
+    return finish(
+      ciFailure(
+        extension,
+        {
+          code: "status-verification-failed",
+          message: "GitHub did not report a successful signoff/ci status for the checked commit.",
+        },
+        { branch, checkedHead, defaultBranch, phase: "verify", pushedHead, status }
+      )
     )
   }
 
-  return {
+  return finish({
     branch,
     checkedHead,
     command: "signoff:ci",
@@ -432,7 +494,7 @@ export const runSignoffCiEffect = Effect.fn("harness.signoff.ci")(function* (
     phase: "complete",
     pushedHead,
     status,
-  } satisfies SignoffCiReport
+  } satisfies SignoffCiReport)
 })
 
 export const readCurrentSignoffStatusEffect = Effect.fn("harness.signoff.status")(function* (

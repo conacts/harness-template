@@ -132,6 +132,12 @@
       "maturity": "usable",
       "registry": { "eligible": false },
       "intentionallyAbsentSurfaces": ["audit", "repository", "transaction"],
+      "publicEntrypoints": {
+        "runtimeFree": [],
+        "runtimeAdapters": [".", "./env", "./instrumentation-client", "./server"],
+        "framework": ["./next-config", "./provider"],
+        "providerDependencies": ["posthog-js", "posthog-node"]
+      },
       "runtime": { "environments": ["browser", "node"], "providers": ["posthog"] }
     },
     {
@@ -152,6 +158,10 @@
       "installationStatus": "reference-only",
       "maturity": "usable",
       "registry": { "eligible": false },
+      "publicEntrypoints": {
+        "runtimeFree": [".", "./client", "./runtime"],
+        "providerDependencies": ["@repo/api"]
+      },
       "runtime": { "environments": ["browser", "node"] }
     },
     {
@@ -173,6 +183,55 @@
       "maturity": "durable",
       "registry": { "eligible": true, "itemName": "capability-auth" },
       "requiredSurfaces": ["service", "env"],
+      "publicEntrypoints": {
+        "runtimeFree": [
+          "./api-key-policy",
+          "./invitation-reference",
+          "./organization-api-key-policy",
+          "./session-policy",
+          "./trusted-ingress"
+        ],
+        "runtimeAdapters": [".", "./env", "./server", "./testing"],
+        "exceptions": [
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./api-key-policy",
+            "issue": "HAR-223",
+            "reason": "The API-key policy still shares internal modules with the Auth runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./invitation-reference",
+            "issue": "HAR-223",
+            "reason": "The invitation reference still shares internal modules with the Auth runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./organization-api-key-policy",
+            "issue": "HAR-223",
+            "reason": "The organization API-key policy still shares internal modules with the Auth runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./session-policy",
+            "issue": "HAR-223",
+            "reason": "The session policy still shares internal modules with the Auth runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./trusted-ingress",
+            "issue": "HAR-223",
+            "reason": "Trusted ingress still shares internal modules with the Auth runtime-adapter graph."
+          }
+        ],
+        "providerDependencies": [
+          "@better-auth/api-key",
+          "@better-auth/drizzle-adapter",
+          "@repo/db",
+          "@repo/email",
+          "@t3-oss/env-core"
+        ]
+      },
       "runtime": { "environments": ["browser", "node"], "providers": ["better-auth"] }
     },
     {
@@ -191,7 +250,69 @@
         "repository",
         "service",
         "api"
-      ]
+      ],
+      "publicEntrypoints": {
+        "runtimeFree": [".", "./actions", "./testing"],
+        "runtimeAdapters": ["./owner-validation", "./sdk"],
+        "exceptions": [
+          {
+            "dependency": "repository/default",
+            "entrypoint": ".",
+            "issue": "HAR-147",
+            "reason": "Chat's root still re-exports default repository composition after owner validation moved behind its adapter."
+          },
+          {
+            "dependency": "repository/default",
+            "entrypoint": "./testing",
+            "issue": "HAR-147",
+            "reason": "Chat testing factories still reach the default repository through the root service graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": ".",
+            "issue": "HAR-223",
+            "reason": "Chat's root still shares internal modules with the owner-validation adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": ".",
+            "issue": "HAR-223",
+            "reason": "Chat's root still contains cross-workspace modules shared by multiple classified adapter graphs."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./actions",
+            "issue": "HAR-223",
+            "reason": "Chat actions still share cross-workspace modules with a classified adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./actions",
+            "issue": "HAR-223",
+            "reason": "Chat actions still contain cross-workspace modules shared by multiple classified adapter graphs."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Chat testing still shares internal modules with the owner-validation adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Chat testing still contains cross-workspace modules shared by multiple classified adapter graphs."
+          }
+        ],
+        "providerDependencies": [
+          "@chat-adapter/state-memory",
+          "@repo/documents",
+          "@repo/evidence",
+          "@repo/storage",
+          "ai",
+          "chat"
+        ]
+      }
     },
     {
       "classificationStatus": "classified",
@@ -248,6 +369,37 @@
       "maturity": "usable",
       "registry": { "eligible": false },
       "intentionallyAbsentSurfaces": ["audit", "repository", "transaction"],
+      "publicEntrypoints": {
+        "runtimeFree": ["./runtime", "./url"],
+        "runtimeAdapters": [".", "./vercel"],
+        "exceptions": [
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./runtime",
+            "issue": "HAR-223",
+            "reason": "Deployment runtime still shares internal modules with the Deployment runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./runtime",
+            "issue": "HAR-223",
+            "reason": "Deployment runtime still contains modules shared by multiple classified adapter graphs."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./url",
+            "issue": "HAR-223",
+            "reason": "Deployment URL helpers still share internal modules with the Deployment runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./url",
+            "issue": "HAR-223",
+            "reason": "Deployment URL helpers still contain modules shared by multiple classified adapter graphs."
+          }
+        ],
+        "providerDependencies": ["@vercel/related-projects"]
+      },
       "runtime": { "environments": ["node"], "providers": ["vercel"] }
     },
     {
@@ -266,7 +418,50 @@
         "repository",
         "service",
         "api"
-      ]
+      ],
+      "publicEntrypoints": {
+        "runtimeFree": ["./actions", "./core", "./testing"],
+        "runtimeAdapters": [".", "./citation-source", "./parsers/ai-extraction"],
+        "exceptions": [
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./actions",
+            "issue": "HAR-223",
+            "reason": "Document actions still share internal modules with the runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./actions",
+            "issue": "HAR-223",
+            "reason": "Document actions still contain modules shared by multiple classified adapter graphs."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Document core still shares internal modules with the runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Document core still contains modules shared by multiple classified adapter graphs."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Document testing still shares internal modules with the parser adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Document testing still contains modules shared by multiple classified adapter graphs."
+          }
+        ],
+        "providerDependencies": ["@repo/ai"]
+      }
     },
     {
       "classificationStatus": "classified",
@@ -278,6 +473,38 @@
       "registry": { "eligible": false },
       "requiredSurfaces": ["service", "env"],
       "intentionallyAbsentSurfaces": ["audit", "repository", "transaction"],
+      "publicEntrypoints": {
+        "runtimeFree": ["./capture", "./core"],
+        "runtimeAdapters": [".", "./delivery", "./env", "./resend", "./runtime", "./testing"],
+        "framework": ["./templates"],
+        "exceptions": [
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./capture",
+            "issue": "HAR-223",
+            "reason": "The capture entrypoint still shares internal modules with the default email runtime graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./capture",
+            "issue": "HAR-223",
+            "reason": "The capture entrypoint still contains modules shared by multiple classified adapter graphs."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Email core still shares internal modules with the runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Email core still contains modules shared by multiple classified adapter graphs."
+          }
+        ],
+        "providerDependencies": ["@t3-oss/env-core", "resend"]
+      },
       "runtime": { "environments": ["node"], "providers": ["react-email", "resend"] },
       "exceptions": [
         {
@@ -349,6 +576,12 @@
       "maturity": "usable",
       "registry": { "eligible": false },
       "intentionallyAbsentSurfaces": ["audit", "repository", "transaction"],
+      "publicEntrypoints": {
+        "runtimeFree": [],
+        "runtimeAdapters": [".", "./adapters/posthog", "./keys"],
+        "framework": ["./access", "./components/toolbar", "./lib/create-flag", "./lib/toolbar"],
+        "providerDependencies": ["@repo/analytics", "@vercel/toolbar", "flags"]
+      },
       "runtime": { "environments": ["browser", "node"], "providers": ["vercel-flags"] }
     },
     {
@@ -413,6 +646,31 @@
         "api",
         "env"
       ],
+      "publicEntrypoints": {
+        "runtimeFree": ["./core", "./testing"],
+        "runtimeAdapters": [".", "./env", "./providers/stripe", "./server"],
+        "exceptions": [
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Payments core still shares internal modules with the runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Payments core still contains cross-workspace modules shared by multiple classified adapter graphs."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Payments testing still shares internal modules with the runtime-adapter graph."
+          }
+        ],
+        "providerDependencies": ["@t3-oss/env-core", "stripe"]
+      },
       "runtime": { "environments": ["node"], "providers": ["stripe"] },
       "exceptions": [
         {
@@ -430,6 +688,37 @@
       "maturity": "usable",
       "registry": { "eligible": true, "itemName": "provider-vercel-queues" },
       "requiredSurfaces": ["queue", "env"],
+      "publicEntrypoints": {
+        "runtimeFree": ["./errors", "./events", "./testing", "./topics"],
+        "runtimeAdapters": [".", "./client", "./consumer", "./env", "./publisher"],
+        "exceptions": [
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./errors",
+            "issue": "HAR-223",
+            "reason": "Queue errors still share internal modules with the Queues runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./events",
+            "issue": "HAR-223",
+            "reason": "Queue events still share internal modules with the Queues runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Queues testing still shares internal modules with the Queues runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./topics",
+            "issue": "HAR-223",
+            "reason": "Queue topics still share internal modules with the Queues runtime-adapter graph."
+          }
+        ],
+        "providerDependencies": ["@t3-oss/env-core", "@vercel/queue"]
+      },
       "runtime": { "environments": ["node"], "providers": ["vercel-queues"] }
     },
     {
@@ -452,6 +741,55 @@
       "maturity": "durable",
       "registry": { "eligible": true, "itemName": "capability-storage" },
       "requiredSurfaces": ["repository", "service", "env"],
+      "publicEntrypoints": {
+        "runtimeFree": ["./core", "./providers/memory", "./testing"],
+        "runtimeAdapters": [".", "./client", "./env", "./providers/vercel"],
+        "exceptions": [
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Storage core still shares internal modules with the runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Storage core still contains modules shared by multiple classified adapter graphs."
+          },
+          {
+            "dependency": "core",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Storage production core remains an exact target inside a classified adapter graph."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./providers/memory",
+            "issue": "HAR-223",
+            "reason": "The memory entrypoint still shares internal modules with the storage runtime graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./providers/memory",
+            "issue": "HAR-223",
+            "reason": "The memory entrypoint still contains modules shared by multiple classified adapter graphs."
+          },
+          {
+            "dependency": "runtime-graph",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Storage testing still shares internal modules with the runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Storage testing still contains modules shared by multiple classified adapter graphs."
+          }
+        ],
+        "providerDependencies": ["@t3-oss/env-core", "@vercel/blob", "files-sdk"]
+      },
       "runtime": { "environments": ["node"], "providers": ["vercel-blob"] }
     },
     {
