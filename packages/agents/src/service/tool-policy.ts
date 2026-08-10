@@ -184,7 +184,7 @@ export const resolveToolApprovalRequiredEffect = Effect.fn(
   if (
     descriptor.needsApproval === "dynamic" &&
     inputApprovalRequired !== undefined &&
-    !registeredPolicyDecision
+    registeredPolicyDecision !== true
   ) {
     return yield* Effect.fail(
       new AgentsInputError({
