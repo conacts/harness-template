@@ -66,14 +66,21 @@ One review pass may admit at most:
 - 10,000 normalized tokens for one lossless chunk; and
 - 120,000 normalized tokens across the pass.
 
+One repository-owned normalized review token equals one code unit in the
+normalized content addressed by the chunk offsets. Therefore every chunk's
+`tokens` value must equal `end - start`; a caller cannot report a smaller or
+zero count for nonempty evidence. The conservative count is deterministic and
+does not depend on a caller-selected model tokenizer.
+
 One collection page contains at most 100 items, and one pass may advance at
 most 10 pages in any collection. These limits bound one model invocation. They
 do not limit the total evidence a pull request may require and do not make a
 large pull request ineligible for review.
 
 The initial pass-0 manifest has no pass ledger, so it may contain at most one
-page per collection. Every later pass may use the full 10-page budget with the
-page and cursor-transition ledgers below.
+page per collection, and that page must start with `lastCursor: null`. Every
+later pass may use the full 10-page budget with the page and
+cursor-transition ledgers below.
 
 The per-pass page ledger must equal the actual cumulative `pageCount` increase
 for each continuing scan, or the complete page count for a newly identified
@@ -115,7 +122,8 @@ Empty collections remain explicit exhausted sources; they are not omitted.
 Every collection records a stable collection id, scan id, snapshot hash, page
 size, page and item counts, last cursor, next cursor, exhaustion, and the
 stable source ids observed in that scan. Reaching the per-pass page budget is
-progress, not exhaustion.
+progress, not exhaustion. A collection kind retains the same stable collection
+id across the entire chain; only its scan id changes when a fresh scan begins.
 
 Use normalized stable ids derived from provider identity, never list position:
 

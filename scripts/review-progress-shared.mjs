@@ -16,6 +16,18 @@ export const REVIEW_PASS_TOTAL_TOKEN_BUDGET = 120_000
 export const REVIEW_COLLECTION_PAGE_SIZE = 100
 export const REVIEW_COLLECTION_PASS_PAGE_BUDGET = 10
 
+/**
+ * Review-progress offsets and budgets use one normalized-content code unit as
+ * one conservative review token. This repository-owned count is deliberately
+ * derivable from the lossless chunk span, so a caller cannot understate it.
+ *
+ * @param {number} start
+ * @param {number} end
+ */
+export function calculateReviewProgressChunkTokenCount(start, end) {
+  return end - start
+}
+
 export const REQUIRED_REVIEW_SOURCE_KINDS = Object.freeze([
   "diff",
   "changed_files",
@@ -244,6 +256,9 @@ export function collectReviewProgressCollectionTransitionFailures(
   const previousCollections = new Map(
     previous.collections.map((collection) => [collection.id, collection])
   )
+  const previousCollectionsByKind = new Map(
+    previous.collections.map((collection) => [collection.kind, collection])
+  )
   const currentCollectionIds = new Set(current.collections.map((collection) => collection.id))
   const previousScanIds = new Set(previous.collectionScanHistory)
   const reviewKeyChanged = previous.key !== current.key
@@ -279,6 +294,12 @@ export function collectReviewProgressCollectionTransitionFailures(
   }
 
   for (const collection of current.collections) {
+    const previousKindCollection = previousCollectionsByKind.get(collection.kind)
+    if (previousKindCollection !== undefined && previousKindCollection.id !== collection.id) {
+      failures.push(
+        `collection kind ${collection.kind} changed stable id from ${previousKindCollection.id} to ${collection.id}`
+      )
+    }
     const previousCollection = previousCollections.get(collection.id)
     const continuesScan = previousCollection?.scanId === collection.scanId
     const hasCursorTransitions = Object.hasOwn(cursorTransitionsByCollection, collection.id)

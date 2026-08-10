@@ -8,6 +8,7 @@ import {
   REVIEW_PROGRESS_SCHEMA_VERSION,
   ReviewProgressValidationError,
   allowedFailureCodes,
+  calculateReviewProgressChunkTokenCount,
   calculateInventoryHash,
   calculateStatus,
   collectCoverage,
@@ -263,6 +264,9 @@ export function validateReviewProgressManifest(manifest) {
     if (collection.lastCursor !== null && typeof collection.lastCursor !== "string") {
       failures.push(`collection ${String(collection.id)} has an invalid lastCursor`)
     }
+    if (manifest.pass === 0 && collection.lastCursor !== null) {
+      failures.push(`collection ${String(collection.id)} pass 0 must start at a null cursor`)
+    }
     if (collection.exhausted === true && collection.nextCursor !== null) {
       failures.push(`collection ${String(collection.id)} is exhausted but has a nextCursor`)
     }
@@ -384,6 +388,16 @@ export function validateReviewProgressManifest(manifest) {
       ) {
         failures.push(
           `chunk ${String(chunk.id)} exceeds the ${REVIEW_PASS_ITEM_TOKEN_BUDGET}-token item budget`
+        )
+      }
+      if (
+        Number.isInteger(chunk.start) &&
+        Number.isInteger(chunk.end) &&
+        chunk.end >= chunk.start &&
+        chunk.tokens !== calculateReviewProgressChunkTokenCount(chunk.start, chunk.end)
+      ) {
+        failures.push(
+          `chunk ${String(chunk.id)} token count does not match its normalized-content span`
         )
       }
       if (chunk.coveredAtPass === null && chunk.coveredContentHash !== null) {

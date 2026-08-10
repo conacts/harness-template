@@ -38,6 +38,7 @@ export {
   REVIEW_PASS_TOTAL_TOKEN_BUDGET,
   REVIEW_PROGRESS_SCHEMA_VERSION,
   ReviewProgressValidationError,
+  calculateReviewProgressChunkTokenCount,
   collectReviewProgressIncompleteReasons,
   hashReviewProgressManifest,
   hashReviewProgressValue,
@@ -184,6 +185,17 @@ function reconcileManifest(manifest, snapshot) {
   const previousFindings = next.findings
   const incomingSources = snapshot.sources.map(normalizeSnapshotSource)
   const incomingCollections = snapshot.collections.map(normalizeSnapshotCollection)
+  const previousCollectionsByKind = new Map(
+    next.collections.map((collection) => [collection.kind, collection])
+  )
+  for (const incomingCollection of incomingCollections) {
+    const previousCollection = previousCollectionsByKind.get(incomingCollection.kind)
+    if (previousCollection !== undefined && previousCollection.id !== incomingCollection.id) {
+      throw new ReviewProgressValidationError([
+        `collection kind ${incomingCollection.kind} changed stable id from ${previousCollection.id} to ${incomingCollection.id}`,
+      ])
+    }
+  }
   const collectionScanHistory = new Set(next.collectionScanHistory)
   for (const incomingCollection of incomingCollections) {
     const previousCollection = previousCollections.get(incomingCollection.id)

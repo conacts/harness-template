@@ -11,6 +11,7 @@ import {
   REVIEW_PASS_TOTAL_TOKEN_BUDGET,
   ReviewProgressValidationError,
   advanceReviewProgress,
+  calculateReviewProgressChunkTokenCount,
   createReviewProgressManifest,
   getReviewProgressAction,
   hashReviewProgressManifest,
@@ -145,7 +146,7 @@ function makeSource({ kind, id = `source:${kind}:primary`, tokens = [1], version
   const collectionId = REQUIRED_REVIEW_COLLECTION_KINDS.includes(kind) ? `collection:${kind}` : null
   let start = 0
   const chunks = tokens.map((tokenCount, index) => {
-    const length = tokenCount === 0 ? 0 : 10
+    const length = tokenCount
     const end = start + length
     const chunk = {
       id: `${id}#${String(index).padStart(4, "0")}:${start}-${end}`,
@@ -153,7 +154,7 @@ function makeSource({ kind, id = `source:${kind}:primary`, tokens = [1], version
       start,
       end,
       contentHash: hashReviewProgressValue({ id, version, index, tokenCount }),
-      tokens: tokenCount,
+      tokens: calculateReviewProgressChunkTokenCount(start, end),
     }
     start = end
     return chunk
@@ -185,7 +186,7 @@ function makeCollection(kind, sourceIds, overrides = {}) {
     pageSize: 100,
     pageCount: 1,
     itemCount: sourceIds.length,
-    lastCursor: `cursor:${kind}:end`,
+    lastCursor: null,
     nextCursor: null,
     exhausted: true,
     observedSourceIds: sourceIds,
@@ -336,7 +337,7 @@ void test("advances a review larger than 120k through bounded passes without hum
 void test("requires every collection to be exhausted before completion", () => {
   const prCommentsSource = makeSource({ kind: "pr_comments", tokens: [1] })
   const openComments = makeCollection("pr_comments", [prCommentsSource.id], {
-    lastCursor: "cursor:pr-comments:100",
+    lastCursor: null,
     nextCursor: "cursor:pr-comments:101",
     exhausted: false,
   })
@@ -462,6 +463,7 @@ void test("requires every collection to rescan on a changed key while reusing un
   assert.equal(complete.status, "complete")
 
   const changedDiff = makeSource({ kind: "diff", tokens: [2], version: "v2" })
+  const originalDiff = initialSnapshot.sources.find((source) => source.kind === "diff")
   const changedChecks = makeSource({ kind: "checks", tokens: [1], version: "v2" })
   const originalPrComments = initialSnapshot.sources.find((source) => source.kind === "pr_comments")
   const newPrComment = makeSource({
@@ -531,7 +533,7 @@ void test("requires every collection to rescan on a changed key while reusing un
   assert.equal(reconciled.key, `${nextBaseSha}:${nextHeadSha}`)
   assert.equal(reconciled.status, "in_progress")
   assert.ok(reconciled.lineage.reusedChunkIds.includes("source:contracts:primary#0000:0-0"))
-  assert.ok(reconciled.lineage.invalidatedChunkIds.includes(changedDiff.chunks[0].id))
+  assert.ok(reconciled.lineage.invalidatedChunkIds.includes(originalDiff.chunks[0].id))
   assert.ok(reconciled.remainingChunkIds.includes(changedDiff.chunks[0].id))
   assert.ok(reconciled.remainingChunkIds.includes(changedChecks.chunks[0].id))
   assert.ok(reconciled.remainingChunkIds.includes(newPrComment.chunks[0].id))
@@ -560,7 +562,7 @@ void test("binds the page ledger to actual cursor advancement", () => {
   const prCommentsSource = makeSource({ kind: "pr_comments", tokens: [1] })
   const openComments = makeCollection("pr_comments", [prCommentsSource.id], {
     pageCount: 1,
-    lastCursor: "cursor:pr-comments:100",
+    lastCursor: null,
     nextCursor: "cursor:pr-comments:101",
     exhausted: false,
   })
@@ -797,7 +799,7 @@ void test("preserves observed source ids across pages of one collection scan", (
   })
   const openComments = makeCollection("pr_comments", [firstComment.id], {
     pageCount: 1,
-    lastCursor: "cursor:pr-comments:100",
+    lastCursor: null,
     nextCursor: "cursor:pr-comments:101",
     exhausted: false,
   })
@@ -909,6 +911,81 @@ void test("limits the unledgered initial collection scan to one page", () => {
     (error) =>
       error instanceof ReviewProgressValidationError &&
       error.message.includes("pass 0 cannot contain more than one page")
+  )
+})
+
+void test("starts every initial collection scan at the beginning", () => {
+  const source = makeSource({ kind: "pr_comments", tokens: [1] })
+  const skippedPrefix = makeCollection("pr_comments", [source.id], {
+    lastCursor: "cursor:pr_comments:later-page",
+  })
+
+  assert.throws(
+    () =>
+      createReviewProgressManifest(
+        makeSnapshot({ sources: [source], collections: [skippedPrefix] })
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("pass 0 must start at a null cursor")
+  )
+})
+
+void test("keeps collection ids stable by kind across transitions", () => {
+  const snapshot = makeSnapshot()
+  const initial = createReviewProgressManifest(snapshot)
+  const renamedSnapshot = structuredClone(snapshot)
+  renamedSnapshot.recordedAt = "2026-08-10T12:10:00.000Z"
+  const renamedCollection = renamedSnapshot.collections.find(
+    (collection) => collection.kind === "pr_comments"
+  )
+  assert.ok(renamedCollection)
+  const previousCollectionId = renamedCollection.id
+  renamedCollection.id = "collection:pr_comments:renamed"
+  for (const source of renamedSnapshot.sources) {
+    if (source.collectionId === previousCollectionId) {
+      source.collectionId = renamedCollection.id
+    }
+  }
+
+  assert.throws(
+    () =>
+      advanceReviewProgress(initial, renamedSnapshot, {
+        coveredChunkIds: [],
+        collectionPages: {},
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes(
+        "collection kind pr_comments changed stable id from collection:pr_comments to collection:pr_comments:renamed"
+      )
+  )
+
+  const complete = advanceReviewProgress(initial, snapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+  })
+  const forgedRename = structuredClone(complete)
+  const forgedCollection = forgedRename.collections.find(
+    (collection) => collection.kind === "pr_comments"
+  )
+  assert.ok(forgedCollection)
+  forgedCollection.id = "collection:pr_comments:renamed"
+  for (const source of forgedRename.sources) {
+    if (source.collectionId === previousCollectionId) {
+      source.collectionId = forgedCollection.id
+    }
+  }
+  forgedRename.inventoryHash = calculateInventoryHash(forgedRename)
+  forgedRename.manifestHash = hashReviewProgressManifest(forgedRename)
+
+  assert.throws(
+    () => parseReviewProgressMarkers(makeManifestTranscript([initial, forgedRename])),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes(
+        "collection kind pr_comments changed stable id from collection:pr_comments to collection:pr_comments:renamed"
+      )
   )
 })
 
@@ -1368,6 +1445,18 @@ void test("matches pass-ledger token counts to current covered chunks", () => {
     (error) =>
       error instanceof ReviewProgressValidationError &&
       error.message.includes("coverage has no matching pass-ledger entry")
+  )
+})
+
+void test("derives every chunk token count from its normalized-content span", () => {
+  const source = makeSource({ kind: "diff", tokens: [2] })
+  source.chunks[0].tokens = 0
+
+  assert.throws(
+    () => createReviewProgressManifest(makeSnapshot({ sources: [source] })),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("token count does not match its normalized-content span")
   )
 })
 
