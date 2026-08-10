@@ -1,7 +1,16 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs"
+import {
+  existsSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  statSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import ts from "typescript"
 
 const sourceExtensions = new Set([".cts", ".mts", ".ts", ".tsx"])
 const violationPrefix = "RUNTIME_FREE_ENTRYPOINT_VIOLATION "
@@ -24,6 +33,7 @@ const defaultProbeTimeoutMs = 10_000
  * }} PublicEntrypoints
  *
  * @typedef {{
+ *   conditions: string[]
  *   entrypoint: string
  *   exceptions: EntrypointException[]
  *   packageDirectory: string
@@ -36,6 +46,7 @@ const defaultProbeTimeoutMs = 10_000
  *
  * @typedef {{
  *   code: string
+ *   condition: string | null
  *   dependency: string | null
  *   environment: string | null
  *   entrypoint: string | null
@@ -137,7 +148,7 @@ export function checkRuntimeFreeEntrypoints(options) {
 
     const packageJson = readJson(packageJsonPath)
     const packageName = readString(packageJson.name)
-    const exportsMap = readRecord(packageJson.exports)
+    const exportsMap = normalizePackageExports(packageJson.exports)
 
     if (packageName === null || exportsMap === null) {
       failures.push(
@@ -242,6 +253,7 @@ export function checkRuntimeFreeEntrypoints(options) {
       }
 
       contracts.push({
+        conditions: listUserExportConditions(exportValue),
         entrypoint,
         exceptions: publicEntrypoints.exceptions.filter(
           (exception) => exception.entrypoint === entrypoint
@@ -339,6 +351,16 @@ export function checkRuntimeFreeEntrypoints(options) {
       }),
     ])
   )
+  /** @type {Map<string, Set<string>>} */
+  const classifiedRuntimeGraphOwnersByTarget = new Map()
+
+  for (const [workspace, targets] of classifiedRuntimeGraphTargetsByWorkspace) {
+    for (const target of targets) {
+      const owners = classifiedRuntimeGraphOwnersByTarget.get(target) ?? new Set()
+      owners.add(workspace)
+      classifiedRuntimeGraphOwnersByTarget.set(target, owners)
+    }
+  }
   const classifiedNonRuntimeFreeSpecifiers = [...new Set(nonRuntimeFreeSpecifiers)]
   const classifiedNonRuntimeFreeRootTargets = [...new Set(nonRuntimeFreeTargets)]
   const repositoryProviderDependencies = [...new Set(providerDependencies)].filter(
@@ -352,17 +374,19 @@ export function checkRuntimeFreeEntrypoints(options) {
     const runtimeGraphExceptionTargets = contract.exceptions.some(
       (exception) => exception.dependency === "runtime-graph"
     )
-      ? new Set([
-          ...(classifiedRuntimeGraphTargetsByWorkspace.get(contract.workspace) ?? []),
-          contract.sourceTarget,
-          contract.productionTarget,
-        ])
+      ? new Set(classifiedRuntimeGraphTargetsByWorkspace.get(contract.workspace) ?? [])
       : null
+    const permitsRuntimeGraphOverlap = contract.exceptions.some(
+      (exception) => exception.dependency === "runtime-graph-overlap"
+    )
     const probeClassifiedNonRuntimeFreeTargets =
       runtimeGraphExceptionTargets === null
         ? classifiedNonRuntimeFreeTargets
         : classifiedNonRuntimeFreeTargets.filter(
-            (target) => !runtimeGraphExceptionTargets.has(target)
+            (target) =>
+              !runtimeGraphExceptionTargets.has(target) ||
+              ((classifiedRuntimeGraphOwnersByTarget.get(target)?.size ?? 0) > 1 &&
+                !permitsRuntimeGraphOverlap)
           )
     const probeProviderDependencies = [
       ...new Set([...repositoryProviderDependencies, ...contract.providerDependencies]),
@@ -392,7 +416,7 @@ export function checkRuntimeFreeEntrypoints(options) {
         continue
       }
 
-      /** @type {Array<["absent-env" | "development-env" | "malformed-unrelated-env", NodeJS.ProcessEnv]>} */
+      /** @type {Array<["absent-env" | "development-env" | "malformed-unrelated-env" | "test-env", NodeJS.ProcessEnv]>} */
       const environments = [
         ["absent-env", {}],
         ["malformed-unrelated-env", malformedEnvironment],
@@ -400,52 +424,59 @@ export function checkRuntimeFreeEntrypoints(options) {
 
       if (mode === "source") {
         environments.push(["development-env", { NODE_ENV: "development" }])
+        environments.push(["test-env", { NODE_ENV: "test" }])
       }
 
-      for (const [environmentMode, environment] of environments) {
-        probes += 1
-        const result = runImportProbe({
-          classifiedNonRuntimeFreeSpecifiers,
-          classifiedNonRuntimeFreeRootTargets,
-          classifiedNonRuntimeFreeTargets: probeClassifiedNonRuntimeFreeTargets,
-          contract,
-          environment,
-          mode,
-          providerDependencies: probeProviderDependencies,
-          providerDependencyRoots,
-          probeTimeoutMs,
-          repositoryRoot: options.root,
-          target,
-        })
+      for (const condition of [null, ...contract.conditions]) {
+        for (const [environmentMode, environment] of environments) {
+          probes += 1
+          const result = runImportProbe({
+            classifiedNonRuntimeFreeSpecifiers,
+            classifiedNonRuntimeFreeRootTargets,
+            classifiedNonRuntimeFreeTargets: probeClassifiedNonRuntimeFreeTargets,
+            condition,
+            contract,
+            environment,
+            mode,
+            providerDependencies: probeProviderDependencies,
+            providerDependencyRoots,
+            probeTimeoutMs,
+            repositoryRoot: options.root,
+            target,
+          })
 
-        const probeFailure = readProbeFailure(result.stderr, environmentMode)
-        const terminationFailure = readProbeTerminationFailure(result, {
-          contract,
-          environment: environmentMode,
-          mode,
-          probeTimeoutMs,
-        })
-        const completionFailure = readProbeCompletionFailure(result, {
-          contract,
-          environment: environmentMode,
-          mode,
-        })
+          const probeFailure = readProbeFailure(result.stderr, environmentMode)
+          const terminationFailure = readProbeTerminationFailure(result, {
+            condition,
+            contract,
+            environment: environmentMode,
+            mode,
+            probeTimeoutMs,
+          })
+          const completionFailure = readProbeCompletionFailure(result, {
+            condition,
+            contract,
+            environment: environmentMode,
+            mode,
+          })
 
-        if (probeFailure !== null || completionFailure !== null || result.status !== 0) {
-          failures.push(
-            probeFailure ??
-              terminationFailure ??
-              completionFailure ??
-              failure({
-                code: "RUNTIME_FREE_COLD_IMPORT_FAILED",
-                environment: environmentMode,
-                entrypoint: contract.entrypoint,
-                message: `${environmentMode}: ${compactProcessFailure(result)}`,
-                mode,
-                packageName: contract.packageName,
-                workspace: contract.workspace,
-              })
-          )
+          if (probeFailure !== null || completionFailure !== null || result.status !== 0) {
+            failures.push(
+              probeFailure ??
+                terminationFailure ??
+                completionFailure ??
+                failure({
+                  code: "RUNTIME_FREE_COLD_IMPORT_FAILED",
+                  condition,
+                  environment: environmentMode,
+                  entrypoint: contract.entrypoint,
+                  message: `${environmentMode}: ${compactProcessFailure(result)}`,
+                  mode,
+                  packageName: contract.packageName,
+                  workspace: contract.workspace,
+                })
+            )
+          }
         }
       }
     }
@@ -505,25 +536,93 @@ function createRoleAssignments(publicEntrypoints) {
 function discoverRepositoryEnvironmentKeys(root) {
   /** @type {NodeJS.ProcessEnv} */
   const environment = {}
-  const variablePattern = /process\.env\.([A-Z][A-Z0-9_]*)/g
 
   for (const directory of [path.join(root, "apps"), path.join(root, "packages")]) {
     for (const file of walkFiles(directory)) {
-      if (!/(?:^|\/)env\.(?:[cm]?[jt]s)$/.test(file.split(path.sep).join("/"))) {
+      const normalizedFile = file.split(path.sep).join("/")
+
+      if (!/(?:^|\/)env(?:\.(?:[cm]?[jt]s)|\/index\.(?:[cm]?[jt]s))$/.test(normalizedFile)) {
         continue
       }
 
-      for (const match of readFileSync(file, "utf8").matchAll(variablePattern)) {
-        const key = match[1]
-
-        if (key !== undefined) {
-          environment[key] = "malformed-runtime-free-probe"
-        }
+      for (const key of discoverEnvironmentKeys(file)) {
+        environment[key] = "malformed-runtime-free-probe"
       }
     }
   }
 
   return environment
+}
+
+/** @param {string} file @returns {string[]} */
+function discoverEnvironmentKeys(file) {
+  const sourceFile = createTypeScriptSourceFile(file)
+  /** @type {Set<string>} */
+  const keys = new Set()
+
+  /** @param {import("typescript").Node} node */
+  const visit = (node) => {
+    if (ts.isPropertyAccessExpression(node) && isEnvironmentExpression(node.expression)) {
+      addEnvironmentKey(keys, node.name.text)
+    } else if (ts.isElementAccessExpression(node)) {
+      if (isEnvironmentExpression(node.expression)) {
+        addEnvironmentKey(keys, readStaticModuleSpecifier(node.argumentExpression))
+      }
+    } else if (
+      ts.isPropertyAssignment(node) &&
+      (readPropertyName(node.name) === "runtimeEnv" ||
+        readPropertyName(node.name) === "runtimeEnvStrict") &&
+      ts.isObjectLiteralExpression(node.initializer)
+    ) {
+      for (const property of node.initializer.properties) {
+        if (
+          ts.isPropertyAssignment(property) ||
+          ts.isShorthandPropertyAssignment(property) ||
+          ts.isMethodDeclaration(property)
+        ) {
+          addEnvironmentKey(keys, readPropertyName(property.name))
+        }
+      }
+    } else if (
+      (ts.isInterfaceDeclaration(node) || ts.isTypeAliasDeclaration(node)) &&
+      /(?:RuntimeEnv|ProcessEnv)$/.test(node.name.text)
+    ) {
+      const members = ts.isInterfaceDeclaration(node)
+        ? node.members
+        : ts.isTypeLiteralNode(node.type)
+          ? node.type.members
+          : []
+
+      for (const member of members) {
+        if (ts.isPropertySignature(member)) {
+          addEnvironmentKey(keys, readPropertyName(member.name))
+        }
+      }
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(sourceFile)
+  return [...keys]
+}
+
+/** @param {Set<string>} keys @param {string | null} key */
+function addEnvironmentKey(keys, key) {
+  if (key !== null && /^[A-Z][A-Z0-9_]*$/.test(key)) {
+    keys.add(key)
+  }
+}
+
+/** @param {import("typescript").Node} expression */
+function isEnvironmentExpression(expression) {
+  return (
+    (ts.isPropertyAccessExpression(expression) &&
+      ts.isIdentifier(expression.expression) &&
+      expression.expression.text === "process" &&
+      expression.name.text === "env") ||
+    (ts.isIdentifier(expression) && /^(?:env|runtimeEnv)$/i.test(expression.text))
+  )
 }
 
 /** @param {unknown} value @returns {PublicEntrypoints | null} */
@@ -592,6 +691,32 @@ function readExceptions(value) {
 }
 
 /**
+ * Normalize Node's main-export sugar to the subpath map used by the checker.
+ * @param {unknown} value
+ * @returns {Record<string, unknown> | null}
+ */
+function normalizePackageExports(value) {
+  if (typeof value === "string" || Array.isArray(value)) {
+    return { ".": value }
+  }
+
+  const record = readRecord(value)
+
+  if (record === null) {
+    return null
+  }
+
+  const keys = Object.keys(record)
+  const subpathKeys = keys.filter((key) => key.startsWith("."))
+
+  if (subpathKeys.length === 0) {
+    return { ".": record }
+  }
+
+  return subpathKeys.length === keys.length ? record : null
+}
+
+/**
  * @param {unknown} exportValue
  * @param {"production" | "source"} mode
  * @returns {string | null}
@@ -649,7 +774,7 @@ function listExportTargets(exportValue) {
   const target = readString(exportValue)
 
   if (target !== null) {
-    return [target]
+    return isDeclarationTarget(target) ? [] : [target]
   }
 
   if (Array.isArray(exportValue)) {
@@ -657,7 +782,57 @@ function listExportTargets(exportValue) {
   }
 
   const record = readRecord(exportValue)
-  return record === null ? [] : Object.values(record).flatMap((value) => listExportTargets(value))
+  return record === null
+    ? []
+    : Object.entries(record).flatMap(([condition, value]) =>
+        condition === "types" ? [] : listExportTargets(value)
+      )
+}
+
+/** @param {string} target */
+function isDeclarationTarget(target) {
+  return /(?:^|\/)\.?[^/]+\.d\.(?:cts|mts|ts)$/.test(target)
+}
+
+/** @param {unknown} exportValue @returns {string[]} */
+function listUserExportConditions(exportValue) {
+  /** @type {Set<string>} */
+  const conditions = new Set()
+  const automaticallyActiveConditions = new Set([
+    "default",
+    "import",
+    "module-sync",
+    "node",
+    "node-addons",
+    "production",
+    "require",
+    "types",
+  ])
+
+  /** @param {unknown} value */
+  const visit = (value) => {
+    if (Array.isArray(value)) {
+      value.forEach(visit)
+      return
+    }
+
+    const record = readRecord(value)
+
+    if (record === null) {
+      return
+    }
+
+    for (const [condition, target] of Object.entries(record)) {
+      if (!condition.startsWith(".") && !automaticallyActiveConditions.has(condition)) {
+        conditions.add(condition)
+      }
+
+      visit(target)
+    }
+  }
+
+  visit(exportValue)
+  return [...conditions].sort()
 }
 
 /**
@@ -705,147 +880,226 @@ function collectClassifiedRuntimeGraphTargets(input) {
 
 /** @param {string} file @returns {string[]} */
 function listRuntimeImportSpecifiers(file) {
-  const source = readFileSync(file, "utf8")
+  const sourceFile = createTypeScriptSourceFile(file)
   /** @type {Set<string>} */
   const specifiers = new Set()
-  const moduleTrivia = String.raw`(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*(?:\r?\n|$))`
-  const optionalModuleTrivia = `${moduleTrivia}*`
-  const requiredModuleTrivia = `${moduleTrivia}+`
-  const patterns = [
-    new RegExp(
-      String.raw`\bimport${requiredModuleTrivia}(?!type\b)(?:[^"'\`;]+?\s+from${requiredModuleTrivia})?(["'])([^"']+)\1`,
-      "g"
-    ),
-    new RegExp(
-      String.raw`\bexport${requiredModuleTrivia}(?!type\b)(?:\*[^"'\`;]*|\{[^}]*\})${requiredModuleTrivia}from${requiredModuleTrivia}(["'])([^"']+)\1`,
-      "g"
-    ),
-    new RegExp(
-      String.raw`\bimport${optionalModuleTrivia}\(${optionalModuleTrivia}(["'])([^"']+)\1(?=\s*[,)])`,
-      "g"
-    ),
-    new RegExp(
-      String.raw`\brequire${optionalModuleTrivia}\(${optionalModuleTrivia}(["'])([^"']+)\1${optionalModuleTrivia}\)`,
-      "g"
-    ),
-    new RegExp(
-      String.raw`\bimport${optionalModuleTrivia}\(${optionalModuleTrivia}` +
-        "(`)((?:(?!\\$\\{)[^`\\r\\n])+)\\1(?=\\s*[,)])",
-      "g"
-    ),
-    new RegExp(
-      String.raw`\brequire${optionalModuleTrivia}\(${optionalModuleTrivia}` +
-        "(`)((?:(?!\\$\\{)[^`\\r\\n])+)\\1" +
-        `${optionalModuleTrivia}\\)`,
-      "g"
-    ),
-  ]
+  const createRequireBindings = collectCreateRequireBindings(sourceFile)
+  const createRequireAliases = collectCreateRequireAliases(sourceFile, createRequireBindings)
 
-  for (const pattern of patterns) {
-    for (const match of source.matchAll(pattern)) {
-      const specifier = match[2]
+  /** @param {import("typescript").Node} node */
+  const visit = (node) => {
+    if (
+      ts.isImportDeclaration(node) &&
+      importDeclarationHasRuntimeEdge(node) &&
+      ts.isStringLiteralLike(node.moduleSpecifier)
+    ) {
+      specifiers.add(node.moduleSpecifier.text)
+    } else if (
+      ts.isExportDeclaration(node) &&
+      exportDeclarationHasRuntimeEdge(node) &&
+      node.moduleSpecifier !== undefined &&
+      ts.isStringLiteralLike(node.moduleSpecifier)
+    ) {
+      specifiers.add(node.moduleSpecifier.text)
+    } else if (
+      ts.isImportEqualsDeclaration(node) &&
+      !node.isTypeOnly &&
+      ts.isExternalModuleReference(node.moduleReference)
+    ) {
+      const specifier = readStaticModuleSpecifier(node.moduleReference.expression)
 
-      if (specifier !== undefined) {
+      if (specifier !== null) {
         specifiers.add(specifier)
       }
-    }
-  }
+    } else if (ts.isCallExpression(node)) {
+      const isStaticLoader =
+        node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) &&
+          (node.expression.text === "require" || createRequireAliases.has(node.expression.text)))
 
-  for (const alias of listCreateRequireAliases(source)) {
-    const escapedAlias = escapeRegularExpression(alias)
-    const aliasPatterns = [
-      new RegExp(
-        String.raw`\b${escapedAlias}\s*\(${optionalModuleTrivia}(["'])([^"']+)\1${optionalModuleTrivia}\)`,
-        "g"
-      ),
-      new RegExp(
-        `\\b${escapedAlias}\\s*\\(${optionalModuleTrivia}(\`)((?:(?!\\$\\{)[^\`\\r\\n])+)\\1${optionalModuleTrivia}\\)`,
-        "g"
-      ),
-    ]
+      if (isStaticLoader) {
+        const specifier = readStaticModuleSpecifier(node.arguments[0])
 
-    for (const pattern of aliasPatterns) {
-      for (const match of source.matchAll(pattern)) {
-        const specifier = match[2]
-
-        if (specifier !== undefined) {
+        if (specifier !== null) {
           specifiers.add(specifier)
         }
       }
     }
+
+    ts.forEachChild(node, visit)
   }
+
+  visit(sourceFile)
 
   return [...specifiers]
 }
 
-/** @param {string} source @returns {string[]} */
-function listCreateRequireAliases(source) {
-  /** @type {Set<string>} */
-  const factories = new Set()
-  const identifier = String.raw`[A-Za-z_$][\w$]*`
-  const namedImportPattern = /\bimport\s*\{([\s\S]*?)\}\s*from\s*(["'])(?:node:)?module\2/g
+/** @param {import("typescript").ImportDeclaration} declaration */
+function importDeclarationHasRuntimeEdge(declaration) {
+  const clause = declaration.importClause
 
-  for (const match of source.matchAll(namedImportPattern)) {
-    const imports = match[1]
-
-    if (imports === undefined) {
-      continue
-    }
-
-    const bindingPattern = new RegExp(
-      String.raw`(?:^|,)\s*createRequire(?:\s+as\s+(${identifier}))?\s*(?=,|$)`,
-      "g"
-    )
-
-    for (const binding of imports.matchAll(bindingPattern)) {
-      factories.add(binding[1] ?? "createRequire")
-    }
+  if (clause === undefined) {
+    return true
   }
 
-  const namespaceImportPattern = new RegExp(
-    String.raw`\bimport\s*\*\s*as\s*(${identifier})\s*from\s*(["'])(?:node:)?module\2`,
-    "g"
-  )
-
-  for (const match of source.matchAll(namespaceImportPattern)) {
-    const namespace = match[1]
-
-    if (namespace !== undefined) {
-      factories.add(`${namespace}.createRequire`)
-    }
+  if (clause.phaseModifier === ts.SyntaxKind.TypeKeyword) {
+    return false
   }
 
-  const defaultImportPattern = new RegExp(
-    String.raw`\bimport\s+(${identifier})\s+from\s*(["'])(?:node:)?module\2`,
-    "g"
-  )
-
-  for (const match of source.matchAll(defaultImportPattern)) {
-    const defaultImport = match[1]
-
-    if (defaultImport !== undefined) {
-      factories.add(`${defaultImport}.createRequire`)
-    }
+  if (clause.name !== undefined || clause.namedBindings === undefined) {
+    return true
   }
 
-  if (factories.size === 0) {
-    return []
+  if (ts.isNamespaceImport(clause.namedBindings)) {
+    return true
   }
 
-  const factoryPattern = [...factories].map(escapeRegularExpression).join("|")
-  const aliasPattern = new RegExp(
-    String.raw`\b(?:const|let|var)\s+(${identifier})\s*=\s*(?:${factoryPattern})\s*\(\s*import\.meta\.url\s*\)`,
-    "g"
-  )
-
-  return [...source.matchAll(aliasPattern)].flatMap((match) =>
-    match[1] === undefined ? [] : [match[1]]
+  return (
+    clause.namedBindings.elements.length === 0 ||
+    clause.namedBindings.elements.some((element) => !element.isTypeOnly)
   )
 }
 
-/** @param {string} value */
-function escapeRegularExpression(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+/** @param {import("typescript").ExportDeclaration} declaration */
+function exportDeclarationHasRuntimeEdge(declaration) {
+  if (declaration.isTypeOnly) {
+    return false
+  }
+
+  if (declaration.exportClause === undefined || ts.isNamespaceExport(declaration.exportClause)) {
+    return true
+  }
+
+  return (
+    declaration.exportClause.elements.length === 0 ||
+    declaration.exportClause.elements.some((element) => !element.isTypeOnly)
+  )
+}
+
+/**
+ * @param {import("typescript").SourceFile} sourceFile
+ * @returns {{ factoryIdentifiers: Set<string>, factoryObjects: Set<string> }}
+ */
+function collectCreateRequireBindings(sourceFile) {
+  /** @type {Set<string>} */
+  const factoryIdentifiers = new Set()
+  /** @type {Set<string>} */
+  const factoryObjects = new Set()
+
+  for (const statement of sourceFile.statements) {
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteralLike(statement.moduleSpecifier) ||
+      !["module", "node:module"].includes(statement.moduleSpecifier.text) ||
+      statement.importClause === undefined ||
+      statement.importClause.phaseModifier === ts.SyntaxKind.TypeKeyword
+    ) {
+      continue
+    }
+
+    const clause = statement.importClause
+
+    if (clause.name !== undefined) {
+      factoryObjects.add(clause.name.text)
+    }
+
+    if (clause.namedBindings === undefined) {
+      continue
+    }
+
+    if (ts.isNamespaceImport(clause.namedBindings)) {
+      factoryObjects.add(clause.namedBindings.name.text)
+      continue
+    }
+
+    for (const element of clause.namedBindings.elements) {
+      if (
+        !element.isTypeOnly &&
+        (element.propertyName?.text ?? element.name.text) === "createRequire"
+      ) {
+        factoryIdentifiers.add(element.name.text)
+      }
+    }
+  }
+
+  return { factoryIdentifiers, factoryObjects }
+}
+
+/**
+ * @param {import("typescript").SourceFile} sourceFile
+ * @param {{ factoryIdentifiers: Set<string>, factoryObjects: Set<string> }} bindings
+ */
+function collectCreateRequireAliases(sourceFile, bindings) {
+  /** @type {Set<string>} */
+  const aliases = new Set()
+
+  /** @param {import("typescript").Node} node */
+  const visit = (node) => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      ts.isIdentifier(node.name) &&
+      node.initializer !== undefined &&
+      ts.isCallExpression(node.initializer) &&
+      isCreateRequireFactory(node.initializer.expression, bindings)
+    ) {
+      aliases.add(node.name.text)
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(sourceFile)
+  return aliases
+}
+
+/**
+ * @param {import("typescript").LeftHandSideExpression} expression
+ * @param {{ factoryIdentifiers: Set<string>, factoryObjects: Set<string> }} bindings
+ */
+function isCreateRequireFactory(expression, bindings) {
+  return (
+    (ts.isIdentifier(expression) && bindings.factoryIdentifiers.has(expression.text)) ||
+    (ts.isPropertyAccessExpression(expression) &&
+      ts.isIdentifier(expression.expression) &&
+      bindings.factoryObjects.has(expression.expression.text) &&
+      expression.name.text === "createRequire")
+  )
+}
+
+/** @param {import("typescript").Expression | undefined} expression */
+function readStaticModuleSpecifier(expression) {
+  return expression !== undefined &&
+    (ts.isStringLiteralLike(expression) || ts.isNoSubstitutionTemplateLiteral(expression))
+    ? expression.text
+    : null
+}
+
+/** @param {import("typescript").PropertyName} name */
+function readPropertyName(name) {
+  return ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name)
+    ? name.text
+    : null
+}
+
+/** @param {string} file */
+function createTypeScriptSourceFile(file) {
+  const extension = path.extname(file)
+  const scriptKind =
+    extension === ".tsx"
+      ? ts.ScriptKind.TSX
+      : extension === ".ts" || extension === ".mts" || extension === ".cts"
+        ? ts.ScriptKind.TS
+        : extension === ".jsx"
+          ? ts.ScriptKind.JSX
+          : ts.ScriptKind.JS
+
+  return ts.createSourceFile(
+    file,
+    readFileSync(file, "utf8"),
+    ts.ScriptTarget.Latest,
+    true,
+    scriptKind
+  )
 }
 
 /**
@@ -926,7 +1180,7 @@ function resolveRepositoryImportWithAliases(input, seenAliases) {
 
   const packageJsonPath = path.join(packageDirectory, "package.json")
   const packageJson = readRecord(readJson(packageJsonPath))
-  const exportsMap = readRecord(packageJson?.exports)
+  const exportsMap = normalizePackageExports(packageJson?.exports)
   const suffix = input.specifier.slice(packageName.length)
   const entrypoint = suffix.length === 0 ? "." : `.${suffix}`
 
@@ -994,7 +1248,12 @@ function resolvePackageMapping(map, specifier) {
       const pattern = specifier.slice(prefix.length, specifier.length - suffix.length)
       return [{ key, pattern, value }]
     })
-    .sort((left, right) => right.key.length - left.key.length)
+    .sort((left, right) => {
+      const leftPrefixLength = left.key.indexOf("*")
+      const rightPrefixLength = right.key.indexOf("*")
+
+      return rightPrefixLength - leftPrefixLength || right.key.length - left.key.length
+    })
 
   const match = matches[0]
   return match === undefined ? null : { pattern: match.pattern, value: match.value }
@@ -1048,6 +1307,7 @@ function isRepositoryModule(repositoryRoot, target) {
  *   classifiedNonRuntimeFreeSpecifiers: string[]
  *   classifiedNonRuntimeFreeRootTargets: string[]
  *   classifiedNonRuntimeFreeTargets: string[]
+ *   condition: string | null
  *   contract: EntrypointContract
  *   environment: NodeJS.ProcessEnv
  *   mode: "production" | "source"
@@ -1063,6 +1323,7 @@ function runImportProbe({
   classifiedNonRuntimeFreeSpecifiers,
   classifiedNonRuntimeFreeRootTargets,
   classifiedNonRuntimeFreeTargets,
+  condition,
   contract,
   environment,
   mode,
@@ -1080,15 +1341,19 @@ function runImportProbe({
     const exceptions = new Set(contract.exceptions.map((exception) => exception.dependency))
     const denyHook = createDenyHook({
       classifiedNonRuntimeFreeSpecifiers,
-      classifiedNonRuntimeFreeRootTargets,
-      classifiedNonRuntimeFreeTargets,
+      classifiedNonRuntimeFreeRootTargets: classifiedNonRuntimeFreeRootTargets.map(canonicalPath),
+      classifiedNonRuntimeFreeTargets: classifiedNonRuntimeFreeTargets.map(canonicalPath),
+      condition,
       entrypoint: contract.entrypoint,
       exceptions: [...exceptions],
       mode,
-      packageDirectory: contract.packageDirectory,
+      packageDirectory: canonicalPath(contract.packageDirectory),
       packageName: contract.packageName,
       providerDependencies,
-      providerDependencyRoots,
+      providerDependencyRoots: providerDependencyRoots.map(({ dependency, root }) => ({
+        dependency,
+        root: canonicalPath(root),
+      })),
       repositoryRoot,
       violationFile,
       workspace: contract.workspace,
@@ -1101,13 +1366,21 @@ function runImportProbe({
     const extension = path.extname(target)
     const args = []
 
-    if (mode === "source" && sourceExtensions.has(extension)) {
-      args.push(path.join(repositoryRoot, "packages/harness/node_modules/tsx/dist/cli.mjs"))
-    } else if (mode === "production") {
+    if (mode === "production") {
       args.push("--conditions=production")
     }
 
-    args.push("--import", denyHook, "--input-type=module", "--eval", probeSource)
+    if (condition !== null) {
+      args.push(`--conditions=${condition}`)
+    }
+
+    args.push("--import", denyHook)
+
+    if (mode === "source" && sourceExtensions.has(extension)) {
+      args.push(path.join(repositoryRoot, "packages/harness/node_modules/tsx/dist/cli.mjs"))
+    }
+
+    args.push("--input-type=module", "--eval", probeSource)
 
     const result = spawnSync(process.execPath, args, {
       cwd: contract.packageDirectory,
@@ -1131,6 +1404,7 @@ function runImportProbe({
 /**
  * @param {import("node:child_process").SpawnSyncReturns<string> & { completed: boolean }} result
  * @param {{
+ *   condition: string | null
  *   contract: EntrypointContract
  *   environment: string
  *   mode: "production" | "source"
@@ -1144,6 +1418,7 @@ function readProbeCompletionFailure(result, input) {
 
   return failure({
     code: "RUNTIME_FREE_COLD_IMPORT_INCOMPLETE",
+    condition: input.condition,
     environment: input.environment,
     entrypoint: input.contract.entrypoint,
     message: "Cold import process exited successfully before the entrypoint import completed.",
@@ -1156,6 +1431,7 @@ function readProbeCompletionFailure(result, input) {
 /**
  * @param {import("node:child_process").SpawnSyncReturns<string>} result
  * @param {{
+ *   condition: string | null
  *   contract: EntrypointContract
  *   environment: string
  *   mode: "production" | "source"
@@ -1173,6 +1449,7 @@ function readProbeTerminationFailure(result, input) {
 
   return failure({
     code: timedOut ? "RUNTIME_FREE_COLD_IMPORT_TIMED_OUT" : "RUNTIME_FREE_COLD_IMPORT_TERMINATED",
+    condition: input.condition,
     environment: input.environment,
     entrypoint: input.contract.entrypoint,
     message: timedOut
@@ -1189,6 +1466,7 @@ function readProbeTerminationFailure(result, input) {
  *   classifiedNonRuntimeFreeSpecifiers: string[]
  *   classifiedNonRuntimeFreeRootTargets: string[]
  *   classifiedNonRuntimeFreeTargets: string[]
+ *   condition: string | null
  *   entrypoint: string
  *   exceptions: string[]
  *   mode: "production" | "source"
@@ -1241,10 +1519,12 @@ function createDenyHook(input) {
         const directProviderDependency =
           providerDependencies.has(specifier) ||
           [...providerDependencies].some((dependency) => specifier.startsWith(dependency + "/"))
+        const specifierExcepted = exceptions.has(specifier)
 
-        if ((classifiedPublicSpecifier || directProviderDependency) && !exceptions.has(specifier)) {
+        if ((classifiedPublicSpecifier || directProviderDependency) && !specifierExcepted) {
           const diagnostic = {
             code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            condition: ${JSON.stringify(input.condition)},
             dependency: specifier,
             entrypoint: ${JSON.stringify(input.entrypoint)},
             message: "Runtime-free entrypoint resolved a provider or runtime dependency.",
@@ -1280,13 +1560,20 @@ function createDenyHook(input) {
           : resolvedProviderDependency
         const packageRelative =
           resolvedPath === null ? null : path.relative(packageDirectory, resolvedPath).split(path.sep).join("/")
+        const packageOwned =
+          packageRelative !== null &&
+          packageRelative !== "" &&
+          !packageRelative.startsWith("../") &&
+          !path.isAbsolute(packageRelative) &&
+          !packageRelative.startsWith("node_modules/") &&
+          !packageRelative.includes("/node_modules/")
         const classifiedRuntimeBoundary =
           resolvedPath !== null &&
           (classifiedNonRuntimeFreeRootTargets.has(resolvedPath) ||
             classifiedNonRuntimeFreeTargets.has(resolvedPath))
         const localRuntimeBoundary =
-          packageRelative !== null &&
-          (/(?:^|\\/)(?:env|default-service)\\.(?:[cm]?[jt]sx?)$/.test(packageRelative) ||
+          packageOwned &&
+          (/(?:^|\\/)(?:env(?:\\/index)?|default-service)\\.(?:[cm]?[jt]sx?)$/.test(packageRelative) ||
             /(?:^|\\/)server(?:\\/[^/]+)*\\.(?:[cm]?[jt]sx?)$/.test(packageRelative) ||
             /(?:^|\\/)repository\\/default\\.(?:[cm]?[jt]sx?)$/.test(packageRelative))
         const dependency = providerDependency ?? packageRelative
@@ -1300,11 +1587,13 @@ function createDenyHook(input) {
           dependency !== null &&
           dependencyKey !== null &&
           dependencyKey !== undefined &&
+          !specifierExcepted &&
           !exceptions.has(dependencyKey) &&
           (providerDependency !== null || classifiedRuntimeBoundary || localRuntimeBoundary)
         ) {
           const diagnostic = {
             code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            condition: ${JSON.stringify(input.condition)},
             dependency,
             entrypoint: ${JSON.stringify(input.entrypoint)},
             message: "Runtime-free entrypoint resolved a provider or runtime dependency.",
@@ -1353,6 +1642,7 @@ function readProbeFailure(stderr, environment) {
 
     return failure({
       code: readString(diagnostic.code) ?? "RUNTIME_FREE_DEPENDENCY_EDGE",
+      condition: readString(diagnostic.condition),
       dependency: readString(diagnostic.dependency),
       environment,
       entrypoint: readString(diagnostic.entrypoint),
@@ -1385,6 +1675,7 @@ function compactProcessFailure(result) {
 /**
  * @param {{
  *   code: string
+ *   condition?: string | null
  *   dependency?: string | null
  *   environment?: string | null
  *   entrypoint?: string | null
@@ -1398,6 +1689,7 @@ function compactProcessFailure(result) {
 function failure(input) {
   return {
     code: input.code,
+    condition: input.condition ?? null,
     dependency: input.dependency ?? null,
     environment: input.environment ?? null,
     entrypoint: input.entrypoint ?? null,
@@ -1452,6 +1744,15 @@ function packageSpecifierName(specifier) {
 /** @param {string} root @param {string} target */
 function relative(root, target) {
   return path.relative(root, target).split(path.sep).join("/")
+}
+
+/** @param {string} target */
+function canonicalPath(target) {
+  try {
+    return realpathSync.native(target)
+  } catch {
+    return path.resolve(target)
+  }
 }
 
 /** @param {string} directory @returns {string[]} */

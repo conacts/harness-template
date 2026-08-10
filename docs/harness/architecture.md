@@ -76,10 +76,13 @@ instead of subtracting the shared target from its deny graph.
 
 `pnpm architecture:check` derives source and production-default targets from
 the export map, then cold-imports each declared runtime-free public specifier so
-Node resolves any applicable condition-specific branch normally. It runs source
-imports with provider variables absent, with repository env keys set to
-malformed sentinel values, and with `NODE_ENV=development` while provider
-variables remain absent.
+Node resolves the default branch and every declared user condition, such as
+`browser` or `react-server`. It runs source imports with provider variables
+absent, with repository env keys set to malformed sentinel values, and with
+`NODE_ENV=development` and `NODE_ENV=test` while provider variables remain
+absent. Env-key discovery covers `env.ts` and `env/index.ts` owners, direct
+`process.env` reads, injected `runtimeEnv` reads, and `runtimeEnvStrict`
+contract keys.
 External provider package specifiers declared by any participating workspace
 form one repository-wide deny set. Repository-owned cross-owner edges remain
 scoped to their declaring workspace, and tracked exceptions remain scoped to
@@ -89,22 +92,26 @@ realpathed repository package roots, so a package `imports` alias cannot hide a
 denied external or workspace provider behind an internal specifier.
 Every source, production, and condition-specific target declared by a
 classified adapter or framework export, plus its transitive repository module
-graph, enters the repository-wide deny set. A runtime-free export therefore
+graph, enters the repository-wide deny set. Declaration-only `types` targets
+are excluded because they do not create executable edges. A runtime-free export therefore
 cannot bypass the boundary by importing an internal child of a classified
 entrypoint directly, by reaching that child through the owning package's
 `imports` aliases, or by selecting a non-default Node export branch.
 Static binding imports, re-exports, side-effect imports, dynamic imports, and
 static calls through aliases created from named, namespace, or default
-`node:module` imports of `createRequire` remain
-part of that graph when comments precede the loader call's opening parenthesis
-or appear around a `require`/`createRequire` module specifier; dynamic import
-options or attributes are also supported.
+`node:module` imports of `createRequire` remain part of that graph. The checker
+parses module syntax, including import trivia and dynamic import options, while
+ignoring commented examples and specifier-level type-only imports or
+re-exports.
 Runtime-free targets contained in that transitive graph remain denied; their
 runtime-free classification does not subtract them from the adapter or
 framework graph.
 Classified adapter and framework public specifiers are also denied before Node
 resolution, so a caught import of an unavailable adapter cannot hide the
-declared dependency edge.
+declared dependency edge. A tracked exception naming that public specifier
+remains valid after Node resolves it to a file. Filename-based env, server, and
+default-composition checks apply only to files owned by the importing package,
+not similarly named files in installed dependencies.
 Production probes retain the absent and malformed provider-variable cases while
 setting `NODE_ENV=production` so production-only dependency edges are exercised.
 Production targets are rebuilt through the owning Turbo package closure before
@@ -119,8 +126,8 @@ completion marker. A status-zero exit without that marker produces a
 machine-readable incomplete-import diagnostic instead of being accepted as a
 successful probe.
 Each failure is a JSON diagnostic with the package, public entrypoint, source or
-production mode, env probe, and exact dependency edge; environment values are
-never included.
+production mode, selected user condition, env probe, and exact dependency edge;
+environment values are never included.
 
 Temporary exceptions belong beside the entrypoint declaration and must name an
 exact normalized dependency edge, a `HAR-*` issue, and a reason. The success
@@ -128,10 +135,14 @@ report lists every tracked exception so it cannot become invisible baseline
 behavior. The reserved `runtime-graph` dependency temporarily exempts only the
 transitive classified graph rooted in adapter or framework entrypoints from the
 same declaring workspace as the named runtime-free entrypoint. It does not
-exempt an unrelated workspace's graph. Use it only when a linked issue owns
-splitting an already-shared module graph. Provider, local runtime-boundary, and
-exact classified-target checks remain active. Remove the exception when the
-linked owner gap closes.
+exempt an unrelated workspace's graph, including a module shared by both the
+declaring workspace and another workspace graph. Use it only when a linked
+issue owns splitting an already-shared module graph. The separate reserved
+`runtime-graph-overlap` dependency may accompany `runtime-graph` only when that
+linked issue explicitly tracks the cross-workspace overlap; it keeps that known
+overlap visible without turning every transitive file into a separate
+exception. Provider, local runtime-boundary, and exact classified-target checks
+remain active. Remove the exceptions when the linked owner gap closes.
 
 Testing helpers live beside the package they support. Builders, factories, and
 scenario helpers belong in `src/testing/` and should be exported through a

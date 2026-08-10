@@ -23,10 +23,16 @@ describe("architecture contract checker", () => {
       const browserProfileDirectory = path.join(tempRoot, ".harness/browser/profile")
 
       fs.mkdirSync(path.dirname(scriptPath), { recursive: true })
+      fs.mkdirSync(path.join(tempRoot, "node_modules"))
       fs.mkdirSync(path.join(packageDirectory, "src"), { recursive: true })
       fs.mkdirSync(browserProfileDirectory, { recursive: true })
       fs.copyFileSync(sourceScriptPath, scriptPath)
       fs.copyFileSync(runtimeFreeScriptPath, runtimeFreePath)
+      fs.symlinkSync(
+        fs.realpathSync(path.join(repoRoot, "node_modules/typescript")),
+        path.join(tempRoot, "node_modules/typescript"),
+        "dir"
+      )
       fs.writeFileSync(
         path.join(packageDirectory, "package.json"),
         JSON.stringify({ name: "demo", private: true })
@@ -57,7 +63,7 @@ describe("architecture contract checker", () => {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
       expect(report.failures).toEqual([])
-      expect(report.probes).toBe(5)
+      expect(report.probes).toBe(6)
     } finally {
       fs.rmSync(tempRoot, { force: true, recursive: true })
     }
@@ -215,6 +221,13 @@ describe("architecture contract checker", () => {
         },
         {
           code: "RUNTIME_FREE_COLD_IMPORT_INCOMPLETE",
+          environment: "test-env",
+          message:
+            "Cold import process exited successfully before the entrypoint import completed.",
+          mode: "source",
+        },
+        {
+          code: "RUNTIME_FREE_COLD_IMPORT_INCOMPLETE",
           environment: "absent-env",
           message:
             "Cold import process exited successfully before the entrypoint import completed.",
@@ -271,7 +284,7 @@ fs.copyFileSync(
         "--filter=@fixture/contract",
       ])
       expect(report.failures).toEqual([])
-      expect(report.probes).toBe(5)
+      expect(report.probes).toBe(6)
     } finally {
       if (previousPath === undefined) {
         delete process.env.PATH
@@ -288,7 +301,7 @@ fs.copyFileSync(
     try {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -334,7 +347,7 @@ fs.copyFileSync(
 
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -362,7 +375,7 @@ fs.copyFileSync(
     try {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -390,7 +403,7 @@ fs.copyFileSync(
     try {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -420,7 +433,7 @@ fs.copyFileSync(
     try {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -450,7 +463,7 @@ fs.copyFileSync(
     try {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -480,7 +493,7 @@ fs.copyFileSync(
     try {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -510,7 +523,7 @@ fs.copyFileSync(
     try {
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -583,6 +596,31 @@ fs.copyFileSync(
     }
   })
 
+  it("sets the test environment for source probes", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const sourceCore = path.join(tempRoot, "packages/contract/src/core.mjs")
+
+    try {
+      fs.writeFileSync(
+        sourceCore,
+        'if (process.env.NODE_ENV === "test") {\n  try { await import("provider-sdk") } catch {}\n}\nexport const contract = true\n'
+      )
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([
+        expect.objectContaining({
+          code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+          dependency: "provider-sdk",
+          environment: "test-env",
+          mode: "source",
+        }),
+      ])
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("resolves condition-specific runtime-free export targets", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
@@ -625,7 +663,7 @@ fs.copyFileSync(
 
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -680,11 +718,19 @@ fs.copyFileSync(
           type: "module",
         })
       )
+      fs.writeFileSync(
+        path.join(packageDirectory, "src/browser-only.mjs"),
+        "export const contract = true\n"
+      )
+      fs.writeFileSync(
+        path.join(packageDirectory, "dist/browser-only.mjs"),
+        "export const contract = true\n"
+      )
 
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
       expect(report.failures).toEqual([])
-      expect(report.probes).toBe(5)
+      expect(report.probes).toBe(12)
     } finally {
       fs.rmSync(tempRoot, { force: true, recursive: true })
     }
@@ -764,7 +810,7 @@ fs.copyFileSync(
       try {
         const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-        expect(report.failures).toHaveLength(5)
+        expect(report.failures).toHaveLength(6)
         expect(report.failures).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
@@ -811,7 +857,7 @@ fs.copyFileSync(
 
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -897,7 +943,7 @@ fs.copyFileSync(
 
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -954,7 +1000,7 @@ fs.copyFileSync(
 
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -1038,6 +1084,11 @@ fs.copyFileSync(
         'await import("./runtime-internal.mjs", { with: {} })\nexport const runtime = true\n',
     },
     {
+      loader: "trailing-comment dynamic import",
+      runtimeSource:
+        'await import("./runtime-internal.mjs" /* runtime child */)\nexport const runtime = true\n',
+    },
+    {
       loader: "template-literal dynamic import",
       runtimeSource: "await import(`./runtime-internal.mjs`)\nexport const runtime = true\n",
     },
@@ -1064,7 +1115,7 @@ fs.copyFileSync(
 
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -1121,7 +1172,7 @@ fs.copyFileSync(
 
         const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-        expect(report.failures).toHaveLength(5)
+        expect(report.failures).toHaveLength(6)
         expect(report.failures).toEqual(
           expect.arrayContaining([
             expect.objectContaining({
@@ -1192,7 +1243,7 @@ fs.copyFileSync(
 
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -1274,7 +1325,7 @@ fs.copyFileSync(
 
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -1342,7 +1393,7 @@ fs.copyFileSync(
 
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
@@ -1361,7 +1412,537 @@ fs.copyFileSync(
       fs.rmSync(tempRoot, { force: true, recursive: true })
     }
   })
+
+  it("discovers malformed keys through runtimeEnv contract aliases", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const classificationPath = path.join(tempRoot, "repository.classification.json")
+
+    try {
+      const classificationSource = fs.readFileSync(classificationPath, "utf8")
+      const exception = {
+        dependency: "env",
+        entrypoint: ".",
+        issue: "HAR-171",
+        reason: "The fixture allows the env edge so malformed values can exercise its contract.",
+      }
+      const exceptedClassification = classificationSource.replace(
+        '"runtimeFree":["."]',
+        `"exceptions":[${JSON.stringify(exception)}],"runtimeFree":["."]`
+      )
+
+      expect(exceptedClassification).not.toBe(classificationSource)
+      fs.writeFileSync(classificationPath, exceptedClassification)
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./env.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "env.mjs"),
+          'const runtimeEnv = process.env\nconst runtimeEnvStrict = { AI_MODE: runtimeEnv.AI_MODE }\nif (runtimeEnvStrict.AI_MODE) {\n  try { await import("provider-sdk") } catch {}\n}\nexport const env = runtimeEnvStrict\n'
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(2)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            dependency: "provider-sdk",
+            environment: "malformed-unrelated-env",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            dependency: "provider-sdk",
+            environment: "malformed-unrelated-env",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("rejects directory-based env modules", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+
+    try {
+      for (const mode of ["src", "dist"]) {
+        const envDirectory = path.join(packageDirectory, mode, "env")
+
+        fs.mkdirSync(envDirectory)
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./env/index.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(path.join(envDirectory, "index.mjs"), "export const env = true\n")
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ dependency: "src/env/index.mjs", mode: "source" }),
+          expect.objectContaining({ dependency: "dist/env/index.mjs", mode: "production" }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("probes user-defined export conditions", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = readFixturePackageJson(packageJsonPath)
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          exports: {
+            ...packageJson.exports,
+            ".": {
+              production: {
+                browser: "./dist/browser-core.mjs",
+                default: "./dist/core.mjs",
+              },
+              browser: "./src/browser-core.mjs",
+              default: "./src/core.mjs",
+            },
+          },
+        })
+      )
+      fs.writeFileSync(
+        path.join(packageDirectory, "src/browser-core.mjs"),
+        'try { await import("provider-sdk") } catch {}\nexport const contract = true\n'
+      )
+      fs.writeFileSync(
+        path.join(packageDirectory, "dist/browser-core.mjs"),
+        'try { await import("provider-sdk") } catch {}\nexport const contract = true\n'
+      )
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.probes).toBe(12)
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ condition: "browser", mode: "source" }),
+          expect.objectContaining({ condition: "browser", mode: "production" }),
+        ])
+      )
+      expect(report.failures.every((failure) => failure.condition === "browser")).toBe(true)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("excludes declaration-only export targets from runtime graphs", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = readFixturePackageJson(packageJsonPath)
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          exports: {
+            ...packageJson.exports,
+            "./runtime": {
+              types: "./types/runtime.d.ts",
+              production: { default: "./dist/runtime.mjs" },
+              default: "./src/runtime.mjs",
+            },
+          },
+        })
+      )
+      fs.mkdirSync(path.join(packageDirectory, "types"))
+      fs.writeFileSync(
+        path.join(packageDirectory, "types/runtime.d.ts"),
+        'export type { Shared } from "../src/shared.mjs"\n'
+      )
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./shared.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "shared.mjs"),
+          "export const shared = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(6)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("does not apply local filename heuristics to installed dependencies", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const dependencyDirectory = path.join(packageDirectory, "node_modules/innocent")
+
+    try {
+      fs.mkdirSync(dependencyDirectory)
+      fs.writeFileSync(
+        path.join(dependencyDirectory, "package.json"),
+        JSON.stringify({ exports: "./server.mjs", name: "innocent", type: "module" })
+      )
+      fs.writeFileSync(path.join(dependencyDirectory, "server.mjs"), "export const value = true\n")
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "innocent"\nexport const contract = true\n'
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(6)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it.each([
+    {
+      graphSource: '// await import("./shared.mjs")\nexport const runtime = true\n',
+      syntax: "commented imports",
+    },
+    {
+      graphSource: 'import { type Shared } from "./shared.mjs"\nexport const runtime = true\n',
+      syntax: "specifier-level type-only imports",
+    },
+    {
+      graphSource: 'export { type Shared } from "./shared.mjs"\n',
+      syntax: "specifier-level type-only re-exports",
+    },
+  ])("ignores $syntax in runtime graph collection", ({ graphSource }) => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = readFixturePackageJson(packageJsonPath)
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          exports: {
+            ...packageJson.exports,
+            "./runtime": {
+              production: { default: "./dist/runtime.ts" },
+              default: "./src/runtime.ts",
+            },
+          },
+        })
+      )
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./shared.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(path.join(packageDirectory, mode, "runtime.ts"), graphSource)
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "shared.mjs"),
+          "export const shared = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(6)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("uses Node wildcard precedence for package-import mappings", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = readFixtureRecord(packageJsonPath)
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          imports: {
+            "#foo*baz": {
+              production: "./dist/harmless-*.mjs",
+              default: "./src/harmless-*.mjs",
+            },
+            "#foobar*": {
+              production: "./dist/runtime-*.mjs",
+              default: "./src/runtime-*.mjs",
+            },
+          },
+        })
+      )
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./runtime-baz.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime.mjs"),
+          'import "#foobarbaz"\nexport const runtime = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime-baz.mjs"),
+          "export const internal = true\n"
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "harmless-bar.mjs"),
+          "export const harmless = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ dependency: "src/runtime-baz.mjs", mode: "source" }),
+          expect.objectContaining({ dependency: "dist/runtime-baz.mjs", mode: "production" }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("honors public-specifier exceptions after resolution", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const providerDirectory = path.join(tempRoot, "packages/provider")
+    const classificationPath = path.join(tempRoot, "repository.classification.json")
+
+    try {
+      const classificationSource = fs.readFileSync(classificationPath, "utf8")
+      const exception = {
+        dependency: "@fixture/provider/runtime",
+        entrypoint: ".",
+        issue: "HAR-171",
+        reason: "The fixture verifies an exception across public and resolved identities.",
+      }
+      const exceptedClassification = classificationSource.replace(
+        '"runtimeFree":["."]',
+        `"exceptions":[${JSON.stringify(exception)}],"runtimeFree":["."]`
+      )
+
+      expect(exceptedClassification).not.toBe(classificationSource)
+      fs.writeFileSync(classificationPath, exceptedClassification)
+      fs.symlinkSync(
+        providerDirectory,
+        path.join(packageDirectory, "node_modules/@fixture/provider"),
+        "dir"
+      )
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "@fixture/provider/runtime"\nexport const contract = true\n'
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.exceptions).toContainEqual(expect.objectContaining(exception))
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it.each([
+    { exportValue: "./src/core.mjs", form: "string" },
+    {
+      exportValue: {
+        production: { default: "./dist/core.mjs" },
+        default: "./src/core.mjs",
+      },
+      form: "conditional object",
+    },
+  ])("normalizes $form root export sugar", ({ exportValue }) => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+    const classificationPath = path.join(tempRoot, "repository.classification.json")
+
+    try {
+      const packageJson = readFixtureRecord(packageJsonPath)
+      const classification = readFixtureClassification(classificationPath)
+
+      fs.writeFileSync(packageJsonPath, JSON.stringify({ ...packageJson, exports: exportValue }))
+      fs.writeFileSync(
+        classificationPath,
+        JSON.stringify({
+          ...classification,
+          workspaces: classification.workspaces.map((workspace) =>
+            workspace.workspace === "packages/contract"
+              ? { ...workspace, publicEntrypoints: { runtimeFree: ["."] } }
+              : workspace
+          ),
+        })
+      )
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(6)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("preserves overlapping graph ownership when applying runtime-graph exceptions", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const contractDirectory = path.join(tempRoot, "packages/contract")
+    const providerDirectory = path.join(tempRoot, "packages/provider")
+    const classificationPath = path.join(tempRoot, "repository.classification.json")
+
+    try {
+      const classificationSource = fs.readFileSync(classificationPath, "utf8")
+      const exception = {
+        dependency: "runtime-graph",
+        entrypoint: ".",
+        issue: "HAR-223",
+        reason: "The fixture permits only overlap with its own workspace runtime graph.",
+      }
+      const exceptedClassification = classificationSource.replace(
+        '"runtimeFree":["."]',
+        `"exceptions":[${JSON.stringify(exception)}],"runtimeFree":["."]`
+      )
+
+      expect(exceptedClassification).not.toBe(classificationSource)
+      fs.writeFileSync(classificationPath, exceptedClassification)
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(contractDirectory, mode, "core.mjs"),
+          'import "./shared.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(contractDirectory, mode, "runtime.mjs"),
+          'import "./shared.mjs"\nexport const runtime = true\n'
+        )
+        fs.writeFileSync(
+          path.join(providerDirectory, mode, "runtime.mjs"),
+          `import "../../contract/${mode}/shared.mjs"\nexport const runtime = true\n`
+        )
+        fs.writeFileSync(
+          path.join(contractDirectory, mode, "shared.mjs"),
+          "export const shared = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ dependency: "src/shared.mjs", mode: "source" }),
+          expect.objectContaining({ dependency: "dist/shared.mjs", mode: "production" }),
+        ])
+      )
+
+      const overlapException = {
+        dependency: "runtime-graph-overlap",
+        entrypoint: ".",
+        issue: "HAR-223",
+        reason: "The fixture explicitly tracks the cross-workspace graph overlap.",
+      }
+      const overlapClassification = exceptedClassification.replace(
+        JSON.stringify(exception),
+        `${JSON.stringify(exception)},${JSON.stringify(overlapException)}`
+      )
+
+      expect(overlapClassification).not.toBe(exceptedClassification)
+      fs.writeFileSync(classificationPath, overlapClassification)
+
+      const overlapReport = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(overlapReport.failures).toEqual([])
+      expect(overlapReport.exceptions).toContainEqual(expect.objectContaining(overlapException))
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
 })
+
+function readFixtureRecord(file: string): Record<string, unknown> {
+  const value: unknown = JSON.parse(fs.readFileSync(file, "utf8"))
+
+  if (!isUnknownRecord(value)) {
+    throw new Error(`${file} must contain a JSON object.`)
+  }
+
+  return value
+}
+
+function readFixturePackageJson(
+  file: string
+): Record<string, unknown> & { readonly exports: Record<string, unknown> } {
+  const value = readFixtureRecord(file)
+  const exportsValue = value.exports
+
+  if (!isUnknownRecord(exportsValue)) {
+    throw new Error(`${file} must contain an exports object.`)
+  }
+
+  return { ...value, exports: exportsValue }
+}
+
+function readFixtureClassification(
+  file: string
+): Record<string, unknown> & { readonly workspaces: ReadonlyArray<Record<string, unknown>> } {
+  const value = readFixtureRecord(file)
+
+  if (!Array.isArray(value.workspaces)) {
+    throw new Error(`${file} must contain a workspaces array.`)
+  }
+
+  const workspaces = value.workspaces.map((workspace) => {
+    if (!isUnknownRecord(workspace)) {
+      throw new Error(`${file} contains an invalid workspace classification.`)
+    }
+
+    return workspace
+  })
+
+  return { ...value, workspaces }
+}
+
+function isUnknownRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
 
 type EagerImport =
   | "caught-missing-provider-dependency"

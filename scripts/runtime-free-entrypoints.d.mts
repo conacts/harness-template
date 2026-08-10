@@ -1,5 +1,6 @@
 export interface RuntimeFreeEntrypointFailure {
   readonly code: string
+  readonly condition: string | null
   readonly dependency: string | null
   readonly environment: string | null
   readonly entrypoint: string | null

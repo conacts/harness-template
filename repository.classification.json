@@ -274,16 +274,34 @@
             "reason": "Chat's root still shares internal modules with the owner-validation adapter graph."
           },
           {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": ".",
+            "issue": "HAR-223",
+            "reason": "Chat's root still contains cross-workspace modules shared by multiple classified adapter graphs."
+          },
+          {
             "dependency": "runtime-graph",
             "entrypoint": "./actions",
             "issue": "HAR-223",
             "reason": "Chat actions still share cross-workspace modules with a classified adapter graph."
           },
           {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./actions",
+            "issue": "HAR-223",
+            "reason": "Chat actions still contain cross-workspace modules shared by multiple classified adapter graphs."
+          },
+          {
             "dependency": "runtime-graph",
             "entrypoint": "./testing",
             "issue": "HAR-223",
             "reason": "Chat testing still shares internal modules with the owner-validation adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Chat testing still contains cross-workspace modules shared by multiple classified adapter graphs."
           }
         ],
         "providerDependencies": [
@@ -362,10 +380,22 @@
             "reason": "Deployment runtime still shares internal modules with the Deployment runtime-adapter graph."
           },
           {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./runtime",
+            "issue": "HAR-223",
+            "reason": "Deployment runtime still contains modules shared by multiple classified adapter graphs."
+          },
+          {
             "dependency": "runtime-graph",
             "entrypoint": "./url",
             "issue": "HAR-223",
             "reason": "Deployment URL helpers still share internal modules with the Deployment runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./url",
+            "issue": "HAR-223",
+            "reason": "Deployment URL helpers still contain modules shared by multiple classified adapter graphs."
           }
         ],
         "providerDependencies": ["@vercel/related-projects"]
@@ -400,16 +430,34 @@
             "reason": "Document actions still share internal modules with the runtime-adapter graph."
           },
           {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./actions",
+            "issue": "HAR-223",
+            "reason": "Document actions still contain modules shared by multiple classified adapter graphs."
+          },
+          {
             "dependency": "runtime-graph",
             "entrypoint": "./core",
             "issue": "HAR-223",
             "reason": "Document core still shares internal modules with the runtime-adapter graph."
           },
           {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Document core still contains modules shared by multiple classified adapter graphs."
+          },
+          {
             "dependency": "runtime-graph",
             "entrypoint": "./testing",
             "issue": "HAR-223",
             "reason": "Document testing still shares internal modules with the parser adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Document testing still contains modules shared by multiple classified adapter graphs."
           }
         ],
         "providerDependencies": ["@repo/ai"]
@@ -437,10 +485,22 @@
             "reason": "The capture entrypoint still shares internal modules with the default email runtime graph."
           },
           {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./capture",
+            "issue": "HAR-223",
+            "reason": "The capture entrypoint still contains modules shared by multiple classified adapter graphs."
+          },
+          {
             "dependency": "runtime-graph",
             "entrypoint": "./core",
             "issue": "HAR-223",
             "reason": "Email core still shares internal modules with the runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Email core still contains modules shared by multiple classified adapter graphs."
           }
         ],
         "providerDependencies": ["@t3-oss/env-core", "resend"]
@@ -597,6 +657,12 @@
             "reason": "Payments core still shares internal modules with the runtime-adapter graph."
           },
           {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Payments core still contains cross-workspace modules shared by multiple classified adapter graphs."
+          },
+          {
             "dependency": "runtime-graph",
             "entrypoint": "./testing",
             "issue": "HAR-223",
@@ -686,16 +752,40 @@
             "reason": "Storage core still shares internal modules with the runtime-adapter graph."
           },
           {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Storage core still contains modules shared by multiple classified adapter graphs."
+          },
+          {
+            "dependency": "core",
+            "entrypoint": "./core",
+            "issue": "HAR-223",
+            "reason": "Storage production core remains an exact target inside a classified adapter graph."
+          },
+          {
             "dependency": "runtime-graph",
             "entrypoint": "./providers/memory",
             "issue": "HAR-223",
             "reason": "The memory entrypoint still shares internal modules with the storage runtime graph."
           },
           {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./providers/memory",
+            "issue": "HAR-223",
+            "reason": "The memory entrypoint still contains modules shared by multiple classified adapter graphs."
+          },
+          {
             "dependency": "runtime-graph",
             "entrypoint": "./testing",
             "issue": "HAR-223",
             "reason": "Storage testing still shares internal modules with the runtime-adapter graph."
+          },
+          {
+            "dependency": "runtime-graph-overlap",
+            "entrypoint": "./testing",
+            "issue": "HAR-223",
+            "reason": "Storage testing still contains modules shared by multiple classified adapter graphs."
           }
         ],
         "providerDependencies": ["@t3-oss/env-core", "@vercel/blob", "files-sdk"]

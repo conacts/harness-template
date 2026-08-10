@@ -59,7 +59,7 @@ const repositoryMaturitySchema = Schema.Literals(repositoryMaturities)
 const repositorySurfaceKindSchema = Schema.Literals(repositorySurfaceKinds)
 
 const repositoryPublicEntrypointPathSchema = Schema.String.check(
-  Schema.isPattern(/^(?:\.|\.\/[a-z0-9][a-z0-9._/-]*)$/)
+  Schema.isPattern(/^(?:\.|\.\/(?![^*]*\*[^*]*\*)[a-z0-9*][a-z0-9._/*-]*)$/)
 )
 
 export class RepositoryPublicEntrypointException extends Schema.Class<RepositoryPublicEntrypointException>(
