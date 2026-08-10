@@ -1,11 +1,6 @@
 import { Effect } from "effect"
 
-import {
-  ToolExecutionError,
-  validateToolOutputEffect,
-  type ToolDefinition,
-  type ToolExecutionContext,
-} from "@repo/tools"
+import { ToolExecutionError, type ToolDefinition, type ToolExecutionContext } from "@repo/tools"
 
 import type { AgentJsonObject, AgentOrganizationContext } from "./agents.js"
 import {
@@ -124,7 +119,6 @@ export function executeAgentToolEffect<TInput, TOutput, TError>(
         input: input.input,
       })
       .pipe(
-        Effect.flatMap((output) => validateToolOutputEffect(input.definition, output)),
         Effect.matchEffect({
           onFailure: (registeredExecutionCause) => {
             const executionCause = unwrapRegisteredToolExecutionCause(registeredExecutionCause)

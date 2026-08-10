@@ -153,7 +153,7 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
     allowedImportSignatures: [
       allowedImport("effect", { values: ["Effect"] }),
       allowedImport("@repo/audit", { types: ["AuditService"] }),
-      allowedImport("@repo/tools", { types: ["ToolDescriptor"] }),
+      allowedImport("@repo/tools", { types: ["RegisteredTool", "ToolDescriptor"] }),
       allowedImport("../access.js", {
         values: ["agentToolAccessResource", "requireAgentActionAccessEffect"],
       }),

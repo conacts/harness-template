@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 
 import type { AuditService } from "@repo/audit"
-import type { ToolDescriptor } from "@repo/tools"
+import type { RegisteredTool, ToolDescriptor } from "@repo/tools"
 
 import { agentToolAccessResource, requireAgentActionAccessEffect } from "../access.js"
 import {
@@ -88,7 +88,10 @@ export function createAgentToolInvocationOperations(
   | "recordAgentToolInvocationEffect"
 > {
   const preflightAgentToolInvocationEffect = Effect.fn("agents.service.preflightToolInvocation")(
-    function* (context: AgentOrganizationContext, input: PreflightAgentToolInvocationInput) {
+    function* <TOutput>(
+      context: AgentOrganizationContext,
+      input: PreflightAgentToolInvocationInput<TOutput>
+    ) {
       const preparedContext = snapshotAgentOrganizationContext(context)
       const preparedInput: AgentToolInvocationPolicyInput & { readonly toolId: string } = {
         agentRunId: input.agentRunId,
@@ -106,10 +109,7 @@ export function createAgentToolInvocationOperations(
         preparedInput.toolId
       )
 
-      if (
-        registeredTool.inputSchema !== input.inputSchema ||
-        registeredTool.outputSchema !== input.outputSchema
-      ) {
+      if (!registeredToolMatchesSchemas(registeredTool, input)) {
         return yield* Effect.fail(
           new AgentsInputError({
             field: "definition",
@@ -684,6 +684,13 @@ function isToolInvocationClosure(input: AgentToolInvocationPolicyInput): boolean
     input.toolCallId !== null &&
     (input.status === "completed" || input.status === "failed")
   )
+}
+
+function registeredToolMatchesSchemas<TOutput>(
+  tool: RegisteredTool,
+  schemas: PreflightAgentToolInvocationInput<TOutput>
+): tool is RegisteredTool<TOutput> {
+  return tool.inputSchema === schemas.inputSchema && tool.outputSchema === schemas.outputSchema
 }
 
 const getToolInvocationForClaimEffect = Effect.fn("agents.service.getToolInvocationForClaim")(

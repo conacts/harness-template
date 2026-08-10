@@ -645,6 +645,36 @@ describe("executeAgentToolEffect", () => {
     })
   )
 
+  it.effect("preserves a registered output schema transformation without applying it twice", () =>
+    Effect.gen(function* () {
+      const definition = defineTool({
+        executeEffect: () => Effect.succeed({ exportId: "export_transformed" }),
+        id: "test.create_transformed_export",
+        inputSchema: createExportInputSchema,
+        outputSchema: createExportOutputSchema.transform((output) => ({
+          exportId: `${output.exportId}:validated`,
+        })),
+        requiredActionIds: ["test_export.create"],
+        requiredPermissions: [{ permissions: ["create"], resource: "test_export" }],
+      })
+      const fixture = yield* createFixtureEffect(definition)
+
+      const result = yield* executeAgentToolEffect({
+        agentRunId: fixture.runId,
+        agents: fixture.service,
+        context,
+        definition,
+        executionContext,
+        input: { title: "Evidence Packet" },
+        toolCallId: "tool_call_transformed_output",
+      })
+
+      assert.deepStrictEqual(result.output, {
+        exportId: "export_transformed:validated",
+      })
+    })
+  )
+
   it.effect("rejects terminal toolCallId replays before product execution", () =>
     Effect.gen(function* () {
       let executionCount = 0

@@ -122,11 +122,11 @@ export type ToolDescriptor = {
   readonly toolName: string
 }
 
-export type RegisteredTool = {
+export type RegisteredTool<TOutput = unknown> = {
   readonly descriptor: ToolDescriptor
   readonly executeEffect: (
     request: ToolExecutionRequest<unknown>
-  ) => Effect.Effect<unknown, ToolsServiceError>
+  ) => Effect.Effect<TOutput, ToolsServiceError>
   readonly inputSchema: unknown
   readonly outputSchema: unknown
 }
@@ -183,7 +183,7 @@ export function createToolName(toolId: string): string {
 
 export function createRegisteredTool<TInput, TOutput, TError = never>(
   tool: ToolDefinition<TInput, TOutput, TError>
-): RegisteredTool {
+): RegisteredTool<TOutput> {
   return {
     descriptor: describeTool(tool),
     executeEffect: (request) =>
