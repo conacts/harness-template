@@ -102,10 +102,17 @@ variables, ports, and Dokploy configuration.
   shell commands in the repo
 - Skills CLI (`npm i -g skills`) when restoring `skills-lock.json` without
   `npx`
-- agent-browser for browser verification workflows. Install it
-  with `npm install -g agent-browser` on Linux or with the supported package
-  manager on other hosts. When Node is managed by mise, run `mise reshim` after
-  a global install if the command is not immediately visible.
+- agent-browser 0.33.2 for browser verification workflows. Do not install it
+  into a version-scoped npm global directory or rely on a mise shim. Shared and
+  automation hosts use the repository-owned `pnpm host-tools:provision`
+  command from [`conacts/codex-server`](https://github.com/conacts/codex-server).
+  It installs a checksummed native executable under the versioned
+  `~/.local/share/codex-host-tools/agent-browser/` tree, maintains the stable
+  `~/.local/bin/agent-browser` link, keeps `~/.local/bin` ahead of mise shims in
+  login shells, and runs `agent-browser install` before its acceptance checks.
+  The command supports macOS and Linux on arm64 and x64, including musl Linux.
+  Run `pnpm host-tools:check` from that repository after a Node upgrade or
+  reboot and after every automation deployment.
 - Linear MCP server or equivalent Linear connector for product work
 - GitHub MCP server or authenticated `gh` for issue, PR, and CI workflows
 - Stripe CLI when working on payments, Stripe webhooks, or Stripe MCP-backed
