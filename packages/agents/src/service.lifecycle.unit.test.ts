@@ -370,22 +370,40 @@ function createTestTools(): readonly RegisteredTool[] {
         description: "Look up weather.",
         id: "weather.lookup",
         needsApproval: false,
+        requiredActionIds: [],
         requiredPermissions: [{ resource: "weather", permissions: ["read"] }],
         strict: true,
         toolName: "weather_lookup",
       },
       executeEffect: () => Effect.succeed({ forecast: "sunny" }),
+      inputSchema: {},
+      outputSchema: {},
+      prepareExecutionEffect: () =>
+        Effect.succeed({
+          approvalRequired: false,
+          executeEffect: Effect.succeed({ forecast: "sunny" }),
+          preparedInput: {},
+        }),
     },
     {
       descriptor: {
         description: "Charge a customer.",
         id: "billing.charge",
         needsApproval: true,
+        requiredActionIds: [],
         requiredPermissions: [{ resource: "billing", permissions: ["charge"] }],
         strict: true,
         toolName: "billing_charge",
       },
       executeEffect: () => Effect.succeed({ charged: true }),
+      inputSchema: {},
+      outputSchema: {},
+      prepareExecutionEffect: () =>
+        Effect.succeed({
+          approvalRequired: true,
+          executeEffect: Effect.succeed({ charged: true }),
+          preparedInput: {},
+        }),
     },
   ]
 }

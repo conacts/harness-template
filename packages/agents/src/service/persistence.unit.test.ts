@@ -461,11 +461,20 @@ function createTestTool(): RegisteredTool {
       description: "Exercise the Agents persistence boundary.",
       id: "agents.persistence.test",
       needsApproval: false,
+      requiredActionIds: [],
       requiredPermissions: [],
       strict: true,
       toolName: "agents_persistence_test",
     },
     executeEffect: () => Effect.succeed({ ok: true }),
+    inputSchema: {},
+    outputSchema: {},
+    prepareExecutionEffect: () =>
+      Effect.succeed({
+        approvalRequired: false,
+        executeEffect: Effect.succeed({ ok: true }),
+        preparedInput: {},
+      }),
   }
 }
 

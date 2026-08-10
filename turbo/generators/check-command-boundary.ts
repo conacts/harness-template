@@ -312,6 +312,7 @@ function checkNamedGeneratorSuccesses(root: string): void {
   assertFileIncludes(root, "packages/process-product/src/tools/inspect.ts", [
     'description: "TODO: Describe the Inspect tool."',
     "needsApproval: false",
+    "requiredActionIds: []",
   ])
   assertFileIncludes(root, "packages/process-product/src/tools/inspect.unit.test.ts", [
     "context: toolContext",

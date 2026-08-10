@@ -182,6 +182,7 @@ export type CreateAgentToolInvocationRecordInput = {
 }
 
 export type UpdateAgentToolInvocationStatusRecordInput = {
+  readonly expectedStatus?: AgentToolInvocationStatus
   readonly organizationId: string
   readonly toolInvocationId: string
   readonly values: {

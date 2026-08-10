@@ -34,6 +34,7 @@ describe("agents import boundaries", () => {
 
       expect(root.createAgentsService).toEqual(expect.any(Function))
       expect(root.createAgentRunId).toEqual(expect.any(Function))
+      expect(root.executeAgentToolEffect).toEqual(expect.any(Function))
       expect("createAgentWorkflowAgent" in root).toBe(false)
       expect("createAgentAiSdkTool" in root).toBe(false)
       expect("streamAgentWorkflowEffect" in root).toBe(false)

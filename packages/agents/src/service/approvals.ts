@@ -38,7 +38,7 @@ import {
   recordAgentToolInvocationWithRepositoriesEffect,
   validateToolInvocationExecutionLinkEffect,
 } from "./tool-invocations.js"
-import { getToolDescriptorEffect } from "./tool-policy.js"
+import { getToolDescriptorEffect, isPreparedToolInputHash } from "./tool-policy.js"
 import type { AgentsLifecycleRepository } from "./transactions/types.js"
 import type {
   AgentsService,
@@ -110,6 +110,12 @@ export function createAgentApprovalOperations(
       dependencies.toolsService,
       preparedInput.toolId
     )
+    const existingToolInvocation = yield* rootRepository.findAgentToolInvocationByToolCallIdEffect({
+      agentRunId: preparedInput.agentRunId,
+      organizationId: preparedContext.organizationId,
+      toolCallId: preparedInput.toolCallId,
+    })
+    const preservesPreparedInputBinding = isPreparedToolInputHash(existingToolInvocation?.inputHash)
     yield* validateToolInvocationExecutionLinkEffect(dependencies, {
       context: preparedContext,
       descriptor,
@@ -125,8 +131,10 @@ export function createAgentApprovalOperations(
       agentRunId: preparedInput.agentRunId,
       aiGenerationId: preparedInput.aiGenerationId ?? null,
       approvalRequired: true,
-      ...(hasToolInput ? { input: preparedInput.input } : {}),
-      inputHash: preparedInput.inputHash ?? null,
+      ...(hasToolInput && !preservesPreparedInputBinding ? { input: preparedInput.input } : {}),
+      inputHash: preservesPreparedInputBinding
+        ? existingToolInvocation?.inputHash
+        : (preparedInput.inputHash ?? null),
       redactedInputJson: preparedInput.redactedInputJson ?? null,
       status: "waiting_for_approval",
       toolCallId: preparedInput.toolCallId,

@@ -147,6 +147,38 @@ and outputs are not stored by default; callers may pass raw values for
 deterministic hashing and separately pass redacted JSON when a retained summary
 is safe. Failed tool summaries are sanitized before persistence.
 
+`executeAgentToolEffect` is the provider-neutral execution kernel for callers
+that need the complete invocation protocol. It preflights policy, persists the
+pending invocation, atomically claims that invocation as `running`, executes
+the registry-owned typed product tool outside the lifecycle transaction, and
+updates the same `toolCallId` to `completed` or `failed`. Product authorization
+uses the run actor and permission snapshot, narrowed to the registered tool's
+declared product action ids; caller-provided actor and permission grants never
+reach the product tool. Success returns both the typed product output and
+terminal invocation record.
+Product failures and ledger failures remain distinct typed errors; when product
+execution and failed-state persistence both fail, the ledger error preserves
+both diagnostic causes without writing either cause payload as raw tool data.
+
+The kernel hashes every raw input and output field through the existing
+invocation service but persists only caller-supplied redacted summaries or a
+presence-only default.
+An invocation left in `waiting_for_approval` never executes. After the existing
+approval contract moves that same invocation back to `pending`, a caller may
+resume the same `toolCallId`; the kernel verifies the full approval-bound input
+digest and owns the atomic `pending -> running` claim. Runtime adapters that
+evaluate registered dynamic approval before execution persist both outcomes:
+`false` as a pending invocation and `true` through the waiting approval
+contract. The kernel reuses that durable decision instead of evaluating a
+stateful policy a second time. The public ledger-recording method cannot create
+a dynamic pending invocation from a caller-selected approval decision; only the
+internal registered-policy path can establish that reusable state. A `running`
+invocation requires reconciliation rather than automatic replay, preventing a
+failed completion write or concurrent request from repeating product work. The
+kernel does not create steps, artifacts, approval decisions, terminal run state, or
+product lifecycle audit; those remain explicit in their owning callers and
+product services.
+
 Required audit writes fail loudly. The package emits package-local actions such
 as `agent.run.started`, `agent.tool.invoked`, `agent.approval.requested`,
 `agent.approval.resolved`, `agent.run.completed`, `agent.run.failed`, and
@@ -241,19 +273,23 @@ Vercel AI SDK v7 adapter in `src/sdk/ai-sdk/`:
   run.
 - `createAgentToolsContext` builds per-tool context keyed by AI SDK tool name.
 - `createAgentAiSdkTool` wraps `@repo/tools` descriptors as AI SDK tools while
-  recording durable tool invocation outcomes keyed by AI SDK `toolCallId`.
+  delegating execution to the provider-neutral kernel and translating only AI
+  SDK context and errors. Durable outcomes stay keyed by AI SDK `toolCallId`.
 - `createAgentWorkflowAgent` and `streamAgentWorkflowEffect` isolate
   `@ai-sdk/workflow` usage at the runtime boundary.
 - `createAgentWorkflowCallbacks` records model-step lifecycle events as
   append-only run steps and records tool execution callbacks as durable
-  tool-call/tool-result steps.
+  tool-call/tool-result steps. The callbacks observe and link the invocation
+  created by the approval/execution kernel; they never claim or complete it.
 - `createAgentToolApprovalResponseMessage` creates the AI SDK approval response
   tool message needed to resume an approved or denied tool call.
 
-Approval-required tool calls use the existing approval ledger. The adapter
-records a waiting invocation and approval request from the descriptor's
-`needsApproval` policy, the service resolves the approval, then the AI SDK
-resume message executes or denies the same durable `toolCallId`.
+The adapter evaluates approval from the registered tool against the authorized
+run context. A no-approval decision records the pending invocation before
+immediate execution; an approval-required decision records a waiting invocation
+and approval request. The service resolves approval, then the AI SDK resume
+message executes or denies the same durable `toolCallId`. Either path reuses the
+durable registry-owned decision during execution.
 `@ai-sdk/workflow` 1.0 still consumes AI SDK's deprecated per-tool hook, so
 that assignment is isolated in `workflow-tool-approval-compat.ts`; the general
 `@repo/tools` adapter uses AI SDK v7's generation-level `toolApproval` policy.

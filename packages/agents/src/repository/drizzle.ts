@@ -409,7 +409,10 @@ export function createDrizzleAgentsRepository(database: AgentsDatabase): AgentsR
         .where(
           and(
             eq(agentToolInvocation.id, input.toolInvocationId),
-            eq(agentToolInvocation.organizationId, input.organizationId)
+            eq(agentToolInvocation.organizationId, input.organizationId),
+            input.expectedStatus === undefined
+              ? undefined
+              : eq(agentToolInvocation.status, input.expectedStatus)
           )
         )
         .returning()
