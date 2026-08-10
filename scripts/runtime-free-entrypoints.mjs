@@ -1253,7 +1253,11 @@ function expandClassifiedEntrypoint(input) {
           ? null
           : resolvePackageMapping(input.exportsMap, concreteEntrypoint)
 
-      if (capture !== null && resolvedExport !== null && resolvedExport.value !== null) {
+      if (
+        capture !== null &&
+        resolvedExport !== null &&
+        listResolvedRuntimeExportTargets(resolvedExport.value, input.packageDirectory).length > 0
+      ) {
         captures.add(capture)
       }
     }
@@ -1360,8 +1364,8 @@ function collectClassifiedRuntimeGraphTargets(input) {
 function collectReachablePackageConditions(input) {
   const repositoryRoot = path.resolve(input.repositoryRoot)
   const pending = input.rootTargets.map((target) => ({ conditions: [], target }))
-  /** @type {Map<string, string[]>} */
-  const conditionSets = new Map()
+  /** @type {Map<string, string[][]>} */
+  const conditionGroups = new Map()
   const visited = new Set()
   let probeWithoutAddons = false
   let probeWithoutRequireModule = false
@@ -1382,17 +1386,27 @@ function collectReachablePackageConditions(input) {
     visited.add(visitKey)
 
     for (const specifier of listRuntimeImportSpecifiers(current.target)) {
-      for (const resolution of resolveRepositoryImportConditionally({
+      const resolutions = resolveRepositoryImportConditionally({
         importer: current.target,
         repositoryRoot,
         specifier,
         workspacePackageDirectories: input.workspacePackageDirectories,
-      })) {
-        const conditions = mergeUserConditions(current.conditions, resolution.conditions)
+      })
+      /** @type {Map<string, string[]>} */
+      const specifierConditionSets = new Map()
 
-        if (conditions.length > 0) {
-          conditionSets.set(conditions.join("\0"), conditions)
+      for (const resolution of resolutions) {
+        if (resolution.conditions.length > 0) {
+          specifierConditionSets.set(resolution.conditions.join("\0"), resolution.conditions)
         }
+      }
+
+      if (specifierConditionSets.size > 0) {
+        conditionGroups.set(`${current.target}\0${specifier}`, [...specifierConditionSets.values()])
+      }
+
+      for (const resolution of resolutions) {
+        const conditions = mergeUserConditions(current.conditions, resolution.conditions)
 
         probeWithoutAddons ||= resolution.probeWithoutAddons
         probeWithoutRequireModule ||= resolution.probeWithoutRequireModule
@@ -1405,9 +1419,7 @@ function collectReachablePackageConditions(input) {
   }
 
   return {
-    conditionSets: [...conditionSets.values()].sort((left, right) =>
-      left.join("\0").localeCompare(right.join("\0"))
-    ),
+    conditionSets: combineConditionSetGroups(...conditionGroups.values()),
     probeWithoutAddons,
     probeWithoutRequireModule,
   }
@@ -1539,6 +1551,18 @@ function collectCreateRequireBindings(sourceFile) {
 
   for (const statement of sourceFile.statements) {
     if (
+      ts.isImportEqualsDeclaration(statement) &&
+      !statement.isTypeOnly &&
+      ts.isExternalModuleReference(statement.moduleReference) &&
+      ["module", "node:module"].includes(
+        readStaticModuleSpecifier(statement.moduleReference.expression) ?? ""
+      )
+    ) {
+      addBinding(factoryObjects, statement.name, statement)
+      continue
+    }
+
+    if (
       !ts.isImportDeclaration(statement) ||
       !ts.isStringLiteralLike(statement.moduleSpecifier) ||
       !["module", "node:module"].includes(statement.moduleSpecifier.text) ||
@@ -1620,10 +1644,12 @@ function collectCreateRequireBindings(sourceFile) {
  *   factoryIdentifiers: Map<string, Set<import("typescript").Node>>
  *   factoryObjects: Map<string, Set<import("typescript").Node>>
  * }} bindings
- * @returns {Map<string, Set<import("typescript").VariableDeclaration>>}
+ * @returns {Map<string, Array<{ declaration: import("typescript").VariableDeclaration, end: number, start: number }>>}
  */
 function collectCreateRequireAliases(sourceFile, bindings) {
-  /** @type {Map<string, Set<import("typescript").VariableDeclaration>>} */
+  /** @type {Array<{ declaration: import("typescript").VariableDeclaration, isAlias: boolean, start: number }>} */
+  const events = []
+  /** @type {Map<string, Array<{ declaration: import("typescript").VariableDeclaration, end: number, start: number }>>} */
   const aliases = new Map()
 
   /** @param {import("typescript").Node} node */
@@ -1635,22 +1661,22 @@ function collectCreateRequireAliases(sourceFile, bindings) {
       ts.isCallExpression(node.initializer) &&
       isCreateRequireFactory(node.initializer.expression, bindings)
     ) {
-      const declarations = aliases.get(node.name.text) ?? new Set()
-      declarations.add(node)
-      aliases.set(node.name.text, declarations)
+      events.push({ declaration: node, isAlias: true, start: node.end })
     } else if (
       ts.isBinaryExpression(node) &&
       node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
-      ts.isIdentifier(node.left) &&
-      ts.isCallExpression(node.right) &&
-      isCreateRequireFactory(node.right.expression, bindings)
+      ts.isIdentifier(node.left)
     ) {
       const declaration = findAssignedVariableDeclaration(node.left, sourceFile)
 
       if (declaration !== null) {
-        const declarations = aliases.get(node.left.text) ?? new Set()
-        declarations.add(declaration)
-        aliases.set(node.left.text, declarations)
+        events.push({
+          declaration,
+          isAlias:
+            ts.isCallExpression(node.right) &&
+            isCreateRequireFactory(node.right.expression, bindings),
+          start: node.end,
+        })
       }
     }
 
@@ -1658,6 +1684,34 @@ function collectCreateRequireAliases(sourceFile, bindings) {
   }
 
   visit(sourceFile)
+
+  /** @type {Map<import("typescript").VariableDeclaration, Array<{ declaration: import("typescript").VariableDeclaration, isAlias: boolean, start: number }>>} */
+  const eventsByDeclaration = new Map()
+
+  for (const event of events) {
+    const declarationEvents = eventsByDeclaration.get(event.declaration) ?? []
+    declarationEvents.push(event)
+    eventsByDeclaration.set(event.declaration, declarationEvents)
+  }
+
+  for (const declarationEvents of eventsByDeclaration.values()) {
+    declarationEvents.sort((left, right) => left.start - right.start)
+
+    for (const [index, event] of declarationEvents.entries()) {
+      if (!event.isAlias || !ts.isIdentifier(event.declaration.name)) {
+        continue
+      }
+
+      const ranges = aliases.get(event.declaration.name.text) ?? []
+      ranges.push({
+        declaration: event.declaration,
+        end: declarationEvents[index + 1]?.start ?? Number.POSITIVE_INFINITY,
+        start: event.start,
+      })
+      aliases.set(event.declaration.name.text, ranges)
+    }
+  }
+
   return aliases
 }
 
@@ -1729,15 +1783,23 @@ function variableDeclarationScopesIdentifier(declaration, identifier) {
 
 /**
  * @param {import("typescript").Identifier} identifier
- * @param {Map<string, Set<import("typescript").VariableDeclaration>>} createRequireAliases
+ * @param {Map<string, Array<{ declaration: import("typescript").VariableDeclaration, end: number, start: number }>>} createRequireAliases
  */
 function isUnshadowedIdentifierLoader(identifier, createRequireAliases) {
   if (identifier.text === "require") {
     return !isIdentifierShadowed(identifier)
   }
 
-  const aliasDeclarations = createRequireAliases.get(identifier.text)
-  return aliasDeclarations !== undefined && !isIdentifierShadowed(identifier, aliasDeclarations)
+  const position = identifier.getStart()
+  const activeRanges = createRequireAliases
+    .get(identifier.text)
+    ?.filter((range) => position >= range.start && position < range.end)
+
+  return (
+    activeRanges !== undefined &&
+    activeRanges.length > 0 &&
+    !isIdentifierShadowed(identifier, new Set(activeRanges.map((range) => range.declaration)))
+  )
 }
 
 /**
@@ -1966,7 +2028,11 @@ function statementDeclaresName(statement, name, ignoredDeclarations) {
   }
 
   if (ts.isImportEqualsDeclaration(statement)) {
-    return statement.name.text === name
+    return (
+      statement.name.text === name &&
+      !ignoredDeclarations.has(statement) &&
+      !ignoredDeclarations.has(statement.name)
+    )
   }
 
   if (!ts.isImportDeclaration(statement) || statement.importClause === undefined) {

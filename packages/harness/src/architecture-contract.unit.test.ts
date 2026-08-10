@@ -558,6 +558,79 @@ describe("architecture contract checker", () => {
     }
   })
 
+  it("combines conditions contributed by sibling workspace dependencies", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const browserDirectory = path.join(tempRoot, "packages/browser-dependency")
+    const developmentDirectory = path.join(tempRoot, "packages/development-dependency")
+    const classificationPath = path.join(tempRoot, "repository.classification.json")
+
+    try {
+      const classification = readFixtureClassification(classificationPath)
+
+      fs.writeFileSync(
+        classificationPath,
+        JSON.stringify({
+          ...classification,
+          workspaces: [
+            ...classification.workspaces,
+            { workspace: "packages/browser-dependency" },
+            { workspace: "packages/development-dependency" },
+          ],
+        })
+      )
+
+      for (const [directory, name, condition] of [
+        [browserDirectory, "@fixture/browser-dependency", "browser"],
+        [developmentDirectory, "@fixture/development-dependency", "development"],
+      ] as const) {
+        fs.mkdirSync(directory)
+        fs.writeFileSync(
+          path.join(directory, "package.json"),
+          JSON.stringify({
+            exports: { ".": { [condition]: "./active.mjs", default: "./inactive.mjs" } },
+            name,
+            type: "module",
+          })
+        )
+        fs.writeFileSync(path.join(directory, "active.mjs"), "export const active = true\n")
+        fs.writeFileSync(path.join(directory, "inactive.mjs"), "export const active = false\n")
+        fs.symlinkSync(directory, path.join(packageDirectory, `node_modules/${name}`), "dir")
+      }
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import { active as browserActive } from "@fixture/browser-dependency"\nimport { active as developmentActive } from "@fixture/development-dependency"\nif (browserActive && developmentActive) {\n  await import("provider-sdk")\n}\nexport const contract = true\n'
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.probes).toBe(24)
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            condition: "browser,development",
+            dependency: "provider-sdk",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            condition: "browser,development",
+            dependency: "provider-sdk",
+            mode: "production",
+          }),
+        ])
+      )
+      expect(report.failures.every((failure) => failure.condition === "browser,development")).toBe(
+        true
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("discovers malformed probe keys read through runtimeEnv parameters", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
@@ -2037,6 +2110,58 @@ process.exit(23)
     }
   })
 
+  it("excludes recursively null-only exact overrides from wildcard expansion", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+    const classificationPath = path.join(tempRoot, "repository.classification.json")
+
+    try {
+      const packageJson = readFixturePackageJson(packageJsonPath)
+      const classificationSource = fs.readFileSync(classificationPath, "utf8")
+      const wildcardClassification = classificationSource.replace(
+        '"runtimeFree":["."]',
+        '"runtimeFree":[".","./features/*"]'
+      )
+
+      expect(wildcardClassification).not.toBe(classificationSource)
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          exports: {
+            ...packageJson.exports,
+            "./features/*": {
+              production: { default: "./dist/features/*.mjs" },
+              default: "./src/features/*.mjs",
+            },
+            "./features/private": { node: null, default: [null, { browser: null }] },
+          },
+        })
+      )
+      fs.writeFileSync(classificationPath, wildcardClassification)
+
+      for (const mode of ["src", "dist"]) {
+        fs.mkdirSync(path.join(packageDirectory, mode, "features"), { recursive: true })
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "features/public.mjs"),
+          "export const feature = true\n"
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "features/private.mjs"),
+          'import "provider-sdk"\nexport const secret = true\n'
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(12)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("excludes recursively null-only exports from public role checks", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
@@ -2555,6 +2680,92 @@ process.exit(23)
       }
     }
   )
+
+  it("limits assignment-created createRequire aliases to calls after assignment", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+
+    try {
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./shared.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime.mjs"),
+          'import { createRequire } from "node:module"\nconst localLoader = () => undefined\nlet load = localLoader\nload("./shared.mjs")\nload = createRequire(import.meta.url)\nexport const runtime = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "shared.mjs"),
+          "export const shared = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(6)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("follows createRequire from TypeScript import-equals bindings", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = readFixturePackageJson(packageJsonPath)
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          exports: {
+            ...packageJson.exports,
+            "./runtime": {
+              production: { default: "./dist/runtime.cts" },
+              default: "./src/runtime.cts",
+            },
+          },
+        })
+      )
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./runtime-internal.cjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime.cts"),
+          'import moduleApi = require("node:module")\nconst load = moduleApi.createRequire(import.meta.url)\nload("./runtime-internal.cjs")\nexport const runtime = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime-internal.cjs"),
+          "exports.internal = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            dependency: "src/runtime-internal.cjs",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            dependency: "dist/runtime-internal.cjs",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
 
   it.each([
     {
