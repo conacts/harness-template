@@ -1663,7 +1663,7 @@ function collectCreateRequireBindings(sourceFile) {
  * @returns {Map<string, Array<{ declaration: import("typescript").VariableDeclaration, end: number, start: number }>>}
  */
 function collectCreateRequireAliases(sourceFile, bindings) {
-  /** @type {Array<{ declaration: import("typescript").VariableDeclaration, expression: import("typescript").Expression, start: number }>} */
+  /** @type {Array<{ conditional: boolean, declaration: import("typescript").VariableDeclaration, expression: import("typescript").Expression, start: number }>} */
   const events = []
   /** @type {Map<string, Array<{ declaration: import("typescript").VariableDeclaration, end: number, start: number }>>} */
   const aliases = new Map()
@@ -1675,7 +1675,12 @@ function collectCreateRequireAliases(sourceFile, bindings) {
       ts.isIdentifier(node.name) &&
       node.initializer !== undefined
     ) {
-      events.push({ declaration: node, expression: node.initializer, start: node.end })
+      events.push({
+        conditional: isConditionallyExecuted(node),
+        declaration: node,
+        expression: node.initializer,
+        start: node.end,
+      })
     } else if (
       ts.isBinaryExpression(node) &&
       node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
@@ -1685,6 +1690,7 @@ function collectCreateRequireAliases(sourceFile, bindings) {
 
       if (declaration !== null) {
         events.push({
+          conditional: isConditionallyExecuted(node),
           declaration,
           expression: node.right,
           start: node.end,
@@ -1705,7 +1711,7 @@ function collectCreateRequireAliases(sourceFile, bindings) {
   for (const event of events) {
     const activeRange = activeRanges.get(event.declaration)
 
-    if (activeRange !== undefined) {
+    if (activeRange !== undefined && !event.conditional) {
       activeRange.end = event.start
       activeRanges.delete(event.declaration)
     }
@@ -1715,7 +1721,11 @@ function collectCreateRequireAliases(sourceFile, bindings) {
         isCreateRequireFactory(event.expression.expression, bindings)) ||
       (ts.isIdentifier(event.expression) && isUnshadowedIdentifierLoader(event.expression, aliases))
 
-    if (isAlias && ts.isIdentifier(event.declaration.name)) {
+    if (
+      isAlias &&
+      ts.isIdentifier(event.declaration.name) &&
+      activeRanges.get(event.declaration) === undefined
+    ) {
       const range = {
         declaration: event.declaration,
         end: Number.POSITIVE_INFINITY,
@@ -1729,6 +1739,46 @@ function collectCreateRequireAliases(sourceFile, bindings) {
   }
 
   return aliases
+}
+
+/** @param {import("typescript").Node} node */
+function isConditionallyExecuted(node) {
+  for (let current = node; ; current = current.parent) {
+    const parent = current.parent
+
+    if (ts.isSourceFile(parent) || ts.isFunctionLike(parent)) {
+      return false
+    }
+
+    if (
+      (ts.isIfStatement(parent) &&
+        (current === parent.thenStatement || current === parent.elseStatement)) ||
+      (ts.isConditionalExpression(parent) &&
+        (current === parent.whenTrue || current === parent.whenFalse)) ||
+      ((ts.isForStatement(parent) ||
+        ts.isForInStatement(parent) ||
+        ts.isForOfStatement(parent) ||
+        ts.isWhileStatement(parent)) &&
+        current === parent.statement) ||
+      ts.isCaseClause(parent) ||
+      ts.isDefaultClause(parent) ||
+      ts.isCatchClause(parent)
+    ) {
+      return true
+    }
+
+    if (
+      ts.isBinaryExpression(parent) &&
+      current === parent.right &&
+      [
+        ts.SyntaxKind.AmpersandAmpersandToken,
+        ts.SyntaxKind.BarBarToken,
+        ts.SyntaxKind.QuestionQuestionToken,
+      ].includes(parent.operatorToken.kind)
+    ) {
+      return true
+    }
+  }
 }
 
 /**
