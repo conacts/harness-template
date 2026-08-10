@@ -32,6 +32,7 @@ import {
   assertToolPermissionsEffect,
   createInvocationHash,
   createSanitizedToolErrorSummary,
+  getRegisteredToolEffect,
   getRunPermissionSnapshotEffect,
   getToolDescriptorEffect,
   resolveToolApprovalRequiredEffect,
@@ -92,22 +93,54 @@ export function createAgentToolInvocationOperations(
       yield* assertNonEmptyStringEffect(preparedInput.toolId, "toolId")
 
       const repository = yield* dependencies.resolveRepositoryEffect()
-      yield* preflightAgentToolInvocationAccessEffect(
-        repository,
-        preparedContext,
-        preparedInput.agentRunId
-      )
-      const descriptor = yield* getToolDescriptorEffect(
+      const registeredTool = yield* getRegisteredToolEffect(
         dependencies.toolsService,
         preparedInput.toolId
       )
 
-      yield* resolveToolInvocationPolicyEffect({
+      const policy = yield* resolveToolInvocationPolicyEffect({
         context: preparedContext,
-        descriptor,
+        descriptor: registeredTool.descriptor,
         input: preparedInput,
         repository,
       })
+
+      if (policy.existing && isTerminalToolInvocationStatus(policy.existing.status)) {
+        return yield* Effect.fail(
+          new AgentsStateError({
+            action: "execute again",
+            resourceId: policy.existing.id,
+            resourceType: agentToolInvocationResourceType,
+            status: policy.existing.status,
+          })
+        )
+      }
+
+      if (policy.existing && Object.prototype.hasOwnProperty.call(input, "input")) {
+        const requestedInputHash = createInvocationHash(
+          {
+            agentRunId: preparedInput.agentRunId,
+            input: Reflect.get(input, "input"),
+            toolId: preparedInput.toolId,
+          },
+          "input",
+          undefined
+        )
+
+        if (policy.existing.inputHash !== requestedInputHash) {
+          return yield* Effect.fail(
+            new AgentsInputError({
+              field: "input",
+              message: "Tool invocation input does not match the input authorized for toolCallId.",
+            })
+          )
+        }
+      }
+
+      return {
+        registeredTool,
+        run: policy.run,
+      }
     }
   )
 

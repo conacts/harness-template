@@ -17,6 +17,8 @@ export type {
   CreateAgentsServiceOptions,
   FailAgentRunInput,
   ListAgentRunsInput,
+  PreflightAgentToolInvocationInput,
+  PreflightAgentToolInvocationResult,
   RecordAgentArtifactInput,
   RecordAgentStepInput,
   RecordAgentToolInvocationInput,

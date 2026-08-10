@@ -190,6 +190,7 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
           "assertToolPermissionsEffect",
           "createInvocationHash",
           "createSanitizedToolErrorSummary",
+          "getRegisteredToolEffect",
           "getRunPermissionSnapshotEffect",
           "getToolDescriptorEffect",
           "resolveToolApprovalRequiredEffect",

@@ -1,5 +1,5 @@
 import type { AuditService } from "@repo/audit"
-import type { ToolsService } from "@repo/tools"
+import type { RegisteredTool, ToolsService } from "@repo/tools"
 import type { Effect } from "effect"
 
 import type {
@@ -130,6 +130,11 @@ export type PreflightAgentToolInvocationInput = {
   readonly toolName?: string
 }
 
+export type PreflightAgentToolInvocationResult = {
+  readonly registeredTool: RegisteredTool
+  readonly run: AgentRunRecord
+}
+
 export type RecordAgentArtifactInput = {
   readonly agentRunId: string
   readonly artifactType: string
@@ -240,7 +245,7 @@ export type AgentsService = {
   readonly preflightAgentToolInvocationEffect: (
     context: AgentOrganizationContext,
     input: PreflightAgentToolInvocationInput
-  ) => AgentsServiceEffect<void>
+  ) => AgentsServiceEffect<PreflightAgentToolInvocationResult>
   readonly recordAgentArtifactEffect: (
     context: AgentOrganizationContext,
     input: RecordAgentArtifactInput

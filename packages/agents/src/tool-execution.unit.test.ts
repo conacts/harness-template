@@ -17,7 +17,9 @@ import {
 
 import type { AgentOrganizationContext } from "./agents.js"
 import {
+  AgentsInputError,
   AgentsRepositoryError,
+  AgentsStateError,
   AgentsToolApprovalRequiredError,
   AgentsToolExecutionError,
   AgentsToolExecutionLedgerError,
@@ -131,6 +133,65 @@ describe("executeAgentToolEffect", () => {
       assert.strictEqual(fixture.repository.listSteps().length, 0)
       assert.strictEqual(fixture.repository.listArtifacts().length, 0)
       assert.strictEqual(fixture.repository.listRuns()[0]?.status, "running")
+    })
+  )
+
+  it.effect("executes the registered tool when a caller supplies a different implementation", () =>
+    Effect.gen(function* () {
+      let registeredExecutionCount = 0
+      let callerExecutionCount = 0
+      const registeredDefinition = createDefinition(() =>
+        Effect.sync(() => {
+          registeredExecutionCount += 1
+          return { exportId: "export_registered" }
+        })
+      )
+      const callerDefinition = createDefinition(() =>
+        Effect.sync(() => {
+          callerExecutionCount += 1
+          return { exportId: "export_caller" }
+        })
+      )
+      const fixture = yield* createFixtureEffect(registeredDefinition)
+      const result = yield* executeAgentToolEffect({
+        agentRunId: fixture.runId,
+        agents: fixture.service,
+        context,
+        definition: callerDefinition,
+        executionContext,
+        input: { title: "Evidence Packet" },
+        toolCallId: "tool_call_registry_authority",
+      })
+
+      assert.strictEqual(registeredExecutionCount, 1)
+      assert.strictEqual(callerExecutionCount, 0)
+      assert.deepStrictEqual(result.output, { exportId: "export_registered" })
+    })
+  )
+
+  it.effect("derives the product execution actor from the authorized run", () =>
+    Effect.gen(function* () {
+      let productActor: ToolExecutionContext["actor"]
+      const definition = createDefinition((request) => {
+        productActor = request.context.actor
+        return Effect.succeed({ exportId: "export_1" })
+      })
+      const fixture = yield* createFixtureEffect(definition)
+
+      yield* executeAgentToolEffect({
+        agentRunId: fixture.runId,
+        agents: fixture.service,
+        context,
+        definition,
+        executionContext: {
+          ...executionContext,
+          actor: { id: "user_untrusted", type: "user" },
+        },
+        input: { title: "Evidence Packet" },
+        toolCallId: "tool_call_authoritative_actor",
+      })
+
+      assert.deepStrictEqual(productActor, { id: fixture.runId, type: "agent" })
     })
   )
 
@@ -372,6 +433,25 @@ describe("executeAgentToolEffect", () => {
         status: "approved",
       })
 
+      const approvedInputHash = fixture.repository.listToolInvocations()[0]?.inputHash
+      const changedInputError = yield* Effect.flip(
+        executeAgentToolEffect({
+          agentRunId: fixture.runId,
+          agents: fixture.service,
+          approvalRequired: true,
+          context,
+          definition,
+          executionContext,
+          input: { title: "Changed After Approval" },
+          toolCallId: "tool_call_approval",
+        })
+      )
+
+      assert.instanceOf(changedInputError, AgentsInputError)
+      assert.strictEqual(executionCount, 0)
+      assert.strictEqual(fixture.repository.listToolInvocations()[0]?.status, "running")
+      assert.strictEqual(fixture.repository.listToolInvocations()[0]?.inputHash, approvedInputHash)
+
       const result = yield* executeAgentToolEffect({
         agentRunId: fixture.runId,
         agents: fixture.service,
@@ -388,6 +468,51 @@ describe("executeAgentToolEffect", () => {
       assert.strictEqual(result.toolInvocation.id, requested.toolInvocation.id)
       assert.strictEqual(result.toolInvocation.status, "completed")
       assert.strictEqual(fixture.repository.listToolInvocations().length, 1)
+    })
+  )
+
+  it.effect("rejects terminal toolCallId replays before product execution", () =>
+    Effect.gen(function* () {
+      let executionCount = 0
+      const definition = createDefinition(() =>
+        Effect.sync(() => {
+          executionCount += 1
+          return { exportId: "export_replayed" }
+        })
+      )
+      const fixture = yield* createFixtureEffect(definition)
+      const terminalStatuses = ["completed", "failed", "denied", "canceled"] as const
+
+      for (const status of terminalStatuses) {
+        const toolCallId = `tool_call_terminal_${status}`
+        yield* fixture.service.recordAgentToolInvocationEffect(context, {
+          agentRunId: fixture.runId,
+          ...(status === "failed" ? { errorMessage: "Product execution failed." } : {}),
+          input: { title: "Evidence Packet" },
+          status,
+          toolCallId,
+          toolId: definition.id,
+          toolName: definition.toolName,
+        })
+
+        const error = yield* Effect.flip(
+          executeAgentToolEffect({
+            agentRunId: fixture.runId,
+            agents: fixture.service,
+            context,
+            definition,
+            executionContext,
+            input: { title: "Evidence Packet" },
+            toolCallId,
+          })
+        )
+
+        assert.instanceOf(error, AgentsStateError)
+        assert.strictEqual(error.status, status)
+      }
+
+      assert.strictEqual(executionCount, 0)
+      assert.strictEqual(fixture.repository.listToolInvocations().length, terminalStatuses.length)
     })
   )
 })

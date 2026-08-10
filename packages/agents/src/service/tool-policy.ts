@@ -31,16 +31,7 @@ export const getToolDescriptorEffect = Effect.fn("agents.service.getToolDescript
   toolsService: ToolsService,
   toolId: string
 ) {
-  const tool = yield* toolsService.getToolEffect(toolId).pipe(
-    Effect.mapError(
-      (cause) =>
-        new AgentsToolRegistryError({
-          cause,
-          operation: "getTool",
-          toolId,
-        })
-    )
-  )
+  const tool = yield* getRegisteredToolEffect(toolsService, toolId)
 
   return {
     description: tool.descriptor.description,
@@ -53,6 +44,22 @@ export const getToolDescriptorEffect = Effect.fn("agents.service.getToolDescript
     strict: tool.descriptor.strict,
     toolName: tool.descriptor.toolName,
   } satisfies ToolDescriptor
+})
+
+export const getRegisteredToolEffect = Effect.fn("agents.service.getRegisteredTool")(function* (
+  toolsService: ToolsService,
+  toolId: string
+) {
+  return yield* toolsService.getToolEffect(toolId).pipe(
+    Effect.mapError(
+      (cause) =>
+        new AgentsToolRegistryError({
+          cause,
+          operation: "getTool",
+          toolId,
+        })
+    )
+  )
 })
 
 export const assertToolNameMatchesDescriptorEffect = Effect.fn("agents.service.assertToolName")(
