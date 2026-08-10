@@ -404,14 +404,16 @@ describe("architecture contract checker", () => {
     }
   })
 
-  it("probes user conditions declared by a reachable workspace dependency", () => {
+  it("combines conditions across conditional entrypoint and dependency targets", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
     const dependencyDirectory = path.join(tempRoot, "packages/conditional-dependency")
     const classificationPath = path.join(tempRoot, "repository.classification.json")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
 
     try {
       const classification = readFixtureClassification(classificationPath)
+      const packageJson = readFixturePackageJson(packageJsonPath)
 
       fs.writeFileSync(
         classificationPath,
@@ -429,7 +431,7 @@ describe("architecture contract checker", () => {
         JSON.stringify({
           exports: {
             ".": {
-              browser: "./provider.mjs",
+              development: "./provider.mjs",
               default: "./safe.mjs",
             },
           },
@@ -447,33 +449,52 @@ describe("architecture contract checker", () => {
         path.join(packageDirectory, "node_modules/@fixture/conditional-dependency"),
         "dir"
       )
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          exports: {
+            ...packageJson.exports,
+            ".": {
+              browser: {
+                production: "./dist/browser-core.mjs",
+                default: "./src/browser-core.mjs",
+              },
+              production: "./dist/core.mjs",
+              default: "./src/core.mjs",
+            },
+          },
+        })
+      )
 
       for (const mode of ["src", "dist"]) {
         fs.writeFileSync(
-          path.join(packageDirectory, mode, "core.mjs"),
+          path.join(packageDirectory, mode, "browser-core.mjs"),
           'import "@fixture/conditional-dependency"\nexport const contract = true\n'
         )
       }
 
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.probes).toBe(12)
+      expect(report.probes).toBe(24)
       expect(report.failures).toHaveLength(6)
       expect(report.failures).toEqual(
         expect.arrayContaining([
           expect.objectContaining({
-            condition: "browser",
+            condition: "browser,development",
             dependency: "provider-sdk",
             mode: "source",
           }),
           expect.objectContaining({
-            condition: "browser",
+            condition: "browser,development",
             dependency: "provider-sdk",
             mode: "production",
           }),
         ])
       )
-      expect(report.failures.every((failure) => failure.condition === "browser")).toBe(true)
+      expect(report.failures.every((failure) => failure.condition === "browser,development")).toBe(
+        true
+      )
     } finally {
       fs.rmSync(tempRoot, { force: true, recursive: true })
     }

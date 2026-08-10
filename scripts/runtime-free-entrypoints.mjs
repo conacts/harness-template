@@ -421,12 +421,10 @@ export function checkRuntimeFreeEntrypoints(options) {
   for (const contract of contracts) {
     const reachablePackageConditions = collectReachablePackageConditions({
       repositoryRoot: options.root,
-      rootTargets: [
-        contract.sourceTarget,
-        contract.productionTarget,
-        ...(contract.sourceRequireTarget === null ? [] : [contract.sourceRequireTarget]),
-        ...(contract.productionRequireTarget === null ? [] : [contract.productionRequireTarget]),
-      ],
+      rootTargets: listResolvedRuntimeExportTargets(
+        contract.exportValue,
+        contract.packageDirectory
+      ).map((target) => resolvePackageExportTarget(contract.packageDirectory, target)),
       workspacePackageDirectories,
     })
 
