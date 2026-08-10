@@ -25,6 +25,7 @@ import {
   AgentsToolExecutionLedgerError,
 } from "./errors.js"
 import { createAgentsService, type AgentsService } from "./service.js"
+import { createInvocationHash } from "./service/tool-policy.js"
 import { createMemoryAgentsRepository } from "./testing/repository.js"
 
 const testDate = new Date("2026-01-01T00:00:00.000Z")
@@ -537,6 +538,75 @@ describe("executeAgentToolEffect", () => {
       assert.strictEqual(result.toolInvocation.id, requested.toolInvocation.id)
       assert.strictEqual(result.toolInvocation.status, "completed")
       assert.strictEqual(fixture.repository.listToolInvocations().length, 1)
+    })
+  )
+
+  it.effect("derives approval binding from raw input instead of a supplied hash", () =>
+    Effect.gen(function* () {
+      let executionCount = 0
+      const definition = createDefinition(
+        () =>
+          Effect.sync(() => {
+            executionCount += 1
+            return { exportId: "export_approved_input" }
+          }),
+        true
+      )
+      const fixture = yield* createFixtureEffect(definition)
+      const approvedInput = { apiToken: "reviewed", title: "Approved Packet" }
+      const changedInput = { apiToken: "replacement", title: "Approved Packet" }
+      const changedInputHash = createInvocationHash(
+        {
+          agentRunId: fixture.runId,
+          input: changedInput,
+          toolId: definition.id,
+        },
+        "input",
+        undefined
+      )
+      const toolCallId = "tool_call_supplied_approval_hash"
+      const requested = yield* fixture.service.requestAgentToolApprovalEffect(context, {
+        agentRunId: fixture.runId,
+        input: approvedInput,
+        inputHash: changedInputHash,
+        reason: "Test approval is required.",
+        toolCallId,
+        toolId: definition.id,
+        toolName: definition.toolName,
+      })
+
+      yield* fixture.service.resolveAgentApprovalEffect(context, {
+        approvalRequestId: requested.approval.id,
+        status: "approved",
+      })
+
+      const changedInputError = yield* Effect.flip(
+        executeAgentToolEffect({
+          agentRunId: fixture.runId,
+          agents: fixture.service,
+          approvalRequired: true,
+          context,
+          definition,
+          executionContext,
+          input: changedInput,
+          toolCallId,
+        })
+      )
+      const result = yield* executeAgentToolEffect({
+        agentRunId: fixture.runId,
+        agents: fixture.service,
+        approvalRequired: true,
+        context,
+        definition,
+        executionContext,
+        input: approvedInput,
+        toolCallId,
+      })
+
+      assert.instanceOf(changedInputError, AgentsInputError)
+      assert.notStrictEqual(requested.toolInvocation.inputHash, changedInputHash)
+      assert.strictEqual(executionCount, 1)
+      assert.strictEqual(result.toolInvocation.status, "completed")
     })
   )
 

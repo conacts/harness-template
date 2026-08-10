@@ -507,6 +507,8 @@ export function prepareAgentToolInvocationInput(
     ...(hasOutput ? { output: outputValue } : {}),
     toolId,
   }
+  const derivedInputHash = createInvocationHash(hashInput, "input", redactedInputJson)
+  const derivedOutputHash = createInvocationHash(hashInput, "output", redactedOutputJson)
 
   return {
     agentRunId,
@@ -541,8 +543,8 @@ export function prepareAgentToolInvocationInput(
       redactedOutputJson !== undefined ||
       startedAt !== undefined ||
       status !== undefined,
-    inputHash: inputHash ?? createInvocationHash(hashInput, "input", redactedInputJson),
-    outputHash: outputHash ?? createInvocationHash(hashInput, "output", redactedOutputJson),
+    inputHash: hasInput ? derivedInputHash : (inputHash ?? derivedInputHash),
+    outputHash: hasOutput ? derivedOutputHash : (outputHash ?? derivedOutputHash),
     redactedInputJson,
     redactedOutputJson,
     startedAt,

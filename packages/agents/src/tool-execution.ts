@@ -246,6 +246,7 @@ function createAuthorizedToolExecutionContext<TInput, TOutput, TError>(
     agentRunId: run.id,
     authorization: createAgentRunAuthorization({
       allowedActionIds: registeredTool.descriptor.requiredActionIds,
+      permissionGrants: registeredTool.descriptor.requiredPermissions,
       permissionSnapshot,
       run,
     }),

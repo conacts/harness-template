@@ -15,10 +15,17 @@ export function createAgentRunActor(run: AgentRunRecord): {
 
 export function createAgentRunAuthorization(input: {
   readonly allowedActionIds: readonly string[]
+  readonly permissionGrants?: readonly AccessPermissionGrant[]
   readonly permissionSnapshot: AgentPermissionSnapshotRecord
   readonly run: AgentRunRecord
 }): AgentAccessAuthorizationInput {
   assertPermissionSnapshotMatchesRun(input.permissionSnapshot, input.run)
+  const permissionGrants =
+    input.permissionGrants ?? permissionKeysToGrants(input.permissionSnapshot.permissionsJson)
+
+  if (input.permissionGrants !== undefined) {
+    assertPermissionGrantsAllowedBySnapshot(input.permissionGrants, input.permissionSnapshot)
+  }
 
   return {
     actor: {
@@ -29,7 +36,29 @@ export function createAgentRunAuthorization(input: {
       workspaceId: input.run.workspaceId,
     },
     allowedActionIds: [...input.allowedActionIds],
-    permissionGrants: permissionKeysToGrants(input.permissionSnapshot.permissionsJson),
+    permissionGrants: permissionGrants.map((grant) => ({
+      permissions: [...grant.permissions],
+      resource: grant.resource,
+    })),
+  }
+}
+
+function assertPermissionGrantsAllowedBySnapshot(
+  permissionGrants: readonly AccessPermissionGrant[],
+  permissionSnapshot: AgentPermissionSnapshotRecord
+) {
+  const allowedPermissionKeys = new Set(permissionSnapshot.permissionsJson)
+
+  for (const grant of permissionGrants) {
+    for (const permission of grant.permissions) {
+      const permissionKey = `${grant.resource}:${permission}`
+
+      if (!allowedPermissionKeys.has(permissionKey)) {
+        throw new Error(
+          `Agent execution permission is absent from the run snapshot: ${permissionKey}.`
+        )
+      }
+    }
   }
 }
 
