@@ -418,6 +418,25 @@ export function checkRuntimeFreeEntrypoints(options) {
     }
   }
 
+  for (const contract of contracts) {
+    const reachablePackageConditions = collectReachablePackageConditions({
+      repositoryRoot: options.root,
+      rootTargets: [
+        contract.sourceTarget,
+        contract.productionTarget,
+        ...(contract.sourceRequireTarget === null ? [] : [contract.sourceRequireTarget]),
+        ...(contract.productionRequireTarget === null ? [] : [contract.productionRequireTarget]),
+      ],
+      workspacePackageDirectories,
+    })
+
+    contract.conditionSets = combineConditionSetGroups(
+      contract.conditionSets,
+      reachablePackageConditions.conditionSets
+    )
+    contract.probeWithoutAddons ||= reachablePackageConditions.probeWithoutAddons
+  }
+
   const classifiedNonRuntimeFreeTargets = collectClassifiedRuntimeGraphTargets({
     repositoryRoot: options.root,
     rootTargets: nonRuntimeFreeTargets,
@@ -1128,14 +1147,26 @@ function hasPackageMappingCondition(value, condition) {
 
 /** @param {...unknown} values @returns {string[][]} */
 function combineUserConditionSets(...values) {
-  const conditionGroups = values.map((value) => listUserExportConditionSets(value))
+  return combineConditionSetGroups(...values.map((value) => listUserExportConditionSets(value)))
+}
+
+/** @param {...string[][]} conditionGroups @returns {string[][]} */
+function combineConditionSetGroups(...conditionGroups) {
   /** @type {string[][]} */
   let combinations = [[]]
 
   for (const conditionGroup of conditionGroups) {
-    combinations = combinations.flatMap((existing) =>
-      [[], ...conditionGroup].map((conditions) => [...new Set([...existing, ...conditions])])
-    )
+    /** @type {Map<string, string[]>} */
+    const nextCombinations = new Map()
+
+    for (const existing of combinations) {
+      for (const conditions of [[], ...conditionGroup]) {
+        const combined = mergeUserConditions(existing, conditions)
+        nextCombinations.set(combined.join("\0"), combined)
+      }
+    }
+
+    combinations = [...nextCombinations.values()]
   }
 
   /** @type {Map<string, string[]>} */
@@ -1298,6 +1329,67 @@ function collectClassifiedRuntimeGraphTargets(input) {
   }
 
   return [...targets]
+}
+
+/**
+ * @param {{
+ *   repositoryRoot: string
+ *   rootTargets: string[]
+ *   workspacePackageDirectories: Map<string, string>
+ * }} input
+ * @returns {{ conditionSets: string[][], probeWithoutAddons: boolean }}
+ */
+function collectReachablePackageConditions(input) {
+  const repositoryRoot = path.resolve(input.repositoryRoot)
+  const pending = input.rootTargets.map((target) => ({ conditions: [], target }))
+  /** @type {Map<string, string[]>} */
+  const conditionSets = new Map()
+  const visited = new Set()
+  let probeWithoutAddons = false
+
+  while (pending.length > 0) {
+    const current = pending.pop()
+
+    if (current === undefined || !isRepositoryModule(repositoryRoot, current.target)) {
+      continue
+    }
+
+    const visitKey = `${current.target}\0${current.conditions.join("\0")}`
+
+    if (visited.has(visitKey)) {
+      continue
+    }
+
+    visited.add(visitKey)
+
+    for (const specifier of listRuntimeImportSpecifiers(current.target)) {
+      for (const resolution of resolveRepositoryImportConditionally({
+        importer: current.target,
+        repositoryRoot,
+        specifier,
+        workspacePackageDirectories: input.workspacePackageDirectories,
+      })) {
+        const conditions = mergeUserConditions(current.conditions, resolution.conditions)
+
+        if (conditions.length > 0) {
+          conditionSets.set(conditions.join("\0"), conditions)
+        }
+
+        probeWithoutAddons ||= resolution.probeWithoutAddons
+
+        if (resolution.target !== null) {
+          pending.push({ conditions, target: resolution.target })
+        }
+      }
+    }
+  }
+
+  return {
+    conditionSets: [...conditionSets.values()].sort((left, right) =>
+      left.join("\0").localeCompare(right.join("\0"))
+    ),
+    probeWithoutAddons,
+  }
 }
 
 /** @param {string} file @returns {string[]} */
@@ -1861,7 +1953,34 @@ function createTypeScriptSourceFile(file) {
  * @returns {string[]}
  */
 function resolveRepositoryImport(input) {
-  return resolveRepositoryImportWithAliases(input, new Set())
+  return [
+    ...new Set(
+      resolveRepositoryImportConditionally(input).flatMap((resolution) =>
+        resolution.target === null ? [] : [resolution.target]
+      )
+    ),
+  ]
+}
+
+/**
+ * @typedef {{
+ *   conditions: string[]
+ *   probeWithoutAddons: boolean
+ *   target: string | null
+ * }} ConditionalRepositoryResolution
+ */
+
+/**
+ * @param {{
+ *   importer: string
+ *   repositoryRoot: string
+ *   specifier: string
+ *   workspacePackageDirectories: Map<string, string>
+ * }} input
+ * @returns {ConditionalRepositoryResolution[]}
+ */
+function resolveRepositoryImportConditionally(input) {
+  return resolveRepositoryImportConditionallyWithAliases(input, new Set())
 }
 
 /**
@@ -1872,18 +1991,20 @@ function resolveRepositoryImport(input) {
  *   workspacePackageDirectories: Map<string, string>
  * }} input
  * @param {Set<string>} seenAliases
- * @returns {string[]}
+ * @returns {ConditionalRepositoryResolution[]}
  */
-function resolveRepositoryImportWithAliases(input, seenAliases) {
+function resolveRepositoryImportConditionallyWithAliases(input, seenAliases) {
   if (input.specifier.startsWith(".")) {
     const target = resolveRelativeModuleSpecifier(input.importer, input.specifier)
-    return target === null ? [] : [target]
+    return target === null ? [] : [{ conditions: [], probeWithoutAddons: false, target }]
   }
 
   if (path.isAbsolute(input.specifier) || /^file:/i.test(input.specifier)) {
     const target = resolveAbsoluteModuleSpecifier(input.importer, input.specifier)
 
-    return target !== null && isRepositoryModule(input.repositoryRoot, target) ? [target] : []
+    return target !== null && isRepositoryModule(input.repositoryRoot, target)
+      ? [{ conditions: [], probeWithoutAddons: false, target }]
+      : []
   }
 
   if (input.specifier.startsWith("#")) {
@@ -1910,28 +2031,59 @@ function resolveRepositoryImportWithAliases(input, seenAliases) {
       return []
     }
 
+    const mappingUsesNodeAddons = hasPackageMappingCondition(resolvedImport.value, "node-addons")
     const nextSeenAliases = new Set(seenAliases).add(aliasKey)
+    /** @type {ConditionalRepositoryResolution[]} */
+    const resolutions = []
 
-    return listResolvedPackageMappingTargets(
+    for (const mappingTarget of listConditionedPackageMappingTargets(
       resolvedImport.value,
       packageDirectory,
       "imports"
-    ).flatMap((target) => {
+    )) {
       const substitutedTarget =
-        resolvedImport.pattern === null ? target : target.replaceAll("*", resolvedImport.pattern)
+        resolvedImport.pattern === null
+          ? mappingTarget.target
+          : mappingTarget.target.replaceAll("*", resolvedImport.pattern)
 
       if (substitutedTarget.startsWith(".")) {
-        const resolved = resolveModuleFile(
+        const target = resolveModuleFile(
           resolvePackageExportTarget(packageDirectory, substitutedTarget)
         )
-        return resolved === null ? [] : [resolved]
+        resolutions.push({
+          conditions: mappingTarget.conditions,
+          probeWithoutAddons: mappingUsesNodeAddons,
+          target,
+        })
+        continue
       }
 
-      return resolveRepositoryImportWithAliases(
+      const nestedResolutions = resolveRepositoryImportConditionallyWithAliases(
         { ...input, specifier: substitutedTarget },
         nextSeenAliases
       )
-    })
+
+      if (nestedResolutions.length === 0) {
+        if (mappingTarget.conditions.length > 0 || mappingUsesNodeAddons) {
+          resolutions.push({
+            conditions: mappingTarget.conditions,
+            probeWithoutAddons: mappingUsesNodeAddons,
+            target: null,
+          })
+        }
+        continue
+      }
+
+      for (const nested of nestedResolutions) {
+        resolutions.push({
+          conditions: mergeUserConditions(mappingTarget.conditions, nested.conditions),
+          probeWithoutAddons: mappingUsesNodeAddons || nested.probeWithoutAddons,
+          target: nested.target,
+        })
+      }
+    }
+
+    return uniqueConditionalRepositoryResolutions(resolutions)
   }
 
   const packageName = packageSpecifierName(input.specifier)
@@ -1941,30 +2093,94 @@ function resolveRepositoryImportWithAliases(input, seenAliases) {
     return []
   }
 
-  const packageJsonPath = path.join(packageDirectory, "package.json")
-  const packageJson = readRecord(readJson(packageJsonPath))
+  const packageJson = readRecord(readJson(path.join(packageDirectory, "package.json")))
   const exportsMap = normalizePackageExports(packageJson?.exports)
   const suffix = input.specifier.slice(packageName.length)
   const entrypoint = suffix.length === 0 ? "." : `.${suffix}`
-
   const resolvedExport = resolvePackageMapping(exportsMap, entrypoint)
 
   if (resolvedExport === null) {
     return []
   }
 
-  return listResolvedPackageMappingTargets(
+  const mappingUsesNodeAddons = hasPackageMappingCondition(resolvedExport.value, "node-addons")
+  const resolutions = listConditionedPackageMappingTargets(
     resolvedExport.value,
     packageDirectory,
     "exports"
-  ).flatMap((target) => {
+  ).map((mappingTarget) => {
     const substitutedTarget =
-      resolvedExport.pattern === null ? target : target.replaceAll("*", resolvedExport.pattern)
-    const resolved = resolveModuleFile(
+      resolvedExport.pattern === null
+        ? mappingTarget.target
+        : mappingTarget.target.replaceAll("*", resolvedExport.pattern)
+    const target = resolveModuleFile(
       resolvePackageExportTarget(packageDirectory, substitutedTarget)
     )
-    return resolved === null ? [] : [resolved]
+
+    return {
+      conditions: mappingTarget.conditions,
+      probeWithoutAddons: mappingUsesNodeAddons,
+      target,
+    }
   })
+
+  return uniqueConditionalRepositoryResolutions(resolutions)
+}
+
+/**
+ * @param {unknown} value
+ * @param {string} packageDirectory
+ * @param {"exports" | "imports"} mappingKind
+ * @returns {Array<{ conditions: string[], target: string }>}
+ */
+function listConditionedPackageMappingTargets(value, packageDirectory, mappingKind) {
+  /** @type {Map<string, { conditions: string[], target: string }>} */
+  const targets = new Map()
+
+  for (const conditions of [[], ...listUserExportConditionSets(value)]) {
+    for (const mode of ["source", "production"]) {
+      for (const moduleKind of ["import", "require"]) {
+        for (const nodeAddonsEnabled of [true, false]) {
+          const target = resolvePackageMappingTarget(
+            value,
+            mode,
+            packageDirectory,
+            conditions,
+            moduleKind,
+            mappingKind,
+            nodeAddonsEnabled
+          )
+
+          if (target !== null) {
+            targets.set(`${conditions.join("\0")}\0${target}`, { conditions, target })
+          }
+        }
+      }
+    }
+  }
+
+  return [...targets.values()]
+}
+
+/**
+ * @param {ConditionalRepositoryResolution[]} resolutions
+ * @returns {ConditionalRepositoryResolution[]}
+ */
+function uniqueConditionalRepositoryResolutions(resolutions) {
+  /** @type {Map<string, ConditionalRepositoryResolution>} */
+  const unique = new Map()
+
+  for (const resolution of resolutions) {
+    const key = `${resolution.conditions.join("\0")}\0${String(resolution.probeWithoutAddons)}\0${resolution.target ?? ""}`
+    unique.set(key, resolution)
+  }
+
+  return [...unique.values()]
+}
+
+/** @param {...string[]} conditionSets @returns {string[]} */
+function mergeUserConditions(...conditionSets) {
+  return [...new Set(conditionSets.flat())].sort((left, right) => left.localeCompare(right))
 }
 
 /** @param {string} importer @param {string} specifier */

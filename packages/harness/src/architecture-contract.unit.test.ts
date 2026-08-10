@@ -404,6 +404,81 @@ describe("architecture contract checker", () => {
     }
   })
 
+  it("probes user conditions declared by a reachable workspace dependency", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const dependencyDirectory = path.join(tempRoot, "packages/conditional-dependency")
+    const classificationPath = path.join(tempRoot, "repository.classification.json")
+
+    try {
+      const classification = readFixtureClassification(classificationPath)
+
+      fs.writeFileSync(
+        classificationPath,
+        JSON.stringify({
+          ...classification,
+          workspaces: [
+            ...classification.workspaces,
+            { workspace: "packages/conditional-dependency" },
+          ],
+        })
+      )
+      fs.mkdirSync(dependencyDirectory)
+      fs.writeFileSync(
+        path.join(dependencyDirectory, "package.json"),
+        JSON.stringify({
+          exports: {
+            ".": {
+              browser: "./provider.mjs",
+              default: "./safe.mjs",
+            },
+          },
+          name: "@fixture/conditional-dependency",
+          type: "module",
+        })
+      )
+      fs.writeFileSync(
+        path.join(dependencyDirectory, "provider.mjs"),
+        'import "provider-sdk"\nexport const provider = true\n'
+      )
+      fs.writeFileSync(path.join(dependencyDirectory, "safe.mjs"), "export const safe = true\n")
+      fs.symlinkSync(
+        dependencyDirectory,
+        path.join(packageDirectory, "node_modules/@fixture/conditional-dependency"),
+        "dir"
+      )
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "@fixture/conditional-dependency"\nexport const contract = true\n'
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.probes).toBe(12)
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            condition: "browser",
+            dependency: "provider-sdk",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            condition: "browser",
+            dependency: "provider-sdk",
+            mode: "production",
+          }),
+        ])
+      )
+      expect(report.failures.every((failure) => failure.condition === "browser")).toBe(true)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("discovers malformed probe keys read through runtimeEnv parameters", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")

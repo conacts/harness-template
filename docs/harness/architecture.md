@@ -85,9 +85,12 @@ export or import map that declares `node-addons` is also probed with Node's
 `--no-addons` mode so its fallback branch remains covered.
 Export-map targets are combined with conditions declared by package `imports`
 maps, including combinations contributed by separate import-map aliases, so
-the same consumer condition set reaches every active boundary. Export-map
-targets are canonicalized with file-URL semantics before existence and graph
-checks. It runs source imports with provider variables
+the same consumer condition set reaches every active boundary. The checker also
+walks repository-owned packages reachable from each runtime-free target and
+adds the export/import conditions accumulated along those dependency paths to
+the cold-import matrix. Export-map targets are canonicalized with file-URL
+semantics before existence and graph checks. It runs source imports with
+provider variables
 absent, with repository env keys set to malformed sentinel values, and with
 `NODE_ENV=development` and `NODE_ENV=test` while provider variables remain
 absent. Env-key discovery covers `env.ts` and `env/index.ts` owners, direct
