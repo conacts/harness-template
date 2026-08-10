@@ -278,6 +278,74 @@ describe("architecture contract checker", () => {
     }
   })
 
+  it("combines user conditions declared by separate package import mappings", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = readFixturePackageJson(packageJsonPath)
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          imports: {
+            "#one": {
+              browser: {
+                production: "./dist/browser.mjs",
+                default: "./src/browser.mjs",
+              },
+              production: "./dist/safe.mjs",
+              default: "./src/safe.mjs",
+            },
+            "#two": {
+              development: "provider-sdk",
+              production: "./dist/safe.mjs",
+              default: "./src/safe.mjs",
+            },
+          },
+        })
+      )
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "#one"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "browser.mjs"),
+          'import "#two"\nexport const browser = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "safe.mjs"),
+          "export const safe = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.probes).toBe(24)
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            condition: "browser,development",
+            dependency: "provider-sdk",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            condition: "browser,development",
+            dependency: "provider-sdk",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("discovers malformed probe keys read through runtimeEnv parameters", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
@@ -1417,6 +1485,83 @@ fs.copyFileSync(
             code: "RUNTIME_FREE_DEPENDENCY_EDGE",
             dependency: "provider-sdk",
             entrypoint: "./core/unsafe",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("expands files exposed only by a non-default conditional wildcard target", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+    const classificationPath = path.join(tempRoot, "repository.classification.json")
+
+    try {
+      const packageJson = readFixturePackageJson(packageJsonPath)
+      const classificationSource = fs.readFileSync(classificationPath, "utf8")
+      const wildcardClassification = classificationSource.replace(
+        '"runtimeFree":["."]',
+        '"runtimeFree":[".","./features/*"]'
+      )
+
+      expect(wildcardClassification).not.toBe(classificationSource)
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          exports: {
+            ...packageJson.exports,
+            "./features/*": {
+              browser: {
+                production: "./dist/browser/*.mjs",
+                default: "./src/browser/*.mjs",
+              },
+              production: "./dist/default/*.mjs",
+              default: "./src/default/*.mjs",
+            },
+          },
+        })
+      )
+      fs.writeFileSync(classificationPath, wildcardClassification)
+
+      for (const mode of ["src", "dist"]) {
+        fs.mkdirSync(path.join(packageDirectory, mode, "browser"), { recursive: true })
+        fs.mkdirSync(path.join(packageDirectory, mode, "default"), { recursive: true })
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "browser/safe.mjs"),
+          "export const safe = true\n"
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "browser/unsafe.mjs"),
+          'import "provider-sdk"\nexport const unsafe = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "default/safe.mjs"),
+          "export const safe = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            condition: "browser",
+            dependency: "provider-sdk",
+            entrypoint: "./features/unsafe",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            condition: "browser",
+            dependency: "provider-sdk",
+            entrypoint: "./features/unsafe",
             mode: "production",
           }),
         ])

@@ -153,6 +153,8 @@ export function checkRuntimeFreeEntrypoints(options) {
     const packageJson = readJson(packageJsonPath)
     const packageName = readString(packageJson.name)
     const exportsMap = normalizePackageExports(packageJson.exports)
+    const importsMap = readRecord(packageJson.imports)
+    const importMappingValues = importsMap === null ? [] : Object.values(importsMap)
 
     if (packageName === null || exportsMap === null) {
       failures.push(
@@ -305,7 +307,7 @@ export function checkRuntimeFreeEntrypoints(options) {
         }
 
         contracts.push({
-          conditionSets: combineUserConditionSets(exportValue, packageJson.imports),
+          conditionSets: combineUserConditionSets(exportValue, ...importMappingValues),
           entrypoint,
           exceptions: publicEntrypoints.exceptions
             .filter((exception) => exception.entrypoint === classifiedEntrypoint)
@@ -1025,31 +1027,6 @@ function isValidPackageExportTarget(packageDirectory, target) {
   }
 }
 
-/** @param {unknown} exportValue @returns {string[]} */
-function listExportTargets(exportValue) {
-  const target = readString(exportValue)
-
-  if (target !== null) {
-    return isDeclarationTarget(target) ? [] : [target]
-  }
-
-  if (Array.isArray(exportValue)) {
-    return exportValue.flatMap((value) => listExportTargets(value))
-  }
-
-  const record = readRecord(exportValue)
-  return record === null
-    ? []
-    : Object.entries(record).flatMap(([condition, value]) =>
-        condition === "types" ? [] : listExportTargets(value)
-      )
-}
-
-/** @param {string} target */
-function isDeclarationTarget(target) {
-  return /(?:^|\/)\.?[^/]+\.d\.(?:cts|mts|ts)$/.test(target)
-}
-
 /** @param {unknown} exportValue @returns {string[][]} */
 function listUserExportConditionSets(exportValue) {
   /** @type {Map<string, string[]>} */
@@ -1156,11 +1133,10 @@ function expandClassifiedEntrypoint(input) {
     return [{ entrypoint: input.entrypoint, exportValue: input.exportValue }]
   }
 
-  const sourceTarget = resolveExportTarget(input.exportValue, "source", input.packageDirectory)
-  const targetPatterns =
-    sourceTarget?.includes("*") === true
-      ? [sourceTarget]
-      : listExportTargets(input.exportValue).filter((target) => target.includes("*"))
+  const targetPatterns = listResolvedRuntimeExportTargets(
+    input.exportValue,
+    input.packageDirectory
+  ).filter((target) => target.includes("*"))
   const files = walkPackageExportFiles(input.packageDirectory)
   /** @type {Set<string>} */
   const captures = new Set()

@@ -81,11 +81,11 @@ default branch and every reachable nested set of declared user conditions, such
 as `browser` plus `development` or `react-server`. When CommonJS `require`
 selects a distinct public target, the checker also cold-requires its source and
 production branches under the same environment and user-condition matrix.
-Export-map targets are
-combined with conditions declared by package `imports` maps so the same
-consumer condition set reaches both boundaries. Export-map targets are
-canonicalized with file-URL semantics before existence and graph checks. It runs
-source imports with provider variables
+Export-map targets are combined with conditions declared by package `imports`
+maps, including combinations contributed by separate import-map aliases, so
+the same consumer condition set reaches every active boundary. Export-map
+targets are canonicalized with file-URL semantics before existence and graph
+checks. It runs source imports with provider variables
 absent, with repository env keys set to malformed sentinel values, and with
 `NODE_ENV=development` and `NODE_ENV=test` while provider variables remain
 absent. Env-key discovery covers `env.ts` and `env/index.ts` owners, direct
@@ -100,7 +100,9 @@ realpathed repository package roots, so a package `imports` alias cannot hide a
 denied external or workspace provider behind an internal specifier.
 Every source, production, and condition-specific target declared by a
 classified adapter or framework export, plus its transitive repository module
-graph, enters the repository-wide deny set. Declaration-only `types` targets
+graph, enters the repository-wide deny set. Wildcard expansion collects
+concrete files from every reachable conditional target, even when a file exists
+only under a non-default condition. Declaration-only `types` targets
 are excluded because they do not create executable edges. Wildcard role keys
 are expanded to the concrete package files they export before adapter graphs
 are walked or runtime-free public specifiers are probed; a wildcard role with
