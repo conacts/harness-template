@@ -3,6 +3,8 @@ import { setTimeout as delay } from "node:timers/promises"
 import { fileURLToPath } from "node:url"
 
 import { env } from "../env"
+import { preflightAgentBrowser } from "../test-support/agent-browser-driver"
+import { E2eLauncherServiceError, formatE2eRunnerFailure } from "./runner-diagnostics"
 
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url))
 let suppressManagedServiceOutput = false
@@ -27,6 +29,8 @@ async function main(): Promise<void> {
   const requestedTestFiles = process.argv.slice(2)
 
   try {
+    const browserPreflight = await preflightAgentBrowser()
+    process.stdout.write(`App E2E browser preflight: ${JSON.stringify(browserPreflight)}\n`)
     const readyState = await Promise.all(services.map((service) => service.isReady()))
 
     if (readyState.includes(false)) {
@@ -183,9 +187,13 @@ async function waitForServiceReady(service: ManagedService, child: ChildProcess)
   const startedAt = Date.now()
   const timeoutMs = 60_000
   let exitResult: CommandResult | undefined
+  let spawnFailed = false
 
   child.once("exit", (code, signal) => {
     exitResult = { code, signal }
+  })
+  child.once("error", () => {
+    spawnFailed = true
   })
 
   while (Date.now() - startedAt < timeoutMs) {
@@ -194,16 +202,27 @@ async function waitForServiceReady(service: ManagedService, child: ChildProcess)
       return
     }
 
-    if (exitResult || child.exitCode !== null || child.signalCode !== null) {
-      throw new Error(
-        `${service.name} service exited before becoming ready. Exit code: ${exitResult?.code ?? child.exitCode ?? "null"}, signal: ${exitResult?.signal ?? child.signalCode ?? "null"}.`
-      )
+    if (spawnFailed || exitResult || child.exitCode !== null || child.signalCode !== null) {
+      const exitCode = exitResult?.code ?? child.exitCode
+      const signal = exitResult?.signal ?? child.signalCode
+      throw new E2eLauncherServiceError({
+        category: "launcher-service",
+        operation: "service-readiness",
+        service: service.name,
+        ...(exitCode === null || exitCode === undefined ? {} : { exitCode }),
+        ...(signal === null || signal === undefined ? {} : { signal }),
+      })
     }
 
     await delay(250)
   }
 
-  throw new Error(`${service.name} service did not become ready within ${timeoutMs}ms.`)
+  throw new E2eLauncherServiceError({
+    category: "launcher-service",
+    operation: "service-readiness",
+    service: service.name,
+    timeoutMs,
+  })
 }
 
 async function stopManagedService(child: ChildProcess): Promise<void> {
@@ -231,7 +250,12 @@ async function runRequiredCommand(command: string, args: string[]): Promise<void
   const result = await runCommand(command, args)
 
   if (result.code !== 0) {
-    throw new Error(`${command} ${args.join(" ")} failed with exit code ${result.code ?? "null"}.`)
+    throw new E2eLauncherServiceError({
+      category: "launcher-service",
+      operation: "required-command",
+      ...(result.code === null ? {} : { exitCode: result.code }),
+      ...(result.signal === null ? {} : { signal: result.signal }),
+    })
   }
 }
 
@@ -242,7 +266,14 @@ function runCommand(command: string, args: string[]): Promise<CommandResult> {
       stdio: "inherit",
     })
 
-    child.on("error", reject)
+    child.on("error", () => {
+      reject(
+        new E2eLauncherServiceError({
+          category: "launcher-service",
+          operation: "spawn-command",
+        })
+      )
+    })
     child.on("exit", (code, signal) => {
       resolve({ code, signal })
     })
@@ -258,6 +289,6 @@ function onceExit(child: ChildProcess): Promise<CommandResult> {
 }
 
 void main().catch((error: unknown) => {
-  process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
+  process.stderr.write(`${formatE2eRunnerFailure(error)}\n`)
   process.exitCode = 1
 })

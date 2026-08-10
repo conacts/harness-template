@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 
-import { createBrowserSession, parseAgentBrowserCommandOutput } from "./browser-session"
+import {
+  AGENT_BROWSER_CLEANUP_TIMEOUT_MS,
+  AGENT_BROWSER_COMMAND_TIMEOUT_MS,
+  BrowserCommandError,
+  type AgentBrowserExecutionRequest,
+} from "./agent-browser-driver"
+import { createBrowserSession } from "./browser-session"
 
 const env = {
   HARNESS_API_URL: "https://api.browser-test.localhost",
@@ -8,21 +14,92 @@ const env = {
   HARNESS_BROWSER_PROFILE: "/tmp/browser-test-profile",
 }
 
-describe("browser session diagnostics", () => {
+describe("browser session command contract", () => {
+  it("isolates every command by session namespace and owned profile", async () => {
+    const calls: AgentBrowserExecutionRequest[] = []
+    const browser = createBrowserSession(env, "isolation-test", {
+      execute: recordSuccessfulCommands(calls),
+    })
+
+    await browser.clickButton("Save")
+
+    expect(calls[0]).toMatchObject({
+      command: "find",
+      timeoutMs: AGENT_BROWSER_COMMAND_TIMEOUT_MS,
+    })
+    expect(calls[0]?.args.slice(0, 5)).toEqual([
+      "--json",
+      "--ignore-https-errors",
+      "--profile",
+      "/tmp/browser-test-profile/isolation-test",
+      "--session",
+    ])
+    expect(calls[0]?.args[5]).toMatch(/^e2e-[a-f0-9]{16}$/)
+    expect(calls[0]?.args.slice(6, 10)).toEqual([
+      "--namespace",
+      calls[0]?.args[5],
+      "--idle-timeout",
+      "10s",
+    ])
+  })
+
+  it("uses native accessible locators for button, checkbox, menu, and label actions", async () => {
+    const calls: AgentBrowserExecutionRequest[] = []
+    const browser = createBrowserSession(env, "locator-test", {
+      execute: recordSuccessfulCommands(calls),
+    })
+
+    await browser.clickButton("Save account")
+    await browser.checkCheckbox("I have copied this secret")
+    await browser.clickRadioMenuItem("Harness Reference Organization")
+    await browser.fill("Email", "member@example.test")
+    await browser.waitForHeading("Harness Reference Organization")
+
+    expect(calls.map(readActionArgs)).toEqual([
+      ["find", "role", "button", "click", "--name", "Save account", "--exact"],
+      ["find", "role", "checkbox", "check", "--name", "I have copied this secret", "--exact"],
+      [
+        "find",
+        "role",
+        "menuitemradio",
+        "click",
+        "--name",
+        "Harness Reference Organization",
+        "--exact",
+      ],
+      ["find", "label", "Email", "fill", "member@example.test", "--exact"],
+      ["find", "role", "heading", "text", "--name", "Harness Reference Organization", "--exact"],
+    ])
+    expect(calls.flatMap((call) => call.args)).not.toContain("eval")
+  })
+
+  it("waits for network idle after navigation instead of a fixed sleep", async () => {
+    const calls: AgentBrowserExecutionRequest[] = []
+    const browser = createBrowserSession(env, "navigation-test", {
+      execute: recordSuccessfulCommands(calls),
+    })
+
+    await browser.openWithHeaders("/settings", { "Next-Test-Data": "fixture" })
+
+    expect(calls.map(readActionArgs)).toEqual([
+      ["open", `${env.HARNESS_APP_URL}/settings`, "--headers", '{"Next-Test-Data":"fixture"}'],
+      ["wait", "--load", "networkidle"],
+    ])
+  })
+
   it("scopes app and API cookies to their requested origins", async () => {
-    const calls: string[][] = []
-    const browser = createBrowserSession(env, "cookie-scope-test", {
-      execute: async (args) => {
-        calls.push([...args])
-        return JSON.stringify({ data: {}, error: null, success: true })
-      },
+    const calls: AgentBrowserExecutionRequest[] = []
+    const browser = createBrowserSession(env, "cookie-test", {
+      execute: recordSuccessfulCommands(calls),
     })
 
     await browser.setCookie("session_token=app-secret")
     await browser.setApiCookie("session_token=api-secret")
 
-    expect(calls.map((call) => call.slice(-8))).toEqual([
+    expect(calls.map(readActionArgs)).toEqual([
       [
+        "cookies",
+        "set",
         "session_token",
         "app-secret",
         "--url",
@@ -33,6 +110,8 @@ describe("browser session diagnostics", () => {
         "Lax",
       ],
       [
+        "cookies",
+        "set",
         "session_token",
         "api-secret",
         "--url",
@@ -45,150 +124,108 @@ describe("browser session diagnostics", () => {
     ])
   })
 
-  it("allows app and API cookies on canonical HTTP origins", async () => {
-    const httpEnv = {
-      ...env,
-      HARNESS_API_URL: "http://api.browser-test.localhost:1815",
-      HARNESS_APP_URL: "http://app.browser-test.localhost:1815",
-    }
-    const calls: string[][] = []
-    const browser = createBrowserSession(httpEnv, "http-cookie-scope-test", {
-      execute: async (args) => {
-        calls.push([...args])
-        return JSON.stringify({ data: {}, error: null, success: true })
+  it("recovers stale state once before replaying a non-mutating action", async () => {
+    const calls: AgentBrowserExecutionRequest[] = []
+    const cleanedProfiles: string[] = []
+    let firstOpen = true
+    const browser = createBrowserSession(env, "stale-read-test", {
+      cleanupProfile: async (profile) => {
+        cleanedProfiles.push(profile)
+      },
+      execute: async (request) => {
+        calls.push(request)
+
+        if (request.command === "open" && firstOpen) {
+          firstOpen = false
+          throw new BrowserCommandError({
+            category: "stale-session-profile-lock",
+            command: "open",
+          })
+        }
+
+        return successfulOutput()
       },
     })
 
-    await browser.setCookie("session_token=app-secret")
-    await browser.setApiCookie("session_token=api-secret")
+    await browser.open("/")
 
-    expect(calls.map((call) => call.slice(-7))).toEqual([
-      [
-        "session_token",
-        "app-secret",
-        "--url",
-        httpEnv.HARNESS_APP_URL,
-        "--httpOnly",
-        "--sameSite",
-        "Lax",
-      ],
-      [
-        "session_token",
-        "api-secret",
-        "--url",
-        httpEnv.HARNESS_API_URL,
-        "--httpOnly",
-        "--sameSite",
-        "Lax",
-      ],
-    ])
-    expect(calls.every((call) => !call.includes("--secure"))).toBe(true)
+    expect(calls.map((call) => call.command)).toEqual(["open", "close", "open", "wait"])
+    expect(cleanedProfiles).toEqual(["/tmp/browser-test-profile/stale-read-test"])
   })
 
-  it("scopes navigation headers to the opened app origin", async () => {
-    const calls: string[][] = []
-    const browser = createBrowserSession(env, "header-setup-test", {
-      execute: async (args) => {
-        calls.push([...args])
-        return JSON.stringify({ data: {}, error: null, success: true })
+  it("never recovers or replays a mutating action", async () => {
+    const calls: AgentBrowserExecutionRequest[] = []
+    const cleanedProfiles: string[] = []
+    const browser = createBrowserSession(env, "stale-mutation-test", {
+      cleanupProfile: async (profile) => {
+        cleanedProfiles.push(profile)
+      },
+      execute: async (request) => {
+        calls.push(request)
+        throw new BrowserCommandError({
+          category: "stale-session-profile-lock",
+          command: request.command,
+        })
       },
     })
 
-    await browser.openWithHeaders("/settings", { "Next-Test-Data": "fixture" })
+    const error = await captureRejectedError(() => browser.clickButton("Submit"))
 
-    expect(calls[0]?.slice(6)).toEqual([
-      "open",
-      `${env.HARNESS_APP_URL}/settings`,
-      "--headers",
-      '{"Next-Test-Data":"fixture"}',
-    ])
+    expect(error).toBeInstanceOf(BrowserCommandError)
+    expect((error as BrowserCommandError).details.category).toBe("stale-session-profile-lock")
+    expect(calls.map((call) => call.command)).toEqual(["find"])
+    expect(cleanedProfiles).toEqual([])
   })
 
-  it("clicks an exact radio menu item through its accessible role", async () => {
-    const calls: string[][] = []
-    const browser = createBrowserSession(env, "radio-menu-click-test", {
-      execute: async (args) => {
-        calls.push([...args])
-        return JSON.stringify({ data: {}, error: null, success: true })
+  it("uses a bounded close and removes profile state even when close fails", async () => {
+    const secret = "close-failure-secret"
+    const calls: AgentBrowserExecutionRequest[] = []
+    const cleanedProfiles: string[] = []
+    const browser = createBrowserSession(env, "cleanup-test", {
+      cleanupProfile: async (profile) => {
+        cleanedProfiles.push(profile)
       },
-    })
-
-    await browser.clickRadioMenuItem("Harness Reference Organization")
-
-    expect(calls).toHaveLength(1)
-    expect(calls[0]?.slice(6)).toEqual([
-      "find",
-      "role",
-      "menuitemradio",
-      "click",
-      "--name",
-      "Harness Reference Organization",
-      "--exact",
-    ])
-  })
-
-  it("returns successful command results", () => {
-    expect(
-      parseAgentBrowserCommandOutput(
-        JSON.stringify({ data: { result: 201 }, error: null, success: true }),
-        ["eval"]
-      )
-    ).toBe(201)
-  })
-
-  it("redacts malformed command output", () => {
-    const secret = "session-secret-that-must-not-leak"
-    const error = captureThrownError(() =>
-      parseAgentBrowserCommandOutput(`${secret} invalid-json`, ["cookies"])
-    )
-
-    expect(error).toEqual(
-      new Error("Browser cookies command failed. Browser command output is redacted.")
-    )
-    expect(String(error)).not.toContain(secret)
-  })
-
-  it("redacts valid browser failure payloads", () => {
-    const secret = "browser-error-secret-that-must-not-leak"
-    const output = JSON.stringify({
-      data: {},
-      error: `provider failed with ${secret}`,
-      success: false,
-    })
-
-    const error = captureThrownError(() => parseAgentBrowserCommandOutput(output, ["eval"]))
-
-    expect(error).toEqual(
-      new Error("Browser eval command failed. Browser command output is redacted.")
-    )
-    expect(String(error)).not.toContain(secret)
-  })
-
-  it("redacts executor failures", async () => {
-    const secret = "executor-secret-that-must-not-leak"
-    const browser = createBrowserSession(env, "redaction-test", {
-      execute: async () => {
+      execute: async (request) => {
+        calls.push(request)
         throw new Error(secret)
       },
     })
 
-    const error = await captureRejectedError(() => browser.open("/"))
+    const error = await captureRejectedError(() => browser.close())
+    const [closeRequest] = calls
 
-    expect(error).toEqual(
-      new Error("Browser open command failed. Browser command output is redacted.")
-    )
+    expect(calls).toHaveLength(1)
+    expect(closeRequest).toMatchObject({
+      command: "close",
+      timeoutMs: AGENT_BROWSER_CLEANUP_TIMEOUT_MS,
+    })
+    expect(closeRequest).toBeDefined()
+    if (closeRequest === undefined) {
+      throw new Error("Expected one cleanup request.")
+    }
+    expect(readActionArgs(closeRequest)).toEqual(["close", "--all"])
+    expect(cleanedProfiles).toEqual(["/tmp/browser-test-profile/cleanup-test"])
     expect(String(error)).not.toContain(secret)
+  })
+
+  it("rejects session names that could escape the owned profile root", () => {
+    expect(() => createBrowserSession(env, "../shared-profile")).toThrow(BrowserCommandError)
   })
 })
 
-function captureThrownError(operation: () => unknown): unknown {
-  try {
-    operation()
-  } catch (error) {
-    return error
+function recordSuccessfulCommands(calls: AgentBrowserExecutionRequest[]) {
+  return async (request: AgentBrowserExecutionRequest) => {
+    calls.push(request)
+    return successfulOutput()
   }
+}
 
-  throw new Error("Expected operation to throw.")
+function readActionArgs(request: AgentBrowserExecutionRequest): readonly string[] {
+  return request.args.slice(10)
+}
+
+function successfulOutput(result?: unknown): string {
+  return JSON.stringify({ data: { result }, error: null, success: true })
 }
 
 async function captureRejectedError(operation: () => Promise<unknown>): Promise<unknown> {

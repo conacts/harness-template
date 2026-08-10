@@ -222,8 +222,8 @@ importers:
         specifier: ^19.2.3
         version: 19.2.3(@types/react@19.2.17)
       agent-browser:
-        specifier: ^0.24.0
-        version: 0.24.1
+        specifier: 0.33.2
+        version: 0.33.2
       postcss:
         specifier: ^8.5.20
         version: 8.5.20
@@ -6052,8 +6052,9 @@ packages:
     resolution: {integrity: sha512-MnA+YT8fwfJPgBx3m60MNqakm30XOkyIoH1y6huTQvC0PwZG7ki8NacLBcrPbNoo8vEZy7Jpuk7+jMO+CUovTQ==}
     engines: {node: '>= 14'}
 
-  agent-browser@0.24.1:
-    resolution: {integrity: sha512-csWJtYEQow52b+p93zVZfNrcNBwbxGCZDXDMNWl2ij2i0MFKubIzN+icUeX2/NrkZe5iIau8px+HQlxata2oPw==}
+  agent-browser@0.33.2:
+    resolution: {integrity: sha512-e+TZ0G04uw2rs+lVB8gn0IWTT7ErfiAl3jQ4zNNwyqDhgXWJKhqxYKkyibjuBGXLzx/APlzU3IWAsOVdRwh0DA==}
+    engines: {node: '>=24.0.0', pnpm: '>=11.0.0'}
     hasBin: true
 
   ai@6.0.191:
@@ -14630,7 +14631,7 @@ snapshots:
 
   agent-base@7.1.4: {}
 
-  agent-browser@0.24.1: {}
+  agent-browser@0.33.2: {}
 
   ai@6.0.191(zod@4.4.3):
     dependencies:

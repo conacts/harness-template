@@ -102,10 +102,13 @@ variables, ports, and Dokploy configuration.
   shell commands in the repo
 - Skills CLI (`npm i -g skills`) when restoring `skills-lock.json` without
   `npx`
-- agent-browser for browser verification workflows. Install it
-  with `npm install -g agent-browser` on Linux or with the supported package
-  manager on other hosts. When Node is managed by mise, run `mise reshim` after
-  a global install if the command is not immediately visible.
+- agent-browser for interactive browser verification workflows. Install the
+  host tool with `npm install -g agent-browser` on Linux or with the supported
+  package manager on other hosts. When Node is managed by mise, run
+  `mise reshim` after a global install if the command is not immediately
+  visible. The committed app e2e suite does not resolve this host command: it
+  uses the exact `agent-browser` version in `apps/app/package.json` and checks
+  that repository-managed binary during runner preflight.
 - Linear MCP server or equivalent Linear connector for product work
 - GitHub MCP server or authenticated `gh` for issue, PR, and CI workflows
 - Stripe CLI when working on payments, Stripe webhooks, or Stripe MCP-backed

@@ -521,6 +521,44 @@ plus `HARNESS_*` variables so the suite uses worktree-specific application URLs,
 browser state, and profiles. The suite must emit actionable failure artifacts
 without secrets and must not depend on a developer's ordinary browser profile.
 
+The committed app e2e suite has one authoritative browser driver: the exact
+`agent-browser` dependency in `apps/app/package.json`. The runner preflights and
+reports the repository-managed native binary and rejects any version other than
+the adapter's supported version before it starts services. A host-global
+`agent-browser` remains useful for interactive verification, but its version and
+availability do not select the committed suite's driver. Inspect the committed
+driver directly with:
+
+```bash
+pnpm --filter app browser:driver --version
+```
+
+Browser sessions use worktree-provided profiles plus a unique session namespace.
+Actions should use native accessible role or label locators and observable page
+or network waits. Do not add DOM-evaluation click/fill helpers or fixed sleeps.
+Every driver command has a bounded deadline. A stale session or profile lock may
+be cleaned and retried once only for a non-mutating navigation, read, or wait;
+click, fill, check, select, cookie, and in-page write commands are never replayed.
+Session close uses its own bounded deadline, closes the isolated namespace, and
+removes the owned profile even when the close command fails.
+
+Driver failures are structured and redact command output and arguments. Preserve
+the categories `tool-version`, `launcher-service`,
+`stale-session-profile-lock`, `locator-actionability`, `command-timeout`, and
+`page-framework`; launcher or managed-service failures must not be collapsed
+into a locator error. Run the focused interaction regressions once or twenty
+consecutive times with:
+
+```bash
+pnpm --filter app test:e2e:browser-interactions
+pnpm --filter app test:e2e:browser-interactions:repeat
+```
+
+The repeat command covers both the API-key acknowledgement checkbox by its
+accessible label and the reference-organization selector by its
+`menuitemradio` role. It provisions and cleans an isolated scenario and browser
+profile for every run.
+
 ## Expectations For Agents
 
 - Add tests when changing behavior.
