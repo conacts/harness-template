@@ -2061,7 +2061,32 @@ function readImmediatelyInvokedFunctionCall(functionLike) {
   }
 
   const parent = current.parent
-  return ts.isCallExpression(parent) && parent.expression === current ? parent : null
+
+  if (ts.isCallExpression(parent) && parent.expression === current) {
+    return parent
+  }
+
+  const invocationMethod = ts.isPropertyAccessExpression(parent)
+    ? parent.expression === current
+      ? parent.name.text
+      : null
+    : ts.isElementAccessExpression(parent) && parent.expression === current
+      ? readStaticModuleSpecifier(parent.argumentExpression)
+      : null
+
+  if (invocationMethod !== "call" && invocationMethod !== "apply") {
+    return null
+  }
+
+  /** @type {import("typescript").Node} */
+  let callTarget = parent
+
+  while (ts.isParenthesizedExpression(callTarget.parent)) {
+    callTarget = callTarget.parent
+  }
+
+  const invocation = callTarget.parent
+  return ts.isCallExpression(invocation) && invocation.expression === callTarget ? invocation : null
 }
 
 /**

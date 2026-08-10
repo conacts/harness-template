@@ -3012,6 +3012,24 @@ process.exit(23)
       configurator: "(() => {\n  load = createRequire(import.meta.url)\n})()",
       iifeKind: "arrow",
     },
+    {
+      configurator: ";(function () {\n  load = createRequire(import.meta.url)\n}).call(undefined)",
+      iifeKind: "function.call",
+    },
+    {
+      configurator: ";(() => {\n  load = createRequire(import.meta.url)\n}).apply(undefined, [])",
+      iifeKind: "arrow.apply",
+    },
+    {
+      configurator:
+        ';(function () {\n  load = createRequire(import.meta.url)\n})["call"](undefined)',
+      iifeKind: "computed function.call",
+    },
+    {
+      configurator:
+        ";(() => {\n  load = createRequire(import.meta.url)\n})[`apply`](undefined, [])",
+      iifeKind: "computed arrow.apply",
+    },
   ])("follows loader activation inside an anonymous $iifeKind IIFE", ({ configurator }) => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
