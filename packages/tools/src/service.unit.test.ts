@@ -65,6 +65,7 @@ describe("createToolsService", () => {
         description: "Parse a document.",
         id: "documents.parse",
         needsApproval: true,
+        requiredActionIds: [],
         requiredPermissions: [{ resource: "documents", permissions: ["parse"] }],
         strict: true,
         toolName: "documents_parse",

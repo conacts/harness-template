@@ -5,6 +5,8 @@ import path from "node:path"
 
 import { Data, Effect, Schema } from "effect"
 
+import { requiresProjectRenameDependencyRepair } from "../packages/harness/src/project-rename-dependencies.js"
+
 class RenameFixtureError extends Data.TaggedError("RenameFixtureError")<{
   readonly cause: unknown
   readonly message: string
@@ -31,12 +33,7 @@ const main = Effect.fn("harness.rename.fixture.check")(function* () {
     Effect.gen(function* () {
       const fixtureRoot = yield* makeFixture
 
-      yield* runPnpm(fixtureRoot, "Installing disposable fixture dependencies", [
-        "install",
-        "--offline",
-        "--ignore-scripts",
-        "--frozen-lockfile",
-      ])
+      const dependencyPreparation = yield* prepareFixtureDependencies(fixtureRoot)
       yield* assertPendingRenameCheck(fixtureRoot)
       yield* runPnpm(fixtureRoot, "Renaming the disposable project", [
         "--silent",
@@ -66,6 +63,7 @@ const main = Effect.fn("harness.rename.fixture.check")(function* () {
         `${JSON.stringify(
           {
             checks: [
+              "dependency-closure",
               "check-json",
               "rename-alias",
               "idempotency",
@@ -76,6 +74,7 @@ const main = Effect.fn("harness.rename.fixture.check")(function* () {
               "zero-match-scan",
               "turbo-cache-isolation",
             ],
+            dependencyPreparation,
             ok: true,
             projectName,
           },
@@ -85,6 +84,45 @@ const main = Effect.fn("harness.rename.fixture.check")(function* () {
       )
     })
   )
+})
+
+const prepareFixtureDependencies = Effect.fn("harness.rename.fixture.dependencies")(function* (
+  fixtureRoot: string
+) {
+  const offlineAttempt = yield* runOperation("Checking disposable fixture dependency closure", () =>
+    runPnpmAttempt(fixtureRoot, ["install", "--offline", "--ignore-scripts", "--frozen-lockfile"])
+  )
+
+  if (offlineAttempt.status === 0) {
+    return "offline-store" as const
+  }
+
+  if (
+    !requiresProjectRenameDependencyRepair(`${offlineAttempt.stdout}\n${offlineAttempt.stderr}`)
+  ) {
+    return yield* Effect.fail(
+      makeFixtureError(
+        "Installing disposable fixture dependencies",
+        new Error(`pnpm install exited with status ${String(offlineAttempt.status)}`)
+      )
+    )
+  }
+
+  process.stderr.write(
+    "Offline dependency closure is incomplete; preparing missing packages from the configured registry.\n"
+  )
+  yield* runPnpm(fixtureRoot, "Fetching disposable fixture dependency closure", [
+    "fetch",
+    "--frozen-lockfile",
+  ])
+  yield* runPnpm(fixtureRoot, "Installing repaired disposable fixture dependencies", [
+    "install",
+    "--offline",
+    "--ignore-scripts",
+    "--frozen-lockfile",
+  ])
+
+  return "registry-repair" as const
 })
 
 const assertPendingRenameCheck = Effect.fn("harness.rename.fixture.assertPendingCheck")(function* (
@@ -157,6 +195,36 @@ const runPnpm = Effect.fn("harness.rename.fixture.command")(function* (
     })
   })
 })
+
+function runPnpmAttempt(
+  cwd: string,
+  args: readonly string[]
+): { readonly status: number | null; readonly stderr: string; readonly stdout: string } {
+  const result = spawnSync("pnpm", [...args], {
+    cwd,
+    encoding: "utf8",
+    maxBuffer: 10 * 1024 * 1024,
+    stdio: ["ignore", "pipe", "pipe"],
+  })
+
+  if (result.stdout) {
+    process.stdout.write(result.stdout)
+  }
+
+  if (result.stderr) {
+    process.stderr.write(result.stderr)
+  }
+
+  if (result.error) {
+    throw result.error
+  }
+
+  return {
+    status: result.status,
+    stderr: result.stderr,
+    stdout: result.stdout,
+  }
+}
 
 const assertRenameFixture = Effect.fn("harness.rename.fixture.assert")(function* (
   fixtureRoot: string

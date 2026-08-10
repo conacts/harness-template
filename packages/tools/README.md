@@ -17,7 +17,7 @@ This package should own:
 - AI SDK `FlexibleSchema` input and output schemas;
 - AI SDK tool pass-through fields such as `inputExamples`,
   input streaming hooks, provider options, and `toModelOutput`;
-- package permission metadata;
+- package action and permission metadata;
 - dynamic registration helpers;
 - in-memory registry/service behavior for tests and future agents;
 - package-specific typed errors.
@@ -53,6 +53,7 @@ export const parseDocumentTool = defineTool({
   outputSchema: z.object({
     parseRunId: z.string(),
   }),
+  requiredActionIds: ["documents.version.parse"],
   requiredPermissions: [{ resource: "documents", permissions: ["parse"] }],
   needsApproval: false,
   strict: true,
@@ -62,6 +63,11 @@ export const parseDocumentTool = defineTool({
     }),
 })
 ```
+
+`requiredActionIds` names the product actions a registered implementation may
+invoke. The agent execution kernel combines those registry-owned action ids
+with the authorized run's permission snapshot; callers cannot widen either the
+product action list or the delegated permission grants at execution time.
 
 Schemas may be Zod schemas or another AI SDK `FlexibleSchema`. Direct
 Effect-backed execution validates with async Zod parsing when available, AI SDK

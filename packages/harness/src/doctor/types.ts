@@ -95,6 +95,7 @@ export type HarnessDoctorReport = {
     emailServiceName: string
     emailUrl: string
     portlessProxyPort: number
+    portlessProtocol: "http" | "https"
     studioBridgeDirectUrl: string
     studioBridgePort: number
     studioDrizzleUrl: string
@@ -153,6 +154,7 @@ export type PortlessDoctorReport = {
   proxy: {
     error: string | null
     expectedPort: number
+    expectedTls: boolean
     pid: number | null
     port: number | null
     portMatches: boolean | null
@@ -160,6 +162,7 @@ export type PortlessDoctorReport = {
     stateDir: string
     status: PortlessProxyStatus
     tls: boolean | null
+    tlsMatches: boolean | null
   }
   routes: {
     api: PortlessRouteDoctorReport

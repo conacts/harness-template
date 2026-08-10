@@ -105,6 +105,24 @@ describe("tool registry", () => {
     })
   )
 
+  it.effect("rejects invalid required action ids", () =>
+    Effect.gen(function* () {
+      const tool = createRegisteredTool(
+        defineTool({
+          executeEffect: ({ input }) => Effect.succeed(input),
+          id: "documents.parse",
+          inputSchema: z.object({ value: z.string() }),
+          outputSchema: z.object({ value: z.string() }),
+          requiredActionIds: ["Documents.Parse"],
+        })
+      )
+      const error = yield* Effect.flip(createToolRegistryEffect({ tools: [tool] }))
+
+      assert.instanceOf(error, ToolDefinitionError)
+      assert.strictEqual(error.toolId, "documents.parse")
+    })
+  )
+
   it.effect("returns typed not found errors", () =>
     Effect.gen(function* () {
       const registry = yield* createToolRegistryEffect({ tools: [] })

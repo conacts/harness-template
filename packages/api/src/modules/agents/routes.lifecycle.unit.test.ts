@@ -436,6 +436,7 @@ function createWeatherToolsService() {
     description: "Look up weather.",
     id: "weather.lookup",
     needsApproval: false,
+    requiredActionIds: [],
     requiredPermissions: [
       {
         permissions: ["read"],
@@ -451,6 +452,17 @@ function createWeatherToolsService() {
       Effect.succeed({
         forecast: "sunny",
         inputPresent: request.input !== undefined,
+      }),
+    inputSchema: {},
+    outputSchema: {},
+    prepareExecutionEffect: (request: { readonly input: unknown }) =>
+      Effect.succeed({
+        approvalRequired: false,
+        executeEffect: Effect.succeed({
+          forecast: "sunny",
+          inputPresent: request.input !== undefined,
+        }),
+        preparedInput: request.input,
       }),
   }
 

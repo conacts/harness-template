@@ -14,6 +14,7 @@ const logLimit = 65_536
 const tcpListenerCommand = getTcpListenerCommand()
 const services = loadServices()
 const nonLoopbackHost = findNonLoopbackIpv4()
+const observeDevelopment = process.argv.slice(2).includes("--observe-development")
 
 if (services === undefined) {
   // loadServices already reported the setup failure.
@@ -46,6 +47,27 @@ function loadServices() {
 /** @param {string} networkHost */
 async function run(networkHost) {
   try {
+    if (observeDevelopment) {
+      const development = await verifyMode({
+        mode: "development",
+        networkHost,
+        readinessUrls: services.flatMap(({ canonicalUrl, directUrl, name }) => [
+          { name: `${name}-canonical`, url: canonicalUrl },
+          { name: `${name}-direct`, url: directUrl },
+        ]),
+        startupTimeoutMs: 180_000,
+      })
+
+      console.log(
+        JSON.stringify({
+          development,
+          networkHost,
+          ok: true,
+        })
+      )
+      return
+    }
+
     const development = await runMode({
       command: ["dev"],
       mode: "development",
@@ -93,33 +115,52 @@ async function runMode({ command, mode, networkHost, readinessUrls, startupTimeo
   const child = spawnRootCommand(command)
 
   try {
-    const readiness = []
-    for (const target of readinessUrls) {
-      readiness.push(await waitForHttp(target, child, startupTimeoutMs))
-    }
-
-    await assertLoopbackListeners()
-
-    const rejectedNetworkUrls = []
-    for (const { directUrl, name } of services) {
-      const networkUrl = toNetworkUrl(directUrl, networkHost)
-      await assertUnreachable(name, networkUrl)
-      rejectedNetworkUrls.push(networkUrl)
-    }
-
-    return {
-      listeners: services.map(({ directUrl, name }) => ({
-        host: new URL(directUrl).hostname,
-        name,
-        port: Number(new URL(directUrl).port),
-      })),
+    return await verifyMode({
+      child,
       mode,
-      readiness,
-      rejectedNetworkUrls,
-    }
+      networkHost,
+      readinessUrls,
+      startupTimeoutMs,
+    })
   } finally {
     await stopRootCommand(child)
     await assertPortsReleased()
+  }
+}
+
+/**
+ * @param {{
+ *   readonly child?: ReturnType<typeof spawnRootCommand>,
+ *   readonly mode: string,
+ *   readonly networkHost: string,
+ *   readonly readinessUrls: readonly { readonly name: string, readonly url: string }[],
+ *   readonly startupTimeoutMs: number,
+ * }} options
+ */
+async function verifyMode({ child, mode, networkHost, readinessUrls, startupTimeoutMs }) {
+  const readiness = []
+  for (const target of readinessUrls) {
+    readiness.push(await waitForHttp(target, child, startupTimeoutMs))
+  }
+
+  await assertLoopbackListeners()
+
+  const rejectedNetworkUrls = []
+  for (const { directUrl, name } of services) {
+    const networkUrl = toNetworkUrl(directUrl, networkHost)
+    await assertUnreachable(name, networkUrl)
+    rejectedNetworkUrls.push(networkUrl)
+  }
+
+  return {
+    listeners: services.map(({ directUrl, name }) => ({
+      host: new URL(directUrl).hostname,
+      name,
+      port: Number(new URL(directUrl).port),
+    })),
+    mode,
+    readiness,
+    rejectedNetworkUrls,
   }
 }
 
@@ -155,7 +196,7 @@ function collectLogs(state, stream) {
 
 /**
  * @param {{ readonly name: string, readonly url: string }} target
- * @param {{ readonly child: import("node:child_process").ChildProcessWithoutNullStreams, logs: string }} state
+ * @param {{ readonly child: import("node:child_process").ChildProcessWithoutNullStreams, logs: string } | undefined} state
  * @param {number} timeoutMs
  */
 async function waitForHttp(target, state, timeoutMs) {
@@ -163,7 +204,7 @@ async function waitForHttp(target, state, timeoutMs) {
   let lastFailure = "service did not respond"
 
   while (Date.now() < deadline) {
-    if (state.child.exitCode !== null) {
+    if (state !== undefined && state.child.exitCode !== null) {
       throw new Error(
         `Root command exited with code ${String(state.child.exitCode)} before ${target.name} became ready.\n${redact(state.logs)}`
       )
@@ -193,7 +234,7 @@ async function waitForHttp(target, state, timeoutMs) {
   }
 
   throw new Error(
-    `${target.name} readiness timed out at ${target.url}: ${lastFailure}.\n${redact(state.logs)}`
+    `${target.name} readiness timed out at ${target.url}: ${lastFailure}.${state === undefined ? "" : `\n${redact(state.logs)}`}`
   )
 }
 

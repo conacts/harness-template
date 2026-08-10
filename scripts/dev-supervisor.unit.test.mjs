@@ -1,7 +1,133 @@
 import assert from "node:assert/strict"
+import { EventEmitter } from "node:events"
+import {
+  closeSync,
+  readFileSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import test from "node:test"
 
-import { parsePositiveInteger, summarizeProcessTree } from "./dev-supervisor-processes.mjs"
+import {
+  getSupervisorOwnershipRecordName,
+  openSupervisorOwnershipRecord,
+  parsePositiveInteger,
+  superviseServiceGroupChild,
+  summarizeProcessTree,
+} from "./dev-supervisor-processes.mjs"
+
+void test("maps only supported service scripts to ownership records", () => {
+  assert.equal(
+    getSupervisorOwnershipRecordName("dev:services"),
+    "dev-supervisor-dev-services.owner"
+  )
+  assert.equal(
+    getSupervisorOwnershipRecordName("dev:services:all"),
+    "dev-supervisor-dev-services-all.owner"
+  )
+  assert.equal(getSupervisorOwnershipRecordName("dev:custom"), null)
+})
+
+void test("opens a private regular ownership record without following symlinks", () => {
+  const fixtureRoot = mkdtempSync(join(tmpdir(), "harness-dev-supervisor-"))
+
+  try {
+    const fileDescriptor = openSupervisorOwnershipRecord(fixtureRoot, "dev:services")
+    closeSync(fileDescriptor)
+
+    const recordPath = join(fixtureRoot, ".harness", "private", "dev-supervisor-dev-services.owner")
+    assert.equal(statSync(recordPath).mode & 0o777, 0o600)
+    assert.equal(readFileSync(recordPath, "utf8"), `${String(process.pid)}\n`)
+
+    writeFileSync(recordPath, "999999999999\n")
+    closeSync(openSupervisorOwnershipRecord(fixtureRoot, "dev:services"))
+    assert.equal(readFileSync(recordPath, "utf8"), `${String(process.pid)}\n`)
+
+    rmSync(recordPath)
+    const externalTarget = join(fixtureRoot, "external-target")
+    writeFileSync(externalTarget, "unchanged")
+    const externalMode = statSync(externalTarget).mode & 0o777
+    symlinkSync(externalTarget, recordPath)
+
+    assert.throws(
+      () => openSupervisorOwnershipRecord(fixtureRoot, "dev:services"),
+      /ELOOP|symbolic link|too many levels/i
+    )
+    assert.equal(statSync(externalTarget).mode & 0o777, externalMode)
+  } finally {
+    rmSync(fixtureRoot, { force: true, recursive: true })
+  }
+})
+
+void test("rejects a symbolic-link private directory", () => {
+  const fixtureRoot = mkdtempSync(join(tmpdir(), "harness-dev-supervisor-"))
+
+  try {
+    const externalDirectory = join(fixtureRoot, "external")
+    mkdirSync(externalDirectory)
+    symlinkSync(externalDirectory, join(fixtureRoot, ".harness"))
+
+    assert.throws(
+      () => openSupervisorOwnershipRecord(fixtureRoot, "dev:services"),
+      /ELOOP|ENOTDIR|symbolic link|too many levels|not a directory/i
+    )
+  } finally {
+    rmSync(fixtureRoot, { force: true, recursive: true })
+  }
+})
+
+void test("the service-group leader traps termination without duplicating a group signal", async () => {
+  const signalSource = new EventEmitter()
+  const child = new EventEmitter()
+  const forwardedSignals = []
+  child.kill = (signal) => {
+    forwardedSignals.push(signal)
+    return true
+  }
+
+  const exit = superviseServiceGroupChild(child, signalSource, false)
+  let settled = false
+  void exit.finally(() => {
+    settled = true
+  })
+
+  signalSource.emit("SIGTERM")
+  await new Promise((resolve) => {
+    setImmediate(resolve)
+  })
+
+  assert.deepEqual(forwardedSignals, [])
+  assert.equal(settled, false)
+  assert.equal(signalSource.listenerCount("SIGTERM"), 1)
+
+  child.emit("close", 0, null)
+
+  assert.equal(await exit, 143)
+  assert.equal(signalSource.listenerCount("SIGTERM"), 0)
+})
+
+void test("the service-group leader forwards termination when group signals are unavailable", async () => {
+  const signalSource = new EventEmitter()
+  const child = new EventEmitter()
+  const forwardedSignals = []
+  child.kill = (signal) => {
+    forwardedSignals.push(signal)
+    return true
+  }
+
+  const exit = superviseServiceGroupChild(child, signalSource, true)
+  signalSource.emit("SIGTERM")
+  child.emit("close", null, "SIGTERM")
+
+  assert.deepEqual(forwardedSignals, ["SIGTERM"])
+  assert.equal(await exit, 143)
+})
 
 void test("parsePositiveInteger accepts positive integers and rejects unsafe limits", () => {
   assert.equal(parsePositiveInteger("4096", 8192), 4096)

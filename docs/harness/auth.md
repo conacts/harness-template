@@ -202,14 +202,14 @@ at its process edge and strips the signed payload before Hono and Better Auth.
 The adapter never copies caller forwarding chains, authorization, API-key
 headers, or unrelated request metadata.
 
-Better Auth keeps origin and CSRF checks enabled, accepts only the explicit app
-origin in self-hosted mode, and derives cookie security from the static
-`BETTER_AUTH_URL`: HTTP staging receives host-only non-`Secure` cookies, while
-HTTPS deployments receive `Secure` cookies. Forwarded protocol metadata cannot
-change the base URL or cookie policy. In self-hosted mode, API HSTS follows the
-static `NEXT_PUBLIC_API_URL` and product-app HSTS follows the static
-`NEXT_PUBLIC_APP_URL`: configured HTTPS origins emit it, configured HTTP
-origins do not, and forwarded protocol metadata cannot change either decision.
+Better Auth keeps origin and CSRF checks enabled, accepts only explicit
+harness-generated origins locally and the explicit app origin in self-hosted
+mode, and derives cookie security from the static `BETTER_AUTH_URL`: HTTP
+origins receive host-only non-`Secure` cookies, while HTTPS origins receive
+`Secure` cookies. Forwarded protocol metadata cannot change the base URL or
+cookie policy. API and product-app HSTS follow their static configured URLs:
+configured HTTPS origins emit it, configured HTTP origins do not, and forwarded
+protocol metadata cannot change either decision.
 Credentials never enter a URL, client
 storage, application props, or error messages. Open account creation is
 intentional for the product-neutral template; new accounts enter the
@@ -237,9 +237,10 @@ inviter, invitee email, role, pending status, and expiration agree with the
 persisted invitation before any provider call. It constructs the acceptance URL
 only from `NEXT_PUBLIC_APP_URL` and the fixed `/accept-invitation` path; request
 headers and caller-provided redirect URLs cannot change the target origin. The
-link remains HTTPS-only unless `DEPLOYMENT_RUNTIME=self-hosted` explicitly opts
-the adapter into the configured HTTP staging origin. Local and Vercel runtimes
-cannot use that exception.
+link remains HTTPS-only on Vercel. The local harness and an explicit
+`DEPLOYMENT_RUNTIME=self-hosted` runtime may use their configured HTTP app
+origin; the sender still constructs the link only from `NEXT_PUBLIC_APP_URL`
+and never from request metadata.
 
 `@repo/email` renders and sends the message. Development defaults to
 process-local capture, while hosted Resend delivery requires the explicit

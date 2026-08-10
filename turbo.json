@@ -55,15 +55,25 @@
     "VERCEL_WEB_PROJECT_NAME"
   ],
   "globalPassThroughEnv": [
+    "ALL_PROXY",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
     "LOGGER_DRAIN",
     "LOGGER_ENVIRONMENT",
     "LOGGER_FS_DIRECTORY",
     "LOGGER_LEVEL",
     "LOGGER_SERVICE_NAME",
     "HOST",
+    "NO_PROXY",
     "NODE_EXTRA_CA_CERTS",
     "POSTHOG_LOGS_API_KEY",
-    "POSTHOG_LOGS_HOST"
+    "POSTHOG_LOGS_HOST",
+    "SSL_CERT_DIR",
+    "SSL_CERT_FILE",
+    "all_proxy",
+    "http_proxy",
+    "https_proxy",
+    "no_proxy"
   ],
   "ui": "tui",
   "tasks": {

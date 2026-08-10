@@ -10,10 +10,19 @@ type CommandResult = {
   readonly stdout: string
 }
 
+type FixtureRuntime = {
+  readonly environment: NodeJS.ProcessEnv
+  readonly pnpmConfigArgs: readonly string[]
+}
+
 const repositoryRoot = path.resolve(import.meta.dirname, "../..")
 const commandTimeoutMs = 300_000
 const generatorFailureDiagnostic = "No success status was recorded."
+// oxlint-disable-next-line node/no-process-env -- this process proof is the environment boundary.
+const processEnvironment: NodeJS.ProcessEnv = process.env
 
+const fixtureRuntimeRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-generator-runtime-"))
+const fixtureRuntime = createFixtureRuntime(fixtureRuntimeRoot)
 const fixtureRoot = createFixture()
 
 try {
@@ -21,6 +30,7 @@ try {
   checkPreflightFailures(fixtureRoot)
   checkNamedGeneratorSuccesses(fixtureRoot)
   prepareGeneratedWorkspace(fixtureRoot)
+  installGeneratedWorkspace(fixtureRoot, "--offline")
   checkGeneratedWorkspace(fixtureRoot)
   checkPostActionFailures(fixtureRoot)
 
@@ -40,6 +50,8 @@ try {
         "tool-comma-description",
         "tool-symbol-collision",
         "collision",
+        "cold-generated-install",
+        "warm-generated-install",
         "generated-package",
         "generated-product-domain",
         "generated-api",
@@ -55,6 +67,97 @@ try {
   )
 } finally {
   fs.rmSync(fixtureRoot, { force: true, recursive: true })
+  fs.rmSync(fixtureRuntimeRoot, { force: true, recursive: true })
+}
+
+function createFixtureRuntime(root: string): FixtureRuntime {
+  const home = path.join(root, "home")
+  const cache = path.join(root, "cache")
+  const config = path.join(root, "config")
+  const data = path.join(root, "data")
+  const store = path.join(root, "store")
+  const pnpmHome = path.join(root, "pnpm")
+  const userConfig = path.join(config, "user.npmrc")
+  const globalConfig = path.join(config, "global.npmrc")
+
+  for (const directory of [home, cache, config, data, store, pnpmHome]) {
+    fs.mkdirSync(directory, { recursive: true })
+  }
+  fs.writeFileSync(userConfig, "")
+  fs.writeFileSync(globalConfig, "")
+
+  const environment: NodeJS.ProcessEnv = {}
+  for (const name of [
+    "ALL_PROXY",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "LANG",
+    "LC_ALL",
+    "NO_COLOR",
+    "NO_PROXY",
+    "NODE_EXTRA_CA_CERTS",
+    "PATH",
+    "SSL_CERT_DIR",
+    "SSL_CERT_FILE",
+    "TERM",
+    "all_proxy",
+    "http_proxy",
+    "https_proxy",
+    "no_proxy",
+  ]) {
+    if (processEnvironment[name] !== undefined) {
+      environment[name] = processEnvironment[name]
+    }
+  }
+  if (environment.PATH === undefined || environment.PATH.length === 0) {
+    throw new Error("PATH is required for the generator process proof.")
+  }
+  environment.PATH = withoutRepositoryBins(environment.PATH)
+
+  return {
+    environment: {
+      ...environment,
+      CI: "1",
+      COREPACK_HOME: path.join(cache, "corepack"),
+      HOME: home,
+      NPM_CONFIG_CACHE: path.join(cache, "npm"),
+      NPM_CONFIG_STORE_DIR: store,
+      NPM_CONFIG_USERCONFIG: userConfig,
+      PNPM_HOME: pnpmHome,
+      XDG_CACHE_HOME: cache,
+      XDG_CONFIG_HOME: config,
+      XDG_DATA_HOME: data,
+    },
+    pnpmConfigArgs: [
+      `--config.globalconfig=${globalConfig}`,
+      `--config.store-dir=${store}`,
+      `--config.userconfig=${userConfig}`,
+    ],
+  }
+}
+
+function withoutRepositoryBins(value: string): string {
+  const repositoryPrefix = `${repositoryRoot}${path.sep}`
+  const entries = value.split(path.delimiter).filter((entry) => {
+    if (entry.length === 0) {
+      return false
+    }
+
+    const absoluteEntry = path.resolve(entry)
+    const isRepositoryEntry =
+      absoluteEntry === repositoryRoot || absoluteEntry.startsWith(repositoryPrefix)
+    const isDependencyBin =
+      path.basename(absoluteEntry) === ".bin" &&
+      path.basename(path.dirname(absoluteEntry)) === "node_modules"
+
+    return !(isRepositoryEntry && isDependencyBin)
+  })
+
+  if (entries.length === 0) {
+    throw new Error("PATH has no entries outside repository dependency bins.")
+  }
+
+  return entries.join(path.delimiter)
 }
 
 function checkHelpContract(root: string): void {
@@ -209,6 +312,7 @@ function checkNamedGeneratorSuccesses(root: string): void {
   assertFileIncludes(root, "packages/process-product/src/tools/inspect.ts", [
     'description: "TODO: Describe the Inspect tool."',
     "needsApproval: false",
+    "requiredActionIds: []",
   ])
   assertFileIncludes(root, "packages/process-product/src/tools/inspect.unit.test.ts", [
     "context: toolContext",
@@ -231,7 +335,14 @@ function checkNamedGeneratorSuccesses(root: string): void {
 
 function prepareGeneratedWorkspace(root: string): void {
   removeGeneratorRuntimeLinks(root)
-  assertSuccess(runPnpm(root, ["install", "--offline", "--ignore-scripts", "--no-frozen-lockfile"]))
+  installGeneratedWorkspace(root, "--prefer-offline")
+}
+
+function installGeneratedWorkspace(
+  root: string,
+  networkMode: "--offline" | "--prefer-offline"
+): void {
+  assertSuccess(runPnpm(root, ["install", networkMode, "--ignore-scripts", "--no-frozen-lockfile"]))
 }
 
 function checkGeneratedWorkspace(root: string): void {
@@ -442,10 +553,11 @@ function assertPathExists(root: string, relativePath: string): void {
 }
 
 function runPnpm(root: string, args: readonly string[]): CommandResult {
-  const command = ["pnpm", ...args]
-  const result = spawnSync("pnpm", [...args], {
+  const command = ["pnpm", ...fixtureRuntime.pnpmConfigArgs, ...args]
+  const result = spawnSync("pnpm", [...fixtureRuntime.pnpmConfigArgs, ...args], {
     cwd: root,
     encoding: "utf8",
+    env: fixtureRuntime.environment,
     maxBuffer: 50 * 1024 * 1024,
     stdio: ["ignore", "pipe", "pipe"],
     timeout: commandTimeoutMs,

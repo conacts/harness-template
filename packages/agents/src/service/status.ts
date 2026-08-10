@@ -161,8 +161,8 @@ export function approvalResolutionToolStatusValues(
 ): UpdateAgentToolInvocationStatusRecordInput["values"] {
   if (status === "approved") {
     return {
-      startedAt: resolvedAt,
-      status: "running",
+      startedAt: null,
+      status: "pending",
     }
   }
 

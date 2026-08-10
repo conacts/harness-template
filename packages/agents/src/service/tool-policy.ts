@@ -27,11 +27,37 @@ import { assertRecordWorkspaceScopeEffect } from "./scope.js"
 
 type AgentsToolPolicyRepository = Pick<AgentsRepository, "findAgentPermissionSnapshotByRunIdEffect">
 
+export const registeredToolApprovalPolicyDecision = Symbol(
+  "agents.registeredToolApprovalPolicyDecision"
+)
+
+const preparedToolInputHashPrefix = "sha256:prepared-input-v1:"
+
 export const getToolDescriptorEffect = Effect.fn("agents.service.getToolDescriptor")(function* (
   toolsService: ToolsService,
   toolId: string
 ) {
-  const tool = yield* toolsService.getToolEffect(toolId).pipe(
+  const tool = yield* getRegisteredToolEffect(toolsService, toolId)
+
+  return {
+    description: tool.descriptor.description,
+    id: tool.descriptor.id,
+    needsApproval: tool.descriptor.needsApproval,
+    requiredActionIds: [...tool.descriptor.requiredActionIds],
+    requiredPermissions: tool.descriptor.requiredPermissions.map((requirement) => ({
+      permissions: [...requirement.permissions],
+      resource: requirement.resource,
+    })),
+    strict: tool.descriptor.strict,
+    toolName: tool.descriptor.toolName,
+  } satisfies ToolDescriptor
+})
+
+export const getRegisteredToolEffect = Effect.fn("agents.service.getRegisteredTool")(function* (
+  toolsService: ToolsService,
+  toolId: string
+) {
+  return yield* toolsService.getToolEffect(toolId).pipe(
     Effect.mapError(
       (cause) =>
         new AgentsToolRegistryError({
@@ -41,18 +67,6 @@ export const getToolDescriptorEffect = Effect.fn("agents.service.getToolDescript
         })
     )
   )
-
-  return {
-    description: tool.descriptor.description,
-    id: tool.descriptor.id,
-    needsApproval: tool.descriptor.needsApproval,
-    requiredPermissions: tool.descriptor.requiredPermissions.map((requirement) => ({
-      permissions: [...requirement.permissions],
-      resource: requirement.resource,
-    })),
-    strict: tool.descriptor.strict,
-    toolName: tool.descriptor.toolName,
-  } satisfies ToolDescriptor
 })
 
 export const assertToolNameMatchesDescriptorEffect = Effect.fn("agents.service.assertToolName")(
@@ -148,7 +162,8 @@ export const resolveToolApprovalRequiredEffect = Effect.fn(
 )(function* (
   descriptor: ToolDescriptor,
   inputApprovalRequired: boolean | undefined,
-  inputStatus: AgentToolInvocationStatus | undefined
+  inputStatus: AgentToolInvocationStatus | undefined,
+  registeredPolicyDecision = false
 ) {
   if (descriptor.needsApproval === true) {
     return true
@@ -166,6 +181,19 @@ export const resolveToolApprovalRequiredEffect = Effect.fn(
 
   if (inputStatus === "waiting_for_approval") {
     return true
+  }
+
+  if (
+    descriptor.needsApproval === "dynamic" &&
+    inputApprovalRequired !== undefined &&
+    registeredPolicyDecision !== true
+  ) {
+    return yield* Effect.fail(
+      new AgentsInputError({
+        field: "approvalRequired",
+        message: `Tool ${descriptor.id} requires a registered policy evaluation before recording an approval decision.`,
+      })
+    )
   }
 
   if (inputApprovalRequired !== undefined) {
@@ -234,6 +262,26 @@ export function createInvocationHash(
   return null
 }
 
+export function createPreparedToolInputHash(input: {
+  readonly agentRunId: string
+  readonly preparedInput: unknown
+  readonly rawInput: unknown
+  readonly toolId: string
+}): string {
+  const hash = hashUnknown({
+    agentRunId: input.agentRunId,
+    preparedInput: input.preparedInput,
+    rawInput: input.rawInput,
+    toolId: input.toolId,
+  })
+
+  return `${preparedToolInputHashPrefix}${hash.slice("sha256:".length)}`
+}
+
+export function isPreparedToolInputHash(value: string | null | undefined): boolean {
+  return value?.startsWith(preparedToolInputHashPrefix) === true
+}
+
 export function createSanitizedToolErrorSummary(
   errorMessage: string | null,
   error: unknown
@@ -268,50 +316,89 @@ function hashUnknown(value: unknown): string {
 }
 
 function normalizeForHash(value: unknown, seen: WeakSet<object> = new WeakSet()): unknown {
-  if (
-    value === null ||
-    typeof value === "boolean" ||
-    typeof value === "number" ||
-    typeof value === "string"
-  ) {
-    return value
+  if (value === null) {
+    return ["null"]
+  }
+
+  if (typeof value === "boolean") {
+    return ["boolean", value]
+  }
+
+  if (typeof value === "number") {
+    return ["number", normalizeNumberForHash(value)]
+  }
+
+  if (typeof value === "string") {
+    return ["string", value]
   }
 
   if (typeof value === "bigint") {
-    return value.toString()
+    return ["bigint", value.toString()]
   }
 
-  if (value === undefined || typeof value === "function" || typeof value === "symbol") {
-    return null
+  if (value === undefined) {
+    return ["undefined"]
+  }
+
+  if (typeof value === "function") {
+    return ["function", value.toString()]
+  }
+
+  if (typeof value === "symbol") {
+    return ["symbol", value.description ?? null]
   }
 
   if (value instanceof Date) {
-    return value.toISOString()
+    return ["date", Number.isNaN(value.getTime()) ? "invalid" : value.toISOString()]
   }
 
   if (Array.isArray(value)) {
-    return value.map((item) => normalizeForHash(item, seen))
-  }
-
-  if (typeof value === "object") {
     if (seen.has(value)) {
-      return "[circular]"
+      return ["circular"]
     }
 
     seen.add(value)
 
-    const normalized: Record<string, unknown> = {}
-
-    for (const key of Object.keys(value).sort()) {
-      normalized[key] = isSensitiveHashKey(key)
-        ? "[redacted]"
-        : normalizeForHash(Reflect.get(value, key), seen)
-    }
-
-    return normalized
+    return ["array", value.map((item) => normalizeForHash(item, seen))]
   }
 
-  return null
+  if (typeof value === "object") {
+    if (seen.has(value)) {
+      return ["circular"]
+    }
+
+    seen.add(value)
+
+    const normalized: [string, unknown][] = []
+
+    for (const key of Object.keys(value).sort()) {
+      normalized.push([key, normalizeForHash(Reflect.get(value, key), seen)])
+    }
+
+    return ["object", normalized]
+  }
+
+  return ["unknown"]
+}
+
+function normalizeNumberForHash(value: number): string {
+  if (Number.isNaN(value)) {
+    return "nan"
+  }
+
+  if (value === Number.POSITIVE_INFINITY) {
+    return "infinity"
+  }
+
+  if (value === Number.NEGATIVE_INFINITY) {
+    return "-infinity"
+  }
+
+  if (Object.is(value, -0)) {
+    return "-0"
+  }
+
+  return value.toString()
 }
 
 function isSensitiveHashKey(key: string): boolean {
@@ -342,9 +429,58 @@ function summarizeUnknownError(error: unknown): string | null {
     return error
   }
 
-  const serialized = JSON.stringify(normalizeForHash(error))
+  const serialized = JSON.stringify(normalizeForSummary(error))
 
   return serialized
+}
+
+function normalizeForSummary(value: unknown, seen: WeakSet<object> = new WeakSet()): unknown {
+  if (
+    value === null ||
+    typeof value === "boolean" ||
+    typeof value === "number" ||
+    typeof value === "string"
+  ) {
+    return value
+  }
+
+  if (typeof value === "bigint") {
+    return value.toString()
+  }
+
+  if (value === undefined || typeof value === "function" || typeof value === "symbol") {
+    return null
+  }
+
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? "Invalid Date" : value.toISOString()
+  }
+
+  if (typeof value === "object") {
+    if (seen.has(value)) {
+      return "[circular]"
+    }
+
+    seen.add(value)
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => normalizeForSummary(item, seen))
+  }
+
+  if (typeof value === "object") {
+    const normalized: Record<string, unknown> = {}
+
+    for (const key of Object.keys(value).sort()) {
+      normalized[key] = isSensitiveHashKey(key)
+        ? "[redacted]"
+        : normalizeForSummary(Reflect.get(value, key), seen)
+    }
+
+    return normalized
+  }
+
+  return null
 }
 
 function redactSensitiveText(value: string): string {

@@ -93,6 +93,7 @@ export type ToolDefinition<TInput, TOutput, TError = never> = ToolAiSdkOptions<T
   readonly inputSchema: ToolSchema<TInput>
   readonly needsApproval: ToolNeedsApproval<TInput>
   readonly outputSchema: ToolSchema<TOutput>
+  readonly requiredActionIds: readonly string[]
   readonly requiredPermissions: readonly ToolPermissionRequirement[]
   readonly strict: boolean
   readonly toolName: string
@@ -105,6 +106,7 @@ export type DefineToolInput<TInput, TOutput, TError = never> = ToolAiSdkOptions<
   readonly inputSchema: ToolSchema<TInput>
   readonly needsApproval?: ToolNeedsApproval<TInput>
   readonly outputSchema: ToolSchema<TOutput>
+  readonly requiredActionIds?: readonly string[]
   readonly requiredPermissions?: readonly ToolPermissionRequirement[]
   readonly strict?: boolean
   readonly toolName?: string
@@ -114,16 +116,33 @@ export type ToolDescriptor = {
   readonly description: string | null
   readonly id: string
   readonly needsApproval: boolean | "dynamic"
+  readonly requiredActionIds: readonly string[]
   readonly requiredPermissions: readonly ToolPermissionRequirement[]
   readonly strict: boolean
   readonly toolName: string
 }
 
-export type RegisteredTool = {
+export type RegisteredTool<TOutput = unknown> = {
   readonly descriptor: ToolDescriptor
   readonly executeEffect: (
     request: ToolExecutionRequest<unknown>
-  ) => Effect.Effect<unknown, ToolsServiceError>
+  ) => Effect.Effect<TOutput, ToolsServiceError>
+  readonly inputSchema: unknown
+  readonly outputSchema: unknown
+  readonly prepareExecutionEffect: (
+    request: PrepareRegisteredToolExecutionRequest
+  ) => Effect.Effect<PreparedRegisteredToolExecution<TOutput>, ToolsServiceError>
+}
+
+export type PrepareRegisteredToolExecutionRequest = ToolApprovalOptions & {
+  readonly input: unknown
+  readonly preserveApprovalRequired?: boolean
+}
+
+export type PreparedRegisteredToolExecution<TOutput> = {
+  readonly approvalRequired: boolean
+  readonly executeEffect: Effect.Effect<TOutput, ToolsServiceError>
+  readonly preparedInput: unknown
 }
 
 export function defineTool<TInput, TOutput, TError = never>(
@@ -141,6 +160,7 @@ export function defineTool<TInput, TOutput, TError = never>(
     onInputStart: input.onInputStart,
     outputSchema: input.outputSchema,
     providerOptions: input.providerOptions,
+    requiredActionIds: input.requiredActionIds ?? [],
     requiredPermissions: input.requiredPermissions ?? [],
     strict: input.strict ?? false,
     toModelOutput: input.toModelOutput,
@@ -151,13 +171,20 @@ export function defineTool<TInput, TOutput, TError = never>(
 export function describeTool<TInput, TOutput, TError>(
   tool: Pick<
     ToolDefinition<TInput, TOutput, TError>,
-    "description" | "id" | "needsApproval" | "requiredPermissions" | "strict" | "toolName"
+    | "description"
+    | "id"
+    | "needsApproval"
+    | "requiredActionIds"
+    | "requiredPermissions"
+    | "strict"
+    | "toolName"
   >
 ): ToolDescriptor {
   return {
     description: tool.description ?? null,
     id: tool.id,
     needsApproval: typeof tool.needsApproval === "function" ? "dynamic" : tool.needsApproval,
+    requiredActionIds: tool.requiredActionIds,
     requiredPermissions: tool.requiredPermissions,
     strict: tool.strict,
     toolName: tool.toolName,
@@ -170,21 +197,71 @@ export function createToolName(toolId: string): string {
 
 export function createRegisteredTool<TInput, TOutput, TError = never>(
   tool: ToolDefinition<TInput, TOutput, TError>
-): RegisteredTool {
+): RegisteredTool<TOutput> {
   return {
     descriptor: describeTool(tool),
-    executeEffect: (request) =>
-      executeToolEffect(tool, request).pipe(
-        Effect.mapError((error) =>
-          isToolPrimitiveError(error)
-            ? error
-            : new ToolExecutionError({
-                toolId: tool.id,
-                cause: error,
-              })
-        )
-      ),
+    executeEffect: (request) => wrapRegisteredToolExecution(tool, executeToolEffect(tool, request)),
+    inputSchema: tool.inputSchema,
+    outputSchema: tool.outputSchema,
+    prepareExecutionEffect: (request) => prepareRegisteredToolExecutionEffect(tool, request),
   }
+}
+
+function prepareRegisteredToolExecutionEffect<TInput, TOutput, TError>(
+  tool: ToolDefinition<TInput, TOutput, TError>,
+  request: PrepareRegisteredToolExecutionRequest
+): Effect.Effect<PreparedRegisteredToolExecution<TOutput>, ToolsServiceError> {
+  return Effect.gen(function* () {
+    const input = yield* parseToolInputEffect(tool, request.input)
+    const needsApproval = tool.needsApproval
+    const approvalRequired =
+      request.preserveApprovalRequired ??
+      (typeof needsApproval === "function"
+        ? yield* Effect.tryPromise({
+            try: () =>
+              Promise.resolve(
+                needsApproval(input as ToolApprovalInput<TInput>, {
+                  context: request.context,
+                  messages: request.messages,
+                  toolCallId: request.toolCallId,
+                })
+              ),
+            catch: (cause) =>
+              new ToolExecutionError({
+                cause,
+                toolId: tool.id,
+              }),
+          })
+        : needsApproval)
+
+    return {
+      approvalRequired,
+      executeEffect: wrapRegisteredToolExecution(
+        tool,
+        executePreparedToolEffect(tool, {
+          context: request.context,
+          input,
+        })
+      ),
+      preparedInput: input,
+    }
+  })
+}
+
+function wrapRegisteredToolExecution<TInput, TOutput, TError>(
+  tool: ToolDefinition<TInput, TOutput, TError>,
+  effect: Effect.Effect<TOutput, ToolInputValidationError | ToolOutputValidationError | TError>
+): Effect.Effect<TOutput, ToolsServiceError> {
+  return effect.pipe(
+    Effect.mapError((error) =>
+      isToolPrimitiveError(error)
+        ? error
+        : new ToolExecutionError({
+            cause: error,
+            toolId: tool.id,
+          })
+    )
+  )
 }
 
 export function executeToolEffect<TInput, TOutput, TError = never>(
@@ -193,12 +270,22 @@ export function executeToolEffect<TInput, TOutput, TError = never>(
 ): Effect.Effect<TOutput, ToolInputValidationError | ToolOutputValidationError | TError> {
   return Effect.gen(function* () {
     const input = yield* parseToolInputEffect(tool, request.input)
-    const output = yield* tool.executeEffect({
+
+    return yield* executePreparedToolEffect(tool, {
       context: request.context,
       input,
     })
+  })
+}
 
-    return yield* parseToolOutputEffect(tool, output)
+function executePreparedToolEffect<TInput, TOutput, TError>(
+  tool: ToolDefinition<TInput, TOutput, TError>,
+  request: ToolExecutionRequest<TInput>
+): Effect.Effect<TOutput, ToolOutputValidationError | TError> {
+  return Effect.gen(function* () {
+    const output = yield* tool.executeEffect(request)
+
+    return yield* validateToolOutputEffect(tool, output)
   })
 }
 
@@ -217,7 +304,7 @@ const parseToolInputEffect = Effect.fn("tools.tool.parseInput")(function* <TInpu
   )
 })
 
-const parseToolOutputEffect = Effect.fn("tools.tool.parseOutput")(function* <TOutput>(
+export const validateToolOutputEffect = Effect.fn("tools.tool.validateOutput")(function* <TOutput>(
   tool: Pick<ToolDefinition<unknown, TOutput>, "id" | "outputSchema">,
   value: unknown
 ) {

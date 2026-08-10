@@ -140,6 +140,7 @@ describe("tools", () => {
         description: null,
         id: "documents.parse",
         needsApproval: false,
+        requiredActionIds: [],
         requiredPermissions: [],
         strict: false,
         toolName: "documents_parse",
@@ -190,6 +191,7 @@ describe("tools", () => {
         description: null,
         id: "documents.parse-file",
         needsApproval: true,
+        requiredActionIds: [],
         requiredPermissions: [],
         strict: true,
         toolName: "parseDocument",
@@ -390,6 +392,59 @@ describe("tools", () => {
       assert.instanceOf(error, ToolExecutionError)
       assert.strictEqual(error.toolId, "documents.parse")
       assert.instanceOf(error.cause, TestToolDomainError)
+    })
+  )
+
+  it.effect("evaluates dynamic approval through the registered definition", () =>
+    Effect.gen(function* () {
+      let policyEvaluationCount = 0
+      const tool = createRegisteredTool(
+        defineTool({
+          id: "billing.charge",
+          inputSchema: z.object({ amount: z.number() }),
+          needsApproval: ({ amount }) => {
+            policyEvaluationCount += 1
+            return amount >= 100
+          },
+          outputSchema: z.object({ charged: z.boolean() }),
+          executeEffect: () => Effect.succeed({ charged: true }),
+        })
+      )
+      const context = buildToolExecutionContext()
+      const lowValueExecution = yield* tool.prepareExecutionEffect({
+        context,
+        input: { amount: 99 },
+        messages: [],
+        toolCallId: "tool_call_low_value",
+      })
+      const highValueExecution = yield* tool.prepareExecutionEffect({
+        context,
+        input: { amount: 100 },
+        messages: [],
+        toolCallId: "tool_call_high_value",
+      })
+      const preservedLowValueExecution = yield* tool.prepareExecutionEffect({
+        context,
+        input: { amount: 100 },
+        messages: [],
+        preserveApprovalRequired: false,
+        toolCallId: "tool_call_preserved_low_value",
+      })
+      const preservedHighValueExecution = yield* tool.prepareExecutionEffect({
+        context,
+        input: { amount: 0 },
+        messages: [],
+        preserveApprovalRequired: true,
+        toolCallId: "tool_call_preserved_high_value",
+      })
+
+      assert.isFalse(lowValueExecution.approvalRequired)
+      assert.deepStrictEqual(lowValueExecution.preparedInput, { amount: 99 })
+      assert.isTrue(highValueExecution.approvalRequired)
+      assert.deepStrictEqual(highValueExecution.preparedInput, { amount: 100 })
+      assert.isFalse(preservedLowValueExecution.approvalRequired)
+      assert.isTrue(preservedHighValueExecution.approvalRequired)
+      assert.strictEqual(policyEvaluationCount, 2)
     })
   )
 })

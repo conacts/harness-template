@@ -1,5 +1,5 @@
 import type { AuditService } from "@repo/audit"
-import type { ToolsService } from "@repo/tools"
+import type { RegisteredTool, ToolSchema, ToolsService } from "@repo/tools"
 import type { Effect } from "effect"
 
 import type {
@@ -122,12 +122,28 @@ export type RecordAgentToolInvocationInput = {
   readonly toolName?: string
 }
 
-export type PreflightAgentToolInvocationInput = {
+export type PreflightAgentToolInvocationInput<TOutput = unknown> = {
   readonly agentRunId: string
   readonly input?: unknown
+  readonly inputSchema: unknown
+  readonly outputSchema: ToolSchema<TOutput>
   readonly toolCallId?: string | null
   readonly toolId: string
   readonly toolName?: string
+}
+
+export type ClaimAgentToolInvocationInput = {
+  readonly agentRunId: string
+  readonly toolCallId: string
+  readonly toolId: string
+  readonly toolName?: string
+}
+
+export type PreflightAgentToolInvocationResult<TOutput = unknown> = {
+  readonly permissionSnapshot: AgentPermissionSnapshotRecord
+  readonly registeredTool: RegisteredTool<TOutput>
+  readonly run: AgentRunRecord
+  readonly toolInvocation: AgentToolInvocationRecord | null
 }
 
 export type RecordAgentArtifactInput = {
@@ -205,6 +221,10 @@ export type AgentsService = {
     context: AgentOrganizationContext,
     input: CancelAgentRunInput
   ) => AgentsServiceEffect<AgentRunRecord>
+  readonly claimAgentToolInvocationEffect: (
+    context: AgentOrganizationContext,
+    input: ClaimAgentToolInvocationInput
+  ) => AgentsServiceEffect<AgentToolInvocationRecord>
   readonly checkHealthEffect: () => AgentsServiceEffect<AgentsHealth>
   readonly completeAgentRunEffect: (
     context: AgentOrganizationContext,
@@ -237,10 +257,10 @@ export type AgentsService = {
     context: AgentOrganizationContext,
     input: { readonly agentRunId: string }
   ) => AgentsServiceEffect<number>
-  readonly preflightAgentToolInvocationEffect: (
+  readonly preflightAgentToolInvocationEffect: <TOutput>(
     context: AgentOrganizationContext,
-    input: PreflightAgentToolInvocationInput
-  ) => AgentsServiceEffect<void>
+    input: PreflightAgentToolInvocationInput<TOutput>
+  ) => AgentsServiceEffect<PreflightAgentToolInvocationResult<TOutput>>
   readonly recordAgentArtifactEffect: (
     context: AgentOrganizationContext,
     input: RecordAgentArtifactInput
