@@ -622,7 +622,7 @@ export function checkRuntimeFreeEntrypoints(options) {
                         condition: reportedCondition,
                         environment: environmentMode,
                         entrypoint: contract.entrypoint,
-                        message: `${environmentMode}: ${compactProcessFailure(result)}`,
+                        message: `${environmentMode}: ${processFailureStatus(result)}`,
                         mode,
                         packageName: contract.packageName,
                         workspace: contract.workspace,
@@ -1025,7 +1025,7 @@ function resolveActivePackageMappingTarget(
         true
       )
 
-      if (target !== undefined) {
+      if (target !== undefined && target !== null) {
         return target
       }
     }
@@ -1695,12 +1695,29 @@ function collectCreateRequireAliases(sourceFile, bindings) {
       const declaration = findAssignedVariableDeclaration(node.left, sourceFile)
 
       if (declaration !== null) {
-        events.push({
-          conditional: isConditionallyExecuted(node, declaration),
-          declaration,
-          expression: node.right,
-          start: node.end,
-        })
+        const assignmentScope = readExecutionScope(node)
+        const declarationScope = readExecutionScope(declaration)
+
+        if (assignmentScope === declarationScope) {
+          events.push({
+            conditional: isConditionallyExecuted(node, declaration),
+            declaration,
+            expression: node.right,
+            start: node.end,
+          })
+        } else if (ts.isFunctionLike(assignmentScope)) {
+          const assignmentIsConditional = isConditionallyExecutedInScope(node, assignmentScope)
+
+          for (const invocation of listStaticallyBoundFunctionInvocations(assignmentScope)) {
+            events.push({
+              conditional:
+                assignmentIsConditional || isConditionallyExecuted(invocation, declaration),
+              declaration,
+              expression: node.right,
+              start: invocation.end,
+            })
+          }
+        }
       }
     }
 
@@ -1752,13 +1769,19 @@ function collectCreateRequireAliases(sourceFile, bindings) {
  * @param {import("typescript").VariableDeclaration} declaration
  */
 function isConditionallyExecuted(node, declaration) {
-  const declarationScope = readExecutionScope(declaration)
+  return isConditionallyExecutedInScope(node, readExecutionScope(declaration))
+}
 
+/**
+ * @param {import("typescript").Node} node
+ * @param {import("typescript").FunctionLikeDeclaration | import("typescript").SourceFile} executionScope
+ */
+function isConditionallyExecutedInScope(node, executionScope) {
   for (let current = node; ; current = current.parent) {
     const parent = current.parent
 
     if (ts.isSourceFile(parent) || ts.isFunctionLike(parent)) {
-      return parent !== declarationScope
+      return parent !== executionScope
     }
 
     if (
@@ -1930,13 +1953,24 @@ function isLoaderCapturedBeforeRange(identifier, range) {
  * @param {{ declaration: import("typescript").VariableDeclaration, end: number, start: number }} range
  */
 function isFunctionInvokedDuringRange(functionLike, range) {
+  return listStaticallyBoundFunctionInvocations(functionLike).some(
+    (invocation) => invocation.getStart() >= range.start && invocation.getStart() < range.end
+  )
+}
+
+/**
+ * @param {import("typescript").FunctionLikeDeclaration} functionLike
+ * @returns {import("typescript").CallExpression[]}
+ */
+function listStaticallyBoundFunctionInvocations(functionLike) {
   const binding = readFunctionBinding(functionLike)
 
   if (binding === null) {
-    return false
+    return []
   }
 
-  let invoked = false
+  /** @type {import("typescript").CallExpression[]} */
+  const invocations = []
 
   /** @param {import("typescript").Node} node */
   const visit = (node) => {
@@ -1945,15 +1979,12 @@ function isFunctionInvokedDuringRange(functionLike, range) {
       : null
 
     if (
-      !invoked &&
       invokedIdentifier !== null &&
       invokedIdentifier.text === binding.name &&
-      node.getStart() >= range.start &&
-      node.getStart() < range.end &&
       functionBindingScopesIdentifier(binding.declaration, invokedIdentifier) &&
       !isIdentifierShadowed(invokedIdentifier, new Set([binding.declaration]))
     ) {
-      invoked = true
+      invocations.push(node)
       return
     }
 
@@ -1961,7 +1992,7 @@ function isFunctionInvokedDuringRange(functionLike, range) {
   }
 
   visit(functionLike.getSourceFile())
-  return invoked
+  return invocations
 }
 
 /**
@@ -3114,20 +3145,6 @@ function readProbeFailure(stderr, environment) {
   } catch {
     return null
   }
-}
-
-/** @param {import("node:child_process").SpawnSyncReturns<string>} result */
-function compactProcessFailure(result) {
-  const output = [result.stderr, result.stdout]
-    .filter((value) => typeof value === "string" && value.length > 0)
-    .join("\n")
-    .trim()
-  const lines = output.split("\n").filter((line) => line.length > 0)
-  if (lines.length <= 12) {
-    return lines.join("\n") || `Process exited with status ${String(result.status)}.`
-  }
-
-  return [...lines.slice(0, 6), "...", ...lines.slice(-6)].join("\n")
 }
 
 /** @param {import("node:child_process").SpawnSyncReturns<string>} result */

@@ -675,6 +675,36 @@ export const readRuntimeEnv = (runtimeEnv: RuntimeEnv = process.env) =>
     }
   })
 
+  it("redacts cold-import process output from diagnostics", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const secret = "fixture-secret-token"
+
+    try {
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          `process.stdout.write(${JSON.stringify(secret)})\nprocess.stderr.write(${JSON.stringify(secret)})\nthrow new Error(${JSON.stringify(secret)})\n`
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures.every(({ code }) => code === "RUNTIME_FREE_COLD_IMPORT_FAILED")).toBe(
+        true
+      )
+      expect(
+        report.failures.every(({ message }) =>
+          /^[^:]+: Process exited with status 1\.$/.test(message)
+        )
+      ).toBe(true)
+      expect(JSON.stringify(report)).not.toContain(secret)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("bounds a cold import that retains an event-loop handle", () => {
     const tempRoot = createEntrypointFixture({
       eagerImport: "development-persistent-handle",
@@ -2915,6 +2945,35 @@ process.exit(23)
     }
   })
 
+  it("closes loader ranges when nested reassignment functions are invoked", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+
+    try {
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./shared.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime.mjs"),
+          'import { createRequire } from "node:module"\nconst localLoader = () => undefined\nlet load = createRequire(import.meta.url)\nfunction configureLocalLoader() {\n  load = localLoader\n}\nconfigureLocalLoader()\nload("./shared.mjs")\nexport const runtime = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "shared.mjs"),
+          "export const shared = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(6)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("follows createRequire from TypeScript import-equals bindings", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
@@ -3103,7 +3162,7 @@ process.exit(23)
     }
   })
 
-  it("skips invalid nested package-import array targets", () => {
+  it("skips null and invalid nested package-import array targets", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
     const packageJsonPath = path.join(packageDirectory, "package.json")
@@ -3119,6 +3178,7 @@ process.exit(23)
           imports: {
             ...imports,
             "#runtime-internal": [
+              null,
               "../shared.mjs",
               {
                 production: "./dist/runtime-internal.mjs",
@@ -3133,7 +3193,7 @@ process.exit(23)
       for (const mode of ["src", "dist"]) {
         fs.writeFileSync(
           path.join(packageDirectory, mode, "core.mjs"),
-          'import "../../shared.mjs"\nexport const contract = true\n'
+          'import "./runtime-internal.mjs"\nexport const contract = true\n'
         )
         fs.writeFileSync(
           path.join(packageDirectory, mode, "runtime.mjs"),
@@ -3147,8 +3207,21 @@ process.exit(23)
 
       const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
 
-      expect(report.failures).toEqual([])
-      expect(report.probes).toBe(6)
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "src/runtime-internal.mjs",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "dist/runtime-internal.mjs",
+            mode: "production",
+          }),
+        ])
+      )
     } finally {
       fs.rmSync(tempRoot, { force: true, recursive: true })
     }
