@@ -1,0 +1,53 @@
+{
+  "$schema": "node_modules/konsistent/konsistent.schema.json",
+  "version": "v1",
+  "conventions": [
+    {
+      "name": "package-action-manifests-use-action-definitions",
+      "description": "Package action manifests use the canonical action factory and definition type.",
+      "paths": "packages/{packageName}/src/actions.ts",
+      "must": {
+        "importValues": [{ "name": "defineAction", "from": "@repo/actions" }],
+        "importTypes": [{ "name": "ActionDefinition", "from": "@repo/actions" }]
+      }
+    },
+    {
+      "name": "lifecycle-transaction-directory-shape",
+      "description": "Lifecycle transaction directories keep the common database, direct, factory, public, and type rails.",
+      "paths": "packages/{packageName}/src/service/transactions",
+      "must": {
+        "haveType": "directory",
+        "haveFiles": ["database.ts", "direct.ts", "factory.ts", "index.ts", "types.ts"]
+      }
+    },
+    {
+      "name": "lifecycle-database-runners-use-shared-transaction",
+      "description": "Database lifecycle runners use the repository-owned transaction primitive.",
+      "paths": "packages/{packageName}/src/service/transactions/database.ts",
+      "must": {
+        "importValues": [
+          {
+            "name": "runDatabaseTransactionEffect",
+            "from": "@repo/db/transaction"
+          }
+        ]
+      }
+    },
+    {
+      "name": "lifecycle-transaction-indexes-are-barrels",
+      "description": "Lifecycle transaction entrypoints only re-export their owned modules.",
+      "paths": "packages/{packageName}/src/service/transactions/index.ts",
+      "must": {
+        "areBarrelFiles": true
+      }
+    },
+    {
+      "name": "transaction-runners-belong-to-services",
+      "description": "Repository transaction directories are forbidden; lifecycle transaction runners belong under service/transactions.",
+      "paths": "packages/*/src/repository/transactions/**/*.{cjs,cts,js,jsx,mjs,mts,ts,tsx}",
+      "mustNot": {
+        "haveType": "file"
+      }
+    }
+  ]
+}

@@ -442,6 +442,8 @@ review:
 
 - package `src/audit/` and `src/queues/` folders must contain real behavior
   files, not only placeholder indexes;
+- package action manifests and lifecycle transaction module shape must satisfy
+  the narrow rules in `konsistent.json`;
 - packages must not import app runtime code from `apps/*`;
 - transaction runner files must not live under `repository/transactions`;
 - required audit writes must use a lifecycle transaction runner or document a
@@ -456,6 +458,14 @@ review:
 - every export in a participating architecture-sensitive package must have one
   public-entrypoint role, and runtime-free exports must pass the source,
   production, and environment cold-import matrix.
+
+The final phase of `pnpm architecture:check` runs the machine-readable
+`pnpm konsistent:audit` command. Konsistent owns only static file, import,
+export, declaration, and barrel conventions for cohorts that source paths can
+identify without a second catalog. Repository-specific semantic and runtime
+checks stay in their existing owners. Read
+[`structural-conventions.md`](./structural-conventions.md) before adding or
+changing a rule.
 
 The invariant portion can be run alone with `pnpm invariants:check`. It prints
 advisory dependency-direction findings separately and does not fail for them.

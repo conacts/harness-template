@@ -53,6 +53,7 @@ Each harness artifact has a specific job:
 | `turbo.json` | Task graph, task cache behavior, persistent dev tasks, and output declarations. |
 | `scripts/check-workspace-contract.mjs` and `pnpm workspace:check` | Mechanical clean-bootstrap order, DB-free runtime boundary, package-script, Turbo task, Sherif manifest-consistency, and lockfile-deduplication gate. |
 | `scripts/check-architecture-contract.mjs` | Mechanical package-boundary, capability-folder, and env-read drift check. |
+| `konsistent.json` and `pnpm konsistent:audit` | Path-identifiable package action and lifecycle transaction structure, with machine-readable diagnostics and seeded drift fixtures. |
 | `repository.classification.json`, `pnpm invariants:report`, and invariant checks | Declared distribution intent, source-derived workspace shape, selected low-ambiguity enforcement, and a zero-finding strict handoff gate. |
 | Package-local `registry.json` files and root registry checks | Canonical-source inventories, schema validation, and disposable source-install proof without duplicated mirrors or overwrite. |
 | `pnpm rename` and `pnpm rename:check` | Supported project-identity customization plus a disposable renamed-checkout proof. |

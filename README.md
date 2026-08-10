@@ -106,6 +106,9 @@ before changing initiative, release, or terminal-path automation.
 - `packages/workspaces`: organization-scoped workspace service, repository,
   audit, queue, and test helpers.
 - `knip.json`: unused-file, unused-export, and dependency hygiene checks.
+- `konsistent.json`: narrow structural conventions for package action manifests
+  and lifecycle transaction modules. See
+  [`docs/harness/structural-conventions.md`](docs/harness/structural-conventions.md).
 - `.oxlintrc.json`: root Oxlint configuration. `pnpm lint` is the fast
   standard-rule loop; `pnpm lint:all` adds the type-aware oxlint-tsgolint pass
   used by full verification and exact-head signoff.
@@ -178,6 +181,8 @@ pnpm lint
 pnpm lint:type-aware
 pnpm lint:all
 pnpm knip
+pnpm konsistent:validate
+pnpm konsistent:audit
 pnpm manifests:check
 pnpm actions:check
 pnpm docs:check

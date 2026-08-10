@@ -175,27 +175,6 @@ function checkCapabilityFolders() {
   return failures
 }
 
-function checkTransactionBoundaries() {
-  /** @type {string[]} */
-  const failures = []
-
-  for (const absolutePath of walkFiles(root)) {
-    const relativePath = relative(absolutePath)
-
-    if (!isTypeScriptSource(relativePath)) {
-      continue
-    }
-
-    if (/^packages\/[^/]+\/src\/repository\/transactions\//.test(relativePath)) {
-      failures.push(
-        `${relativePath} places transaction runner code under repository/transactions. Keep transaction runners in service/transactions/ next to the owning lifecycle service.`
-      )
-    }
-  }
-
-  return failures
-}
-
 function checkRequiredAuditWritesUseTransactions() {
   /** @type {string[]} */
   const failures = []
@@ -267,7 +246,6 @@ function checkNoPackageImportsApps() {
 
 const failures = [
   ...checkCapabilityFolders(),
-  ...checkTransactionBoundaries(),
   ...checkRequiredAuditWritesUseTransactions(),
   ...checkNoPackageImportsApps(),
 ]

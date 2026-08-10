@@ -58,7 +58,9 @@ document for the change and the complete rule set that applies.
 17. `docs/harness/product-domain-generator.md` before adding a product domain
     that needs package, API, journey, audit, and docs rails.
 18. `docs/harness/architecture.md` for package layout, typed-core boundaries,
-   error handling, and generator expectations.
+   error handling, and generator expectations. Read
+   `docs/harness/structural-conventions.md` before changing `konsistent.json`
+   or migrating a custom structural checker.
 19. `docs/harness/worktree-runtime.md` before changing local runtime, env, DB,
    browser, auth, cookie, or resource provisioning behavior.
 20. `docs/harness/cli.md` before changing CLI commands or output contracts.
@@ -290,6 +292,10 @@ document for the change and the complete rule set that applies.
 - Use Knip through `pnpm knip` when doing dependency, export, or dead-file
   cleanup. Keep `knip.json` focused on intentional workspace entrypoints and
   documented false positives.
+- Use `pnpm konsistent:audit` for the narrow package action and lifecycle
+  transaction structure documented in `docs/harness/structural-conventions.md`.
+  Add a convention only when its complete cohort is path-identifiable and the
+  same change deletes an equivalent custom proof or records a bounded pilot.
 - Use `pnpm lint` after changing env access patterns; Oxlint owns the raw
   `process.env` guardrail. Use `pnpm architecture:check` after changing package
   boundaries, generator templates, transaction layout, audit writes, or
