@@ -417,6 +417,10 @@ export function advanceReviewProgress(manifest, snapshot, reviewPass) {
     entry.chunk.coveredAtPass = nextPass
     entry.chunk.coveredContentHash = entry.chunk.contentHash
   }
+  const freshlyCoveredChunkIds = new Set(coveredChunks.map((chunk) => chunk.id))
+  next.lineage.reusedChunkIds = next.lineage.reusedChunkIds.filter(
+    (chunkId) => !freshlyCoveredChunkIds.has(chunkId)
+  )
 
   const resolvedFindingIds = new Set(reviewPass.resolvedFindingIds ?? [])
   for (const findingId of resolvedFindingIds) {

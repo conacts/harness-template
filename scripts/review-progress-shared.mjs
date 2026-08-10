@@ -358,6 +358,11 @@ export function collectReviewProgressCollectionTransitionFailures(
       if (previousScanIds.has(collection.scanId)) {
         failures.push(`collection ${collection.id} reuses a prior scanId for a new scan`)
       }
+      if (!hasCursorTransitions && collection.lastCursor !== null) {
+        failures.push(
+          `collection ${collection.id} did not start its new scan at the initial null cursor`
+        )
+      }
       if (pagesAdvanced === 0 && collection.exhausted) {
         failures.push(
           `collection ${collection.id} cannot exhaust a new scan without reading a page`
@@ -525,12 +530,12 @@ export function collectReviewProgressFailureResolutionFailures(previous, current
     const currentSource = currentSources.get(previousFailure.sourceId)
     if (currentSource !== undefined) {
       if (
-        !currentSource.chunks.some(
+        !currentSource.chunks.every(
           (chunk) => chunk.coveredAtPass === current.pass && coveredChunkIds.has(chunk.id)
         )
       ) {
         failures.push(
-          `review-progress failure ${previousFailure.id} resolved without current-pass coverage for source ${previousFailure.sourceId}`
+          `review-progress failure ${previousFailure.id} resolved without full current-pass coverage for source ${previousFailure.sourceId}`
         )
       }
       continue

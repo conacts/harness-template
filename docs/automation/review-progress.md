@@ -80,7 +80,8 @@ large pull request ineligible for review.
 The initial pass-0 manifest has no pass ledger, so it may contain at most one
 page per collection, and that page must start with `lastCursor: null`. Every
 later pass may use the full 10-page budget with the page and
-cursor-transition ledgers below.
+cursor-transition ledgers below, but every newly identified scan also starts
+from the initial null cursor.
 
 The per-pass page ledger must equal the actual cumulative `pageCount` increase
 for each continuing scan, or the complete page count for a newly identified
@@ -92,7 +93,9 @@ progress. A continuing scan must start at its previously recorded
 across pages; page counts cannot hide a skipped cursor or discarded earlier
 evidence. A pass that reads more than one page also records every page's input
 and output cursor. The cursor ledger must start at the prior `nextCursor`, chain
-without gaps, and end at the collection's recorded cursor state.
+without gaps, and end at the collection's recorded cursor state. For a newly
+identified scan, the cursor ledger starts at `null`; omitting that ledger for a
+single-page new scan is valid only when its recorded `lastCursor` is `null`.
 Collection scan IDs are append-only history: a new scan ID is recorded once and
 cannot be replayed after a later scan supersedes it.
 
@@ -236,11 +239,11 @@ when reconciliation records its chunk-hash invalidation. Required-input
 failures remain present permanently. Finding and failure identities are
 immutable, resolutions move only from open to resolved in the current pass,
 and resolved outcomes cannot reopen or change their resolution pass. Resolving
-a source failure requires fresh current-pass coverage for that source at its
-current hash. Resolving a collection failure, or a failure for a source removed
-by an exhausted replacement scan, requires a page/cursor advancement in that
-collection. Reusing an unchanged snapshot with no new coverage or collection
-advancement cannot clear a fail-closed condition.
+a source failure requires fresh current-pass coverage for every current chunk
+of that source at its current hash. Resolving a collection failure, or a
+failure for a source removed by an exhausted replacement scan, requires a
+page/cursor advancement in that collection. Reusing an unchanged snapshot with
+no new coverage or collection advancement cannot clear a fail-closed condition.
 Likewise, a collection source cannot appear in removal lineage while its
 replacement scan is still open; exhaustion must first prove the item absent.
 
@@ -311,8 +314,8 @@ review of the response head.
 - completed and remaining coverage exactly match the source inventory;
 - every pass-ledger chunk matches the current source chunk's id, content hash,
   and token count;
-- every resolved required-input failure has source coverage or collection
-  advancement recorded in its resolution pass;
+- every resolved required-input failure has full current-source chunk coverage
+  or collection advancement recorded in its resolution pass;
 - no finding or required-input failure remains open; and
 - every manifest and parent hash validates.
 

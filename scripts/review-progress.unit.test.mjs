@@ -762,6 +762,28 @@ void test("binds the page ledger to actual cursor advancement", () => {
       error.message.includes("cannot exhaust a new scan without reading a page")
   )
 
+  const skippedFreshScanStart = makeCollection("pr_comments", [prCommentsSource.id], {
+    scanId: "scan:pr_comments:skipped-start",
+    pageCount: 1,
+    lastCursor: "cursor:pr-comments:skipped",
+    nextCursor: null,
+    exhausted: true,
+  })
+  assert.throws(
+    () =>
+      advanceReviewProgress(
+        reviewed,
+        makeSnapshot({ sources: [prCommentsSource], collections: [skippedFreshScanStart] }),
+        {
+          coveredChunkIds: [],
+          collectionPages: { "collection:pr_comments": 1 },
+        }
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("did not start its new scan at the initial null cursor")
+  )
+
   const exhaustedComments = makeCollection("pr_comments", [prCommentsSource.id], {
     pageCount: 2,
     lastCursor: "cursor:pr-comments:101",
@@ -1507,7 +1529,8 @@ void test("fails closed for unreadable evidence but rejects size as a blocker co
 })
 
 void test("requires fresh source coverage before resolving an input failure", () => {
-  const snapshot = makeSnapshot()
+  const checksSource = makeSource({ kind: "checks", tokens: [1, 1] })
+  const snapshot = makeSnapshot({ sources: [checksSource] })
   const initial = createReviewProgressManifest(snapshot)
   const failureId = "failure:checks:retry"
   const failurePass = advanceReviewProgress(initial, snapshot, {
@@ -1533,24 +1556,42 @@ void test("requires fresh source coverage before resolving an input failure", ()
       }),
     (error) =>
       error instanceof ReviewProgressValidationError &&
-      error.message.includes("resolved without current-pass coverage for source")
+      error.message.includes("resolved without full current-pass coverage for source")
   )
 
-  const checksChunk = failurePass.sources.find((source) => source.kind === "checks").chunks[0]
+  const checksChunks = failurePass.sources.find((source) => source.kind === "checks").chunks
+  assert.throws(
+    () =>
+      advanceReviewProgress(failurePass, retrySnapshot, {
+        coveredChunkIds: [checksChunks[0].id],
+        collectionPages: {},
+        resolvedFailureIds: [failureId],
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("resolved without full current-pass coverage for source")
+  )
+
   const recovered = advanceReviewProgress(failurePass, retrySnapshot, {
-    coveredChunkIds: [checksChunk.id],
+    coveredChunkIds: checksChunks.map((chunk) => chunk.id),
     collectionPages: {},
     resolvedFailureIds: [failureId],
   })
   assert.equal(recovered.status, "complete")
+  assert.doesNotThrow(() => assertReviewProgressChain([initial, failurePass, recovered]))
 
   const forged = structuredClone(recovered)
-  forged.passes.at(-1).coveredChunks = []
-  forged.passes.at(-1).tokenCount = 0
+  forged.passes.at(-1).coveredChunks = forged.passes.at(-1).coveredChunks.slice(1)
+  forged.passes.at(-1).tokenCount = forged.passes
+    .at(-1)
+    .coveredChunks.reduce((total, chunk) => total + chunk.tokens, 0)
   const forgedChecksChunk = forged.sources.find((source) => source.kind === "checks").chunks[0]
   const priorChecksChunk = failurePass.sources.find((source) => source.kind === "checks").chunks[0]
   forgedChecksChunk.coveredAtPass = priorChecksChunk.coveredAtPass
   forgedChecksChunk.coveredContentHash = priorChecksChunk.coveredContentHash
+  forged.lineage.reusedChunkIds = [...forged.lineage.reusedChunkIds, forgedChecksChunk.id].sort(
+    (left, right) => left.localeCompare(right)
+  )
   const coverage = collectCoverage(forged)
   forged.completedChunks = coverage.completedChunks
   forged.completedSourceIds = coverage.completedSourceIds
@@ -1563,7 +1604,7 @@ void test("requires fresh source coverage before resolving an input failure", ()
     () => assertReviewProgressChain([initial, failurePass, forged]),
     (error) =>
       error instanceof ReviewProgressValidationError &&
-      error.message.includes("resolved without current-pass coverage for source")
+      error.message.includes("resolved without full current-pass coverage for source")
   )
 })
 
