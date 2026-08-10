@@ -201,7 +201,10 @@ export function checkRuntimeFreeEntrypoints(options) {
     }
 
     for (const [entrypoint, exportValue] of Object.entries(exportsMap)) {
-      if (exportValue !== null && !roleAssignments.roles.has(entrypoint)) {
+      if (
+        listResolvedRuntimeExportTargets(exportValue, packageDirectory).length > 0 &&
+        !roleAssignments.roles.has(entrypoint)
+      ) {
         failures.push(
           failure({
             code: "PUBLIC_ENTRYPOINT_ROLE_MISSING",
