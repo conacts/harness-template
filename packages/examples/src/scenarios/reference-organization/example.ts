@@ -22,7 +22,7 @@ export type ReferenceOrganizationRoleAssignment = {
 
 export type ReferenceOrganizationExample = {
   readonly identity: ReferenceOrganizationIdentity
-  readonly resolvedExample: ResolvedExample
+  readonly resolvedExample: ResolvedExample<typeof referenceOrganizationExampleName>
   readonly roleAssignments: readonly ReferenceOrganizationRoleAssignment[]
   readonly workspace: ReturnType<typeof buildWorkspaceRecord>
 }

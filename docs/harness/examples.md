@@ -30,7 +30,7 @@ The repository already has the start of this model, but it is uneven.
 | `@repo/workspaces` | `./testing` with builders, factories, actor helpers, and memory repository | Workspace setup now follows the builder/factory convention while keeping actor-context helpers available through factories. |
 | `@repo/storage` | `./testing` with builders/factories | Storage now exposes deterministic object metadata helpers; provider byte fakes can be added when a package scenario needs them. |
 | `@repo/payments` | `./testing` with builders/factories | Billing customer, checkout-session, and subscription snapshot helpers are available for future billing example scenarios. |
-| `@repo/examples` | resolved-example types, artifact-workflow and reference-organization examples, explicit `./local` adapter, and DB-backed materialize/cleanup proof | The root export remains importable data. `@repo/examples/local` is the guarded runtime adapter consumed by the separate CLI operator commands. |
+| `@repo/examples` | open `./resolved` graph kernel, closed artifact-workflow/reference-organization catalog, explicit `./local` adapter, and DB-backed materialize/cleanup proof | `@repo/examples/resolved` is provider-free. The root retains bounded compatibility and the executable catalog; `@repo/examples/local` is the guarded runtime adapter consumed by the separate CLI operator commands. |
 | `packages/journeys` | API-first scenario fixture, steps, flows, e2e journeys | Already proves cross-package product flows through the running API. It should stay proof-oriented, not become the example materialization layer. |
 
 The strongest existing precedent is `packages/journeys/src/scenario.ts`, which
@@ -167,6 +167,27 @@ Implemented example scenarios:
   does not invent Better Auth membership identifiers or expose credential
   material. The local materializer replaces those semantic assignments with
   the real membership records returned by Better Auth.
+
+### Open Resolved Kernel And Closed Catalog
+
+Resolved graph construction and executable example selection are separate
+contracts:
+
+- `@repo/examples/resolved` exposes only the generic graph vocabulary,
+  deterministic resource-key helper, contract version, and const-generic
+  `createResolvedExample` constructor. Its cold-import graph must not include
+  scenarios, Effect, provider packages, or local materializer code.
+- `@repo/examples` owns the closed implemented catalog: `ExampleName`,
+  `exampleNames`, `defaultExampleName`, definition lookup, name narrowing, and
+  `createExampleEffect`.
+- `ResolvedExample<Name extends string = string>` keeps the default broad
+  enough for existing pre-1.0 annotations while preserving exact literals for
+  new construction. A custom graph name never becomes selectable merely by
+  being constructed.
+- Root re-exports of the resolved vocabulary remain temporarily supported for
+  compatibility. Extension consumers should prefer the narrow resolved
+  subpath, and source/production consumer proof must keep both condition
+  branches equivalent.
 
 Candidate future scenarios, not selectable until implemented:
 
@@ -334,9 +355,11 @@ packages/examples/
   vitest.unit.config.ts
 ```
 
-The root `@repo/examples` export stays focused on scenario contracts. The
-`@repo/examples/local` subpath owns the guarded materializer, receipt projector,
-and cleanup executor. There is no package-local command or file writer.
+The root `@repo/examples` export owns the closed scenario catalog and retains
+pre-1.0 resolved-kernel re-exports. `@repo/examples/resolved` is the narrow
+provider-free extension surface. `@repo/examples/local` owns the guarded
+materializer, receipt projector, and cleanup executor. There is no
+package-local command or file writer.
 
 Each selectable example should have a scenario directory once it coordinates
 multiple packages. Keep `definition.ts` for catalog metadata, `example.ts` for

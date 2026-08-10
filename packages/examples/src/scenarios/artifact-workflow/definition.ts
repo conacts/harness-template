@@ -9,4 +9,4 @@ export const artifactWorkflowExampleDefinition = {
     "Organization, workspace, parsed document, supported evidence claim, export artifact, and optional chat/agent trail.",
   name: artifactWorkflowExampleName,
   title: "Artifact Workflow",
-} satisfies ExampleDefinition
+} as const satisfies ExampleDefinition

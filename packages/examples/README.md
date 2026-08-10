@@ -4,7 +4,8 @@ Reusable example contracts for the harness template.
 
 This package owns local/development example composition and typed resolved
 example output. The root export is an importable example source, not a command
-surface. The explicit `@repo/examples/local` subpath is the guarded adapter for
+surface. `@repo/examples/resolved` is the provider-free open graph kernel, while
+the explicit `@repo/examples/local` subpath is the guarded adapter for
 operator-owned materialization, receipt projection, and cleanup.
 
 ## Package Status
@@ -20,7 +21,8 @@ of scope.
 
 This package should own:
 
-- example names and resolved-example vocabulary;
+- the closed implemented example catalog and its exact example-name vocabulary;
+- the open resolved-example graph vocabulary and deterministic constructor;
 - an implemented scenario catalog with a default scenario selection;
 - resolved-example helper functions that keep output deterministic;
 - package-specific typed errors;
@@ -85,6 +87,20 @@ scenario must build a coherent graph with every required dependency present.
 Do not add partially complete examples and ask consumers to fill in missing
 records later.
 
+The resolved graph vocabulary is open even though selection is closed.
+Extension authors import `ResolvedExample`, `ExampleGraph`, related graph
+types, and `createResolvedExample` from `@repo/examples/resolved`. The
+constructor preserves a custom name literal, so a `"billing-pilot"` input
+returns `ResolvedExample<"billing-pilot">`. That does not add the name to
+`exampleNames`, make it an `ExampleName`, or let `createExampleEffect` select
+it. The resolved subpath has no scenario, Effect, provider, local adapter, or
+materializer dependency.
+
+The package root continues to re-export the resolved vocabulary during the
+pre-1.0 migration window. Existing root imports therefore remain compatible,
+but new extension code should use `@repo/examples/resolved` so its dependency
+closure stays limited to the provider-free kernel.
+
 Examples may gain flavors or configuration later, such as a small artifact
 workflow, a larger SEC-1-style workspace, or optional chat/agent trails. Those
 options should tune a complete example, not create incomplete variants.
@@ -138,6 +154,13 @@ The package currently exports:
 - `createResolvedExample`;
 - `createArtifactWorkflowExampleEffect`;
 - typed example errors.
+
+The `@repo/examples/resolved` subpath exports only:
+
+- `ResolvedExample<Name extends string = string>` and its graph vocabulary;
+- `createResolvedExample` with const-generic name inference;
+- `createExampleResourceKey`; and
+- `resolvedExampleContractVersion`.
 
 The `@repo/examples/local` subpath exports:
 
@@ -200,7 +223,9 @@ own a real reusable graph.
 
 ```sh
 pnpm --filter @repo/examples test:unit
+pnpm --filter @repo/examples test:consumer
 pnpm --filter @repo/examples test:int
 pnpm --filter @repo/examples typecheck
+pnpm --filter @repo/examples build
 pnpm --filter cli test:unit
 ```

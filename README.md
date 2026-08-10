@@ -70,8 +70,9 @@ before changing initiative, release, or terminal-path automation.
   storage/document materialization.
 - `packages/cron`: typed Vercel Cron job definitions.
 - `packages/db`: Drizzle schema, migrations, and database client.
-- `packages/examples`: local/development example contracts, resolved-example
-  output, and guarded artifact-workflow/reference-organization composition.
+- `packages/examples`: provider-free resolved-example graph contracts, a
+  closed executable example catalog, and guarded local/development
+  artifact-workflow/reference-organization composition.
 - `packages/deployment`: local, self-hosted, and Vercel runtime classification,
   deployment URL resolution helpers, and Dokploy topology contract tests.
 - `packages/documents`: document, version, parse-run, chunk, and source-span

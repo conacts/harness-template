@@ -16,7 +16,7 @@ export function createMaterializedArtifactWorkflowResolvedExample(input: {
   readonly exportResult: MaterializedArtifactWorkflowExport
   readonly identity: MaterializedArtifactWorkflowIdentity
   readonly runId: string
-}): ResolvedExample {
+}): ResolvedExample<typeof artifactWorkflowExampleName> {
   return createResolvedExample({
     cleanupHints: createMaterializedArtifactWorkflowCleanupHints({
       agentArtifactId: input.agentChat.agentArtifact.id,
