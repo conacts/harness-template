@@ -8,4 +8,4 @@ export const referenceOrganizationExampleDefinition = {
     "Browser-ready local organization with owner, admin, member, outsider, and one workspace.",
   name: referenceOrganizationExampleName,
   title: "Reference Organization",
-} satisfies ExampleDefinition
+} as const satisfies ExampleDefinition

@@ -69,7 +69,7 @@ export type MaterializedArtifactWorkflow = {
   readonly exportStorageObject: StorageObjectRecord
   readonly member: MemberInsert
   readonly organization: OrganizationInsert
-  readonly resolvedExample: ResolvedExample
+  readonly resolvedExample: ResolvedExample<"artifact-workflow">
   readonly sourceStorageObject: StorageObjectRecord
   readonly user: UserInsert
   readonly workspace: WorkspaceRecord

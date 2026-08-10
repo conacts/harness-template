@@ -37,7 +37,7 @@ export type MaterializeReferenceOrganizationExampleInput = {
 export type MaterializedReferenceOrganization = {
   readonly actors: Readonly<Record<"admin" | "member" | "outsider" | "owner", string>>
   readonly organizationId: string
-  readonly resolvedExample: ResolvedExample
+  readonly resolvedExample: ResolvedExample<typeof referenceOrganizationExampleName>
   readonly workspaceId: string
 }
 

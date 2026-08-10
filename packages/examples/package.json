@@ -9,9 +9,10 @@
     "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "test": "vitest run --passWithNoTests",
+    "test": "vitest run --passWithNoTests && pnpm test:consumer",
+    "test:consumer": "node scripts/check-resolved-consumer.mjs",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
-    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests",
+    "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests && pnpm test:consumer",
     "test:watch": "vitest --watch --passWithNoTests",
     "typecheck": "tsc --noEmit"
   },
@@ -31,6 +32,14 @@
       },
       "types": "./src/local/index.ts",
       "default": "./src/local/index.ts"
+    },
+    "./resolved": {
+      "production": {
+        "types": "./dist/resolved-examples/index.d.ts",
+        "default": "./dist/resolved-examples/index.js"
+      },
+      "types": "./src/resolved-examples/index.ts",
+      "default": "./src/resolved-examples/index.ts"
     }
   },
   "dependencies": {
@@ -53,6 +62,7 @@
     "@repo/typescript-config": "workspace:*",
     "@repo/vitest-config": "workspace:*",
     "@types/node": "^24.13.3",
+    "tsx": "^4.23.1",
     "typescript": "^5.9.3",
     "vitest": "^4.1.10"
   }

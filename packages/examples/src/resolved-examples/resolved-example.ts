@@ -10,7 +10,9 @@ import type {
 } from "./types.js"
 import { resolvedExampleContractVersion } from "./types.js"
 
-export function createResolvedExample(input: CreateResolvedExampleInput): ResolvedExample {
+export function createResolvedExample<const Name extends string>(
+  input: CreateResolvedExampleInput<Name>
+): ResolvedExample<Name> {
   const graph = normalizeExampleGraph(input.graph)
 
   return {

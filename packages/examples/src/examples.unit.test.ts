@@ -4,6 +4,7 @@ import { Effect } from "effect"
 import {
   createExampleEffect,
   createReferenceOrganizationExampleEffect,
+  createResolvedExample,
   defaultExampleName,
   examplePackageStatus,
   exampleDefinitions,
@@ -11,6 +12,7 @@ import {
   getExampleDefinition,
   isExampleName,
   type ExampleName,
+  type ResolvedExample,
 } from "./index.js"
 import * as examplesPublicSurface from "./index.js"
 import { ExampleInputError, ExampleNotFoundError } from "./errors.js"
@@ -25,10 +27,48 @@ describe("@repo/examples shell", () => {
         [...exampleNames]
       )
       assert.strictEqual(defaultExampleName, "artifact-workflow")
+      const exactDefaultName: "artifact-workflow" = defaultExampleName
+      void exactDefaultName
+      for (const exampleName of exampleNames) {
+        const exactExampleName: "artifact-workflow" | "reference-organization" = exampleName
+        void exactExampleName
+      }
       assert.isTrue(exampleNames.includes(defaultExampleName))
       assert.isTrue(isExampleName("artifact-workflow"))
       assert.isTrue(isExampleName("reference-organization"))
       assert.isFalse(isExampleName("unknown"))
+    })
+  )
+
+  it.effect("keeps custom resolved graphs open without making them selectable", () =>
+    Effect.sync(() => {
+      const customResolvedExample = createResolvedExample({
+        createdAt: new Date("2026-01-01T00:00:00.000Z"),
+        graph: {
+          agentRunIds: [],
+          chatIds: [],
+          documentIds: [],
+          evidenceClaimIds: [],
+          exportArtifactIds: [],
+          organizationId: "org_billing_pilot",
+          resources: [],
+          storageObjectIds: [],
+          userIds: [],
+          workspaceId: "workspace_billing_pilot",
+        },
+        id: "resolved_example_billing_pilot",
+        name: "billing-pilot",
+      })
+      const exactResolvedExample: ResolvedExample<"billing-pilot"> = customResolvedExample
+      const exactCustomName: "billing-pilot" = customResolvedExample.name
+      // @ts-expect-error Custom resolved names are not members of the executable catalog.
+      const selectableName: ExampleName = customResolvedExample.name
+
+      void exactResolvedExample
+      void exactCustomName
+      void selectableName
+      assert.isFalse(isExampleName(customResolvedExample.name))
+      assert.strictEqual(getExampleDefinition(customResolvedExample.name), null)
     })
   )
 
