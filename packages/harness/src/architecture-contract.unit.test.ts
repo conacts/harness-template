@@ -280,6 +280,64 @@ describe("architecture contract checker", () => {
     }
   })
 
+  it("probes the default fallback selected when require-module is disabled", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = readFixturePackageJson(packageJsonPath)
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          exports: {
+            ...packageJson.exports,
+            ".": {
+              "module-sync": {
+                production: "./dist/core.mjs",
+                default: "./src/core.mjs",
+              },
+              default: {
+                production: "./dist/no-require-module.mjs",
+                default: "./src/no-require-module.mjs",
+              },
+            },
+          },
+        })
+      )
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "no-require-module.mjs"),
+          'import "provider-sdk"\nexport const contract = true\n'
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.probes).toBe(12)
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            condition: "no-require-module",
+            dependency: "provider-sdk",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            condition: "no-require-module",
+            dependency: "provider-sdk",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("probes user conditions declared by package import maps", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
@@ -2450,6 +2508,11 @@ process.exit(23)
       importForm: "loop-initializer aliases",
       runtimeSource:
         'import { createRequire } from "node:module"\nfor (let load = createRequire(import.meta.url), once = 0; once < 1; once += 1) {\n  load("./runtime-internal.cjs")\n}\nexport const runtime = true\n',
+    },
+    {
+      importForm: "post-declaration assignments",
+      runtimeSource:
+        'import { createRequire } from "node:module"\nlet load\nload = createRequire(import.meta.url)\nload("./runtime-internal.cjs")\nexport const runtime = true\n',
     },
   ])(
     "follows createRequire aliases from $importForm inside a classified runtime-adapter graph",

@@ -82,7 +82,9 @@ as `browser` plus `development` or `react-server`. When CommonJS `require`
 selects a distinct public target, the checker also cold-requires its source and
 production branches under the same environment and user-condition matrix. An
 export or import map that declares `node-addons` is also probed with Node's
-`--no-addons` mode so its fallback branch remains covered.
+`--no-addons` mode so its fallback branch remains covered. Likewise, mappings
+that declare `module-sync` are probed with `--no-require-module` so disabling
+synchronous ESM loading cannot reveal an unchecked fallback.
 Export-map targets are combined with conditions declared by package `imports`
 maps, including combinations contributed by separate import-map aliases, so
 the same consumer condition set reaches every active boundary. The checker also
