@@ -1963,9 +1963,9 @@ function isFunctionInvokedDuringRange(functionLike, range) {
  * @returns {import("typescript").CallExpression[]}
  */
 function listStaticallyBoundFunctionInvocations(functionLike) {
-  const binding = readFunctionBinding(functionLike)
+  const bindings = collectStaticallyBoundFunctionBindings(functionLike)
 
-  if (binding === null) {
+  if (bindings.length === 0) {
     return []
   }
 
@@ -1977,13 +1977,17 @@ function listStaticallyBoundFunctionInvocations(functionLike) {
     const invokedIdentifier = ts.isCallExpression(node)
       ? readInvokedFunctionIdentifier(node.expression)
       : null
+    const invokedBinding =
+      invokedIdentifier === null
+        ? undefined
+        : bindings.find(
+            (binding) =>
+              invokedIdentifier.text === binding.name &&
+              functionBindingScopesIdentifier(binding.declaration, invokedIdentifier) &&
+              !isIdentifierShadowed(invokedIdentifier, new Set([binding.declaration]))
+          )
 
-    if (
-      invokedIdentifier !== null &&
-      invokedIdentifier.text === binding.name &&
-      functionBindingScopesIdentifier(binding.declaration, invokedIdentifier) &&
-      !isIdentifierShadowed(invokedIdentifier, new Set([binding.declaration]))
-    ) {
+    if (invokedBinding !== undefined) {
       invocations.push(node)
       return
     }
@@ -1993,6 +1997,82 @@ function listStaticallyBoundFunctionInvocations(functionLike) {
 
   visit(functionLike.getSourceFile())
   return invocations
+}
+
+/**
+ * @param {import("typescript").FunctionLikeDeclaration} functionLike
+ * @returns {Array<{ declaration: import("typescript").FunctionDeclaration | import("typescript").VariableDeclaration, name: string }>}
+ */
+function collectStaticallyBoundFunctionBindings(functionLike) {
+  const rootBinding = readFunctionBinding(functionLike)
+
+  if (rootBinding === null) {
+    return []
+  }
+
+  const bindings = [rootBinding]
+  const declarations = new Set([rootBinding.declaration])
+
+  while (
+    discoverStaticallyBoundFunctionBindings(functionLike.getSourceFile(), bindings, declarations)
+  ) {}
+
+  return bindings
+}
+
+/**
+ * @param {import("typescript").SourceFile} sourceFile
+ * @param {Array<{ declaration: import("typescript").FunctionDeclaration | import("typescript").VariableDeclaration, name: string }>} bindings
+ * @param {Set<import("typescript").FunctionDeclaration | import("typescript").VariableDeclaration>} declarations
+ */
+function discoverStaticallyBoundFunctionBindings(sourceFile, bindings, declarations) {
+  let discoveredBinding = false
+
+  /** @param {import("typescript").Node} node */
+  const visit = (node) => {
+    if (
+      ts.isVariableDeclaration(node) &&
+      !declarations.has(node) &&
+      ts.isIdentifier(node.name) &&
+      node.initializer !== undefined
+    ) {
+      const initializer = readParenthesizedIdentifier(node.initializer)
+      const aliasedBinding =
+        initializer === null
+          ? undefined
+          : bindings.find(
+              (binding) =>
+                initializer.text === binding.name &&
+                functionBindingScopesIdentifier(binding.declaration, initializer) &&
+                !isIdentifierShadowed(initializer, new Set([binding.declaration]))
+            )
+
+      if (aliasedBinding !== undefined) {
+        bindings.push({ declaration: node, name: node.name.text })
+        declarations.add(node)
+        discoveredBinding = true
+      }
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(sourceFile)
+  return discoveredBinding
+}
+
+/**
+ * @param {import("typescript").Expression} expression
+ * @returns {import("typescript").Identifier | null}
+ */
+function readParenthesizedIdentifier(expression) {
+  let current = expression
+
+  while (ts.isParenthesizedExpression(current)) {
+    current = current.expression
+  }
+
+  return ts.isIdentifier(current) ? current : null
 }
 
 /**
