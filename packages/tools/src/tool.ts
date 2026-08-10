@@ -198,7 +198,7 @@ export function executeToolEffect<TInput, TOutput, TError = never>(
       input,
     })
 
-    return yield* parseToolOutputEffect(tool, output)
+    return yield* validateToolOutputEffect(tool, output)
   })
 }
 
@@ -217,7 +217,7 @@ const parseToolInputEffect = Effect.fn("tools.tool.parseInput")(function* <TInpu
   )
 })
 
-const parseToolOutputEffect = Effect.fn("tools.tool.parseOutput")(function* <TOutput>(
+export const validateToolOutputEffect = Effect.fn("tools.tool.validateOutput")(function* <TOutput>(
   tool: Pick<ToolDefinition<unknown, TOutput>, "id" | "outputSchema">,
   value: unknown
 ) {
