@@ -270,8 +270,8 @@ export function checkRuntimeFreeEntrypoints(options) {
     for (const classifiedEntrypoint of publicEntrypoints.runtimeFree) {
       for (const { entrypoint, exportValue } of expandedEntrypoints.get(classifiedEntrypoint) ??
         []) {
-        const sourceTarget = resolveExportTarget(exportValue, "source")
-        const productionTarget = resolveExportTarget(exportValue, "production")
+        const sourceTarget = resolveExportTarget(exportValue, "source", packageDirectory)
+        const productionTarget = resolveExportTarget(exportValue, "production", packageDirectory)
 
         if (sourceTarget === null || productionTarget === null) {
           failures.push(
@@ -756,9 +756,10 @@ function normalizePackageExports(value) {
 /**
  * @param {unknown} exportValue
  * @param {"production" | "source"} mode
+ * @param {string} packageDirectory
  * @returns {string | null}
  */
-function resolveExportTarget(exportValue, mode) {
+function resolveExportTarget(exportValue, mode, packageDirectory) {
   const activeConditions = new Set([
     "default",
     "import",
@@ -768,22 +769,31 @@ function resolveExportTarget(exportValue, mode) {
     ...(mode === "production" ? ["production"] : []),
   ])
 
-  return resolveActiveExportTarget(exportValue, activeConditions)
+  return resolveActiveExportTarget(exportValue, activeConditions, packageDirectory, false)
 }
 
 /**
  * @param {unknown} exportValue
  * @param {ReadonlySet<string>} activeConditions
+ * @param {string} packageDirectory
+ * @param {boolean} validateArrayTarget
  * @returns {string | null}
  */
-function resolveActiveExportTarget(exportValue, activeConditions) {
+function resolveActiveExportTarget(
+  exportValue,
+  activeConditions,
+  packageDirectory,
+  validateArrayTarget
+) {
   if (typeof exportValue === "string") {
-    return exportValue
+    return !validateArrayTarget || isValidPackageExportTarget(packageDirectory, exportValue)
+      ? exportValue
+      : null
   }
 
   if (Array.isArray(exportValue)) {
     for (const fallback of exportValue) {
-      const target = resolveActiveExportTarget(fallback, activeConditions)
+      const target = resolveActiveExportTarget(fallback, activeConditions, packageDirectory, true)
 
       if (target !== null) {
         return target
@@ -804,7 +814,12 @@ function resolveActiveExportTarget(exportValue, activeConditions) {
       continue
     }
 
-    const target = resolveActiveExportTarget(targetValue, activeConditions)
+    const target = resolveActiveExportTarget(
+      targetValue,
+      activeConditions,
+      packageDirectory,
+      validateArrayTarget
+    )
 
     if (target !== null) {
       return target
@@ -812,6 +827,34 @@ function resolveActiveExportTarget(exportValue, activeConditions) {
   }
 
   return null
+}
+
+/** @param {string} packageDirectory @param {string} target */
+function isValidPackageExportTarget(packageDirectory, target) {
+  if (!target.startsWith("./")) {
+    return false
+  }
+
+  try {
+    const packageRoot = path.resolve(packageDirectory)
+    const baseUrl = pathToFileURL(`${packageRoot}${path.sep}`)
+    const targetUrl = new URL(target, baseUrl)
+
+    if (targetUrl.protocol !== "file:") {
+      return false
+    }
+
+    const targetPath = fileURLToPath(targetUrl)
+    const relativeTarget = path.relative(packageRoot, targetPath)
+
+    return (
+      !relativeTarget.startsWith(`..${path.sep}`) &&
+      !path.isAbsolute(relativeTarget) &&
+      !relativeTarget.split(path.sep).some((segment) => segment.toLowerCase() === "node_modules")
+    )
+  } catch {
+    return false
+  }
 }
 
 /** @param {unknown} exportValue @returns {string[]} */
@@ -914,7 +957,7 @@ function expandClassifiedEntrypoint(input) {
     return [{ entrypoint: input.entrypoint, exportValue: input.exportValue }]
   }
 
-  const sourceTarget = resolveExportTarget(input.exportValue, "source")
+  const sourceTarget = resolveExportTarget(input.exportValue, "source", input.packageDirectory)
   const targetPatterns =
     sourceTarget?.includes("*") === true
       ? [sourceTarget]
@@ -1010,6 +1053,7 @@ function collectClassifiedRuntimeGraphTargets(input) {
     for (const specifier of listRuntimeImportSpecifiers(target)) {
       for (const dependency of resolveRepositoryImport({
         importer: target,
+        repositoryRoot,
         specifier,
         workspacePackageDirectories: input.workspacePackageDirectories,
       })) {
@@ -1421,6 +1465,7 @@ function createTypeScriptSourceFile(file) {
 /**
  * @param {{
  *   importer: string
+ *   repositoryRoot: string
  *   specifier: string
  *   workspacePackageDirectories: Map<string, string>
  * }} input
@@ -1433,6 +1478,7 @@ function resolveRepositoryImport(input) {
 /**
  * @param {{
  *   importer: string
+ *   repositoryRoot: string
  *   specifier: string
  *   workspacePackageDirectories: Map<string, string>
  * }} input
@@ -1443,6 +1489,12 @@ function resolveRepositoryImportWithAliases(input, seenAliases) {
   if (input.specifier.startsWith(".")) {
     const target = resolveRelativeModuleSpecifier(input.importer, input.specifier)
     return target === null ? [] : [target]
+  }
+
+  if (path.isAbsolute(input.specifier) || /^file:/i.test(input.specifier)) {
+    const target = resolveAbsoluteModuleSpecifier(input.importer, input.specifier)
+
+    return target !== null && isRepositoryModule(input.repositoryRoot, target) ? [target] : []
   }
 
   if (input.specifier.startsWith("#")) {
@@ -1520,6 +1572,16 @@ function resolveRepositoryImportWithAliases(input, seenAliases) {
 
 /** @param {string} importer @param {string} specifier */
 function resolveRelativeModuleSpecifier(importer, specifier) {
+  try {
+    const targetUrl = new URL(specifier, pathToFileURL(importer))
+    return targetUrl.protocol === "file:" ? resolveModuleFile(fileURLToPath(targetUrl)) : null
+  } catch {
+    return null
+  }
+}
+
+/** @param {string} importer @param {string} specifier */
+function resolveAbsoluteModuleSpecifier(importer, specifier) {
   try {
     const targetUrl = new URL(specifier, pathToFileURL(importer))
     return targetUrl.protocol === "file:" ? resolveModuleFile(fileURLToPath(targetUrl)) : null
@@ -1624,7 +1686,7 @@ function isRepositoryModule(repositoryRoot, target) {
     return false
   }
 
-  const relativeTarget = path.relative(repositoryRoot, target)
+  const relativeTarget = path.relative(realpathSync(repositoryRoot), realpathSync(target))
   return (
     relativeTarget !== "" &&
     !relativeTarget.startsWith(`..${path.sep}`) &&

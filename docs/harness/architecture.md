@@ -112,7 +112,11 @@ module specifiers with URL query and fragment semantics, including import
 trivia, dynamic import options, and export-map roots, while ignoring commented
 examples, shadowed loader and `createRequire` factory names, and specifier-level
 type-only imports or re-exports. Real `createRequire` aliases remain recognized
-when declared in loop initializers.
+when declared in loop initializers. Literal absolute paths and `file:` URLs join
+classified graphs only when their resolved files remain inside the repository.
+When a package export uses an array fallback, invalid package targets are
+skipped before the checker selects the same source or production target Node
+would import.
 Runtime-free targets contained in that transitive graph remain denied; their
 runtime-free classification does not subtract them from the adapter or
 framework graph.
