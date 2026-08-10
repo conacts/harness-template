@@ -680,7 +680,10 @@ function listRuntimeImportSpecifiers(file) {
   const moduleTrivia = String.raw`(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*(?:\r?\n|$))`
   const requiredModuleTrivia = `${moduleTrivia}+`
   const patterns = [
-    /\bimport(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*(?:\r?\n|$))+(?!type\b)(?:[^"'`;]+?\s+from\s+)?(["'])([^"']+)\1/g,
+    new RegExp(
+      String.raw`\bimport${requiredModuleTrivia}(?!type\b)(?:[^"'\`;]+?\s+from${requiredModuleTrivia})?(["'])([^"']+)\1`,
+      "g"
+    ),
     new RegExp(
       String.raw`\bexport${requiredModuleTrivia}(?!type\b)(?:\*[^"'\`;]*|\{[^}]*\})${requiredModuleTrivia}from${requiredModuleTrivia}(["'])([^"']+)\1`,
       "g"

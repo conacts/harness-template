@@ -918,6 +918,16 @@ fs.copyFileSync(
 
   it.each([
     {
+      loader: "block-comment-bearing static import",
+      runtimeSource:
+        'import { internal } from /* runtime edge */ "./runtime-internal.mjs"\nexport const runtime = true\n',
+    },
+    {
+      loader: "line-comment-bearing static import",
+      runtimeSource:
+        'import { internal } from // Runtime edge.\n  "./runtime-internal.mjs"\nexport const runtime = true\n',
+    },
+    {
       loader: "comment-bearing star re-export",
       runtimeSource:
         'export /* runtime graph */ * /* internal edge */ from /* target */ "./runtime-internal.mjs"\n',
