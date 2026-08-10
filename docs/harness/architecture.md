@@ -104,27 +104,29 @@ Every source, production, and condition-specific target declared by a
 classified adapter or framework export, plus its transitive repository module
 graph, enters the repository-wide deny set. Wildcard expansion collects
 concrete files from every reachable conditional target, even when a file exists
-only under a non-default condition. Declaration-only `types` targets
-are excluded because they do not create executable edges. Wildcard role keys
-are expanded to the concrete package files they export before adapter graphs
-are walked or runtime-free public specifiers are probed; a wildcard role with
-no concrete executable target fails classification instead of silently running
+only under a non-default condition, and canonicalizes target query and fragment
+suffixes before filesystem matching. Declaration-only `types` targets are
+excluded because they do not create executable edges. Wildcard role keys are
+expanded to the concrete package files they export before adapter graphs are
+walked or runtime-free public specifiers are probed; a wildcard role with no
+concrete executable target fails classification instead of silently running
 zero checks. A runtime-free export therefore
 cannot bypass the boundary by importing an internal child of a classified
 entrypoint directly, by reaching that child through the owning package's
 `imports` aliases, or by selecting a non-default Node export branch.
 Static binding imports, re-exports, side-effect imports, dynamic imports, and
-static calls through aliases created from named, namespace, or default
-`node:module` imports of `createRequire`, plus unshadowed CommonJS
+static calls through aliases created from named, namespace, default, or static
+CommonJS `node:module` bindings of `createRequire`, plus unshadowed CommonJS
 `module.require` or statically named `module["require"]` calls and inline calls
 through dot or computed `createRequire` results, remain part of that graph. The
-checker parses decoded module specifiers with URL query and fragment semantics, including import
-trivia, dynamic import options, and export-map roots, while ignoring commented
-examples, shadowed loader and `createRequire` factory names, and erased
+checker parses decoded module specifiers with URL query and fragment semantics,
+including import trivia, dynamic import options, and export-map roots, while
+ignoring commented examples, shadowed loader and `createRequire` factory names, and erased
 clause-level or specifier-level type-only imports or re-exports. Real
 `createRequire` aliases remain recognized
 when declared in loop initializers, while hoisted `var` declarations anywhere
-in an enclosing function or module retain JavaScript's scope semantics. Literal
+in an enclosing function or module and lexical declarations in switch cases
+retain JavaScript's scope semantics. Literal
 absolute paths and `file:` URLs join
 classified graphs only when their resolved files remain inside the repository.
 When a package mapping uses an array fallback, invalid package targets are

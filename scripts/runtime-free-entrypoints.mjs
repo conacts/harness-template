@@ -1186,9 +1186,14 @@ function expandClassifiedEntrypoint(input) {
   const captures = new Set()
 
   for (const targetPattern of targetPatterns) {
+    const canonicalTargetPattern = `./${relative(
+      input.packageDirectory,
+      resolvePackageExportTarget(input.packageDirectory, targetPattern)
+    )}`
+
     for (const file of files) {
       const target = `./${relative(input.packageDirectory, file)}`
-      const capture = matchRepeatedWildcard(targetPattern, target)
+      const capture = matchRepeatedWildcard(canonicalTargetPattern, target)
 
       const concreteEntrypoint = capture === null ? null : input.entrypoint.replaceAll("*", capture)
       const resolvedExport =
@@ -1395,23 +1400,24 @@ function exportDeclarationHasRuntimeEdge(declaration) {
 /**
  * @param {import("typescript").SourceFile} sourceFile
  * @returns {{
- *   factoryIdentifiers: Map<string, Set<import("typescript").Identifier>>
- *   factoryObjects: Map<string, Set<import("typescript").Identifier>>
+ *   factoryIdentifiers: Map<string, Set<import("typescript").Node>>
+ *   factoryObjects: Map<string, Set<import("typescript").Node>>
  * }}
  */
 function collectCreateRequireBindings(sourceFile) {
-  /** @type {Map<string, Set<import("typescript").Identifier>>} */
+  /** @type {Map<string, Set<import("typescript").Node>>} */
   const factoryIdentifiers = new Map()
-  /** @type {Map<string, Set<import("typescript").Identifier>>} */
+  /** @type {Map<string, Set<import("typescript").Node>>} */
   const factoryObjects = new Map()
 
   /**
-   * @param {Map<string, Set<import("typescript").Identifier>>} bindings
+   * @param {Map<string, Set<import("typescript").Node>>} bindings
    * @param {import("typescript").Identifier} identifier
+   * @param {import("typescript").Node} [declaration]
    */
-  const addBinding = (bindings, identifier) => {
+  const addBinding = (bindings, identifier, declaration = identifier) => {
     const declarations = bindings.get(identifier.text) ?? new Set()
-    declarations.add(identifier)
+    declarations.add(declaration)
     bindings.set(identifier.text, declarations)
   }
 
@@ -1451,14 +1457,52 @@ function collectCreateRequireBindings(sourceFile) {
     }
   }
 
+  /** @param {import("typescript").Node} node */
+  const visit = (node) => {
+    if (ts.isVariableDeclaration(node) && node.initializer !== undefined) {
+      if (isStaticNodeModuleRequireCall(node.initializer)) {
+        if (ts.isIdentifier(node.name)) {
+          addBinding(factoryObjects, node.name, node)
+        } else if (ts.isObjectBindingPattern(node.name)) {
+          for (const element of node.name.elements) {
+            const importedName =
+              element.propertyName === undefined && ts.isIdentifier(element.name)
+                ? element.name.text
+                : element.propertyName !== undefined
+                  ? readStaticPropertyName(element.propertyName)
+                  : null
+
+            if (importedName === "createRequire" && ts.isIdentifier(element.name)) {
+              addBinding(factoryIdentifiers, element.name, node)
+            }
+          }
+        }
+      } else if (ts.isIdentifier(node.name)) {
+        const receiver = readCreateRequireReceiver(node.initializer)
+
+        if (
+          receiver !== null &&
+          ts.isCallExpression(receiver) &&
+          isStaticNodeModuleRequireCall(receiver)
+        ) {
+          addBinding(factoryIdentifiers, node.name, node)
+        }
+      }
+    }
+
+    ts.forEachChild(node, visit)
+  }
+
+  visit(sourceFile)
+
   return { factoryIdentifiers, factoryObjects }
 }
 
 /**
  * @param {import("typescript").SourceFile} sourceFile
  * @param {{
- *   factoryIdentifiers: Map<string, Set<import("typescript").Identifier>>
- *   factoryObjects: Map<string, Set<import("typescript").Identifier>>
+ *   factoryIdentifiers: Map<string, Set<import("typescript").Node>>
+ *   factoryObjects: Map<string, Set<import("typescript").Node>>
  * }} bindings
  * @returns {Map<string, Set<import("typescript").VariableDeclaration>>}
  */
@@ -1503,8 +1547,8 @@ function isUnshadowedIdentifierLoader(identifier, createRequireAliases) {
 /**
  * @param {import("typescript").LeftHandSideExpression} expression
  * @param {{
- *   factoryIdentifiers: Map<string, Set<import("typescript").Identifier>>
- *   factoryObjects: Map<string, Set<import("typescript").Identifier>>
+ *   factoryIdentifiers: Map<string, Set<import("typescript").Node>>
+ *   factoryObjects: Map<string, Set<import("typescript").Node>>
  * }} bindings
  */
 function isCreateRequireFactory(expression, bindings) {
@@ -1513,7 +1557,24 @@ function isCreateRequireFactory(expression, bindings) {
     return declarations !== undefined && !isIdentifierShadowed(expression, declarations)
   }
 
-  const receiver = ts.isPropertyAccessExpression(expression)
+  const receiver = readCreateRequireReceiver(expression)
+
+  if (receiver !== null && ts.isIdentifier(receiver)) {
+    const declarations = bindings.factoryObjects.get(receiver.text)
+    return declarations !== undefined && !isIdentifierShadowed(receiver, declarations)
+  }
+
+  return (
+    receiver !== null && ts.isCallExpression(receiver) && isStaticNodeModuleRequireCall(receiver)
+  )
+}
+
+/**
+ * @param {import("typescript").Node} expression
+ * @returns {import("typescript").Expression | null}
+ */
+function readCreateRequireReceiver(expression) {
+  return ts.isPropertyAccessExpression(expression)
     ? expression.name.text === "createRequire"
       ? expression.expression
       : null
@@ -1521,20 +1582,35 @@ function isCreateRequireFactory(expression, bindings) {
         readStaticModuleSpecifier(expression.argumentExpression) === "createRequire"
       ? expression.expression
       : null
+}
 
-  if (receiver !== null && ts.isIdentifier(receiver)) {
-    const declarations = bindings.factoryObjects.get(receiver.text)
-    return declarations !== undefined && !isIdentifierShadowed(receiver, declarations)
+/** @param {import("typescript").Node} expression @returns {boolean} */
+function isStaticNodeModuleRequireCall(expression) {
+  if (
+    !ts.isCallExpression(expression) ||
+    !ts.isIdentifier(expression.expression) ||
+    expression.expression.text !== "require" ||
+    isIdentifierShadowed(expression.expression)
+  ) {
+    return false
   }
 
-  return false
+  const specifier = readStaticModuleSpecifier(expression.arguments[0])
+  return specifier === "module" || specifier === "node:module"
+}
+
+/** @param {import("typescript").PropertyName} name @returns {string | null} */
+function readStaticPropertyName(name) {
+  return ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name)
+    ? name.text
+    : null
 }
 
 /**
  * @param {import("typescript").LeftHandSideExpression} expression
  * @param {{
- *   factoryIdentifiers: Map<string, Set<import("typescript").Identifier>>
- *   factoryObjects: Map<string, Set<import("typescript").Identifier>>
+ *   factoryIdentifiers: Map<string, Set<import("typescript").Node>>
+ *   factoryObjects: Map<string, Set<import("typescript").Node>>
  * }} bindings
  */
 function isInlineCreateRequireLoader(expression, bindings) {
@@ -1610,6 +1686,14 @@ function isIdentifierShadowed(identifier, ignoredDeclarations = new Set()) {
       for (const statement of scope.statements) {
         if (statementDeclaresName(statement, identifier.text, ignoredDeclarations)) {
           return true
+        }
+      }
+    } else if (ts.isCaseBlock(scope)) {
+      for (const clause of scope.clauses) {
+        for (const statement of clause.statements) {
+          if (statementDeclaresName(statement, identifier.text, ignoredDeclarations)) {
+            return true
+          }
         }
       }
     }
