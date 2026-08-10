@@ -2170,12 +2170,11 @@ function isActiveFunctionBindingIdentifier(identifier, bindingRanges) {
     ?.filter((range) => position >= range.start && position < range.end)
 
   return (
-    activeRanges !== undefined &&
-    activeRanges.some(
+    activeRanges?.some(
       (range) =>
         functionBindingScopesIdentifier(range.declaration, identifier) &&
         !isIdentifierShadowed(identifier, new Set([range.declaration]))
-    )
+    ) === true
   )
 }
 
