@@ -128,7 +128,7 @@ export function executeAgentToolEffect<TInput, TOutput, TError>(
       approvalRequired,
       ...(preparedInputHash === null ? { input: input.input } : { inputHash: preparedInputHash }),
       redactedInputJson: resolveRedactedInputJson(input, preflight),
-      status: "pending",
+      status: resolveExecutionPendingStatus(preflight.toolInvocation, approvalRequired),
       toolCallId: input.toolCallId,
       toolId: input.definition.id,
       toolName: input.definition.toolName,
@@ -268,6 +268,19 @@ function resolvePreparedInputHash<TInput, TOutput, TError>(
     rawInput: input.input,
     toolId: input.definition.id,
   })
+}
+
+function resolveExecutionPendingStatus(
+  existing: AgentToolInvocationRecord | null,
+  approvalRequired: boolean
+): "pending" | "waiting_for_approval" {
+  if (!approvalRequired) {
+    return "pending"
+  }
+
+  return existing?.status === "pending" && existing.approvalRequired
+    ? "pending"
+    : "waiting_for_approval"
 }
 
 function prepareAgentToolExecutionEffect<TInput, TOutput, TError>(

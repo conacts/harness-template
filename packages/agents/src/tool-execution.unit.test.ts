@@ -28,6 +28,7 @@ import {
 import { createAgentsService, type AgentsService } from "./service.js"
 import { createInvocationHash } from "./service/tool-policy.js"
 import { createMemoryAgentsRepository } from "./testing/repository.js"
+import { prepareAgentToolApprovalEffect } from "./tool-execution.js"
 
 const testDate = new Date("2026-01-01T00:00:00.000Z")
 
@@ -617,6 +618,50 @@ describe("executeAgentToolEffect", () => {
         fixture.repository.listToolInvocations()[0]?.status,
         "waiting_for_approval"
       )
+    })
+  )
+
+  it.effect("moves a pending dynamic invocation to approval when the caller is stricter", () =>
+    Effect.gen(function* () {
+      let executionCount = 0
+      const definition = createDefinition(
+        () =>
+          Effect.sync(() => {
+            executionCount += 1
+            return { exportId: "export_caller_approval" }
+          }),
+        () => false
+      )
+      const fixture = yield* createFixtureEffect(definition)
+      const toolCallId = "tool_call_caller_approval"
+      const prepared = yield* prepareAgentToolApprovalEffect({
+        agentRunId: fixture.runId,
+        agents: fixture.service,
+        context,
+        definition,
+        executionContext,
+        input: { title: "Caller-reviewed Packet" },
+        toolCallId,
+      })
+      const error = yield* Effect.flip(
+        executeAgentToolEffect({
+          agentRunId: fixture.runId,
+          agents: fixture.service,
+          approvalRequired: true,
+          context,
+          definition,
+          executionContext,
+          input: { title: "Caller-reviewed Packet" },
+          toolCallId,
+        })
+      )
+      const invocation = fixture.repository.listToolInvocations()[0]
+
+      assert.isFalse(prepared.approvalRequired)
+      assert.instanceOf(error, AgentsToolApprovalRequiredError)
+      assert.strictEqual(executionCount, 0)
+      assert.strictEqual(invocation?.approvalRequired, true)
+      assert.strictEqual(invocation?.status, "waiting_for_approval")
     })
   )
 
