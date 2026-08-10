@@ -263,6 +263,17 @@ export function collectReviewProgressCollectionTransitionFailures(
         continue
       }
 
+      const currentObservedSourceIds = new Set(collection.observedSourceIds)
+      if (
+        previousCollection.observedSourceIds.some(
+          (sourceId) => !currentObservedSourceIds.has(sourceId)
+        )
+      ) {
+        failures.push(
+          `collection ${collection.id} observedSourceIds removed prior-page evidence within one scan`
+        )
+      }
+
       const snapshotChanged =
         hashReviewProgressValue(collectionSnapshotState(previousCollection)) !==
         hashReviewProgressValue(collectionSnapshotState(collection))

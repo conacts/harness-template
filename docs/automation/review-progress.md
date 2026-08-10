@@ -38,7 +38,9 @@ scan. A cursor, snapshot, item inventory, or exhaustion change without that
 page advancement is invalid. Omitted advancement, a larger jump, or claiming
 exhaustion without reading a page fails validation rather than creating false
 progress. A continuing scan must start at its previously recorded
-`nextCursor`; page counts cannot hide a skipped or unrelated cursor.
+`nextCursor`, and its observed stable-source inventory must grow monotonically
+across pages; page counts cannot hide a skipped cursor or discarded earlier
+evidence.
 
 When the next required chunk or page would exceed a pass budget, stop before
 reading it, append the next valid `codex-review-progress` manifest, release the

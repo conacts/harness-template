@@ -575,6 +575,57 @@ void test("binds the page ledger to actual cursor advancement", () => {
   )
 })
 
+void test("preserves observed source ids across pages of one collection scan", () => {
+  const firstComment = makeSource({
+    kind: "pr_comments",
+    id: "source:pr_comments:first-page",
+    tokens: [1],
+  })
+  const openComments = makeCollection("pr_comments", [firstComment.id], {
+    pageCount: 1,
+    lastCursor: "cursor:pr-comments:100",
+    nextCursor: "cursor:pr-comments:101",
+    exhausted: false,
+  })
+  const firstPageSnapshot = makeSnapshot({
+    sources: [firstComment],
+    collections: [openComments],
+  })
+  const initial = createReviewProgressManifest(firstPageSnapshot)
+  const reviewed = advanceReviewProgress(initial, firstPageSnapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+  })
+
+  const secondComment = makeSource({
+    kind: "pr_comments",
+    id: "source:pr_comments:second-page",
+    tokens: [1],
+  })
+  const replacedInventory = makeCollection("pr_comments", [secondComment.id], {
+    pageCount: 2,
+    lastCursor: "cursor:pr-comments:101",
+    nextCursor: null,
+    exhausted: true,
+  })
+  const secondPageSnapshot = makeSnapshot({
+    recordedAt: "2026-08-10T12:10:00.000Z",
+    sources: [secondComment],
+    collections: [replacedInventory],
+  })
+
+  assert.throws(
+    () =>
+      advanceReviewProgress(reviewed, secondPageSnapshot, {
+        coveredChunkIds: [secondComment.chunks[0].id],
+        collectionPages: { "collection:pr_comments": 1 },
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("observedSourceIds removed prior-page evidence within one scan")
+  )
+})
+
 void test("limits the initial collection scan to one pass budget", () => {
   const source = makeSource({ kind: "pr_comments", tokens: [1] })
   const collection = makeCollection("pr_comments", [source.id], { pageCount: 11 })
