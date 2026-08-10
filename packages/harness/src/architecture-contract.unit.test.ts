@@ -858,6 +858,66 @@ fs.copyFileSync(
     }
   })
 
+  it("scopes runtime-graph exceptions to the declaring workspace graph", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const contractDirectory = path.join(tempRoot, "packages/contract")
+    const providerDirectory = path.join(tempRoot, "packages/provider")
+    const classificationPath = path.join(tempRoot, "repository.classification.json")
+
+    try {
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(contractDirectory, mode, "core.mjs"),
+          `import "../../provider/${mode}/runtime-internal.mjs"\nexport const contract = true\n`
+        )
+        fs.writeFileSync(
+          path.join(providerDirectory, mode, "runtime.mjs"),
+          'import "./runtime-internal.mjs"\nexport const runtime = true\n'
+        )
+        fs.writeFileSync(
+          path.join(providerDirectory, mode, "runtime-internal.mjs"),
+          "export const internal = true\n"
+        )
+      }
+
+      const classificationSource = fs.readFileSync(classificationPath, "utf8")
+      const exception = {
+        dependency: "runtime-graph",
+        entrypoint: ".",
+        issue: "HAR-223",
+        reason: "The fixture permits only overlap with its own workspace runtime graph.",
+      }
+      const exceptedClassification = classificationSource.replace(
+        '"runtimeFree":["."]',
+        `"exceptions":[${JSON.stringify(exception)}],"runtimeFree":["."]`
+      )
+
+      expect(exceptedClassification).not.toBe(classificationSource)
+      fs.writeFileSync(classificationPath, exceptedClassification)
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(5)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "../provider/src/runtime-internal.mjs",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "../provider/dist/runtime-internal.mjs",
+            mode: "production",
+          }),
+        ])
+      )
+      expect(report.exceptions).toContainEqual(expect.objectContaining(exception))
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("rejects runtime-free targets inside a classified runtime-adapter graph", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")

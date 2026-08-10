@@ -126,10 +126,12 @@ Temporary exceptions belong beside the entrypoint declaration and must name an
 exact normalized dependency edge, a `HAR-*` issue, and a reason. The success
 report lists every tracked exception so it cannot become invisible baseline
 behavior. The reserved `runtime-graph` dependency temporarily exempts only the
-transitive classified-graph check for one named runtime-free entrypoint; use it
-only when a linked issue owns splitting an already-shared module graph. Provider,
-local runtime-boundary, and exact classified-target checks remain active. Remove
-the exception when the linked owner gap closes.
+transitive classified graph rooted in adapter or framework entrypoints from the
+same declaring workspace as the named runtime-free entrypoint. It does not
+exempt an unrelated workspace's graph. Use it only when a linked issue owns
+splitting an already-shared module graph. Provider, local runtime-boundary, and
+exact classified-target checks remain active. Remove the exception when the
+linked owner gap closes.
 
 Testing helpers live beside the package they support. Builders, factories, and
 scenario helpers belong in `src/testing/` and should be exported through a
