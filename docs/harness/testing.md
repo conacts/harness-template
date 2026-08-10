@@ -214,11 +214,9 @@ pnpm --filter <workspace> test:watch
   through `pnpm --filter cli test:int`; excluding it keeps `pnpm test` and
   `pnpm verify` self-contained after database setup.
 - Keep fast unit tests close to the code they cover.
-- Test files are excluded from the default 800-line file-size advisory because
-  long lifecycle and integration tests can be clearer as a single scenario file.
-  This is a pass, not a preference: run `pnpm file-lines:check:tests` when a
-  test file becomes hard to scan and consider splitting by lifecycle, scenario,
-  or fixture category.
+- When a test file becomes hard to scan, consider splitting it by lifecycle,
+  scenario, or fixture category. Keep one file when that makes the end-to-end
+  behavior and shared setup clearer.
 - Before hand-assembling test records, check for a package-local factory,
   builder, or scenario helper.
 - Put reusable test factories, builders, and scenario helpers in explicit

@@ -1,6 +1,7 @@
 import {
   ReviewProgressValidationError,
   canonicalize,
+  collectReviewProgressCollectionTransitionFailures,
   hashReviewProgressValue,
   isPlainObject,
 } from "./review-progress-shared.mjs"
@@ -148,6 +149,15 @@ export function assertReviewProgressChain(manifests) {
         throw new ReviewProgressValidationError([
           "review-progress chain changed its Linear issue or pull request",
         ])
+      }
+      const latestPass = manifest.passes.at(-1)
+      const transitionFailures = collectReviewProgressCollectionTransitionFailures(
+        previous,
+        manifest,
+        latestPass?.collectionPages
+      )
+      if (transitionFailures.length > 0) {
+        throw new ReviewProgressValidationError(transitionFailures)
       }
       assertReconciliationLineage(previous, manifest)
     }

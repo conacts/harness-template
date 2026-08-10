@@ -275,14 +275,13 @@ document for the change and the complete rule set that applies.
   only the API and web app on deterministic direct ports without portless or
   Drizzle Studio.
 - Use Oxlint for linting through the root `pnpm lint` command and root
-  `.oxlintrc.json` configuration. `pnpm lint` is the fast standard-rule loop
-  and also runs the non-failing file line-count advisory for non-test files
-  above 800 lines. Large files and PRs remain reviewable; inspect the complete
-  change, then recommend a coherent split only when it materially improves
-  delivery. Never use the advisory itself as a review gate. Use
-  `pnpm file-lines:check:tests` when you explicitly want to include tests in
-  that advisory. Keep `import/no-cycle` enabled so runtime
+  `.oxlintrc.json` configuration. `pnpm lint` is the fast standard-rule loop.
+  Keep `import/no-cycle` enabled so runtime
   dependency cycles fail the lint gate while type-only imports remain exempt.
+  File and module shape remain qualitative architecture concerns. Review the
+  actual diff and recommend coherent staging only when dependency boundaries,
+  risk, or independent delivery value supports it; no fixed changed-line count
+  controls review eligibility or workflow state.
   Use `pnpm lint:type-aware` for the slower Oxlint/tsgolint project-graph pass
   and `pnpm lint:all` for the full lint contract. `ci:pr`, `verify`, and
   exact-head signoff run `lint:all`. Both lint modes cap their current warning

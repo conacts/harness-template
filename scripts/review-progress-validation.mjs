@@ -186,6 +186,10 @@ export function validateReviewProgressManifest(manifest) {
   const collections = objectArray(manifest.collections, "collections", failures)
   /** @type {Set<string>} */
   const collectionIds = new Set()
+  /** @type {Set<string>} */
+  const collectionKinds = new Set()
+  /** @type {Set<string>} */
+  const collectionScanIds = new Set()
   for (const collection of collections) {
     if (typeof collection.id !== "string" || collection.id.length === 0) {
       failures.push("collection id must be a non-empty string")
@@ -196,9 +200,17 @@ export function validateReviewProgressManifest(manifest) {
     }
     if (typeof collection.kind !== "string" || collection.kind.length === 0) {
       failures.push(`collection ${String(collection.id)} is missing kind`)
+    } else if (collectionKinds.has(collection.kind)) {
+      failures.push(`duplicate collection kind ${collection.kind}`)
+    } else {
+      collectionKinds.add(collection.kind)
     }
     if (typeof collection.scanId !== "string" || collection.scanId.length === 0) {
       failures.push(`collection ${String(collection.id)} is missing scanId`)
+    } else if (collectionScanIds.has(collection.scanId)) {
+      failures.push(`duplicate collection scanId ${collection.scanId}`)
+    } else {
+      collectionScanIds.add(collection.scanId)
     }
     if (
       typeof collection.snapshotHash !== "string" ||
@@ -213,6 +225,8 @@ export function validateReviewProgressManifest(manifest) {
     }
     if (!Number.isInteger(collection.pageCount) || collection.pageCount < 0) {
       failures.push(`collection ${String(collection.id)} has an invalid pageCount`)
+    } else if (manifest.pass === 0 && collection.pageCount > REVIEW_COLLECTION_PASS_PAGE_BUDGET) {
+      failures.push(`collection ${String(collection.id)} exceeds the pass-0 collection page budget`)
     }
     if (!Number.isInteger(collection.itemCount) || collection.itemCount < 0) {
       failures.push(`collection ${String(collection.id)} has an invalid itemCount`)

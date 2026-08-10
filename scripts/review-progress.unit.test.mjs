@@ -92,7 +92,7 @@ function makeCollection(kind, sourceIds, overrides = {}) {
 }
 
 /**
- * @param {{ diffTokens?: number[], recordedAt?: string, sources?: ReviewProgressSnapshotSource[], collections?: ReviewProgressCollection[], base?: string, head?: string }} [options]
+ * @param {{ diffTokens?: number[], recordedAt?: string, sources?: ReviewProgressSnapshotSource[], collections?: ReviewProgressCollection[], base?: string, head?: string, linearIssue?: string, pullRequest?: number }} [options]
  * @returns {ReviewProgressSnapshot}
  */
 function makeSnapshot({
@@ -102,6 +102,8 @@ function makeSnapshot({
   collections: collectionOverrides = [],
   base = baseSha,
   head = headSha,
+  linearIssue = "HAR-229",
+  pullRequest = 240,
 } = {}) {
   const overrideByKind = new Map(sourceOverrides.map((source) => [source.kind, source]))
   const sources = REQUIRED_REVIEW_SOURCE_KINDS.map(
@@ -126,14 +128,37 @@ function makeSnapshot({
   })
 
   return {
-    linearIssue: "HAR-229",
-    pullRequest: 240,
+    linearIssue,
+    pullRequest,
     baseSha: base,
     headSha: head,
     recordedAt,
     sources,
     collections,
   }
+}
+
+/**
+ * @param {ReviewProgressSnapshot} snapshot
+ * @param {string} version
+ * @returns {ReviewProgressCollection[]}
+ */
+function makeFreshCollections(snapshot, version) {
+  return REQUIRED_REVIEW_COLLECTION_KINDS.map((kind) => {
+    const sourceIds = snapshot.sources
+      .filter((source) => source.collectionId === `collection:${kind}`)
+      .map((source) => source.id)
+      .sort((left, right) => left.localeCompare(right))
+    return makeCollection(kind, sourceIds, {
+      scanId: `scan:${kind}:${version}`,
+      snapshotHash: hashReviewProgressValue({ kind, sourceIds, version }),
+    })
+  })
+}
+
+/** @param {readonly ReviewProgressCollection[]} collections */
+function pageLedger(collections) {
+  return Object.fromEntries(collections.map((collection) => [collection.id, collection.pageCount]))
 }
 
 /**
@@ -208,9 +233,8 @@ void test("advances a review larger than 120k through bounded passes without hum
 void test("requires every collection to be exhausted before completion", () => {
   const prCommentsSource = makeSource({ kind: "pr_comments", tokens: [1] })
   const openComments = makeCollection("pr_comments", [prCommentsSource.id], {
-    pageCount: 10,
-    lastCursor: "cursor:pr-comments:1000",
-    nextCursor: "cursor:pr-comments:1001",
+    lastCursor: "cursor:pr-comments:100",
+    nextCursor: "cursor:pr-comments:101",
     exhausted: false,
   })
   const snapshot = makeSnapshot({
@@ -220,7 +244,7 @@ void test("requires every collection to be exhausted before completion", () => {
   const initial = createReviewProgressManifest(snapshot)
   const reviewed = advanceReviewProgress(initial, snapshot, {
     coveredChunkIds: allRemainingChunkIds(initial),
-    collectionPages: { "collection:pr_comments": 10 },
+    collectionPages: {},
   })
 
   assert.equal(reviewed.status, "in_progress")
@@ -242,7 +266,41 @@ void test("requires every collection to be exhausted before completion", () => {
   )
 })
 
-void test("reuses unchanged evidence while queueing head, base, check, and conversation changes", () => {
+void test("rejects reconciliation across Linear issue or pull-request identities", () => {
+  const snapshot = makeSnapshot()
+  const initial = createReviewProgressManifest(snapshot)
+
+  assert.throws(
+    () =>
+      advanceReviewProgress(
+        initial,
+        { ...snapshot, linearIssue: "HAR-230" },
+        {
+          coveredChunkIds: [],
+          collectionPages: {},
+        }
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("snapshot Linear issue HAR-230 does not match manifest HAR-229")
+  )
+  assert.throws(
+    () =>
+      advanceReviewProgress(
+        initial,
+        { ...snapshot, pullRequest: 241 },
+        {
+          coveredChunkIds: [],
+          collectionPages: {},
+        }
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("snapshot pull request 241 does not match manifest 240")
+  )
+})
+
+void test("requires every collection to rescan on a changed key while reusing unchanged chunks", () => {
   const initialSnapshot = makeSnapshot()
   const initial = createReviewProgressManifest(initialSnapshot)
   const complete = advanceReviewProgress(initial, initialSnapshot, {
@@ -279,9 +337,43 @@ void test("reuses unchanged evidence while queueing head, base, check, and conve
   changedSnapshot.sources.push(originalPrComments)
   changedSnapshot.sources.sort((left, right) => left.id.localeCompare(right.id))
 
+  assert.throws(
+    () =>
+      advanceReviewProgress(complete, changedSnapshot, {
+        coveredChunkIds: [],
+        collectionPages: {},
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("must use a fresh scanId after the base/head key changes")
+  )
+
+  changedSnapshot.collections = makeFreshCollections(changedSnapshot, "changed-head")
+  const staleChecks = makeCollection(
+    "checks",
+    changedSnapshot.sources
+      .filter((source) => source.collectionId === "collection:checks")
+      .map((source) => source.id)
+  )
+  changedSnapshot.collections = changedSnapshot.collections.map((collection) =>
+    collection.kind === "checks" ? staleChecks : collection
+  )
+  assert.throws(
+    () =>
+      advanceReviewProgress(complete, changedSnapshot, {
+        coveredChunkIds: [],
+        collectionPages: pageLedger(changedSnapshot.collections),
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("collection collection:checks must use a fresh scanId")
+  )
+
+  changedSnapshot.collections = makeFreshCollections(changedSnapshot, "changed-head")
+
   const reconciled = advanceReviewProgress(complete, changedSnapshot, {
     coveredChunkIds: [],
-    collectionPages: {},
+    collectionPages: pageLedger(changedSnapshot.collections),
   })
 
   assert.equal(reconciled.key, `${nextBaseSha}:${nextHeadSha}`)
@@ -312,6 +404,160 @@ void test("reuses unchanged evidence while queueing head, base, check, and conve
     { coveredChunkIds: allRemainingChunkIds(reconciled), collectionPages: {} }
   )
   assert.equal(completedChangedHead.status, "complete")
+})
+
+void test("binds the page ledger to actual cursor advancement", () => {
+  const prCommentsSource = makeSource({ kind: "pr_comments", tokens: [1] })
+  const openComments = makeCollection("pr_comments", [prCommentsSource.id], {
+    pageCount: 1,
+    lastCursor: "cursor:pr-comments:100",
+    nextCursor: "cursor:pr-comments:101",
+    exhausted: false,
+  })
+  const snapshot = makeSnapshot({
+    sources: [prCommentsSource],
+    collections: [openComments],
+  })
+  const initial = createReviewProgressManifest(snapshot)
+  const reviewed = advanceReviewProgress(initial, snapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+  })
+
+  const nextOpenComments = makeCollection("pr_comments", [prCommentsSource.id], {
+    pageCount: 2,
+    lastCursor: "cursor:pr-comments:101",
+    nextCursor: "cursor:pr-comments:201",
+    exhausted: false,
+  })
+  const nextOpenSnapshot = makeSnapshot({
+    recordedAt: "2026-08-10T12:10:00.000Z",
+    sources: [prCommentsSource],
+    collections: [nextOpenComments],
+  })
+
+  assert.throws(
+    () =>
+      advanceReviewProgress(reviewed, nextOpenSnapshot, {
+        coveredChunkIds: [],
+        collectionPages: {},
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("omitted its 1-page advancement")
+  )
+  assert.throws(
+    () =>
+      advanceReviewProgress(reviewed, nextOpenSnapshot, {
+        coveredChunkIds: [],
+        collectionPages: { "collection:pr_comments": 2 },
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("ledger does not match its 1-page advancement")
+  )
+
+  const oversizedJump = makeCollection("pr_comments", [prCommentsSource.id], {
+    pageCount: 12,
+    lastCursor: "cursor:pr-comments:1101",
+    nextCursor: "cursor:pr-comments:1201",
+    exhausted: false,
+  })
+  assert.throws(
+    () =>
+      advanceReviewProgress(
+        reviewed,
+        makeSnapshot({ sources: [prCommentsSource], collections: [oversizedJump] }),
+        {
+          coveredChunkIds: [],
+          collectionPages: { "collection:pr_comments": 11 },
+        }
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("advanced 11 pages above the per-pass budget")
+  )
+
+  const unscannedExhaustion = makeCollection("pr_comments", [prCommentsSource.id], {
+    pageCount: 1,
+    lastCursor: "cursor:pr-comments:100",
+    nextCursor: null,
+    exhausted: true,
+  })
+  assert.throws(
+    () =>
+      advanceReviewProgress(
+        reviewed,
+        makeSnapshot({ sources: [prCommentsSource], collections: [unscannedExhaustion] }),
+        { coveredChunkIds: [], collectionPages: {} }
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes(
+        "changed cursor, exhaustion, or snapshot state without page advancement"
+      )
+  )
+
+  const unscannedReplacement = makeCollection("pr_comments", [prCommentsSource.id], {
+    scanId: "scan:pr_comments:replacement",
+    pageCount: 0,
+    lastCursor: null,
+    nextCursor: null,
+    exhausted: true,
+  })
+  assert.throws(
+    () =>
+      advanceReviewProgress(
+        reviewed,
+        makeSnapshot({ sources: [prCommentsSource], collections: [unscannedReplacement] }),
+        { coveredChunkIds: [], collectionPages: {} }
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("cannot exhaust a new scan without reading a page")
+  )
+
+  const exhaustedComments = makeCollection("pr_comments", [prCommentsSource.id], {
+    pageCount: 2,
+    lastCursor: "cursor:pr-comments:101",
+    nextCursor: null,
+    exhausted: true,
+  })
+  const exhaustedSnapshot = makeSnapshot({
+    recordedAt: "2026-08-10T12:20:00.000Z",
+    sources: [prCommentsSource],
+    collections: [exhaustedComments],
+  })
+  const complete = advanceReviewProgress(reviewed, exhaustedSnapshot, {
+    coveredChunkIds: [],
+    collectionPages: { "collection:pr_comments": 1 },
+  })
+  assert.equal(complete.status, "complete")
+
+  const dishonestLedger = structuredClone(complete)
+  dishonestLedger.passes.at(-1).collectionPages["collection:pr_comments"] = 0
+  dishonestLedger.manifestHash = hashReviewProgressManifest(dishonestLedger)
+  const transcript = [initial, reviewed, dishonestLedger]
+    .map((manifest) => serializeReviewProgressMarker(manifest))
+    .join("\n")
+  assert.throws(
+    () => parseReviewProgressMarkers(transcript),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("ledger does not match its 1-page advancement")
+  )
+})
+
+void test("limits the initial collection scan to one pass budget", () => {
+  const source = makeSource({ kind: "pr_comments", tokens: [1] })
+  const collection = makeCollection("pr_comments", [source.id], { pageCount: 11 })
+  assert.throws(
+    () =>
+      createReviewProgressManifest(makeSnapshot({ sources: [source], collections: [collection] })),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("exceeds the pass-0 collection page budget")
+  )
 })
 
 void test("routes a finding from an incomplete pass through normal changes requested", () => {

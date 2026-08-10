@@ -317,7 +317,9 @@ readiness.
 
 Review-progress continuation never enters Published Partial Recovery. A valid
 large-review manifest keeps the issue in `In Review` for the next reviewer; it
-is neither unsigned implementation nor an external blocker.
+is neither unsigned implementation nor an external blocker. The janitor never
+derives routing labels, status, verdict, or merge behavior from change size or
+a reviewer staging recommendation.
 
 ## Ticket Blocker Recovery
 

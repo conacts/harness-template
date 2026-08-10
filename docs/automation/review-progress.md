@@ -32,6 +32,13 @@ most 10 pages in any collection. These limits bound one model invocation. They
 do not limit the total evidence a pull request may require and do not make a
 large pull request ineligible for review.
 
+The per-pass page ledger must equal the actual cumulative `pageCount` increase
+for each continuing scan, or the complete page count for a newly identified
+scan. A cursor, snapshot, item inventory, or exhaustion change without that
+page advancement is invalid. Omitted advancement, a larger jump, or claiming
+exhaustion without reading a page fails validation rather than creating false
+progress.
+
 When the next required chunk or page would exceed a pass budget, stop before
 reading it, append the next valid `codex-review-progress` manifest, release the
 review lease, and let a later independent read-only pass resume. Size alone
@@ -133,7 +140,8 @@ modules; prose and external prompts must not maintain a second permissive
 parser. A truncated
 marker, broken parent chain, duplicate source/chunk/pass, non-contiguous source
 coverage, stale coverage hash, unsupported failure code, incorrect derived
-status, or mismatched inventory/coverage/manifest hash fails validation.
+status, mismatched collection transition ledger, or mismatched
+inventory/coverage/manifest hash fails validation.
 
 ## Reconciliation And Reuse
 
@@ -149,13 +157,16 @@ Reconcile the complete current inventory by stable id and content hash:
 - record every reused, invalidated, removed, or finding-invalidated id in the
   new manifest lineage.
 
-A base or head change creates a new `baseSha:headSha` key and requires a current
-diff, changed-file inventory, checks, contracts, and exact-head verification
-inventory. Unchanged chunks from those and other sources may be reused only by
-id-and-hash equality. A conversation, Linear comment, review, thread, or check
-change starts a new collection scan; unchanged items may be reused, while new
-or changed items remain queued. Deletion is accepted only after exhaustion
-proves the item is absent.
+A base or head change creates a new `baseSha:headSha` key and requires every
+required collection to use a fresh scan id that did not appear in the prior
+manifest and to read at least one page under the new key. A prior exhausted
+cursor or snapshot hash never certifies the new key. The new inventory includes
+the current diff, changed files, checks, contracts, and exact-head verification.
+Unchanged chunks from those and other sources may be reused only by id-and-hash
+equality. A conversation, Linear comment, review, thread, or check change starts
+a new collection scan; unchanged items may be reused, while new or changed
+items remain queued. Deletion is accepted only after exhaustion proves the item
+is absent.
 
 Immediately before a final decision, refresh the PR head, base, collection
 freshness facts, unresolved threads, and checks. Any change requires another
@@ -206,6 +217,8 @@ review of the response head.
   current hash;
 - no source is pending reconciliation;
 - every required collection is exhausted with `nextCursor: null`;
+- the first collection inventory and every later collection transition stay
+  within their per-pass page budgets, with exact page-ledger and cursor proof;
 - completed and remaining coverage exactly match the source inventory;
 - no finding or required-input failure remains open; and
 - every manifest and parent hash validates.

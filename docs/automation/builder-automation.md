@@ -117,10 +117,9 @@ recorded_at: <timestamp>
 ```
 
 Use `ready` only when one observable outcome still fits one coherent PR with
-clear acceptance and verification boundaries. Likely package, line, file, or
-token count is planning evidence, not an automatic rejection. Record
-`review_passes: multiple` when the complete diff, discussion, contracts, or
-verification will likely need the resumable bounded-pass contract in
+clear acceptance and verification boundaries. Record `review_passes: multiple`
+when the complete diff, discussion, contracts, or verification will likely need
+the resumable bounded-pass contract in
 [`review-progress.md`](./review-progress.md). Multiple independently valuable
 outcomes or unresolved product shaping remain rejection signals; a large but
 coherent outcome does not.
@@ -131,7 +130,8 @@ still required, and propose the smallest blocker-linked child outcomes without
 promoting them. The queue promoter or human owner must independently revalidate
 those children. This correction is successful admission control, not a failed
 builder run. Never use `required_split` solely because review requires multiple
-passes or a file exceeds the advisory line-count threshold.
+passes. Recommend coherent staging only when the actual diff, dependency
+boundaries, risk, or independent delivery value supports it.
 
 ## Lock And Claim
 
@@ -214,9 +214,8 @@ criteria contain multiple independently valuable outcomes that cannot form one
 coherent PR, stop before further expansion. Finish and publish only a coherent
 independently valuable slice when the issue already authorizes that outcome.
 Otherwise preserve the branch, record the exact split or product decision
-required, and use `Has Questions`; never use model-input size or the 800-line
-advisory as the split reason, and never misclassify scope ambiguity as hands-on
-human assistance.
+required, and use `Has Questions`. Review-pass count does not justify a split,
+and scope ambiguity is not hands-on human assistance.
 
 ## Verification And Signoff
 

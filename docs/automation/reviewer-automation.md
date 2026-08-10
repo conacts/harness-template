@@ -96,6 +96,9 @@ Keep Linear `In Review` while progress is incomplete. Do not add
 record `verdict: blocked` solely because a PR, item, or collection is large.
 Reaching a pass budget records progress and the next cursor; it is not
 collection exhaustion. Do not summarize, sample, or omit required evidence.
+A reviewer may recommend coherent staging only after inspecting the actual
+diff, and only when dependency boundaries, risk, or independent delivery value
+supports it. That recommendation does not replace complete review coverage.
 
 Before a final decision, validate the complete ordered manifest chain with
 `pnpm review-progress:check -- --require-complete`, then re-read base/head,

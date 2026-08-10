@@ -2,7 +2,6 @@ import { assertReviewProgressManifest } from "./review-progress-validation.mjs"
 import {
   REQUIRED_REVIEW_COLLECTION_KINDS,
   REQUIRED_REVIEW_SOURCE_KINDS,
-  REVIEW_COLLECTION_PASS_PAGE_BUDGET,
   REVIEW_PASS_TOTAL_TOKEN_BUDGET,
   REVIEW_PROGRESS_SCHEMA_VERSION,
   ReviewProgressValidationError,
@@ -11,6 +10,7 @@ import {
   calculateStatus,
   clone,
   collectCoverage,
+  collectReviewProgressCollectionTransitionFailures,
   hashReviewProgressManifest,
   hashReviewProgressValue,
   normalizeSnapshotCollection,
@@ -154,6 +154,17 @@ function reuseMatchingCoverage(previousSource, nextSource) {
  * @returns {ReviewProgressManifest}
  */
 function reconcileManifest(manifest, snapshot) {
+  if (snapshot.linearIssue !== manifest.linearIssue) {
+    throw new ReviewProgressValidationError([
+      `snapshot Linear issue ${String(snapshot.linearIssue)} does not match manifest ${manifest.linearIssue}`,
+    ])
+  }
+  if (snapshot.pullRequest !== manifest.pullRequest) {
+    throw new ReviewProgressValidationError([
+      `snapshot pull request ${String(snapshot.pullRequest)} does not match manifest ${String(manifest.pullRequest)}`,
+    ])
+  }
+
   const next = clone(manifest)
   const previousSources = new Map(next.sources.map((source) => [source.id, source]))
   const previousFindings = next.findings
@@ -316,21 +327,13 @@ export function advanceReviewProgress(manifest, snapshot, reviewPass) {
       left.localeCompare(right)
     )
   )
-  for (const [collectionId, pageCount] of Object.entries(collectionPages)) {
-    if (!next.collections.some((collection) => collection.id === collectionId)) {
-      throw new ReviewProgressValidationError([
-        `pass records pages for unknown collection ${collectionId}`,
-      ])
-    }
-    if (
-      !Number.isInteger(pageCount) ||
-      pageCount < 0 ||
-      pageCount > REVIEW_COLLECTION_PASS_PAGE_BUDGET
-    ) {
-      throw new ReviewProgressValidationError([
-        `collection ${collectionId} uses an invalid per-pass page count`,
-      ])
-    }
+  const collectionTransitionFailures = collectReviewProgressCollectionTransitionFailures(
+    manifest,
+    next,
+    collectionPages
+  )
+  if (collectionTransitionFailures.length > 0) {
+    throw new ReviewProgressValidationError(collectionTransitionFailures)
   }
 
   for (const covered of coveredChunks) {

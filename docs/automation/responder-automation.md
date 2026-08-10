@@ -121,7 +121,9 @@ The responder does not complete or certify the prior head's review-progress
 coverage. Its new commit invalidates exact-head completion until a reviewer
 reconciles the new diff, conversation, threads, checks, contracts, and
 verification under `review-progress.md`. A large remaining inventory is normal
-review work, not human assistance.
+review work, not human assistance. Do not turn review size or a qualitative
+staging recommendation into a response label, status transition, or split
+requirement.
 
 Do not clear `status:needs-human` without evidence that the requested external
 action or decision is resolved. Do not treat a prior head's signoff as evidence

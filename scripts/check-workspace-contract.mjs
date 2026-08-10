@@ -436,13 +436,8 @@ function checkRootDevScripts() {
   }
 
   const lintScript = scripts.lint
-  if (
-    lintScript !==
-    "oxlint . --report-unused-disable-directives-severity=warn --max-warnings=0 && pnpm file-lines:check"
-  ) {
-    failures.push(
-      'root package script "lint" must enforce zero standard Oxlint warnings before the file-line advisory.'
-    )
+  if (lintScript !== "oxlint . --report-unused-disable-directives-severity=warn --max-warnings=0") {
+    failures.push('root package script "lint" must enforce zero standard Oxlint warnings.')
   }
 
   const typeAwareLintScript = scripts["lint:type-aware"]

@@ -188,6 +188,151 @@ export function normalizeSnapshotCollection(collection) {
   }
 }
 
+/** @param {ReviewProgressCollection} collection */
+function collectionSnapshotState(collection) {
+  return {
+    snapshotHash: collection.snapshotHash,
+    itemCount: collection.itemCount,
+    lastCursor: collection.lastCursor,
+    nextCursor: collection.nextCursor,
+    exhausted: collection.exhausted,
+    observedSourceIds: collection.observedSourceIds,
+  }
+}
+
+/** @param {ReviewProgressCollection} collection */
+function collectionCursorState(collection) {
+  return {
+    lastCursor: collection.lastCursor,
+    nextCursor: collection.nextCursor,
+    exhausted: collection.exhausted,
+  }
+}
+
+/**
+ * Validate the latest pass's collection-page ledger against the actual
+ * collection transition. Page counts are cumulative within one scan, so a new
+ * scan advances from zero while an existing scan advances from its prior
+ * count.
+ *
+ * @param {ReviewProgressManifest} previous
+ * @param {ReviewProgressManifest} current
+ * @param {unknown} collectionPages
+ * @returns {string[]}
+ */
+export function collectReviewProgressCollectionTransitionFailures(
+  previous,
+  current,
+  collectionPages
+) {
+  /** @type {string[]} */
+  const failures = []
+  if (!isPlainObject(collectionPages)) {
+    return ["collectionPages must be an object"]
+  }
+
+  const previousCollections = new Map(
+    previous.collections.map((collection) => [collection.id, collection])
+  )
+  const currentCollectionIds = new Set(current.collections.map((collection) => collection.id))
+  const previousScanIds = new Set(previous.collections.map((collection) => collection.scanId))
+  const reviewKeyChanged = previous.key !== current.key
+
+  for (const [collectionId, pageCount] of Object.entries(collectionPages)) {
+    if (!currentCollectionIds.has(collectionId)) {
+      failures.push(`pass records pages for unknown collection ${collectionId}`)
+    }
+    if (
+      !Number.isInteger(pageCount) ||
+      pageCount < 0 ||
+      pageCount > REVIEW_COLLECTION_PASS_PAGE_BUDGET
+    ) {
+      failures.push(`collection ${collectionId} uses an invalid per-pass page count`)
+    }
+  }
+
+  for (const collection of current.collections) {
+    const previousCollection = previousCollections.get(collection.id)
+    const continuesScan = previousCollection?.scanId === collection.scanId
+    let pagesAdvanced = collection.pageCount
+
+    if (continuesScan && previousCollection !== undefined) {
+      pagesAdvanced = collection.pageCount - previousCollection.pageCount
+      if (pagesAdvanced < 0) {
+        failures.push(`collection ${collection.id} pageCount moved backwards within one scan`)
+        continue
+      }
+
+      const snapshotChanged =
+        hashReviewProgressValue(collectionSnapshotState(previousCollection)) !==
+        hashReviewProgressValue(collectionSnapshotState(collection))
+      if (pagesAdvanced === 0 && snapshotChanged) {
+        failures.push(
+          `collection ${collection.id} changed cursor, exhaustion, or snapshot state without page advancement`
+        )
+      }
+      if (pagesAdvanced > 0 && previousCollection.exhausted) {
+        failures.push(`collection ${collection.id} advanced after its scan was exhausted`)
+      }
+      if (
+        pagesAdvanced > 0 &&
+        hashReviewProgressValue(collectionCursorState(previousCollection)) ===
+          hashReviewProgressValue(collectionCursorState(collection))
+      ) {
+        failures.push(`collection ${collection.id} pageCount advanced without cursor advancement`)
+      }
+    } else {
+      if (previousScanIds.has(collection.scanId)) {
+        failures.push(`collection ${collection.id} reuses a prior scanId for a new scan`)
+      }
+      if (pagesAdvanced === 0 && collection.exhausted) {
+        failures.push(
+          `collection ${collection.id} cannot exhaust a new scan without reading a page`
+        )
+      }
+    }
+
+    if (
+      reviewKeyChanged &&
+      current.requiredCollectionKinds.includes(collection.kind) &&
+      (continuesScan || previousScanIds.has(collection.scanId))
+    ) {
+      failures.push(
+        `collection ${collection.id} must use a fresh scanId after the base/head key changes`
+      )
+    }
+    if (
+      reviewKeyChanged &&
+      current.requiredCollectionKinds.includes(collection.kind) &&
+      pagesAdvanced === 0
+    ) {
+      failures.push(
+        `collection ${collection.id} must scan at least one page after the base/head key changes`
+      )
+    }
+
+    if (pagesAdvanced > REVIEW_COLLECTION_PASS_PAGE_BUDGET) {
+      failures.push(
+        `collection ${collection.id} advanced ${pagesAdvanced} pages above the per-pass budget`
+      )
+    }
+
+    if (Object.hasOwn(collectionPages, collection.id)) {
+      if (collectionPages[collection.id] !== pagesAdvanced) {
+        failures.push(
+          `collection ${collection.id} ledger does not match its ${pagesAdvanced}-page advancement`
+        )
+      }
+    } else if (pagesAdvanced > 0) {
+      failures.push(
+        `collection ${collection.id} omitted its ${pagesAdvanced}-page advancement from the pass ledger`
+      )
+    }
+  }
+
+  return failures
+}
+
 /** @param {ReviewProgressSource} source */
 export function sourceInventoryRecord(source) {
   return {
