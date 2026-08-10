@@ -171,13 +171,13 @@ aliases behind these canonical commands. Use `pnpm run doctor`, not
 not invoke this repo's script. Use `pnpm --silent run doctor` when an agent
 needs raw JSON without pnpm script headers.
 
-The canonical local service URLs are portless HTTPS URLs:
+The canonical local service URLs use Portless HTTP by default:
 
 ```txt
-https://web.<workspace>.localhost:<portless-proxy-port>
-https://api.<workspace>.localhost:<portless-proxy-port>
-https://email.<workspace>.localhost:<portless-proxy-port>
-https://studio.<workspace>.localhost:<portless-proxy-port>
+http://web.<workspace>.localhost:<portless-proxy-port>
+http://api.<workspace>.localhost:<portless-proxy-port>
+http://email.<workspace>.localhost:<portless-proxy-port>
+http://studio.<workspace>.localhost:<portless-proxy-port>
 ```
 
 Drizzle Studio is split between a hosted UI and a local bridge. The
@@ -186,16 +186,35 @@ hosted `https://local.drizzle.studio?port=<bridge-port>` UI. The direct bridge
 URL is available in `HARNESS_STUDIO_BRIDGE_DIRECT_URL` for diagnostics, but its
 root route returning `404 Not Found` is expected.
 
-The Portless HTTPS proxy leases an unprivileged port per worktree from the
-range beginning at `1355`, so starting it does not require `sudo`. Its route,
-lock, certificate, and proxy state are isolated under `.harness/portless` for
-that worktree. If its local certificate authority has not been trusted yet, run
-the proxy start command from an interactive terminal so the machine can prompt
-for certificate approval:
+The Portless proxy leases an unprivileged port per worktree from the range
+beginning at `1355`, so starting it does not require `sudo`. Its route, lock,
+and proxy state are isolated under `.harness/portless` for that worktree. HTTP
+mode does not create or wait for a local CA.
+
+To test TLS-specific behavior, opt the whole worktree into HTTPS in
+`harness.config.ts`; service-level protocol settings are intentionally invalid:
+
+```ts
+export default defineHarnessConfig({
+  portless: {
+    protocol: "https",
+  },
+})
+```
+
+Then regenerate runtime state and restart the current worktree:
 
 ```bash
-pnpm portless:proxy:start
+pnpm runtime:setup
+pnpm dev:cleanup
+pnpm dev
 ```
+
+The generated `PORTLESS_HTTPS=1` makes the selection explicit even when
+Portless has persisted an older proxy mode. Run the proxy start command from an
+interactive terminal if the machine needs first-time certificate approval.
+Switch `protocol` back to `"http"` or remove the override, then repeat the same
+three commands to roll back.
 
 Reference:
 
@@ -505,10 +524,11 @@ Only pull Production env when intentionally debugging a Production-only issue.
 - Postgres connection failure: confirm Docker or local Postgres is running,
   check whether Postgres is listening on another local port, and confirm root
   `.env.local` has the correct `HARNESS_POSTGRES_URL`.
-- Portless certificate or port error: run `pnpm portless:proxy:start` from an
-  interactive terminal. The proxy uses a worktree-specific unprivileged HTTPS
-  port and should not request `sudo`; a first-time certificate trust prompt may
-  still require approval.
+- Portless protocol or port error: run `pnpm runtime:setup`, then
+  `pnpm dev:cleanup`. The default HTTP proxy needs no certificate. For an
+  explicit HTTPS worktree, run `pnpm portless:proxy:start` from an interactive
+  terminal if first-time certificate trust still needs approval. The leased
+  proxy port is unprivileged and should not request `sudo` in either mode.
 - Stale local service registrations: run `pnpm dev:cleanup`.
 - CLI JSON mixed with pnpm lifecycle banners: use `pnpm --silent cli ...`.
 - Generated OpenAPI drift: run `pnpm openapi:generate`, then

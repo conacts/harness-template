@@ -255,11 +255,11 @@ The target local lifecycle is:
 4. `pnpm dev`: start one lifecycle supervisor that launches the API, product
    app, and marketing web app behind
    harness-named portless URLs such as
-   `https://app.<workspace>.localhost:<portless-proxy-port>` and
-   `https://web.<workspace>.localhost:<portless-proxy-port>`. The proxy port
+   `http://app.<workspace>.localhost:<portless-proxy-port>` and
+   `http://web.<workspace>.localhost:<portless-proxy-port>`. The proxy port
    and route state are leased per worktree. Package service scripts own these
    portless registrations so project-level aliases such as
-   `https://harness-template-<hash>.localhost:<portless-proxy-port>` do not appear in the route list.
+   `http://harness-template-<hash>.localhost:<portless-proxy-port>` do not appear in the route list.
    The supervisor isolates the service process group, forwards Ctrl-C, enforces
    bounded memory and PostCSS worker limits, and always runs current-worktree
    cleanup before exiting.
@@ -285,6 +285,11 @@ The target local lifecycle is:
 13. `pnpm verify:full`: run `pnpm verify` plus API e2e tests.
 
 These commands form the initial contract and will deepen as the harness grows.
+
+Local Portless URLs use HTTP by default, avoiding certificate installation and
+CA-readiness pauses. HTTPS remains an explicit global opt-in through
+`portless.protocol` in `harness.config.ts`; per-service protocol overrides are
+rejected so canonical URLs and proxy mode cannot drift.
 
 See [`docs/harness/signoff.md`](docs/harness/signoff.md) for the local CI
 contract, safety checks, pinned revision, and GitHub enforcement boundary. The
