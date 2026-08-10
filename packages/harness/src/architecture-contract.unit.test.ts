@@ -1066,6 +1066,123 @@ fs.copyFileSync(
     }
   })
 
+  it("expands wildcard runtime-adapter exports before walking their graphs", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+    const classificationPath = path.join(tempRoot, "repository.classification.json")
+
+    try {
+      const packageJsonSource = fs.readFileSync(packageJsonPath, "utf8")
+      const wildcardPackageJson = packageJsonSource.replace(
+        '"./runtime":{"production":{"default":"./dist/runtime.mjs"},"default":"./src/runtime.mjs"}',
+        '"./runtime/*":{"production":{"default":"./dist/runtime/*.mjs"},"default":"./src/runtime/*.mjs"}'
+      )
+      const classificationSource = fs.readFileSync(classificationPath, "utf8")
+      const wildcardClassification = classificationSource.replace(
+        '"runtimeAdapters":["./runtime"]',
+        '"runtimeAdapters":["./runtime/*"]'
+      )
+
+      expect(wildcardPackageJson).not.toBe(packageJsonSource)
+      expect(wildcardClassification).not.toBe(classificationSource)
+      fs.writeFileSync(packageJsonPath, wildcardPackageJson)
+      fs.writeFileSync(classificationPath, wildcardClassification)
+
+      for (const mode of ["src", "dist"]) {
+        fs.mkdirSync(path.join(packageDirectory, mode, "runtime"), { recursive: true })
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./runtime-internal.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime/item.mjs"),
+          'import "../runtime-internal.mjs"\nexport const runtime = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime-internal.mjs"),
+          "export const internal = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "src/runtime-internal.mjs",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "dist/runtime-internal.mjs",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("expands wildcard runtime-free exports into concrete cold-import probes", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+    const classificationPath = path.join(tempRoot, "repository.classification.json")
+
+    try {
+      const packageJsonSource = fs.readFileSync(packageJsonPath, "utf8")
+      const wildcardPackageJson = packageJsonSource.replace(
+        '"./runtime":',
+        '"./core/*":{"production":{"default":"./dist/core/*.mjs"},"default":"./src/core/*.mjs"},"./runtime":'
+      )
+      const classificationSource = fs.readFileSync(classificationPath, "utf8")
+      const wildcardClassification = classificationSource.replace(
+        '"runtimeFree":["."]',
+        '"runtimeFree":[".","./core/*"]'
+      )
+
+      expect(wildcardPackageJson).not.toBe(packageJsonSource)
+      expect(wildcardClassification).not.toBe(classificationSource)
+      fs.writeFileSync(packageJsonPath, wildcardPackageJson)
+      fs.writeFileSync(classificationPath, wildcardClassification)
+
+      for (const mode of ["src", "dist"]) {
+        fs.mkdirSync(path.join(packageDirectory, mode, "core"), { recursive: true })
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core/unsafe.mjs"),
+          'import "provider-sdk"\nexport const unsafe = true\n'
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.probes).toBe(12)
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "provider-sdk",
+            entrypoint: "./core/unsafe",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "provider-sdk",
+            entrypoint: "./core/unsafe",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it.each([
     {
       loader: "block-comment-bearing static import",
@@ -1140,6 +1257,19 @@ fs.copyFileSync(
       loader: "template-literal require",
       runtimeSource: "require(`./runtime-internal.mjs`)\nexport const runtime = true\n",
     },
+    {
+      loader: "URL-suffixed static import",
+      runtimeSource:
+        'import "./runtime-internal.mjs?adapter#classified"\nexport const runtime = true\n',
+    },
+    {
+      loader: "escaped static import",
+      runtimeSource: 'import "./runtime-intern\\u0061l.mjs"\nexport const runtime = true\n',
+    },
+    {
+      loader: "CommonJS module.require",
+      runtimeSource: 'module.require("./runtime-internal.mjs")\nexports.runtime = true\n',
+    },
   ])("rejects static $loader edges in a runtime graph", ({ runtimeSource }) => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
@@ -1174,6 +1304,35 @@ fs.copyFileSync(
           }),
         ])
       )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it("ignores module.require calls on a shadowed module parameter", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+
+    try {
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./runtime-internal.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime.mjs"),
+          'export const load = (module) => module.require("./runtime-internal.mjs")\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime-internal.mjs"),
+          "export const internal = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(6)
     } finally {
       fs.rmSync(tempRoot, { force: true, recursive: true })
     }

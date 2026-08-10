@@ -10,6 +10,7 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import path from "node:path"
+import { fileURLToPath, pathToFileURL } from "node:url"
 import ts from "typescript"
 
 const sourceExtensions = new Set([".cts", ".mts", ".ts", ".tsx"])
@@ -218,53 +219,87 @@ export function checkRuntimeFreeEntrypoints(options) {
       }
     }
 
-    for (const entrypoint of [
-      ...publicEntrypoints.runtimeAdapters,
-      ...publicEntrypoints.framework,
-    ]) {
-      nonRuntimeFreeSpecifiers.push(entrypointSpecifier(packageName, entrypoint))
+    /** @type {Map<string, Array<{ entrypoint: string, exportValue: unknown }>>} */
+    const expandedEntrypoints = new Map()
+
+    for (const entrypoint of roleAssignments.roles.keys()) {
       const exportValue = exportsMap[entrypoint]
 
-      for (const target of listExportTargets(exportValue)) {
-        const resolvedTarget = path.resolve(packageDirectory, target)
-        nonRuntimeFreeTargets.push(resolvedTarget)
-        const workspaceTargets = nonRuntimeFreeTargetsByWorkspace.get(workspace) ?? []
-        workspaceTargets.push(resolvedTarget)
-        nonRuntimeFreeTargetsByWorkspace.set(workspace, workspaceTargets)
+      if (exportValue === undefined) {
+        continue
       }
-    }
 
-    for (const entrypoint of publicEntrypoints.runtimeFree) {
-      const exportValue = exportsMap[entrypoint]
-      const sourceTarget = resolveExportTarget(exportValue, "source")
-      const productionTarget = resolveExportTarget(exportValue, "production")
+      const expansions = expandClassifiedEntrypoint({
+        entrypoint,
+        exportValue,
+        packageDirectory,
+      })
 
-      if (sourceTarget === null || productionTarget === null) {
+      if (entrypoint.includes("*") && expansions.length === 0) {
         failures.push(
           failure({
-            code: "RUNTIME_FREE_EXPORT_CONDITIONS_MISSING",
+            code: "PUBLIC_ENTRYPOINT_WILDCARD_TARGETS_MISSING",
             entrypoint,
-            message: "Runtime-free entrypoint needs source and production default exports.",
+            message: "Wildcard public entrypoint has no concrete executable export targets.",
             packageName,
             workspace,
           })
         )
-        continue
       }
 
-      contracts.push({
-        conditions: listUserExportConditions(exportValue),
-        entrypoint,
-        exceptions: publicEntrypoints.exceptions.filter(
-          (exception) => exception.entrypoint === entrypoint
-        ),
-        packageDirectory,
-        packageName,
-        productionTarget: path.resolve(packageDirectory, productionTarget),
-        providerDependencies: publicEntrypoints.providerDependencies,
-        sourceTarget: path.resolve(packageDirectory, sourceTarget),
-        workspace,
-      })
+      expandedEntrypoints.set(entrypoint, expansions)
+    }
+
+    for (const classifiedEntrypoint of [
+      ...publicEntrypoints.runtimeAdapters,
+      ...publicEntrypoints.framework,
+    ]) {
+      nonRuntimeFreeSpecifiers.push(entrypointSpecifier(packageName, classifiedEntrypoint))
+
+      for (const { exportValue } of expandedEntrypoints.get(classifiedEntrypoint) ?? []) {
+        for (const target of listExportTargets(exportValue)) {
+          const resolvedTarget = path.resolve(packageDirectory, target)
+          nonRuntimeFreeTargets.push(resolvedTarget)
+          const workspaceTargets = nonRuntimeFreeTargetsByWorkspace.get(workspace) ?? []
+          workspaceTargets.push(resolvedTarget)
+          nonRuntimeFreeTargetsByWorkspace.set(workspace, workspaceTargets)
+        }
+      }
+    }
+
+    for (const classifiedEntrypoint of publicEntrypoints.runtimeFree) {
+      for (const { entrypoint, exportValue } of expandedEntrypoints.get(classifiedEntrypoint) ??
+        []) {
+        const sourceTarget = resolveExportTarget(exportValue, "source")
+        const productionTarget = resolveExportTarget(exportValue, "production")
+
+        if (sourceTarget === null || productionTarget === null) {
+          failures.push(
+            failure({
+              code: "RUNTIME_FREE_EXPORT_CONDITIONS_MISSING",
+              entrypoint,
+              message: "Runtime-free entrypoint needs source and production default exports.",
+              packageName,
+              workspace,
+            })
+          )
+          continue
+        }
+
+        contracts.push({
+          conditions: listUserExportConditions(exportValue),
+          entrypoint,
+          exceptions: publicEntrypoints.exceptions
+            .filter((exception) => exception.entrypoint === classifiedEntrypoint)
+            .map((exception) => ({ ...exception, entrypoint })),
+          packageDirectory,
+          packageName,
+          productionTarget: path.resolve(packageDirectory, productionTarget),
+          providerDependencies: publicEntrypoints.providerDependencies,
+          sourceTarget: path.resolve(packageDirectory, sourceTarget),
+          workspace,
+        })
+      }
     }
   }
 
@@ -836,6 +871,81 @@ function listUserExportConditions(exportValue) {
 }
 
 /**
+ * @param {{ entrypoint: string, exportValue: unknown, packageDirectory: string }} input
+ * @returns {Array<{ entrypoint: string, exportValue: unknown }>}
+ */
+function expandClassifiedEntrypoint(input) {
+  if (!input.entrypoint.includes("*")) {
+    return [{ entrypoint: input.entrypoint, exportValue: input.exportValue }]
+  }
+
+  const sourceTarget = resolveExportTarget(input.exportValue, "source")
+  const targetPatterns =
+    sourceTarget?.includes("*") === true
+      ? [sourceTarget]
+      : listExportTargets(input.exportValue).filter((target) => target.includes("*"))
+  const files = walkPackageExportFiles(input.packageDirectory)
+  /** @type {Set<string>} */
+  const captures = new Set()
+
+  for (const targetPattern of targetPatterns) {
+    for (const file of files) {
+      const target = `./${relative(input.packageDirectory, file)}`
+      const capture = matchRepeatedWildcard(targetPattern, target)
+
+      if (capture !== null) {
+        captures.add(capture)
+      }
+    }
+  }
+
+  return [...captures]
+    .sort((left, right) => left.localeCompare(right))
+    .map((capture) => ({
+      entrypoint: input.entrypoint.replaceAll("*", capture),
+      exportValue: substituteExportWildcard(input.exportValue, capture),
+    }))
+}
+
+/** @param {unknown} value @param {string} capture @returns {unknown} */
+function substituteExportWildcard(value, capture) {
+  if (typeof value === "string") {
+    return value.replaceAll("*", capture)
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => substituteExportWildcard(item, capture))
+  }
+
+  const record = readRecord(value)
+
+  return record === null
+    ? value
+    : Object.fromEntries(
+        Object.entries(record).map(([key, item]) => [key, substituteExportWildcard(item, capture)])
+      )
+}
+
+/** @param {string} pattern @param {string} candidate @returns {string | null} */
+function matchRepeatedWildcard(pattern, candidate) {
+  const wildcardIndex = pattern.indexOf("*")
+
+  if (wildcardIndex === -1) {
+    return null
+  }
+
+  for (let end = wildcardIndex; end <= candidate.length; end += 1) {
+    const capture = candidate.slice(wildcardIndex, end)
+
+    if (pattern.replaceAll("*", capture) === candidate) {
+      return capture
+    }
+  }
+
+  return null
+}
+
+/**
  * @param {{
  *   repositoryRoot: string
  *   rootTargets: string[]
@@ -915,7 +1025,8 @@ function listRuntimeImportSpecifiers(file) {
       const isStaticLoader =
         node.expression.kind === ts.SyntaxKind.ImportKeyword ||
         (ts.isIdentifier(node.expression) &&
-          (node.expression.text === "require" || createRequireAliases.has(node.expression.text)))
+          (node.expression.text === "require" || createRequireAliases.has(node.expression.text))) ||
+        isUnshadowedModuleRequire(node.expression)
 
       if (isStaticLoader) {
         const specifier = readStaticModuleSpecifier(node.arguments[0])
@@ -1066,6 +1177,113 @@ function isCreateRequireFactory(expression, bindings) {
   )
 }
 
+/** @param {import("typescript").LeftHandSideExpression} expression */
+function isUnshadowedModuleRequire(expression) {
+  return (
+    ts.isPropertyAccessExpression(expression) &&
+    ts.isIdentifier(expression.expression) &&
+    expression.expression.text === "module" &&
+    expression.name.text === "require" &&
+    !isIdentifierShadowed(expression.expression)
+  )
+}
+
+/** @param {import("typescript").Identifier} identifier */
+function isIdentifierShadowed(identifier) {
+  /** @type {import("typescript").Node} */
+  let scope = identifier.parent
+
+  for (;;) {
+    if (ts.isFunctionLike(scope)) {
+      if (
+        scope.parameters.some((parameter) =>
+          bindingNameContains(parameter.name, identifier.text)
+        ) ||
+        ((ts.isFunctionDeclaration(scope) || ts.isFunctionExpression(scope)) &&
+          scope.name?.text === identifier.text)
+      ) {
+        return true
+      }
+    } else if (
+      ts.isCatchClause(scope) &&
+      scope.variableDeclaration !== undefined &&
+      bindingNameContains(scope.variableDeclaration.name, identifier.text) === true
+    ) {
+      return true
+    } else if (
+      (ts.isForStatement(scope) || ts.isForInStatement(scope) || ts.isForOfStatement(scope)) &&
+      scope.initializer !== undefined &&
+      ts.isVariableDeclarationList(scope.initializer) &&
+      scope.initializer.declarations.some((declaration) =>
+        bindingNameContains(declaration.name, identifier.text)
+      )
+    ) {
+      return true
+    }
+
+    if (ts.isSourceFile(scope) || ts.isBlock(scope)) {
+      for (const statement of scope.statements) {
+        if (statementDeclaresName(statement, identifier.text)) {
+          return true
+        }
+      }
+    }
+
+    if (ts.isSourceFile(scope)) {
+      break
+    }
+
+    scope = scope.parent
+  }
+
+  return false
+}
+
+/** @param {import("typescript").Statement} statement @param {string} name */
+function statementDeclaresName(statement, name) {
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.some((declaration) =>
+      bindingNameContains(declaration.name, name)
+    )
+  }
+
+  if (
+    (ts.isFunctionDeclaration(statement) ||
+      ts.isClassDeclaration(statement) ||
+      ts.isEnumDeclaration(statement)) &&
+    statement.name?.text === name
+  ) {
+    return true
+  }
+
+  if (ts.isImportEqualsDeclaration(statement)) {
+    return statement.name.text === name
+  }
+
+  if (!ts.isImportDeclaration(statement) || statement.importClause === undefined) {
+    return false
+  }
+
+  const clause = statement.importClause
+
+  return (
+    clause.name?.text === name ||
+    (clause.namedBindings !== undefined &&
+      (ts.isNamespaceImport(clause.namedBindings)
+        ? clause.namedBindings.name.text === name
+        : clause.namedBindings.elements.some((element) => element.name.text === name)))
+  )
+}
+
+/** @param {import("typescript").BindingName} binding @param {string} name */
+function bindingNameContains(binding, name) {
+  return ts.isIdentifier(binding)
+    ? binding.text === name
+    : binding.elements.some(
+        (element) => !ts.isOmittedExpression(element) && bindingNameContains(element.name, name)
+      )
+}
+
 /** @param {import("typescript").Expression | undefined} expression */
 function readStaticModuleSpecifier(expression) {
   return expression !== undefined &&
@@ -1125,7 +1343,7 @@ function resolveRepositoryImport(input) {
  */
 function resolveRepositoryImportWithAliases(input, seenAliases) {
   if (input.specifier.startsWith(".")) {
-    const target = resolveModuleFile(path.resolve(path.dirname(input.importer), input.specifier))
+    const target = resolveRelativeModuleSpecifier(input.importer, input.specifier)
     return target === null ? [] : [target]
   }
 
@@ -1196,6 +1414,16 @@ function resolveRepositoryImportWithAliases(input, seenAliases) {
     const resolved = resolveModuleFile(path.resolve(packageDirectory, substitutedTarget))
     return resolved === null ? [] : [resolved]
   })
+}
+
+/** @param {string} importer @param {string} specifier */
+function resolveRelativeModuleSpecifier(importer, specifier) {
+  try {
+    const targetUrl = new URL(specifier, pathToFileURL(importer))
+    return targetUrl.protocol === "file:" ? resolveModuleFile(fileURLToPath(targetUrl)) : null
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -1769,5 +1997,22 @@ function walkFiles(directory) {
     const absolutePath = path.join(directory, entry)
     const stat = statSync(absolutePath)
     return stat.isDirectory() ? walkFiles(absolutePath) : [absolutePath]
+  })
+}
+
+/** @param {string} directory @returns {string[]} */
+function walkPackageExportFiles(directory) {
+  if (!existsSync(directory)) {
+    return []
+  }
+
+  return readdirSync(directory).flatMap((entry) => {
+    if (entry === "node_modules") {
+      return []
+    }
+
+    const absolutePath = path.join(directory, entry)
+    const stat = statSync(absolutePath)
+    return stat.isDirectory() ? walkPackageExportFiles(absolutePath) : [absolutePath]
   })
 }

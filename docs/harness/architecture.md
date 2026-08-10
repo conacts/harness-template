@@ -93,16 +93,21 @@ denied external or workspace provider behind an internal specifier.
 Every source, production, and condition-specific target declared by a
 classified adapter or framework export, plus its transitive repository module
 graph, enters the repository-wide deny set. Declaration-only `types` targets
-are excluded because they do not create executable edges. A runtime-free export therefore
+are excluded because they do not create executable edges. Wildcard role keys
+are expanded to the concrete package files they export before adapter graphs
+are walked or runtime-free public specifiers are probed; a wildcard role with
+no concrete executable target fails classification instead of silently running
+zero checks. A runtime-free export therefore
 cannot bypass the boundary by importing an internal child of a classified
 entrypoint directly, by reaching that child through the owning package's
 `imports` aliases, or by selecting a non-default Node export branch.
 Static binding imports, re-exports, side-effect imports, dynamic imports, and
 static calls through aliases created from named, namespace, or default
-`node:module` imports of `createRequire` remain part of that graph. The checker
-parses module syntax, including import trivia and dynamic import options, while
-ignoring commented examples and specifier-level type-only imports or
-re-exports.
+`node:module` imports of `createRequire`, plus unshadowed CommonJS
+`module.require` calls, remain part of that graph. The checker parses decoded
+module specifiers with URL query and fragment semantics, including import
+trivia and dynamic import options, while ignoring commented examples,
+shadowed loader names, and specifier-level type-only imports or re-exports.
 Runtime-free targets contained in that transitive graph remain denied; their
 runtime-free classification does not subtract them from the adapter or
 framework graph.
