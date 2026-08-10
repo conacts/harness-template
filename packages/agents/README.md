@@ -279,7 +279,8 @@ Vercel AI SDK v7 adapter in `src/sdk/ai-sdk/`:
   `@ai-sdk/workflow` usage at the runtime boundary.
 - `createAgentWorkflowCallbacks` records model-step lifecycle events as
   append-only run steps and records tool execution callbacks as durable
-  tool-call/tool-result steps.
+  tool-call/tool-result steps. The callbacks observe and link the invocation
+  created by the approval/execution kernel; they never claim or complete it.
 - `createAgentToolApprovalResponseMessage` creates the AI SDK approval response
   tool message needed to resume an approved or denied tool call.
 

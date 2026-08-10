@@ -144,10 +144,6 @@ function recordToolExecutionStartEffect<TTools extends ToolSet>(input: {
     })
     const toolInvocation = yield* input.agents.recordAgentToolInvocationEffect(context, {
       agentRunId: toolContext.agentRunId,
-      input: input.event.toolCall.input,
-      redactedInputJson: createToolCallbackMetadata(toolContext, input.event.toolCall.toolCallId),
-      startedAt: new Date(),
-      status: "running",
       toolCallId: input.event.toolCall.toolCallId,
       toolId: toolContext.toolId,
       toolName: toolContext.toolName,
@@ -185,17 +181,8 @@ function recordToolExecutionEndEffect<TTools extends ToolSet>(input: {
     const sequence = yield* input.agents.getNextAgentRunStepSequenceEffect(context, {
       agentRunId: toolContext.agentRunId,
     })
-    const status = input.event.success ? "completed" : "failed"
     const toolInvocation = yield* input.agents.recordAgentToolInvocationEffect(context, {
       agentRunId: toolContext.agentRunId,
-      completedAt: input.event.success ? new Date() : undefined,
-      error: input.event.success ? undefined : input.event.error,
-      failedAt: input.event.success ? undefined : new Date(),
-      input: input.event.toolCall.input,
-      output: input.event.success ? input.event.output : undefined,
-      redactedInputJson: metadata,
-      redactedOutputJson: input.event.success ? metadata : null,
-      status,
       toolCallId: input.event.toolCall.toolCallId,
       toolId: toolContext.toolId,
       toolName: toolContext.toolName,

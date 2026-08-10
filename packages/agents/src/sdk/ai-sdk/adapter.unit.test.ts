@@ -544,10 +544,18 @@ describe("AI SDK v7 agents adapter", () => {
         permissionSnapshot,
         run,
       })
+      const toolContext = {
+        ...runtimeContext,
+        toolId: "billing.charge",
+        toolName: "billing_charge",
+      }
       const approvalPolicy = createAgentAiSdkToolApproval(definition, {
         agents: service,
         context: testContext,
         run,
+      })
+      const callbacks = createAgentWorkflowCallbacks<{ readonly billing_charge: typeof aiTool }>({
+        agents: service,
       })
       const execute = aiTool.execute
 
@@ -558,11 +566,7 @@ describe("AI SDK v7 agents adapter", () => {
           approvalPolicy(
             { amount: 100 },
             {
-              context: {
-                ...runtimeContext,
-                toolId: "billing.charge",
-                toolName: "billing_charge",
-              },
+              context: toolContext,
               messages: [],
               toolCallId: "tool_call_approval_1",
             }
@@ -579,20 +583,53 @@ describe("AI SDK v7 agents adapter", () => {
         status: "approved",
       })
 
+      yield* Effect.promise(() =>
+        Promise.resolve(
+          callbacks.onToolExecutionStart({
+            messages: [],
+            stepNumber: 0,
+            toolCall: {
+              input: { amount: 100 },
+              toolCallId: "tool_call_approval_1",
+              toolName: "billing_charge",
+              type: "tool-call",
+            },
+            toolContext,
+          })
+        )
+      )
+
+      assert.strictEqual(repository.listToolInvocations()[0]?.status, "pending")
+
       const output = yield* Effect.promise(() =>
         Promise.resolve(
           execute(
             { amount: 100 },
             {
-              context: {
-                ...runtimeContext,
-                toolId: "billing.charge",
-                toolName: "billing_charge",
-              },
+              context: toolContext,
               messages: [],
               toolCallId: "tool_call_approval_1",
             }
           )
+        )
+      )
+
+      yield* Effect.promise(() =>
+        Promise.resolve(
+          callbacks.onToolExecutionEnd({
+            durationMs: 12,
+            messages: [],
+            output,
+            stepNumber: 0,
+            success: true,
+            toolCall: {
+              input: { amount: 100 },
+              toolCallId: "tool_call_approval_1",
+              toolName: "billing_charge",
+              type: "tool-call",
+            },
+            toolContext,
+          })
         )
       )
       const invocations = repository.listToolInvocations()
@@ -816,6 +853,29 @@ describe("AI SDK v7 agents adapter", () => {
       const callbacks = createAgentWorkflowCallbacks<{ readonly weather_lookup: typeof aiTool }>({
         agents: service,
       })
+      const approvalPolicy = createAgentAiSdkToolApproval(definition, {
+        agents: service,
+        context: testContext,
+        run,
+      })
+      const execute = aiTool.execute
+
+      assert.ok(execute)
+
+      const approvalRequired = yield* Effect.promise(() =>
+        Promise.resolve(
+          approvalPolicy(
+            { city: "Chicago" },
+            {
+              context: toolContext,
+              messages: [],
+              toolCallId: "tool_call_1",
+            }
+          )
+        )
+      )
+
+      assert.isFalse(approvalRequired)
 
       yield* Effect.promise(() =>
         Promise.resolve(
@@ -832,12 +892,29 @@ describe("AI SDK v7 agents adapter", () => {
           })
         )
       )
+      const invocationAfterStart = repository.listToolInvocations()[0]
+
+      assert.strictEqual(invocationAfterStart?.status, "pending")
+
+      const output = yield* Effect.promise(() =>
+        Promise.resolve(
+          execute(
+            { city: "Chicago" },
+            {
+              context: toolContext,
+              messages: [],
+              toolCallId: "tool_call_1",
+            }
+          )
+        )
+      )
+
       yield* Effect.promise(() =>
         Promise.resolve(
           callbacks.onToolExecutionEnd({
             durationMs: 12,
             messages: [],
-            output: { city: "Chicago", forecast: "sunny" },
+            output,
             stepNumber: 0,
             success: true,
             toolCall: {
