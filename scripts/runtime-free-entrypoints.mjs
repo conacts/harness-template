@@ -1702,7 +1702,7 @@ function variableDeclarationScopesIdentifier(declaration, identifier) {
     return false
   }
 
-  /** @type {import("typescript").Node | undefined} */
+  /** @type {import("typescript").Node} */
   let scope
 
   if ((declarationList.flags & ts.NodeFlags.BlockScoped) !== 0) {
@@ -1711,18 +1711,20 @@ function variableDeclarationScopesIdentifier(declaration, identifier) {
   } else {
     scope = declarationList.parent
 
-    while (scope !== undefined && !ts.isFunctionLike(scope) && !ts.isSourceFile(scope)) {
+    while (!ts.isFunctionLike(scope) && !ts.isSourceFile(scope)) {
       scope = scope.parent
     }
   }
 
-  for (let current = identifier.parent; current !== undefined; current = current.parent) {
+  for (let current = identifier.parent; ; current = current.parent) {
     if (current === scope) {
       return true
     }
-  }
 
-  return false
+    if (ts.isSourceFile(current)) {
+      return false
+    }
+  }
 }
 
 /**
