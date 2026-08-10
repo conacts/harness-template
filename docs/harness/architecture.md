@@ -80,7 +80,9 @@ cold-imports each declared runtime-free public specifier so Node resolves the
 default branch and every reachable nested set of declared user conditions, such
 as `browser` plus `development` or `react-server`. When CommonJS `require`
 selects a distinct public target, the checker also cold-requires its source and
-production branches under the same environment and user-condition matrix.
+production branches under the same environment and user-condition matrix. An
+export or import map that declares `node-addons` is also probed with Node's
+`--no-addons` mode so its fallback branch remains covered.
 Export-map targets are combined with conditions declared by package `imports`
 maps, including combinations contributed by separate import-map aliases, so
 the same consumer condition set reaches every active boundary. Export-map
@@ -115,8 +117,8 @@ Static binding imports, re-exports, side-effect imports, dynamic imports, and
 static calls through aliases created from named, namespace, or default
 `node:module` imports of `createRequire`, plus unshadowed CommonJS
 `module.require` or statically named `module["require"]` calls and inline calls
-through `createRequire` results, remain part of that graph. The checker parses
-decoded module specifiers with URL query and fragment semantics, including import
+through dot or computed `createRequire` results, remain part of that graph. The
+checker parses decoded module specifiers with URL query and fragment semantics, including import
 trivia, dynamic import options, and export-map roots, while ignoring commented
 examples, shadowed loader and `createRequire` factory names, and erased
 clause-level or specifier-level type-only imports or re-exports. Real

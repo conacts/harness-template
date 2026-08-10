@@ -42,6 +42,7 @@ const defaultProbeTimeoutMs = 10_000
  *   packageName: string
  *   productionRequireTarget: string | null
  *   productionTarget: string
+ *   probeWithoutAddons: boolean
  *   providerDependencies: string[]
  *   sourceRequireTarget: string | null
  *   sourceTarget: string
@@ -324,6 +325,9 @@ export function checkRuntimeFreeEntrypoints(options) {
               ? null
               : resolvePackageExportTarget(packageDirectory, productionRequireTarget),
           productionTarget: resolvePackageExportTarget(packageDirectory, productionTarget),
+          probeWithoutAddons:
+            hasPackageMappingCondition(exportValue, "node-addons") ||
+            importMappingValues.some((value) => hasPackageMappingCondition(value, "node-addons")),
           providerDependencies: publicEntrypoints.providerDependencies,
           sourceRequireTarget:
             sourceRequireTarget === null || sourceRequireTarget === sourceTarget
@@ -482,106 +486,118 @@ export function checkRuntimeFreeEntrypoints(options) {
         environments.push(["test-env", { NODE_ENV: "test" }])
       }
 
-      for (const conditions of [[], ...contract.conditionSets]) {
-        const importTargetValue = resolveExportTarget(
-          contract.exportValue,
-          mode,
-          contract.packageDirectory,
-          conditions
-        )
-        const requireTargetValue = resolveExportTarget(
-          contract.exportValue,
-          mode,
-          contract.packageDirectory,
-          conditions,
-          "require"
-        )
-        /** @type {Array<["import" | "require", string]>} */
-        const targets = []
+      const nodeAddonsModes = contract.probeWithoutAddons ? [true, false] : [true]
 
-        if (importTargetValue !== null) {
-          targets.push([
+      for (const nodeAddonsEnabled of nodeAddonsModes) {
+        for (const conditions of [[], ...contract.conditionSets]) {
+          const importTargetValue = resolveExportTarget(
+            contract.exportValue,
+            mode,
+            contract.packageDirectory,
+            conditions,
             "import",
-            resolvePackageExportTarget(contract.packageDirectory, importTargetValue),
-          ])
-        }
-        if (requireTargetValue !== null && requireTargetValue !== importTargetValue) {
-          targets.push([
+            nodeAddonsEnabled
+          )
+          const requireTargetValue = resolveExportTarget(
+            contract.exportValue,
+            mode,
+            contract.packageDirectory,
+            conditions,
             "require",
-            resolvePackageExportTarget(contract.packageDirectory, requireTargetValue),
-          ])
-        }
+            nodeAddonsEnabled
+          )
+          /** @type {Array<["import" | "require", string]>} */
+          const targets = []
 
-        for (const [moduleKind, target] of targets) {
-          const condition = [moduleKind === "require" ? "require" : null, ...conditions]
-            .filter((value) => value !== null)
-            .join(",")
-          const reportedCondition = condition.length === 0 ? null : condition
-
-          if (!existsSync(target)) {
-            failures.push(
-              failure({
-                code: "RUNTIME_FREE_ENTRYPOINT_TARGET_MISSING",
-                condition: reportedCondition,
-                entrypoint: contract.entrypoint,
-                message: `Resolved ${mode} ${moduleKind} target does not exist: ${relative(options.root, target)}.`,
-                mode,
-                packageName: contract.packageName,
-                workspace: contract.workspace,
-              })
-            )
-            continue
+          if (importTargetValue !== null) {
+            targets.push([
+              "import",
+              resolvePackageExportTarget(contract.packageDirectory, importTargetValue),
+            ])
+          }
+          if (requireTargetValue !== null && requireTargetValue !== importTargetValue) {
+            targets.push([
+              "require",
+              resolvePackageExportTarget(contract.packageDirectory, requireTargetValue),
+            ])
           }
 
-          for (const [environmentMode, environment] of environments) {
-            probes += 1
-            const result = runImportProbe({
-              classifiedNonRuntimeFreeSpecifiers,
-              classifiedNonRuntimeFreeRootTargets,
-              classifiedNonRuntimeFreeTargets: probeClassifiedNonRuntimeFreeTargets,
-              conditions,
-              contract,
-              environment,
-              mode,
-              moduleKind,
-              providerDependencies: probeProviderDependencies,
-              providerDependencyRoots,
-              probeTimeoutMs,
-              repositoryRoot: options.root,
-              target,
-            })
+          for (const [moduleKind, target] of targets) {
+            const condition = [
+              moduleKind === "require" ? "require" : null,
+              nodeAddonsEnabled ? null : "no-addons",
+              ...conditions,
+            ]
+              .filter((value) => value !== null)
+              .join(",")
+            const reportedCondition = condition.length === 0 ? null : condition
 
-            const probeFailure = readProbeFailure(result.stderr, environmentMode)
-            const terminationFailure = readProbeTerminationFailure(result, {
-              condition: reportedCondition,
-              contract,
-              environment: environmentMode,
-              mode,
-              probeTimeoutMs,
-            })
-            const completionFailure = readProbeCompletionFailure(result, {
-              condition: reportedCondition,
-              contract,
-              environment: environmentMode,
-              mode,
-            })
-
-            if (probeFailure !== null || completionFailure !== null || result.status !== 0) {
+            if (!existsSync(target)) {
               failures.push(
-                probeFailure ??
-                  terminationFailure ??
-                  completionFailure ??
-                  failure({
-                    code: "RUNTIME_FREE_COLD_IMPORT_FAILED",
-                    condition: reportedCondition,
-                    environment: environmentMode,
-                    entrypoint: contract.entrypoint,
-                    message: `${environmentMode}: ${compactProcessFailure(result)}`,
-                    mode,
-                    packageName: contract.packageName,
-                    workspace: contract.workspace,
-                  })
+                failure({
+                  code: "RUNTIME_FREE_ENTRYPOINT_TARGET_MISSING",
+                  condition: reportedCondition,
+                  entrypoint: contract.entrypoint,
+                  message: `Resolved ${mode} ${moduleKind} target does not exist: ${relative(options.root, target)}.`,
+                  mode,
+                  packageName: contract.packageName,
+                  workspace: contract.workspace,
+                })
               )
+              continue
+            }
+
+            for (const [environmentMode, environment] of environments) {
+              probes += 1
+              const result = runImportProbe({
+                classifiedNonRuntimeFreeSpecifiers,
+                classifiedNonRuntimeFreeRootTargets,
+                classifiedNonRuntimeFreeTargets: probeClassifiedNonRuntimeFreeTargets,
+                conditions,
+                contract,
+                environment,
+                mode,
+                moduleKind,
+                nodeAddonsEnabled,
+                providerDependencies: probeProviderDependencies,
+                providerDependencyRoots,
+                probeTimeoutMs,
+                repositoryRoot: options.root,
+                target,
+              })
+
+              const probeFailure = readProbeFailure(result.stderr, environmentMode)
+              const terminationFailure = readProbeTerminationFailure(result, {
+                condition: reportedCondition,
+                contract,
+                environment: environmentMode,
+                mode,
+                probeTimeoutMs,
+              })
+              const completionFailure = readProbeCompletionFailure(result, {
+                condition: reportedCondition,
+                contract,
+                environment: environmentMode,
+                mode,
+              })
+
+              if (probeFailure !== null || completionFailure !== null || result.status !== 0) {
+                failures.push(
+                  probeFailure ??
+                    terminationFailure ??
+                    completionFailure ??
+                    failure({
+                      code: "RUNTIME_FREE_COLD_IMPORT_FAILED",
+                      condition: reportedCondition,
+                      environment: environmentMode,
+                      entrypoint: contract.entrypoint,
+                      message: `${environmentMode}: ${compactProcessFailure(result)}`,
+                      mode,
+                      packageName: contract.packageName,
+                      workspace: contract.workspace,
+                    })
+                )
+              }
             }
           }
         }
@@ -829,6 +845,7 @@ function normalizePackageExports(value) {
  * @param {string} packageDirectory
  * @param {string[]} [userConditions]
  * @param {"import" | "require"} [moduleKind]
+ * @param {boolean} [nodeAddonsEnabled]
  * @returns {string | null}
  */
 function resolveExportTarget(
@@ -836,7 +853,8 @@ function resolveExportTarget(
   mode,
   packageDirectory,
   userConditions = [],
-  moduleKind = "import"
+  moduleKind = "import",
+  nodeAddonsEnabled = true
 ) {
   return resolvePackageMappingTarget(
     exportValue,
@@ -844,7 +862,8 @@ function resolveExportTarget(
     packageDirectory,
     userConditions,
     moduleKind,
-    "exports"
+    "exports",
+    nodeAddonsEnabled
   )
 }
 
@@ -855,6 +874,7 @@ function resolveExportTarget(
  * @param {string[]} userConditions
  * @param {"import" | "require"} moduleKind
  * @param {"exports" | "imports"} mappingKind
+ * @param {boolean} [nodeAddonsEnabled]
  * @returns {string | null}
  */
 function resolvePackageMappingTarget(
@@ -863,14 +883,15 @@ function resolvePackageMappingTarget(
   packageDirectory,
   userConditions,
   moduleKind,
-  mappingKind
+  mappingKind,
+  nodeAddonsEnabled = true
 ) {
   const activeConditions = new Set([
     "default",
     moduleKind,
     "module-sync",
     "node",
-    "node-addons",
+    ...(nodeAddonsEnabled ? ["node-addons"] : []),
     ...(mode === "production" ? ["production"] : []),
     ...userConditions,
   ])
@@ -904,17 +925,20 @@ function listResolvedPackageMappingTargets(value, packageDirectory, mappingKind)
   for (const mode of ["source", "production"]) {
     for (const conditions of conditionSets) {
       for (const moduleKind of ["import", "require"]) {
-        const target = resolvePackageMappingTarget(
-          value,
-          mode,
-          packageDirectory,
-          conditions,
-          moduleKind,
-          mappingKind
-        )
+        for (const nodeAddonsEnabled of [true, false]) {
+          const target = resolvePackageMappingTarget(
+            value,
+            mode,
+            packageDirectory,
+            conditions,
+            moduleKind,
+            mappingKind,
+            nodeAddonsEnabled
+          )
 
-        if (target !== null) {
-          targets.add(target)
+          if (target !== null) {
+            targets.add(target)
+          }
         }
       }
     }
@@ -1080,6 +1104,22 @@ function listUserExportConditionSets(exportValue) {
   visit(exportValue, [])
   return [...conditionSets.values()].sort((left, right) =>
     left.join("\0").localeCompare(right.join("\0"))
+  )
+}
+
+/** @param {unknown} value @param {string} condition @returns {boolean} */
+function hasPackageMappingCondition(value, condition) {
+  if (Array.isArray(value)) {
+    return value.some((item) => hasPackageMappingCondition(item, condition))
+  }
+
+  const record = readRecord(value)
+
+  return (
+    record !== null &&
+    Object.entries(record).some(
+      ([key, nested]) => key === condition || hasPackageMappingCondition(nested, condition)
+    )
   )
 }
 
@@ -1473,13 +1513,18 @@ function isCreateRequireFactory(expression, bindings) {
     return declarations !== undefined && !isIdentifierShadowed(expression, declarations)
   }
 
-  if (
-    ts.isPropertyAccessExpression(expression) &&
-    ts.isIdentifier(expression.expression) &&
-    expression.name.text === "createRequire"
-  ) {
-    const declarations = bindings.factoryObjects.get(expression.expression.text)
-    return declarations !== undefined && !isIdentifierShadowed(expression.expression, declarations)
+  const receiver = ts.isPropertyAccessExpression(expression)
+    ? expression.name.text === "createRequire"
+      ? expression.expression
+      : null
+    : ts.isElementAccessExpression(expression) &&
+        readStaticModuleSpecifier(expression.argumentExpression) === "createRequire"
+      ? expression.expression
+      : null
+
+  if (receiver !== null && ts.isIdentifier(receiver)) {
+    const declarations = bindings.factoryObjects.get(receiver.text)
+    return declarations !== undefined && !isIdentifierShadowed(receiver, declarations)
   }
 
   return false
@@ -1969,6 +2014,7 @@ function isRepositoryModule(repositoryRoot, target) {
  *   environment: NodeJS.ProcessEnv
  *   mode: "production" | "source"
  *   moduleKind: "import" | "require"
+ *   nodeAddonsEnabled: boolean
  *   probeTimeoutMs: number
  *   providerDependencies: string[]
  *   providerDependencyRoots: Array<{ dependency: string, root: string }>
@@ -1986,15 +2032,18 @@ function runImportProbe({
   environment,
   mode,
   moduleKind,
+  nodeAddonsEnabled,
   probeTimeoutMs,
   providerDependencies,
   providerDependencyRoots,
   repositoryRoot,
   target,
 }) {
-  const conditionParts = [moduleKind === "require" ? "require" : null, ...conditions].filter(
-    (value) => value !== null
-  )
+  const conditionParts = [
+    moduleKind === "require" ? "require" : null,
+    nodeAddonsEnabled ? null : "no-addons",
+    ...conditions,
+  ].filter((value) => value !== null)
   const condition = conditionParts.length === 0 ? null : conditionParts.join(",")
   const violationDirectory = mkdtempSync(path.join(tmpdir(), "runtime-free-probe-"))
   const completionFile = path.join(violationDirectory, "completed")
@@ -2038,6 +2087,10 @@ function runImportProbe({
 
     if (mode === "production") {
       args.push("--conditions=production")
+    }
+
+    if (!nodeAddonsEnabled) {
+      args.push("--no-addons")
     }
 
     for (const activeCondition of conditions) {

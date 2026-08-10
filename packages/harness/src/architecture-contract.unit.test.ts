@@ -222,6 +222,64 @@ describe("architecture contract checker", () => {
     }
   })
 
+  it("probes the default fallback selected when Node addons are disabled", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+    const packageJsonPath = path.join(packageDirectory, "package.json")
+
+    try {
+      const packageJson = readFixturePackageJson(packageJsonPath)
+
+      fs.writeFileSync(
+        packageJsonPath,
+        JSON.stringify({
+          ...packageJson,
+          exports: {
+            ...packageJson.exports,
+            ".": {
+              "node-addons": {
+                production: "./dist/core.mjs",
+                default: "./src/core.mjs",
+              },
+              default: {
+                production: "./dist/no-addons.mjs",
+                default: "./src/no-addons.mjs",
+              },
+            },
+          },
+        })
+      )
+
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "no-addons.mjs"),
+          'import "provider-sdk"\nexport const contract = true\n'
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.probes).toBe(12)
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            condition: "no-addons",
+            dependency: "provider-sdk",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            condition: "no-addons",
+            dependency: "provider-sdk",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
   it("probes user conditions declared by package import maps", () => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
@@ -2148,6 +2206,11 @@ process.exit(23)
         'import module from "node:module"\nconst load = module.createRequire(import.meta.url)\nload("./runtime-internal.cjs")\nexport const runtime = true\n',
     },
     {
+      importForm: "computed default imports",
+      runtimeSource:
+        'import module from "node:module"\nconst load = module["createRequire"](import.meta.url)\nload("./runtime-internal.cjs")\nexport const runtime = true\n',
+    },
+    {
       importForm: "named imports with call trivia",
       runtimeSource:
         'import { createRequire } from "node:module"\nconst load = createRequire(import.meta.url)\nload(/* runtime edge */ `./runtime-internal.cjs` /* runtime target */)\nexport const runtime = true\n',
@@ -2214,6 +2277,11 @@ process.exit(23)
       importForm: "default imports",
       runtimeSource:
         'import module from "node:module"\nmodule.createRequire(import.meta.url)("./runtime-internal.cjs")\nexport const runtime = true\n',
+    },
+    {
+      importForm: "computed namespace imports",
+      runtimeSource:
+        'import * as module from "node:module"\nmodule["createRequire"](import.meta.url)("./runtime-internal.cjs")\nexport const runtime = true\n',
     },
   ])(
     "follows inline createRequire calls from $importForm inside a classified runtime graph",
