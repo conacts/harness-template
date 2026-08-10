@@ -36,6 +36,7 @@ import {
   getRegisteredToolEffect,
   getRunPermissionSnapshotEffect,
   getToolDescriptorEffect,
+  registeredToolApprovalPolicyDecision,
   resolveToolApprovalRequiredEffect,
   resolveToolInvocationStatusEffect,
 } from "./tool-policy.js"
@@ -261,6 +262,8 @@ export function createAgentToolInvocationOperations(
     function* (context: AgentOrganizationContext, input: RecordAgentToolInvocationInput) {
       const preparedContext = snapshotAgentOrganizationContext(context)
       const preparedIdentity = snapshotAgentToolInvocationIdentity(input)
+      const registeredPolicyDecision =
+        Reflect.get(input, registeredToolApprovalPolicyDecision) === true
       const allowTerminalRun = isToolInvocationClosure(preparedIdentity)
 
       yield* assertContextEffect(preparedContext)
@@ -333,6 +336,7 @@ export function createAgentToolInvocationOperations(
             input: preparedInput,
             repository,
             allowTerminalRun,
+            registeredPolicyDecision,
           })
       )
     }
@@ -387,6 +391,7 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
   readonly input: PreparedAgentToolInvocationInput
   readonly repository: AgentsLifecycleRepository
   readonly allowTerminalRun?: boolean
+  readonly registeredPolicyDecision?: boolean
 }) {
   const policy = yield* resolveToolInvocationPolicyEffect({
     allowTerminalRun: input.allowTerminalRun,
@@ -414,7 +419,8 @@ export const recordAgentToolInvocationWithRepositoriesEffect = Effect.fn(
   const approvalRequired = yield* resolveToolApprovalRequiredEffect(
     input.descriptor,
     input.input.approvalRequired,
-    input.input.status
+    input.input.status,
+    input.registeredPolicyDecision
   )
   const status = yield* resolveToolInvocationStatusEffect(
     input.descriptor,

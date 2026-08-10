@@ -186,7 +186,9 @@ transformations are not applied again before the product effect runs. When a
 runtime adapter evaluates dynamic approval before execution, it persists both
 the pending no-approval decision and the waiting approval-required decision.
 Execution reuses that durable result instead of recomputing a stateful or
-message-sensitive policy.
+message-sensitive policy. Generic ledger callers cannot establish a dynamic
+pending approval decision; the reusable decision must come from the internal
+registered-policy evaluation path.
 
 Minimum tool boundary:
 

@@ -18,8 +18,13 @@ import {
   type AgentsToolExecutionKernelError,
 } from "./errors.js"
 import type { AgentToolInvocationRecord } from "./repository.js"
-import type { AgentsService, PreflightAgentToolInvocationResult } from "./service.js"
+import type {
+  AgentsService,
+  PreflightAgentToolInvocationResult,
+  RecordAgentToolInvocationInput,
+} from "./service.js"
 import { createAgentRunActor, createAgentRunAuthorization } from "./service/tool-authorization.js"
+import { registeredToolApprovalPolicyDecision } from "./service/tool-policy.js"
 
 export type ExecuteAgentToolInput<TInput, TOutput, TError> = {
   readonly agentRunId: string
@@ -42,7 +47,11 @@ export type ExecuteAgentToolResult<TOutput> = {
   readonly toolInvocation: AgentToolInvocationRecord
 }
 
-export type EvaluateAgentToolApprovalInput<TInput, TOutput, TError> = Pick<
+type RegisteredPolicyToolInvocationInput = RecordAgentToolInvocationInput & {
+  readonly [registeredToolApprovalPolicyDecision]: true
+}
+
+type EvaluateAgentToolApprovalInput<TInput, TOutput, TError> = Pick<
   ExecuteAgentToolInput<TInput, TOutput, TError>,
   | "agentRunId"
   | "agents"
@@ -55,39 +64,64 @@ export type EvaluateAgentToolApprovalInput<TInput, TOutput, TError> = Pick<
   readonly input: unknown
 }
 
-export function evaluateAgentToolApprovalEffect<TInput, TOutput, TError>(
-  input: EvaluateAgentToolApprovalInput<TInput, TOutput, TError>
+type PrepareAgentToolApprovalInput<TInput, TOutput, TError> = EvaluateAgentToolApprovalInput<
+  TInput,
+  TOutput,
+  TError
+> &
+  Pick<ExecuteAgentToolInput<TInput, TOutput, TError>, "redactedInputJson">
+
+export function prepareAgentToolApprovalEffect<TInput, TOutput, TError>(
+  input: PrepareAgentToolApprovalInput<TInput, TOutput, TError>
 ): Effect.Effect<boolean, AgentsToolExecutionKernelError> {
-  return prepareAgentToolExecutionEffect(input).pipe(
-    Effect.map(({ preparedExecution }) => preparedExecution.approvalRequired)
-  )
+  return Effect.gen(function* () {
+    const { preflight, preparedExecution } = yield* prepareAgentToolExecutionEffect(input)
+
+    if (preparedExecution.approvalRequired) {
+      return true
+    }
+
+    const pendingInput = {
+      [registeredToolApprovalPolicyDecision]: true,
+      agentRunId: input.agentRunId,
+      approvalRequired: false,
+      input: input.input,
+      redactedInputJson: resolveRedactedInputJson(input, preflight),
+      status: "pending",
+      toolCallId: input.toolCallId,
+      toolId: input.definition.id,
+      toolName: input.definition.toolName,
+    } satisfies RegisteredPolicyToolInvocationInput
+
+    yield* input.agents.recordAgentToolInvocationEffect(input.context, pendingInput)
+
+    return false
+  })
 }
 
 export function executeAgentToolEffect<TInput, TOutput, TError>(
   input: ExecuteAgentToolInput<TInput, TOutput, TError>
 ): Effect.Effect<ExecuteAgentToolResult<TOutput>, AgentsToolExecutionKernelError> {
   const now = input.now ?? (() => new Date())
-  const redactedInputJson =
-    input.redactedInputJson === undefined
-      ? createPresenceOnlySummary(input.definition.id, input.toolCallId, input.input)
-      : input.redactedInputJson
 
   return Effect.gen(function* () {
-    const { preparedExecution } = yield* prepareAgentToolExecutionEffect(input)
+    const { preflight, preparedExecution } = yield* prepareAgentToolExecutionEffect(input)
     const approvalRequired = preparedExecution.approvalRequired || input.approvalRequired === true
 
+    const pendingInput = {
+      [registeredToolApprovalPolicyDecision]: true,
+      agentRunId: input.agentRunId,
+      aiGenerationId: input.aiGenerationId,
+      approvalRequired,
+      input: input.input,
+      redactedInputJson: resolveRedactedInputJson(input, preflight),
+      status: "pending",
+      toolCallId: input.toolCallId,
+      toolId: input.definition.id,
+      toolName: input.definition.toolName,
+    } satisfies RegisteredPolicyToolInvocationInput
     const pendingInvocation = yield* input.agents
-      .recordAgentToolInvocationEffect(input.context, {
-        agentRunId: input.agentRunId,
-        aiGenerationId: input.aiGenerationId,
-        approvalRequired,
-        input: input.input,
-        redactedInputJson,
-        status: "pending",
-        toolCallId: input.toolCallId,
-        toolId: input.definition.id,
-        toolName: input.definition.toolName,
-      })
+      .recordAgentToolInvocationEffect(input.context, pendingInput)
       .pipe(
         Effect.mapError(
           (cause) =>
@@ -318,6 +352,24 @@ function createAuthorizedToolExecutionContext<TInput, TOutput, TError>(
 
 function unwrapRegisteredToolExecutionCause(cause: unknown): unknown {
   return cause instanceof ToolExecutionError ? cause.cause : cause
+}
+
+function resolveRedactedInputJson<TInput, TOutput, TError>(
+  input: Pick<
+    ExecuteAgentToolInput<TInput, TOutput, TError>,
+    "definition" | "redactedInputJson" | "toolCallId"
+  > & { readonly input: unknown },
+  preflight: PreflightAgentToolInvocationResult
+): AgentJsonObject | null | undefined {
+  if (input.redactedInputJson !== undefined) {
+    return input.redactedInputJson
+  }
+
+  if (preflight.toolInvocation) {
+    return undefined
+  }
+
+  return createPresenceOnlySummary(input.definition.id, input.toolCallId, input.input)
 }
 
 function createPresenceOnlySummary(

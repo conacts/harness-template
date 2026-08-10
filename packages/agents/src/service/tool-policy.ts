@@ -27,6 +27,10 @@ import { assertRecordWorkspaceScopeEffect } from "./scope.js"
 
 type AgentsToolPolicyRepository = Pick<AgentsRepository, "findAgentPermissionSnapshotByRunIdEffect">
 
+export const registeredToolApprovalPolicyDecision = Symbol(
+  "agents.registeredToolApprovalPolicyDecision"
+)
+
 export const getToolDescriptorEffect = Effect.fn("agents.service.getToolDescriptor")(function* (
   toolsService: ToolsService,
   toolId: string
@@ -156,7 +160,8 @@ export const resolveToolApprovalRequiredEffect = Effect.fn(
 )(function* (
   descriptor: ToolDescriptor,
   inputApprovalRequired: boolean | undefined,
-  inputStatus: AgentToolInvocationStatus | undefined
+  inputStatus: AgentToolInvocationStatus | undefined,
+  registeredPolicyDecision = false
 ) {
   if (descriptor.needsApproval === true) {
     return true
@@ -174,6 +179,19 @@ export const resolveToolApprovalRequiredEffect = Effect.fn(
 
   if (inputStatus === "waiting_for_approval") {
     return true
+  }
+
+  if (
+    descriptor.needsApproval === "dynamic" &&
+    inputApprovalRequired !== undefined &&
+    !registeredPolicyDecision
+  ) {
+    return yield* Effect.fail(
+      new AgentsInputError({
+        field: "approvalRequired",
+        message: `Tool ${descriptor.id} requires a registered policy evaluation before recording an approval decision.`,
+      })
+    )
   }
 
   if (inputApprovalRequired !== undefined) {

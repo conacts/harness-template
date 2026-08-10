@@ -521,6 +521,7 @@ describe("executeAgentToolEffect", () => {
       const requested = yield* fixture.service.requestAgentToolApprovalEffect(context, {
         agentRunId: fixture.runId,
         input: { apiToken: "reviewed", title: "Approved Packet" },
+        redactedInputJson: { title: "Approved Packet" },
         reason: "Test approval is required.",
         toolCallId: "tool_call_approval",
         toolId: definition.id,
@@ -566,7 +567,56 @@ describe("executeAgentToolEffect", () => {
       assert.strictEqual(executionCount, 1)
       assert.strictEqual(result.toolInvocation.id, requested.toolInvocation.id)
       assert.strictEqual(result.toolInvocation.status, "completed")
+      assert.deepStrictEqual(result.toolInvocation.redactedInputJson, {
+        title: "Approved Packet",
+      })
       assert.strictEqual(fixture.repository.listToolInvocations().length, 1)
+    })
+  )
+
+  it.effect("rejects caller-selected dynamic no-approval decisions", () =>
+    Effect.gen(function* () {
+      let policyEvaluationCount = 0
+      const definition = createDefinition(
+        () => Effect.succeed({ exportId: "export_dynamic_policy" }),
+        () => {
+          policyEvaluationCount += 1
+          return true
+        }
+      )
+      const fixture = yield* createFixtureEffect(definition)
+      const toolCallId = "tool_call_untrusted_dynamic_policy"
+      const recordError = yield* Effect.flip(
+        fixture.service.recordAgentToolInvocationEffect(context, {
+          agentRunId: fixture.runId,
+          approvalRequired: false,
+          input: { title: "Restricted Packet" },
+          status: "pending",
+          toolCallId,
+          toolId: definition.id,
+          toolName: definition.toolName,
+        })
+      )
+      const executionError = yield* Effect.flip(
+        executeAgentToolEffect({
+          agentRunId: fixture.runId,
+          agents: fixture.service,
+          context,
+          definition,
+          executionContext,
+          input: { title: "Restricted Packet" },
+          toolCallId,
+        })
+      )
+
+      assert.instanceOf(recordError, AgentsInputError)
+      assert.instanceOf(executionError, AgentsToolApprovalRequiredError)
+      assert.strictEqual(policyEvaluationCount, 1)
+      assert.strictEqual(fixture.repository.listToolInvocations()[0]?.approvalRequired, true)
+      assert.strictEqual(
+        fixture.repository.listToolInvocations()[0]?.status,
+        "waiting_for_approval"
+      )
     })
   )
 

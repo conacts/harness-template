@@ -170,10 +170,12 @@ digest and owns the atomic `pending -> running` claim. Runtime adapters that
 evaluate registered dynamic approval before execution persist both outcomes:
 `false` as a pending invocation and `true` through the waiting approval
 contract. The kernel reuses that durable decision instead of evaluating a
-stateful policy a second time. A `running` invocation
-requires reconciliation rather than automatic replay, preventing a failed
-completion write or concurrent request from repeating product work. The kernel
-does not create steps, artifacts, approval decisions, terminal run state, or
+stateful policy a second time. The public ledger-recording method cannot create
+a dynamic pending invocation from a caller-selected approval decision; only the
+internal registered-policy path can establish that reusable state. A `running`
+invocation requires reconciliation rather than automatic replay, preventing a
+failed completion write or concurrent request from repeating product work. The
+kernel does not create steps, artifacts, approval decisions, terminal run state, or
 product lifecycle audit; those remain explicit in their owning callers and
 product services.
 

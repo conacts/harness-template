@@ -11,7 +11,7 @@ import type { ToolApprovalInput, ToolDefinition } from "@repo/tools"
 import type { AgentJsonObject, AgentOrganizationContext } from "../../agents.js"
 import { AgentsSdkAdapterError } from "../../errors.js"
 import type { AgentsService } from "../../service/index.js"
-import { evaluateAgentToolApprovalEffect, executeAgentToolEffect } from "../../tool-execution.js"
+import { executeAgentToolEffect, prepareAgentToolApprovalEffect } from "../../tool-execution.js"
 import {
   agentWorkflowToolContextSchema,
   createAgentWorkflowServiceContext,
@@ -97,7 +97,7 @@ export function createAgentAiSdkToolApproval<TInput, TOutput, TError>(
     const context = createAgentWorkflowServiceContext(executionOptions.context)
     const executionContext = createAgentToolExecutionContext(executionOptions.context)
     const approvalRequired = await Effect.runPromise(
-      evaluateAgentToolApprovalEffect({
+      prepareAgentToolApprovalEffect({
         agents: options.agents,
         agentRunId: executionOptions.context.agentRunId,
         approvalMessages: executionOptions.messages,
@@ -105,46 +105,24 @@ export function createAgentAiSdkToolApproval<TInput, TOutput, TError>(
         definition,
         executionContext,
         input: toolInput,
+        redactedInputJson: createToolRedactionSummary(
+          definition.id,
+          executionOptions.toolCallId,
+          toolInput
+        ),
         toolCallId: executionOptions.toolCallId,
       }).pipe(
         Effect.mapError(
           (cause) =>
             new AgentsSdkAdapterError({
               cause,
-              operation: "evaluateAiSdkToolApproval",
+              operation: "prepareAiSdkToolApproval",
             })
         )
       )
     )
 
     if (!approvalRequired) {
-      await Effect.runPromise(
-        options.agents
-          .recordAgentToolInvocationEffect(context, {
-            agentRunId: executionOptions.context.agentRunId,
-            approvalRequired: false,
-            input: toolInput,
-            redactedInputJson: createToolRedactionSummary(
-              definition.id,
-              executionOptions.toolCallId,
-              toolInput
-            ),
-            status: "pending",
-            toolCallId: executionOptions.toolCallId,
-            toolId: definition.id,
-            toolName: definition.toolName,
-          })
-          .pipe(
-            Effect.mapError(
-              (cause) =>
-                new AgentsSdkAdapterError({
-                  cause,
-                  operation: "recordAiSdkToolApprovalDecision",
-                })
-            )
-          )
-      )
-
       return false
     }
 
