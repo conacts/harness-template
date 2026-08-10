@@ -394,4 +394,34 @@ describe("tools", () => {
       assert.instanceOf(error.cause, TestToolDomainError)
     })
   )
+
+  it.effect("evaluates dynamic approval through the registered definition", () =>
+    Effect.gen(function* () {
+      const tool = createRegisteredTool(
+        defineTool({
+          id: "billing.charge",
+          inputSchema: z.object({ amount: z.number() }),
+          needsApproval: ({ amount }) => amount >= 100,
+          outputSchema: z.object({ charged: z.boolean() }),
+          executeEffect: () => Effect.succeed({ charged: true }),
+        })
+      )
+      const context = buildToolExecutionContext()
+      const lowValueExecution = yield* tool.prepareExecutionEffect({
+        context,
+        input: { amount: 99 },
+        messages: [],
+        toolCallId: "tool_call_low_value",
+      })
+      const highValueExecution = yield* tool.prepareExecutionEffect({
+        context,
+        input: { amount: 100 },
+        messages: [],
+        toolCallId: "tool_call_high_value",
+      })
+
+      assert.isFalse(lowValueExecution.approvalRequired)
+      assert.isTrue(highValueExecution.approvalRequired)
+    })
+  )
 })

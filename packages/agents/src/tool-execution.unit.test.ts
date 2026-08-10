@@ -13,6 +13,7 @@ import {
   type ToolDefinition,
   type ToolExecutionContext,
   type ToolExecutionRequest,
+  type ToolNeedsApproval,
 } from "@repo/tools"
 
 import type { AgentOrganizationContext } from "./agents.js"
@@ -569,6 +570,78 @@ describe("executeAgentToolEffect", () => {
     })
   )
 
+  it.effect("enforces dynamic approval from the registered tool", () =>
+    Effect.gen(function* () {
+      let executionCount = 0
+      const definition = createDefinition(
+        () =>
+          Effect.sync(() => {
+            executionCount += 1
+            return { exportId: "export_dynamic_approval" }
+          }),
+        ({ title }) => title.startsWith("Restricted")
+      )
+      const fixture = yield* createFixtureEffect(definition)
+      const error = yield* Effect.flip(
+        executeAgentToolEffect({
+          agentRunId: fixture.runId,
+          agents: fixture.service,
+          approvalRequired: false,
+          context,
+          definition,
+          executionContext,
+          input: { title: "Restricted Packet" },
+          toolCallId: "tool_call_dynamic_approval",
+        })
+      )
+
+      assert.instanceOf(error, AgentsToolApprovalRequiredError)
+      assert.strictEqual(executionCount, 0)
+      assert.strictEqual(
+        fixture.repository.listToolInvocations()[0]?.status,
+        "waiting_for_approval"
+      )
+    })
+  )
+
+  it.effect("reuses dynamically approved transformed input for product execution", () =>
+    Effect.gen(function* () {
+      let transformCount = 0
+      let executedTitle: string | null = null
+      const inputSchema = z.object({ title: z.string() }).transform(({ title }) => {
+        transformCount += 1
+        return { title: `${title}:validated` }
+      })
+      const definition = defineTool({
+        executeEffect: ({ input }) => {
+          executedTitle = input.title
+          return Effect.succeed({ exportId: "export_transformed_input" })
+        },
+        id: "test.transformed_dynamic_approval",
+        inputSchema,
+        needsApproval: ({ title }) => title.startsWith("Restricted"),
+        outputSchema: createExportOutputSchema,
+        requiredPermissions: [{ permissions: ["create"], resource: "test_export" }],
+        strict: true,
+      })
+      const fixture = yield* createFixtureEffect(definition)
+
+      const result = yield* executeAgentToolEffect({
+        agentRunId: fixture.runId,
+        agents: fixture.service,
+        context,
+        definition,
+        executionContext,
+        input: { title: "Public Packet" },
+        toolCallId: "tool_call_transformed_dynamic_approval",
+      })
+
+      assert.strictEqual(transformCount, 1)
+      assert.strictEqual(executedTitle, "Public Packet:validated")
+      assert.strictEqual(result.toolInvocation.status, "completed")
+    })
+  )
+
   it.effect("derives approval binding from raw input instead of a supplied hash", () =>
     Effect.gen(function* () {
       let executionCount = 0
@@ -923,7 +996,7 @@ function createDefinition<TError>(
   execute: (
     request: ToolExecutionRequest<CreateExportInput>
   ) => Effect.Effect<{ readonly exportId: string }, TError>,
-  needsApproval = false
+  needsApproval: ToolNeedsApproval<CreateExportInput> = false
 ) {
   return defineTool({
     executeEffect: execute,

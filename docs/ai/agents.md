@@ -178,6 +178,12 @@ the run permission snapshot. Permission snapshot entries use the canonical
 `resource:permission` format, for example `documents:parse` or
 `billing:charge`.
 
+Static and dynamic approval policy is evaluated from the registered definition
+against schema-validated input and the authorized run context. A caller may
+request stricter approval, but cannot disable registry-required approval. The
+registry returns a prepared execution that reuses the validated input so schema
+transformations are not applied again before the product effect runs.
+
 Minimum tool boundary:
 
 ```ts
@@ -193,6 +199,7 @@ type RegisteredAgentTool = {
   readonly needsApproval: boolean | "dynamic"
   readonly strict: boolean
   readonly executeEffect: unknown
+  readonly prepareExecutionEffect: unknown
 }
 ```
 

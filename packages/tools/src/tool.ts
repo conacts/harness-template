@@ -129,6 +129,18 @@ export type RegisteredTool<TOutput = unknown> = {
   ) => Effect.Effect<TOutput, ToolsServiceError>
   readonly inputSchema: unknown
   readonly outputSchema: unknown
+  readonly prepareExecutionEffect: (
+    request: PrepareRegisteredToolExecutionRequest
+  ) => Effect.Effect<PreparedRegisteredToolExecution<TOutput>, ToolsServiceError>
+}
+
+export type PrepareRegisteredToolExecutionRequest = ToolApprovalOptions & {
+  readonly input: unknown
+}
+
+export type PreparedRegisteredToolExecution<TOutput> = {
+  readonly approvalRequired: boolean
+  readonly executeEffect: Effect.Effect<TOutput, ToolsServiceError>
 }
 
 export function defineTool<TInput, TOutput, TError = never>(
@@ -186,20 +198,66 @@ export function createRegisteredTool<TInput, TOutput, TError = never>(
 ): RegisteredTool<TOutput> {
   return {
     descriptor: describeTool(tool),
-    executeEffect: (request) =>
-      executeToolEffect(tool, request).pipe(
-        Effect.mapError((error) =>
-          isToolPrimitiveError(error)
-            ? error
-            : new ToolExecutionError({
-                toolId: tool.id,
-                cause: error,
-              })
-        )
-      ),
+    executeEffect: (request) => wrapRegisteredToolExecution(tool, executeToolEffect(tool, request)),
     inputSchema: tool.inputSchema,
     outputSchema: tool.outputSchema,
+    prepareExecutionEffect: (request) => prepareRegisteredToolExecutionEffect(tool, request),
   }
+}
+
+function prepareRegisteredToolExecutionEffect<TInput, TOutput, TError>(
+  tool: ToolDefinition<TInput, TOutput, TError>,
+  request: PrepareRegisteredToolExecutionRequest
+): Effect.Effect<PreparedRegisteredToolExecution<TOutput>, ToolsServiceError> {
+  return Effect.gen(function* () {
+    const input = yield* parseToolInputEffect(tool, request.input)
+    const needsApproval = tool.needsApproval
+    const approvalRequired =
+      typeof needsApproval === "function"
+        ? yield* Effect.tryPromise({
+            try: () =>
+              Promise.resolve(
+                needsApproval(input as ToolApprovalInput<TInput>, {
+                  context: request.context,
+                  messages: request.messages,
+                  toolCallId: request.toolCallId,
+                })
+              ),
+            catch: (cause) =>
+              new ToolExecutionError({
+                cause,
+                toolId: tool.id,
+              }),
+          })
+        : needsApproval
+
+    return {
+      approvalRequired,
+      executeEffect: wrapRegisteredToolExecution(
+        tool,
+        executePreparedToolEffect(tool, {
+          context: request.context,
+          input,
+        })
+      ),
+    }
+  })
+}
+
+function wrapRegisteredToolExecution<TInput, TOutput, TError>(
+  tool: ToolDefinition<TInput, TOutput, TError>,
+  effect: Effect.Effect<TOutput, ToolInputValidationError | ToolOutputValidationError | TError>
+): Effect.Effect<TOutput, ToolsServiceError> {
+  return effect.pipe(
+    Effect.mapError((error) =>
+      isToolPrimitiveError(error)
+        ? error
+        : new ToolExecutionError({
+            cause: error,
+            toolId: tool.id,
+          })
+    )
+  )
 }
 
 export function executeToolEffect<TInput, TOutput, TError = never>(
@@ -208,10 +266,20 @@ export function executeToolEffect<TInput, TOutput, TError = never>(
 ): Effect.Effect<TOutput, ToolInputValidationError | ToolOutputValidationError | TError> {
   return Effect.gen(function* () {
     const input = yield* parseToolInputEffect(tool, request.input)
-    const output = yield* tool.executeEffect({
+
+    return yield* executePreparedToolEffect(tool, {
       context: request.context,
       input,
     })
+  })
+}
+
+function executePreparedToolEffect<TInput, TOutput, TError>(
+  tool: ToolDefinition<TInput, TOutput, TError>,
+  request: ToolExecutionRequest<TInput>
+): Effect.Effect<TOutput, ToolOutputValidationError | TError> {
+  return Effect.gen(function* () {
+    const output = yield* tool.executeEffect(request)
 
     return yield* validateToolOutputEffect(tool, output)
   })

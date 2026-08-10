@@ -1291,6 +1291,11 @@ function createTestTools(): readonly RegisteredTool[] {
       executeEffect: () => Effect.succeed({ forecast: "sunny" }),
       inputSchema: {},
       outputSchema: {},
+      prepareExecutionEffect: () =>
+        Effect.succeed({
+          approvalRequired: false,
+          executeEffect: Effect.succeed({ forecast: "sunny" }),
+        }),
     },
     {
       descriptor: {
@@ -1305,6 +1310,11 @@ function createTestTools(): readonly RegisteredTool[] {
       executeEffect: () => Effect.succeed({ charged: true }),
       inputSchema: {},
       outputSchema: {},
+      prepareExecutionEffect: () =>
+        Effect.succeed({
+          approvalRequired: true,
+          executeEffect: Effect.succeed({ charged: true }),
+        }),
     },
   ]
 }

@@ -63,6 +63,7 @@ export function createAgentAiSdkTool<TInput, TOutput, TError>(
           executeAgentToolEffect({
             agents: options.agents,
             agentRunId: toolContext.agentRunId,
+            approvalMessages: executionOptions.messages,
             context,
             definition,
             executionContext,
