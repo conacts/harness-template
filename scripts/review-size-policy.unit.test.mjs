@@ -5,6 +5,8 @@ import path from "node:path"
 import test from "node:test"
 import { fileURLToPath } from "node:url"
 
+import { isPlainObject } from "./review-progress-shared.mjs"
+
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const thisFile = "scripts/review-size-policy.unit.test.mjs"
 const trackedFiles = execFileSync("git", ["ls-files", "-z"], {
@@ -121,9 +123,12 @@ void test("automation contracts keep staging guidance qualitative", () => {
     /never\s+derives\s+routing\s+labels,\s+status,\s+verdict,\s+or\s+merge\s+behavior/u
   )
 
+  /** @type {unknown} */
   const packageManifest = JSON.parse(
     readFileSync(path.join(repositoryRoot, "package.json"), "utf8")
   )
+  assert.ok(isPlainObject(packageManifest))
+  assert.ok(isPlainObject(packageManifest.scripts))
   assert.equal(
     packageManifest.scripts.lint,
     "oxlint . --report-unused-disable-directives-severity=warn --max-warnings=0"

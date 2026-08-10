@@ -256,7 +256,7 @@ export function collectReviewProgressCollectionTransitionFailures(
     const continuesScan = previousCollection?.scanId === collection.scanId
     let pagesAdvanced = collection.pageCount
 
-    if (continuesScan && previousCollection !== undefined) {
+    if (continuesScan) {
       pagesAdvanced = collection.pageCount - previousCollection.pageCount
       if (pagesAdvanced < 0) {
         failures.push(`collection ${collection.id} pageCount moved backwards within one scan`)
