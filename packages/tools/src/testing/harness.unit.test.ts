@@ -28,6 +28,7 @@ describe("harness dev tools", () => {
           description: "A non-mutating harness smoke-test tool for agent lifecycle journeys.",
           id: "harness.echo",
           needsApproval: false,
+          requiredActionIds: [],
           requiredPermissions: [
             {
               permissions: ["write"],

@@ -1,0 +1,41 @@
+import assert from "node:assert/strict"
+import { describe, it } from "vitest"
+
+import { createInvocationHash, createSanitizedToolErrorSummary } from "./tool-policy.js"
+
+describe("agent tool policy", () => {
+  it("binds sensitive input values into invocation hashes", () => {
+    const reviewed = createInvocationHash(
+      {
+        agentRunId: "agent_run_1",
+        input: { apiToken: "reviewed" },
+        toolId: "test.secure_action",
+      },
+      "input",
+      undefined
+    )
+    const replacement = createInvocationHash(
+      {
+        agentRunId: "agent_run_1",
+        input: { apiToken: "replacement" },
+        toolId: "test.secure_action",
+      },
+      "input",
+      undefined
+    )
+
+    assert.notStrictEqual(reviewed, replacement)
+    assert.match(reviewed ?? "", /^sha256:[a-f0-9]{64}$/)
+    assert.match(replacement ?? "", /^sha256:[a-f0-9]{64}$/)
+  })
+
+  it("still redacts sensitive keys from object error summaries", () => {
+    const summary = createSanitizedToolErrorSummary(null, {
+      apiToken: "sk_test_super_secret",
+      reason: "provider rejected request",
+    })
+
+    assert.doesNotMatch(summary ?? "", /sk_test_super_secret/)
+    assert.match(summary ?? "", /\[redacted\]/)
+  })
+})

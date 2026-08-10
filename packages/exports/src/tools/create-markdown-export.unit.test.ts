@@ -60,6 +60,7 @@ describe("createMarkdownExportToolDefinition", () => {
         description: "Create a Markdown export artifact from prepared product content.",
         id: "exports.create_markdown",
         needsApproval: false,
+        requiredActionIds: ["exports.create"],
         requiredPermissions: [
           {
             permissions: ["create"],
@@ -249,6 +250,7 @@ describe("createMarkdownExportToolDefinition", () => {
         description: "Create a Markdown export artifact from prepared product content.",
         id: "exports.create_markdown",
         needsApproval: false,
+        requiredActionIds: ["exports.create"],
         requiredPermissions: [
           {
             permissions: ["create"],

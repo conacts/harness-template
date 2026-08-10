@@ -436,6 +436,7 @@ function createWeatherToolsService() {
     description: "Look up weather.",
     id: "weather.lookup",
     needsApproval: false,
+    requiredActionIds: [],
     requiredPermissions: [
       {
         permissions: ["read"],

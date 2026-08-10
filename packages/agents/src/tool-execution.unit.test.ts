@@ -100,7 +100,17 @@ describe("executeAgentToolEffect", () => {
       })
 
       assert.strictEqual(statusDuringExecution, "running")
-      assert.strictEqual(authorizationDuringExecution, context.authorization)
+      assert.deepStrictEqual(authorizationDuringExecution, {
+        actor: {
+          agentProfileId: null,
+          agentRunId: fixture.runId,
+          organizationId: context.organizationId,
+          type: "agent",
+          workspaceId: context.workspaceId,
+        },
+        allowedActionIds: ["test_export.create"],
+        permissionGrants: [{ permissions: ["create"], resource: "test_export" }],
+      })
       assert.strictEqual(invocations.length, 1)
       assert.strictEqual(result.toolInvocation.id, invocations[0]?.id)
       assert.strictEqual(result.toolInvocation.toolCallId, "tool_call_1")
@@ -474,13 +484,13 @@ describe("executeAgentToolEffect", () => {
           context,
           definition,
           executionContext,
-          input: { title: "Approved Packet" },
+          input: { apiToken: "reviewed", title: "Approved Packet" },
           toolCallId: "tool_call_approval",
         })
       )
       const requested = yield* fixture.service.requestAgentToolApprovalEffect(context, {
         agentRunId: fixture.runId,
-        input: { title: "Approved Packet" },
+        input: { apiToken: "reviewed", title: "Approved Packet" },
         reason: "Test approval is required.",
         toolCallId: "tool_call_approval",
         toolId: definition.id,
@@ -501,7 +511,7 @@ describe("executeAgentToolEffect", () => {
           context,
           definition,
           executionContext,
-          input: { title: "Changed After Approval" },
+          input: { apiToken: "replacement", title: "Approved Packet" },
           toolCallId: "tool_call_approval",
         })
       )
@@ -518,7 +528,7 @@ describe("executeAgentToolEffect", () => {
         context,
         definition,
         executionContext,
-        input: { title: "Approved Packet" },
+        input: { apiToken: "reviewed", title: "Approved Packet" },
         toolCallId: "tool_call_approval",
       })
 
@@ -607,12 +617,17 @@ describe("executeAgentToolEffect", () => {
   )
 })
 
-const createExportInputSchema = z.object({ title: z.string() })
+const createExportInputSchema = z.object({
+  apiToken: z.string().optional(),
+  title: z.string(),
+})
 const createExportOutputSchema = z.object({ exportId: z.string() })
+
+type CreateExportInput = z.infer<typeof createExportInputSchema>
 
 function createDefinition<TError>(
   execute: (
-    request: ToolExecutionRequest<{ readonly title: string }>
+    request: ToolExecutionRequest<CreateExportInput>
   ) => Effect.Effect<{ readonly exportId: string }, TError>,
   needsApproval = false
 ) {
@@ -622,13 +637,14 @@ function createDefinition<TError>(
     inputSchema: createExportInputSchema,
     needsApproval,
     outputSchema: createExportOutputSchema,
+    requiredActionIds: ["test_export.create"],
     requiredPermissions: [{ permissions: ["create"], resource: "test_export" }],
     strict: true,
   })
 }
 
 function createFixtureEffect<TError>(
-  definition: ToolDefinition<{ title: string }, { exportId: string }, TError>
+  definition: ToolDefinition<CreateExportInput, { exportId: string }, TError>
 ) {
   return Effect.gen(function* () {
     const repository = createMemoryAgentsRepository({ now: () => testDate })

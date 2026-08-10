@@ -17,7 +17,8 @@ import {
   type AgentsToolExecutionKernelError,
 } from "./errors.js"
 import type { AgentToolInvocationRecord } from "./repository.js"
-import type { AgentsService } from "./service.js"
+import type { AgentsService, PreflightAgentToolInvocationResult } from "./service.js"
+import { createAgentRunActor, createAgentRunAuthorization } from "./service/tool-authorization.js"
 
 export type ExecuteAgentToolInput<TInput, TOutput, TError> = {
   readonly agentRunId: string
@@ -119,7 +120,7 @@ export function executeAgentToolEffect<TInput, TOutput, TError>(
 
     return yield* preflight.registeredTool
       .executeEffect({
-        context: createAuthorizedToolExecutionContext(input, preflight.run),
+        context: createAuthorizedToolExecutionContext(input, preflight),
         input: input.input,
       })
       .pipe(
@@ -241,13 +242,19 @@ function assertToolExecutionScopeEffect(input: {
 
 function createAuthorizedToolExecutionContext<TInput, TOutput, TError>(
   input: ExecuteAgentToolInput<TInput, TOutput, TError>,
-  run: { readonly id: string; readonly organizationId: string; readonly workspaceId: string | null }
+  preflight: PreflightAgentToolInvocationResult
 ): ToolExecutionContext {
+  const { permissionSnapshot, registeredTool, run } = preflight
+
   return {
     ...input.executionContext,
-    actor: { id: run.id, type: "agent" },
+    actor: createAgentRunActor(run),
     agentRunId: run.id,
-    authorization: input.context.authorization,
+    authorization: createAgentRunAuthorization({
+      allowedActionIds: registeredTool.descriptor.requiredActionIds,
+      permissionSnapshot,
+      run,
+    }),
     organizationId: run.organizationId,
     workspaceId: run.workspaceId,
   }

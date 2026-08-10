@@ -149,20 +149,29 @@ is safe. Failed tool summaries are sanitized before persistence.
 
 `executeAgentToolEffect` is the provider-neutral execution kernel for callers
 that need the complete invocation protocol. It preflights policy, persists the
-pending invocation, executes the typed product tool outside the lifecycle
-transaction, and updates the same `toolCallId` to `completed` or `failed`.
-Success returns both the typed product output and terminal invocation record.
+pending invocation, atomically claims that invocation as `running`, executes
+the registry-owned typed product tool outside the lifecycle transaction, and
+updates the same `toolCallId` to `completed` or `failed`. Product authorization
+uses the run actor and permission snapshot, narrowed to the registered tool's
+declared product action ids; caller-provided actor and permission grants never
+reach the product tool. Success returns both the typed product output and
+terminal invocation record.
 Product failures and ledger failures remain distinct typed errors; when product
 execution and failed-state persistence both fail, the ledger error preserves
 both diagnostic causes without writing either cause payload as raw tool data.
 
-The kernel hashes raw input and output through the existing invocation service
-but persists only caller-supplied redacted summaries or a presence-only default.
+The kernel hashes every raw input and output field through the existing
+invocation service but persists only caller-supplied redacted summaries or a
+presence-only default.
 An invocation left in `waiting_for_approval` never executes. After the existing
-approval contract moves that same invocation to `running`, a caller may resume
-the same `toolCallId`. The kernel does not create steps, artifacts, approval
-decisions, terminal run state, or product lifecycle audit; those remain explicit
-in their owning callers and product services.
+approval contract moves that same invocation back to `pending`, a caller may
+resume the same `toolCallId`; the kernel verifies the full approval-bound input
+digest and owns the atomic `pending -> running` claim. A `running` invocation
+requires reconciliation rather than automatic replay, preventing a failed
+completion write or concurrent request from repeating product work. The kernel
+does not create steps, artifacts, approval decisions, terminal run state, or
+product lifecycle audit; those remain explicit in their owning callers and
+product services.
 
 Required audit writes fail loudly. The package emits package-local actions such
 as `agent.run.started`, `agent.tool.invoked`, `agent.approval.requested`,

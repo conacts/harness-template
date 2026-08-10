@@ -161,6 +161,7 @@ export function createAgentToolInvocationOperations(
       }
 
       return {
+        permissionSnapshot: policy.permissionSnapshot,
         registeredTool,
         run: policy.run,
       }
@@ -563,6 +564,7 @@ const resolveToolInvocationPolicyEffect = Effect.fn("agents.service.resolveToolI
     if (input.input.toolCallId === undefined || input.input.toolCallId === null) {
       return {
         existing: null,
+        permissionSnapshot,
         run,
       }
     }
@@ -589,6 +591,7 @@ const resolveToolInvocationPolicyEffect = Effect.fn("agents.service.resolveToolI
 
     return {
       existing,
+      permissionSnapshot,
       run,
     }
   }

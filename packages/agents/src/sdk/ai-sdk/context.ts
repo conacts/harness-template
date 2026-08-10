@@ -1,6 +1,5 @@
 import { z } from "zod/v4"
 
-import type { AccessPermissionGrant } from "@repo/access"
 import type { ToolExecutionContext } from "@repo/tools"
 
 import type {
@@ -9,6 +8,10 @@ import type {
   AgentOrganizationContext,
 } from "../../agents.js"
 import type { AgentPermissionSnapshotRecord, AgentRunRecord } from "../../repository/index.js"
+import {
+  createAgentRunActor,
+  createAgentRunAuthorization,
+} from "../../service/tool-authorization.js"
 
 export const agentWorkflowRuntimeActionIds = [
   "agents.approval.request",
@@ -79,11 +82,13 @@ export type CreateAgentWorkflowRuntimeContextInput = {
 export function createAgentWorkflowRuntimeContext(
   input: CreateAgentWorkflowRuntimeContextInput
 ): AgentWorkflowRuntimeContext {
-  assertPermissionSnapshotMatchesRun(input.permissionSnapshot, input.run)
-
   return {
     actor: createAgentRunActor(input.run),
-    authorization: createAgentRunAuthorization(input),
+    authorization: createAgentRunAuthorization({
+      allowedActionIds: agentWorkflowRuntimeActionIds,
+      permissionSnapshot: input.permissionSnapshot,
+      run: input.run,
+    }),
     agentRunId: input.run.id,
     chatId: input.run.chatId,
     correlationId: input.run.correlationId ?? input.context.correlationId ?? null,
@@ -157,69 +162,4 @@ export function createAgentToolsContext(input: {
   }
 
   return toolsContext
-}
-
-function createAgentRunActor(run: AgentRunRecord): AgentActor {
-  return {
-    id: run.id,
-    type: "agent",
-  }
-}
-
-function createAgentRunAuthorization(input: {
-  readonly permissionSnapshot: AgentPermissionSnapshotRecord
-  readonly run: AgentRunRecord
-}): AgentAccessAuthorizationInput {
-  return {
-    actor: {
-      agentProfileId: input.run.agentProfileId,
-      agentRunId: input.run.id,
-      organizationId: input.run.organizationId,
-      type: "agent",
-      workspaceId: input.run.workspaceId,
-    },
-    allowedActionIds: [...agentWorkflowRuntimeActionIds],
-    permissionGrants: permissionKeysToGrants(input.permissionSnapshot.permissionsJson),
-  }
-}
-
-function permissionKeysToGrants(
-  permissionKeys: readonly string[]
-): readonly AccessPermissionGrant[] {
-  const grants = new Map<string, Set<string>>()
-
-  for (const permissionKey of permissionKeys) {
-    const separatorIndex = permissionKey.indexOf(":")
-
-    if (separatorIndex <= 0 || separatorIndex === permissionKey.length - 1) {
-      throw new Error(`Invalid agent permission snapshot key: ${permissionKey}.`)
-    }
-
-    const resource = permissionKey.slice(0, separatorIndex)
-    const permission = permissionKey.slice(separatorIndex + 1)
-    const permissions = grants.get(resource) ?? new Set<string>()
-
-    permissions.add(permission)
-    grants.set(resource, permissions)
-  }
-
-  return [...grants.entries()]
-    .map(([resource, permissions]) => ({
-      permissions: [...permissions].sort(),
-      resource,
-    }))
-    .sort((left, right) => left.resource.localeCompare(right.resource))
-}
-
-function assertPermissionSnapshotMatchesRun(
-  permissionSnapshot: AgentPermissionSnapshotRecord,
-  run: AgentRunRecord
-) {
-  if (
-    permissionSnapshot.agentRunId !== run.id ||
-    permissionSnapshot.organizationId !== run.organizationId ||
-    permissionSnapshot.workspaceId !== run.workspaceId
-  ) {
-    throw new Error("Agent workflow runtime context requires the run permission snapshot.")
-  }
 }

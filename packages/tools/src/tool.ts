@@ -93,6 +93,7 @@ export type ToolDefinition<TInput, TOutput, TError = never> = ToolAiSdkOptions<T
   readonly inputSchema: ToolSchema<TInput>
   readonly needsApproval: ToolNeedsApproval<TInput>
   readonly outputSchema: ToolSchema<TOutput>
+  readonly requiredActionIds: readonly string[]
   readonly requiredPermissions: readonly ToolPermissionRequirement[]
   readonly strict: boolean
   readonly toolName: string
@@ -105,6 +106,7 @@ export type DefineToolInput<TInput, TOutput, TError = never> = ToolAiSdkOptions<
   readonly inputSchema: ToolSchema<TInput>
   readonly needsApproval?: ToolNeedsApproval<TInput>
   readonly outputSchema: ToolSchema<TOutput>
+  readonly requiredActionIds?: readonly string[]
   readonly requiredPermissions?: readonly ToolPermissionRequirement[]
   readonly strict?: boolean
   readonly toolName?: string
@@ -114,6 +116,7 @@ export type ToolDescriptor = {
   readonly description: string | null
   readonly id: string
   readonly needsApproval: boolean | "dynamic"
+  readonly requiredActionIds: readonly string[]
   readonly requiredPermissions: readonly ToolPermissionRequirement[]
   readonly strict: boolean
   readonly toolName: string
@@ -143,6 +146,7 @@ export function defineTool<TInput, TOutput, TError = never>(
     onInputStart: input.onInputStart,
     outputSchema: input.outputSchema,
     providerOptions: input.providerOptions,
+    requiredActionIds: input.requiredActionIds ?? [],
     requiredPermissions: input.requiredPermissions ?? [],
     strict: input.strict ?? false,
     toModelOutput: input.toModelOutput,
@@ -153,13 +157,20 @@ export function defineTool<TInput, TOutput, TError = never>(
 export function describeTool<TInput, TOutput, TError>(
   tool: Pick<
     ToolDefinition<TInput, TOutput, TError>,
-    "description" | "id" | "needsApproval" | "requiredPermissions" | "strict" | "toolName"
+    | "description"
+    | "id"
+    | "needsApproval"
+    | "requiredActionIds"
+    | "requiredPermissions"
+    | "strict"
+    | "toolName"
   >
 ): ToolDescriptor {
   return {
     description: tool.description ?? null,
     id: tool.id,
     needsApproval: typeof tool.needsApproval === "function" ? "dynamic" : tool.needsApproval,
+    requiredActionIds: tool.requiredActionIds,
     requiredPermissions: tool.requiredPermissions,
     strict: tool.strict,
     toolName: tool.toolName,

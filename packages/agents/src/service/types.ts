@@ -140,6 +140,7 @@ export type ClaimAgentToolInvocationInput = {
 }
 
 export type PreflightAgentToolInvocationResult = {
+  readonly permissionSnapshot: AgentPermissionSnapshotRecord
   readonly registeredTool: RegisteredTool
   readonly run: AgentRunRecord
 }

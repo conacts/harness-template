@@ -37,6 +37,7 @@ export const getToolDescriptorEffect = Effect.fn("agents.service.getToolDescript
     description: tool.descriptor.description,
     id: tool.descriptor.id,
     needsApproval: tool.descriptor.needsApproval,
+    requiredActionIds: [...tool.descriptor.requiredActionIds],
     requiredPermissions: tool.descriptor.requiredPermissions.map((requirement) => ({
       permissions: [...requirement.permissions],
       resource: requirement.resource,
@@ -267,14 +268,18 @@ function createToolPermissionKey(resource: string, permission: string): string {
 }
 
 function hashUnknown(value: unknown): string {
-  const normalized = normalizeForHash(value)
+  const normalized = normalizeForHash(value, false)
   const serialized = JSON.stringify(normalized)
   const hash = createHash("sha256").update(serialized).digest("hex")
 
   return `sha256:${hash}`
 }
 
-function normalizeForHash(value: unknown, seen: WeakSet<object> = new WeakSet()): unknown {
+function normalizeForHash(
+  value: unknown,
+  redactSensitiveKeys: boolean,
+  seen: WeakSet<object> = new WeakSet()
+): unknown {
   if (
     value === null ||
     typeof value === "boolean" ||
@@ -297,7 +302,7 @@ function normalizeForHash(value: unknown, seen: WeakSet<object> = new WeakSet())
   }
 
   if (Array.isArray(value)) {
-    return value.map((item) => normalizeForHash(item, seen))
+    return value.map((item) => normalizeForHash(item, redactSensitiveKeys, seen))
   }
 
   if (typeof value === "object") {
@@ -310,9 +315,10 @@ function normalizeForHash(value: unknown, seen: WeakSet<object> = new WeakSet())
     const normalized: Record<string, unknown> = {}
 
     for (const key of Object.keys(value).sort()) {
-      normalized[key] = isSensitiveHashKey(key)
-        ? "[redacted]"
-        : normalizeForHash(Reflect.get(value, key), seen)
+      normalized[key] =
+        redactSensitiveKeys && isSensitiveHashKey(key)
+          ? "[redacted]"
+          : normalizeForHash(Reflect.get(value, key), redactSensitiveKeys, seen)
     }
 
     return normalized
@@ -349,7 +355,7 @@ function summarizeUnknownError(error: unknown): string | null {
     return error
   }
 
-  const serialized = JSON.stringify(normalizeForHash(error))
+  const serialized = JSON.stringify(normalizeForHash(error, true))
 
   return serialized
 }
