@@ -349,6 +349,21 @@ export function checkRuntimeFreeEntrypoints(options) {
   let probes = 0
 
   for (const contract of contracts) {
+    const runtimeGraphExceptionTargets = contract.exceptions.some(
+      (exception) => exception.dependency === "runtime-graph"
+    )
+      ? new Set([
+          ...(classifiedRuntimeGraphTargetsByWorkspace.get(contract.workspace) ?? []),
+          contract.sourceTarget,
+          contract.productionTarget,
+        ])
+      : null
+    const probeClassifiedNonRuntimeFreeTargets =
+      runtimeGraphExceptionTargets === null
+        ? classifiedNonRuntimeFreeTargets
+        : classifiedNonRuntimeFreeTargets.filter(
+            (target) => !runtimeGraphExceptionTargets.has(target)
+          )
     const probeProviderDependencies = [
       ...new Set([...repositoryProviderDependencies, ...contract.providerDependencies]),
     ]
@@ -392,7 +407,7 @@ export function checkRuntimeFreeEntrypoints(options) {
         const result = runImportProbe({
           classifiedNonRuntimeFreeSpecifiers,
           classifiedNonRuntimeFreeRootTargets,
-          classifiedNonRuntimeFreeTargets,
+          classifiedNonRuntimeFreeTargets: probeClassifiedNonRuntimeFreeTargets,
           contract,
           environment,
           mode,
@@ -400,8 +415,6 @@ export function checkRuntimeFreeEntrypoints(options) {
           providerDependencyRoots,
           probeTimeoutMs,
           repositoryRoot: options.root,
-          runtimeGraphExceptionTargets:
-            classifiedRuntimeGraphTargetsByWorkspace.get(contract.workspace) ?? [],
           target,
         })
 
@@ -1042,7 +1055,6 @@ function isRepositoryModule(repositoryRoot, target) {
  *   providerDependencies: string[]
  *   providerDependencyRoots: Array<{ dependency: string, root: string }>
  *   repositoryRoot: string
- *   runtimeGraphExceptionTargets: string[]
  *   target: string
  * }} input
  * @returns {import("node:child_process").SpawnSyncReturns<string> & { completed: boolean }}
@@ -1058,7 +1070,6 @@ function runImportProbe({
   providerDependencies,
   providerDependencyRoots,
   repositoryRoot,
-  runtimeGraphExceptionTargets,
   target,
 }) {
   const violationDirectory = mkdtempSync(path.join(tmpdir(), "runtime-free-probe-"))
@@ -1079,7 +1090,6 @@ function runImportProbe({
       providerDependencies,
       providerDependencyRoots,
       repositoryRoot,
-      runtimeGraphExceptionTargets,
       violationFile,
       workspace: contract.workspace,
     })
@@ -1109,7 +1119,7 @@ function runImportProbe({
     })
     const recordedViolations = existsSync(violationFile) ? readFileSync(violationFile, "utf8") : ""
     const stderr = [result.stderr, recordedViolations]
-      .filter((value) => value.length > 0)
+      .filter((value) => typeof value === "string" && value.length > 0)
       .join("\n")
 
     return { ...result, completed: existsSync(completionFile), stderr }
@@ -1187,7 +1197,6 @@ function readProbeTerminationFailure(result, input) {
  *   providerDependencies: string[]
  *   providerDependencyRoots: Array<{ dependency: string, root: string }>
  *   repositoryRoot: string
- *   runtimeGraphExceptionTargets: string[]
  *   violationFile: string
  *   workspace: string
  * }} input
@@ -1206,7 +1215,6 @@ function createDenyHook(input) {
     const packageDirectory = ${JSON.stringify(input.packageDirectory)}
     const providerDependencies = new Set(${JSON.stringify(input.providerDependencies)})
     const providerDependencyRoots = ${JSON.stringify(input.providerDependencyRoots)}
-    const runtimeGraphExceptionTargets = new Set(${JSON.stringify(input.runtimeGraphExceptionTargets)})
     const violationFile = ${JSON.stringify(input.violationFile)}
 
     registerHooks({
@@ -1272,15 +1280,10 @@ function createDenyHook(input) {
           : resolvedProviderDependency
         const packageRelative =
           resolvedPath === null ? null : path.relative(packageDirectory, resolvedPath).split(path.sep).join("/")
-        const runtimeGraphExceptionApplies =
-          resolvedPath !== null &&
-          exceptions.has("runtime-graph") &&
-          runtimeGraphExceptionTargets.has(resolvedPath)
         const classifiedRuntimeBoundary =
           resolvedPath !== null &&
           (classifiedNonRuntimeFreeRootTargets.has(resolvedPath) ||
-            (classifiedNonRuntimeFreeTargets.has(resolvedPath) &&
-              !runtimeGraphExceptionApplies))
+            classifiedNonRuntimeFreeTargets.has(resolvedPath))
         const localRuntimeBoundary =
           packageRelative !== null &&
           (/(?:^|\\/)(?:env|default-service)\\.(?:[cm]?[jt]sx?)$/.test(packageRelative) ||
