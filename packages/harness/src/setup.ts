@@ -30,7 +30,6 @@ export type HarnessSetupResult = {
     emailDirectUrl: string
     emailUrl: string
     portlessProxyPort: number
-    portlessProtocol: "http" | "https"
     portlessStateDir: string
     resourceLeaseId: string
     slug: string
@@ -167,7 +166,6 @@ function stringifyWorkspaceManifest(context: HarnessContext): string {
         emailUrl: context.resources.emailUrl,
         ingressRateLimitIdentitySecret: "redacted",
         portlessProxyPort: context.resources.portlessProxyPort,
-        portlessProtocol: context.resources.portlessProtocol,
         portlessStateDir: context.resources.portlessStateDir,
         studioBridgeDirectUrl: context.resources.studioBridgeDirectUrl,
         studioBridgePort: context.resources.studioBridgePort,
@@ -215,7 +213,6 @@ function createHarnessSetupResult(context: HarnessContext): HarnessSetupResult {
       emailDirectUrl: context.resources.emailDirectUrl,
       emailUrl: context.resources.emailUrl,
       portlessProxyPort: context.resources.portlessProxyPort,
-      portlessProtocol: context.resources.portlessProtocol,
       portlessStateDir: context.resources.portlessStateDir,
       resourceLeaseId: context.resourceLease.id,
       slug: context.workspace.slug,

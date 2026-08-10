@@ -18,12 +18,11 @@ tools automatically.
 - A TCP listener inspector: `ss` from `iproute2` on Linux or the built-in
   `lsof` command on macOS. `Dockerfile.agent` installs both Linux tools.
 - Portless is installed from this repo's dev dependency. `pnpm dev` leases an
-  unprivileged proxy port per worktree from the range beginning at `1355`, so
-  proxy startup must not use `sudo`. Default HTTP needs no certificate trust.
-  An explicit HTTPS worktree may still require first-time local administrator
-  approval; run `pnpm portless:proxy:start` from an interactive terminal when
-  that approval is needed. Do not run `sudo portless`, grant the Node binary
-  broad bind capabilities, or add passwordless sudo.
+  unprivileged HTTPS proxy port per worktree from the range beginning at `1355`,
+  so proxy startup must not use `sudo`. First-time certificate trust may still
+  require local administrator approval; run `pnpm portless:proxy:start` from an
+  interactive terminal when that approval is needed. Do not run `sudo portless`,
+  grant the Node binary broad bind capabilities, or add passwordless sudo.
 
 ## Machine Baseline Image
 

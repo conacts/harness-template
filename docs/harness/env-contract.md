@@ -62,7 +62,6 @@ worktree.
 | `NEXT_PUBLIC_APP_URL`                   | Harness or apps        | app `.env.example`      | Explicit product app origin fallback; optional for `apps/web` so marketing can deploy without a product app. |
 | `NEXT_PUBLIC_WEB_URL`                   | Harness or apps        | app `.env.example`      | Explicit marketing/docs web origin fallback; related projects can provide deployment URLs. |
 | `HARNESS_*_URL`, `HARNESS_*_DIRECT_URL` | Harness generated      | none                    | Canonical portless and direct service URLs.                                   |
-| `PORTLESS_HTTPS`                        | Harness generated      | none                    | Authoritative local proxy mode: `0` for default HTTP, `1` for HTTPS opt-in.   |
 | `NEXT_PUBLIC_POSTHOG_HOST`              | App/web apps           | app `.env.example`      | Vercel-populated PostHog host. Defaults to `https://us.posthog.com`.          |
 | `NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN`     | App/web apps           | app `.env.example`      | Vercel-populated public PostHog project token. Values must start with `phc_`. |
 | `NEXT_PUBLIC_POSTHOG_PROXY_PATH`        | App/web apps           | app `.env.example`      | Optional reverse-proxy path for browser capture.                              |

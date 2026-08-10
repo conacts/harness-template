@@ -29,11 +29,7 @@ void test("dev smoke observes an existing development process", async () => {
 
 void test("dev smoke waits for the worktree Portless CA", async () => {
   const portlessStateDirectory = await mkdtemp(join(tmpdir(), "harness-portless-ca-"))
-  const environment = {
-    ...process.env,
-    PORTLESS_HTTPS: "1",
-    PORTLESS_STATE_DIR: portlessStateDirectory,
-  }
+  const environment = { ...process.env, PORTLESS_STATE_DIR: portlessStateDirectory }
   delete environment.NODE_EXTRA_CA_CERTS
   for (const name of [
     "HARNESS_APP_URL",
@@ -78,42 +74,6 @@ void test("dev smoke waits for the worktree Portless CA", async () => {
   }
 })
 
-void test("dev smoke skips Portless CA readiness in HTTP mode", async () => {
-  const portlessStateDirectory = await mkdtemp(join(tmpdir(), "harness-portless-http-"))
-  const environment = {
-    ...process.env,
-    PORTLESS_HTTPS: "0",
-    PORTLESS_STATE_DIR: portlessStateDirectory,
-  }
-  delete environment.NODE_EXTRA_CA_CERTS
-  for (const name of [
-    "HARNESS_APP_URL",
-    "HARNESS_APP_DIRECT_URL",
-    "HARNESS_WEB_URL",
-    "HARNESS_WEB_DIRECT_URL",
-  ]) {
-    delete environment[name]
-  }
-
-  try {
-    await assert.rejects(
-      execFileAsync(
-        process.execPath,
-        [fileURLToPath(new URL("./smoke-existing-development.mjs", import.meta.url))],
-        { env: environment, timeout: 1_000 }
-      ),
-      (error) => {
-        assert.ok(isExecFileError(error))
-        assert.equal(error.code, 1)
-        assert.match(error.stderr, /Missing HARNESS_APP_URL/)
-        return true
-      }
-    )
-  } finally {
-    await rm(portlessStateDirectory, { force: true, recursive: true })
-  }
-})
-
 /** @type {readonly NodeJS.Signals[]} */
 const smokeTerminationSignals = ["SIGHUP", "SIGTERM"]
 
@@ -131,7 +91,6 @@ for (const terminationSignal of smokeTerminationSignals) {
         HARNESS_APP_URL: "http://127.0.0.1:1",
         HARNESS_WEB_DIRECT_URL: "http://127.0.0.1:1",
         HARNESS_WEB_URL: "http://127.0.0.1:1",
-        PORTLESS_HTTPS: "0",
         PORTLESS_STATE_DIR: portlessStateDirectory,
       }
       delete environment.NODE_EXTRA_CA_CERTS

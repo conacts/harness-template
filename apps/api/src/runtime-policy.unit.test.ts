@@ -10,7 +10,7 @@ describe("resolveApiRuntimePolicy", () => {
         includeHarnessDevTools: true,
         requireSharedIngressRateLimitStore: false,
         startWorkflows: false,
-        strictTransportSecurity: false,
+        strictTransportSecurity: true,
         useInMemoryStorage: true,
         useVercelWorkspaceQueue: false,
       },

@@ -13,19 +13,8 @@ describe("resolveHarnessConfig", () => {
   it("defaults Portless to an unprivileged per-worktree proxy range", () => {
     expect(resolveHarnessConfig().portless).toEqual({
       portRange: 1000,
-      protocol: "http",
       proxyPort: 1355,
     })
-  })
-
-  it("supports one global HTTPS opt-in", () => {
-    expect(
-      resolveHarnessConfig({
-        portless: {
-          protocol: "https",
-        },
-      }).portless.protocol
-    ).toBe("https")
   })
 
   it("fails loudly when the portless proxy port is invalid", () => {
@@ -124,17 +113,5 @@ describe("resolveHarnessConfig", () => {
     await expect(loadingConfig).rejects.toBeInstanceOf(HarnessConfigLoadError)
     await expect(loadingConfig).rejects.toThrow("Loading harness config failed.")
     await expect(loadingConfig).rejects.toThrow("Harness config default export must be an object")
-  })
-
-  it("rejects legacy per-service protocol settings with migration guidance", async () => {
-    const repoRoot = fs.mkdtempSync(path.join(os.tmpdir(), "harness-config-"))
-    fs.writeFileSync(
-      path.join(repoRoot, "harness.config.ts"),
-      "export default { app: { protocol: 'https' } };\n"
-    )
-
-    await expect(Effect.runPromise(loadHarnessConfigEffect({ cwd: repoRoot }))).rejects.toThrow(
-      "app.protocol has moved to the global portless.protocol setting"
-    )
   })
 })

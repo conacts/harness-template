@@ -17,13 +17,13 @@ export const HARNESS_STUDIO_BRIDGE_PORT_RANGE = {
 export const DEFAULT_PORTLESS_PROXY_PORT_RANGE = 1_000
 
 export type HarnessServiceKey = (typeof HARNESS_SERVICE_KEYS)[number]
-export type HarnessPortlessProtocol = "http" | "https"
 
 export type HarnessServiceConfig = {
   basePort: number
   hostnameSuffix: string
   name: string
   portRange: number
+  protocol: "http" | "https"
 }
 
 export type HarnessServiceResources = {
@@ -60,7 +60,6 @@ export type HarnessResources = {
   emailUrl: string
   ingressRateLimitIdentitySecret: string
   portlessProxyPort: number
-  portlessProtocol: HarnessPortlessProtocol
   portlessStateDir: string
   studioBridgeDirectUrl: string
   studioBridgePort: number
@@ -135,7 +134,6 @@ export function buildHarnessResources(options: {
   baseDatabaseUrl: string
   databasePrefix: string
   leasedPorts: HarnessResourcePorts
-  portlessProtocol: HarnessPortlessProtocol
   privateSeed: string
   stateDir: string
   workspaceSlug: string
@@ -146,35 +144,30 @@ export function buildHarnessResources(options: {
     api: buildHarnessServiceResources({
       config: options.api,
       port: options.leasedPorts.api,
-      protocol: options.portlessProtocol,
       proxyPort: options.leasedPorts.portlessProxy,
       workspaceSlug: options.workspaceSlug,
     }),
     app: buildHarnessServiceResources({
       config: options.app,
       port: options.leasedPorts.app,
-      protocol: options.portlessProtocol,
       proxyPort: options.leasedPorts.portlessProxy,
       workspaceSlug: options.workspaceSlug,
     }),
     web: buildHarnessServiceResources({
       config: options.web,
       port: options.leasedPorts.web,
-      protocol: options.portlessProtocol,
       proxyPort: options.leasedPorts.portlessProxy,
       workspaceSlug: options.workspaceSlug,
     }),
     email: buildHarnessServiceResources({
       config: options.email,
       port: options.leasedPorts.email,
-      protocol: options.portlessProtocol,
       proxyPort: options.leasedPorts.portlessProxy,
       workspaceSlug: options.workspaceSlug,
     }),
     studio: buildHarnessServiceResources({
       config: options.studio,
       port: options.leasedPorts.studio,
-      protocol: options.portlessProtocol,
       proxyPort: options.leasedPorts.portlessProxy,
       workspaceSlug: options.workspaceSlug,
     }),
@@ -221,12 +214,7 @@ export function buildHarnessResources(options: {
       purpose: "better-auth",
     }),
     betterAuthUrl: apiUrl,
-    browserProfilePath: path.join(
-      options.stateDir,
-      "browser",
-      options.portlessProtocol,
-      options.workspaceSlug
-    ),
+    browserProfilePath: path.join(options.stateDir, "browser", options.workspaceSlug),
     databaseName,
     databaseUrl: buildPostgresDatabaseUrl({
       baseUrl: options.baseDatabaseUrl,
@@ -242,7 +230,6 @@ export function buildHarnessResources(options: {
       purpose: "ingress-rate-limit-identity",
     }),
     portlessProxyPort: options.leasedPorts.portlessProxy,
-    portlessProtocol: options.portlessProtocol,
     portlessStateDir: path.join(options.stateDir, "portless"),
     studioBridgeDirectUrl: buildDirectUrl(studioBridgePort),
     studioBridgePort,
@@ -264,7 +251,6 @@ export function buildHarnessResources(options: {
 function buildHarnessServiceResources(options: {
   config: HarnessServiceConfig
   port: number
-  protocol: HarnessPortlessProtocol
   proxyPort: number
   workspaceSlug: string
 }): HarnessServiceResources {
@@ -285,7 +271,7 @@ function buildHarnessServiceResources(options: {
     url: buildPortlessUrl({
       host,
       port: options.proxyPort,
-      protocol: options.protocol,
+      protocol: options.config.protocol,
     }),
   }
 }
@@ -293,7 +279,7 @@ function buildHarnessServiceResources(options: {
 function buildPortlessUrl(options: {
   host: string
   port: number
-  protocol: HarnessPortlessProtocol
+  protocol: "http" | "https"
 }): string {
   const url = new URL(`${options.protocol}://${options.host}`)
   url.port = String(options.port)

@@ -25,7 +25,7 @@ export function resolveApiRuntimePolicy(input: {
     startWorkflows:
       input.hasEnabledCronJobs && (input.runtime.kind === "vercel" || input.workflowRuntimeEnabled),
     strictTransportSecurity:
-      input.runtime.kind === "vercel" || new URL(input.publicApiUrl).protocol === "https:",
+      input.runtime.kind !== "self-hosted" || new URL(input.publicApiUrl).protocol === "https:",
     useInMemoryStorage: !isHostedRuntime && !input.hasBlobStorage,
     useVercelWorkspaceQueue: input.runtime.kind === "vercel",
   }

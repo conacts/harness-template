@@ -33,7 +33,7 @@ describe("organization invitation email sender", () => {
     })
   })
 
-  it("allows an HTTP acceptance link when a non-Vercel runtime explicitly opts in", async () => {
+  it("allows an HTTP acceptance link only when the self-hosted caller opts in", async () => {
     const sendEmail = vi.fn<SendEmail>().mockResolvedValue(undefined)
     const sender = createOrganizationInvitationEmailSender({
       allowInsecureHttp: true,

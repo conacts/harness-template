@@ -17,13 +17,6 @@ const LEASED_PORTS = {
   studioBridge: 55_001,
   web: 7_001,
 } as const
-const TEST_SERVICES = {
-  api: { basePort: 4_000, hostnameSuffix: "localhost", name: "api", portRange: 1_000 },
-  app: { basePort: 3_000, hostnameSuffix: "localhost", name: "app", portRange: 1_000 },
-  email: { basePort: 6_000, hostnameSuffix: "localhost", name: "email", portRange: 1_000 },
-  studio: { basePort: 5_000, hostnameSuffix: "localhost", name: "studio", portRange: 1_000 },
-  web: { basePort: 7_000, hostnameSuffix: "localhost", name: "web", portRange: 1_000 },
-} as const
 
 describe("buildPostgresDatabaseName", () => {
   it("uses postgres-safe identifiers", () => {
@@ -72,6 +65,7 @@ describe("buildHarnessResourcePortSeeds", () => {
       basePort: 3_000,
       hostnameSuffix: "localhost",
       portRange: 1_000,
+      protocol: "https" as const,
     }
 
     expect(
@@ -103,35 +97,39 @@ describe("buildHarnessResources", () => {
         hostnameSuffix: "localhost",
         name: "api",
         portRange: 1000,
+        protocol: "https",
       },
       app: {
         basePort: 3000,
         hostnameSuffix: "localhost",
         name: "app",
         portRange: 1000,
+        protocol: "https",
       },
       web: {
         basePort: 7000,
         hostnameSuffix: "localhost",
         name: "web",
         portRange: 1000,
+        protocol: "https",
       },
       email: {
         basePort: 6000,
         hostnameSuffix: "localhost",
         name: "email",
         portRange: 1000,
+        protocol: "https",
       },
       studio: {
         basePort: 5000,
         hostnameSuffix: "localhost",
         name: "studio",
         portRange: 1000,
+        protocol: "https",
       },
       baseDatabaseUrl: "postgres://postgres:secret@localhost:5432/postgres",
       databasePrefix: "harness",
       leasedPorts: LEASED_PORTS,
-      portlessProtocol: "http",
       privateSeed: PRIVATE_SEED,
       stateDir: "/repo/.harness",
       workspaceSlug: "codex-harness",
@@ -143,26 +141,26 @@ describe("buildHarnessResources", () => {
     )
     expect(resources.appServiceName).toBe("app.codex-harness")
     expect(resources.appHost).toBe("app.codex-harness.localhost")
-    expect(resources.appUrl).toBe("http://app.codex-harness.localhost:1355")
+    expect(resources.appUrl).toBe("https://app.codex-harness.localhost:1355")
     expect(resources.appDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:3\d{3}$/)
     expect(resources.appPort).toBe(LEASED_PORTS.app)
     expect(resources.webServiceName).toBe("web.codex-harness")
     expect(resources.webHost).toBe("web.codex-harness.localhost")
-    expect(resources.webUrl).toBe("http://web.codex-harness.localhost:1355")
+    expect(resources.webUrl).toBe("https://web.codex-harness.localhost:1355")
     expect(resources.webDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:7\d{3}$/)
     expect(resources.apiServiceName).toBe("api.codex-harness")
     expect(resources.apiHost).toBe("api.codex-harness.localhost")
-    expect(resources.apiUrl).toBe("http://api.codex-harness.localhost:1355")
+    expect(resources.apiUrl).toBe("https://api.codex-harness.localhost:1355")
     expect(resources.apiDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:4\d{3}$/)
     expect(resources.apiPort).toBe(LEASED_PORTS.api)
     expect(resources.emailServiceName).toBe("email.codex-harness")
     expect(resources.emailHost).toBe("email.codex-harness.localhost")
-    expect(resources.emailUrl).toBe("http://email.codex-harness.localhost:1355")
+    expect(resources.emailUrl).toBe("https://email.codex-harness.localhost:1355")
     expect(resources.emailDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:6\d{3}$/)
     expect(resources.ingressRateLimitIdentitySecret).toMatch(/^[a-f0-9]{64}$/)
     expect(resources.ingressRateLimitIdentitySecret).not.toBe(resources.betterAuthSecret)
     expect(resources.studioServiceName).toBe("studio.codex-harness")
-    expect(resources.studioUrl).toBe("http://studio.codex-harness.localhost:1355")
+    expect(resources.studioUrl).toBe("https://studio.codex-harness.localhost:1355")
     expect(resources.studioDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:5\d{3}$/)
     expect(resources.studioBridgeDirectUrl).toMatch(/^http:\/\/127\.0\.0\.1:55\d{3}$/)
     expect(resources.studioDrizzleUrl).toBe(
@@ -173,9 +171,8 @@ describe("buildHarnessResources", () => {
     expect(resources.betterAuthSecret).toMatch(/^[a-f0-9]{64}$/)
     expect(resources.betterAuthUrl).toBe(resources.apiUrl)
     expect(resources.portlessProxyPort).toBe(LEASED_PORTS.portlessProxy)
-    expect(resources.portlessProtocol).toBe("http")
     expect(resources.portlessStateDir).toBe("/repo/.harness/portless")
-    expect(resources.browserProfilePath).toBe("/repo/.harness/browser/http/codex-harness")
+    expect(resources.browserProfilePath).toBe("/repo/.harness/browser/codex-harness")
     expect(resources.services.api).toMatchObject({
       directUrl: resources.apiDirectUrl,
       host: resources.apiHost,
@@ -186,25 +183,6 @@ describe("buildHarnessResources", () => {
     })
   })
 
-  it("applies an HTTPS opt-in to every canonical URL and isolates browser state", () => {
-    const resources = buildHarnessResources({
-      ...TEST_SERVICES,
-      baseDatabaseUrl: "postgres://postgres:secret@localhost:5432/postgres",
-      databasePrefix: "harness",
-      leasedPorts: LEASED_PORTS,
-      portlessProtocol: "https",
-      privateSeed: PRIVATE_SEED,
-      stateDir: "/repo/.harness",
-      workspaceSlug: "codex-harness",
-    })
-
-    expect(
-      Object.values(resources.services).map((service) => new URL(service.url).protocol)
-    ).toEqual(["https:", "https:", "https:", "https:", "https:"])
-    expect(resources.portlessProtocol).toBe("https")
-    expect(resources.browserProfilePath).toBe("/repo/.harness/browser/https/codex-harness")
-  })
-
   it("keeps portless hostname labels within DNS limits", () => {
     const resources = buildHarnessResources({
       api: {
@@ -212,35 +190,39 @@ describe("buildHarnessResources", () => {
         hostnameSuffix: "localhost",
         name: "api",
         portRange: 1000,
+        protocol: "https",
       },
       app: {
         basePort: 3000,
         hostnameSuffix: "localhost",
         name: "app",
         portRange: 1000,
+        protocol: "https",
       },
       web: {
         basePort: 7000,
         hostnameSuffix: "localhost",
         name: "web",
         portRange: 1000,
+        protocol: "https",
       },
       email: {
         basePort: 6000,
         hostnameSuffix: "localhost",
         name: "email",
         portRange: 1000,
+        protocol: "https",
       },
       studio: {
         basePort: 5000,
         hostnameSuffix: "localhost",
         name: "studio",
         portRange: 1000,
+        protocol: "https",
       },
       baseDatabaseUrl: "postgres://postgres:secret@localhost:5432/postgres",
       databasePrefix: "harness",
       leasedPorts: LEASED_PORTS,
-      portlessProtocol: "http",
       privateSeed: PRIVATE_SEED,
       stateDir: "/repo/.harness",
       workspaceSlug: "agent-" + "a".repeat(100),
@@ -259,35 +241,39 @@ describe("buildHarnessResources", () => {
         hostnameSuffix: "localhost",
         name: "api",
         portRange: 1000,
+        protocol: "https",
       },
       app: {
         basePort: 3000,
         hostnameSuffix: "localhost",
         name: "app",
         portRange: 1000,
+        protocol: "https",
       },
       web: {
         basePort: 7000,
         hostnameSuffix: "localhost",
         name: "web",
         portRange: 1000,
+        protocol: "https",
       },
       email: {
         basePort: 6000,
         hostnameSuffix: "localhost",
         name: "email",
         portRange: 1000,
+        protocol: "https",
       },
       studio: {
         basePort: 5000,
         hostnameSuffix: "localhost",
         name: "studio",
         portRange: 1000,
+        protocol: "https",
       },
       baseDatabaseUrl: "postgres://postgres:secret@localhost:5432/postgres",
       databasePrefix: "harness",
       leasedPorts: LEASED_PORTS,
-      portlessProtocol: "http",
       stateDir: "/repo/.harness",
       workspaceSlug: "codex-harness",
     }

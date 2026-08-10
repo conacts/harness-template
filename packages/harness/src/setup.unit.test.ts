@@ -23,8 +23,6 @@ describe("writeHarnessRuntimeFiles", () => {
       const result = yield* writeHarnessRuntimeFilesEffect(context)
 
       assert.strictEqual(result.workspace.slug, "agent-one")
-      assert.strictEqual(result.workspace.portlessProtocol, "http")
-      assert.include(result.paths.browserProfile, `${path.sep}browser${path.sep}http${path.sep}`)
       assert.lengthOf(result.warnings, 1)
       assert.include(result.warnings[0] ?? "", "No root .env.local was loaded")
       assert.include(result.warnings[0] ?? "", "HARNESS_POSTGRES_URL")
@@ -91,7 +89,6 @@ describe("writeHarnessRuntimeFiles", () => {
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
         `HARNESS_PORTLESS_PROXY_PORT=${context.resources.portlessProxyPort}`
       )
-      assert.include(fs.readFileSync(result.paths.resolvedEnv, "utf8"), "PORTLESS_HTTPS=0")
       assert.include(
         fs.readFileSync(result.paths.resolvedEnv, "utf8"),
         `PORTLESS_STATE_DIR=${context.resources.portlessStateDir}`
@@ -121,10 +118,6 @@ describe("writeHarnessRuntimeFiles", () => {
         `"resourceLeaseId": "${context.resourceLease.id}"`
       )
       assert.include(fs.readFileSync(result.paths.workspaceJson, "utf8"), '"source": "explicit"')
-      assert.include(
-        fs.readFileSync(result.paths.workspaceJson, "utf8"),
-        '"portlessProtocol": "http"'
-      )
       assert.include(
         fs.readFileSync(result.paths.workspaceJson, "utf8"),
         "postgres://postgres:redacted@localhost:5432/example_agent_one"

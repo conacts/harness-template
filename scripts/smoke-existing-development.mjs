@@ -10,7 +10,6 @@ const environment = { ...process.env }
 const portlessStateDirectory = environment.PORTLESS_STATE_DIR
 
 if (
-  environment.PORTLESS_HTTPS === "1" &&
   (environment.NODE_EXTRA_CA_CERTS === undefined || environment.NODE_EXTRA_CA_CERTS === "") &&
   portlessStateDirectory !== undefined &&
   portlessStateDirectory !== ""
