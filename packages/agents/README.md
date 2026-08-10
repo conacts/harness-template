@@ -166,7 +166,11 @@ presence-only default.
 An invocation left in `waiting_for_approval` never executes. After the existing
 approval contract moves that same invocation back to `pending`, a caller may
 resume the same `toolCallId`; the kernel verifies the full approval-bound input
-digest and owns the atomic `pending -> running` claim. A `running` invocation
+digest and owns the atomic `pending -> running` claim. Runtime adapters that
+evaluate registered dynamic approval before execution persist both outcomes:
+`false` as a pending invocation and `true` through the waiting approval
+contract. The kernel reuses that durable decision instead of evaluating a
+stateful policy a second time. A `running` invocation
 requires reconciliation rather than automatic replay, preventing a failed
 completion write or concurrent request from repeating product work. The kernel
 does not create steps, artifacts, approval decisions, terminal run state, or
@@ -277,10 +281,12 @@ Vercel AI SDK v7 adapter in `src/sdk/ai-sdk/`:
 - `createAgentToolApprovalResponseMessage` creates the AI SDK approval response
   tool message needed to resume an approved or denied tool call.
 
-Approval-required tool calls use the existing approval ledger. The adapter
-records a waiting invocation and approval request from the descriptor's
-`needsApproval` policy, the service resolves the approval, then the AI SDK
-resume message executes or denies the same durable `toolCallId`.
+The adapter evaluates approval from the registered tool against the authorized
+run context. A no-approval decision records the pending invocation before
+immediate execution; an approval-required decision records a waiting invocation
+and approval request. The service resolves approval, then the AI SDK resume
+message executes or denies the same durable `toolCallId`. Either path reuses the
+durable registry-owned decision during execution.
 `@ai-sdk/workflow` 1.0 still consumes AI SDK's deprecated per-tool hook, so
 that assignment is isolated in `workflow-tool-approval-compat.ts`; the general
 `@repo/tools` adapter uses AI SDK v7's generation-level `toolApproval` policy.

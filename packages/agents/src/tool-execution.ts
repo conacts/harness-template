@@ -42,6 +42,27 @@ export type ExecuteAgentToolResult<TOutput> = {
   readonly toolInvocation: AgentToolInvocationRecord
 }
 
+export type EvaluateAgentToolApprovalInput<TInput, TOutput, TError> = Pick<
+  ExecuteAgentToolInput<TInput, TOutput, TError>,
+  | "agentRunId"
+  | "agents"
+  | "approvalMessages"
+  | "context"
+  | "definition"
+  | "executionContext"
+  | "toolCallId"
+> & {
+  readonly input: unknown
+}
+
+export function evaluateAgentToolApprovalEffect<TInput, TOutput, TError>(
+  input: EvaluateAgentToolApprovalInput<TInput, TOutput, TError>
+): Effect.Effect<boolean, AgentsToolExecutionKernelError> {
+  return prepareAgentToolExecutionEffect(input).pipe(
+    Effect.map(({ preparedExecution }) => preparedExecution.approvalRequired)
+  )
+}
+
 export function executeAgentToolEffect<TInput, TOutput, TError>(
   input: ExecuteAgentToolInput<TInput, TOutput, TError>
 ): Effect.Effect<ExecuteAgentToolResult<TOutput>, AgentsToolExecutionKernelError> {
@@ -52,42 +73,7 @@ export function executeAgentToolEffect<TInput, TOutput, TError>(
       : input.redactedInputJson
 
   return Effect.gen(function* () {
-    yield* assertToolExecutionScopeEffect({
-      agentRunId: input.agentRunId,
-      context: input.context,
-      executionContext: input.executionContext,
-    })
-
-    const preflight = yield* input.agents.preflightAgentToolInvocationEffect(input.context, {
-      agentRunId: input.agentRunId,
-      input: input.input,
-      inputSchema: input.definition.inputSchema,
-      outputSchema: input.definition.outputSchema,
-      toolCallId: input.toolCallId,
-      toolId: input.definition.id,
-      toolName: input.definition.toolName,
-    })
-    const authorizedExecutionContext = createAuthorizedToolExecutionContext(input, preflight)
-    const preparedExecution = yield* preflight.registeredTool
-      .prepareExecutionEffect({
-        context: authorizedExecutionContext,
-        input: input.input,
-        messages: input.approvalMessages ?? [],
-        toolCallId: input.toolCallId,
-        ...(preflight.toolInvocation?.approvalRequired === true
-          ? { preserveApprovalRequired: true as const }
-          : {}),
-      })
-      .pipe(
-        Effect.mapError(
-          (cause) =>
-            new AgentsToolRegistryError({
-              cause,
-              operation: "prepareExecution",
-              toolId: input.definition.id,
-            })
-        )
-      )
+    const { preparedExecution } = yield* prepareAgentToolExecutionEffect(input)
     const approvalRequired = preparedExecution.approvalRequired || input.approvalRequired === true
 
     const pendingInvocation = yield* input.agents
@@ -220,6 +206,51 @@ export function executeAgentToolEffect<TInput, TOutput, TError>(
   })
 }
 
+function prepareAgentToolExecutionEffect<TInput, TOutput, TError>(
+  input: EvaluateAgentToolApprovalInput<TInput, TOutput, TError>
+) {
+  return Effect.gen(function* () {
+    yield* assertToolExecutionScopeEffect({
+      agentRunId: input.agentRunId,
+      context: input.context,
+      executionContext: input.executionContext,
+    })
+
+    const preflight = yield* input.agents.preflightAgentToolInvocationEffect(input.context, {
+      agentRunId: input.agentRunId,
+      input: input.input,
+      inputSchema: input.definition.inputSchema,
+      outputSchema: input.definition.outputSchema,
+      toolCallId: input.toolCallId,
+      toolId: input.definition.id,
+      toolName: input.definition.toolName,
+    })
+    const authorizedExecutionContext = createAuthorizedToolExecutionContext(input, preflight)
+    const preparedExecution = yield* preflight.registeredTool
+      .prepareExecutionEffect({
+        context: authorizedExecutionContext,
+        input: input.input,
+        messages: input.approvalMessages ?? [],
+        toolCallId: input.toolCallId,
+        ...(preflight.toolInvocation
+          ? { preserveApprovalRequired: preflight.toolInvocation.approvalRequired }
+          : {}),
+      })
+      .pipe(
+        Effect.mapError(
+          (cause) =>
+            new AgentsToolRegistryError({
+              cause,
+              operation: "prepareExecution",
+              toolId: input.definition.id,
+            })
+        )
+      )
+
+    return { preflight, preparedExecution }
+  })
+}
+
 function assertToolExecutionScopeEffect(input: {
   readonly agentRunId: string
   readonly context: AgentOrganizationContext
@@ -259,7 +290,7 @@ function assertToolExecutionScopeEffect(input: {
 }
 
 function createAuthorizedToolExecutionContext<TInput, TOutput, TError>(
-  input: ExecuteAgentToolInput<TInput, TOutput, TError>,
+  input: EvaluateAgentToolApprovalInput<TInput, TOutput, TError>,
   preflight: PreflightAgentToolInvocationResult
 ): ToolExecutionContext {
   const { permissionSnapshot, registeredTool, run } = preflight

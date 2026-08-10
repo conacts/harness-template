@@ -136,7 +136,7 @@ export type RegisteredTool<TOutput = unknown> = {
 
 export type PrepareRegisteredToolExecutionRequest = ToolApprovalOptions & {
   readonly input: unknown
-  readonly preserveApprovalRequired?: true
+  readonly preserveApprovalRequired?: boolean
 }
 
 export type PreparedRegisteredToolExecution<TOutput> = {
@@ -214,8 +214,8 @@ function prepareRegisteredToolExecutionEffect<TInput, TOutput, TError>(
     const input = yield* parseToolInputEffect(tool, request.input)
     const needsApproval = tool.needsApproval
     const approvalRequired =
-      request.preserveApprovalRequired === true
-        ? true
+      request.preserveApprovalRequired !== undefined
+        ? request.preserveApprovalRequired
         : typeof needsApproval === "function"
           ? yield* Effect.tryPromise({
               try: () =>

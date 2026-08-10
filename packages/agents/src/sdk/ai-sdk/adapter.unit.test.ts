@@ -355,6 +355,92 @@ describe("AI SDK v7 agents adapter", () => {
     })
   )
 
+  it.effect("reuses the registry-owned AI SDK no-approval decision during execution", () =>
+    Effect.gen(function* () {
+      let policyEvaluationCount = 0
+      const definition = defineTool({
+        id: "weather.lookup",
+        inputSchema: z.object({ city: z.string() }),
+        needsApproval: () => {
+          policyEvaluationCount += 1
+          return policyEvaluationCount > 1
+        },
+        outputSchema: z.object({ city: z.string(), forecast: z.string() }),
+        requiredPermissions: [{ permissions: ["read"], resource: "weather" }],
+        executeEffect: ({ input }) =>
+          Effect.succeed({
+            city: input.city,
+            forecast: "sunny",
+          }),
+      })
+      const { permissionSnapshot, repository, run, service } =
+        yield* createStartedRunEffect(definition)
+      const aiTool = createAgentAiSdkTool(definition, {
+        agents: service,
+        context: testContext,
+        run,
+      })
+      const approval = createAgentAiSdkToolApproval(definition, {
+        agents: service,
+        context: testContext,
+        run,
+      })
+      const runtimeContext = createAgentWorkflowRuntimeContext({
+        context: testContext,
+        permissionSnapshot,
+        run,
+      })
+      const toolContext = {
+        ...runtimeContext,
+        toolId: "weather.lookup",
+        toolName: "weather_lookup",
+      }
+      const execute = aiTool.execute
+
+      assert.ok(execute)
+
+      const approvalRequired = yield* Effect.promise(() =>
+        Promise.resolve(
+          approval(
+            { city: "Chicago" },
+            {
+              context: toolContext,
+              messages: [],
+              toolCallId: "tool_call_dynamic_no_approval",
+            }
+          )
+        )
+      )
+      const pendingInvocation = repository.listToolInvocations()[0]
+
+      assert.isFalse(approvalRequired)
+      assert.strictEqual(pendingInvocation?.approvalRequired, false)
+      assert.strictEqual(pendingInvocation?.status, "pending")
+
+      const output = yield* Effect.promise(() =>
+        Promise.resolve(
+          execute(
+            { city: "Chicago" },
+            {
+              context: toolContext,
+              messages: [],
+              toolCallId: "tool_call_dynamic_no_approval",
+            }
+          )
+        )
+      )
+      const invocations = repository.listToolInvocations()
+
+      assert.deepStrictEqual(output, {
+        city: "Chicago",
+        forecast: "sunny",
+      })
+      assert.strictEqual(policyEvaluationCount, 1)
+      assert.strictEqual(invocations.length, 1)
+      assert.strictEqual(invocations[0]?.status, "completed")
+    })
+  )
+
   it.effect("resumes approved AI SDK tool executions against existing tool calls", () =>
     Effect.gen(function* () {
       const definition = createBillingTool()

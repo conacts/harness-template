@@ -397,11 +397,15 @@ describe("tools", () => {
 
   it.effect("evaluates dynamic approval through the registered definition", () =>
     Effect.gen(function* () {
+      let policyEvaluationCount = 0
       const tool = createRegisteredTool(
         defineTool({
           id: "billing.charge",
           inputSchema: z.object({ amount: z.number() }),
-          needsApproval: ({ amount }) => amount >= 100,
+          needsApproval: ({ amount }) => {
+            policyEvaluationCount += 1
+            return amount >= 100
+          },
           outputSchema: z.object({ charged: z.boolean() }),
           executeEffect: () => Effect.succeed({ charged: true }),
         })
@@ -419,9 +423,26 @@ describe("tools", () => {
         messages: [],
         toolCallId: "tool_call_high_value",
       })
+      const preservedLowValueExecution = yield* tool.prepareExecutionEffect({
+        context,
+        input: { amount: 100 },
+        messages: [],
+        preserveApprovalRequired: false,
+        toolCallId: "tool_call_preserved_low_value",
+      })
+      const preservedHighValueExecution = yield* tool.prepareExecutionEffect({
+        context,
+        input: { amount: 0 },
+        messages: [],
+        preserveApprovalRequired: true,
+        toolCallId: "tool_call_preserved_high_value",
+      })
 
       assert.isFalse(lowValueExecution.approvalRequired)
       assert.isTrue(highValueExecution.approvalRequired)
+      assert.isFalse(preservedLowValueExecution.approvalRequired)
+      assert.isTrue(preservedHighValueExecution.approvalRequired)
+      assert.strictEqual(policyEvaluationCount, 2)
     })
   )
 })
