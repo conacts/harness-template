@@ -462,6 +462,7 @@ function createWeatherToolsService() {
           forecast: "sunny",
           inputPresent: request.input !== undefined,
         }),
+        preparedInput: request.input,
       }),
   }
 
