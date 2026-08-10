@@ -47,6 +47,7 @@ try {
     ),
   ])
 
+  /** @type {Record<string, string>} */
   const typeEntrypoints = {}
 
   for (const mode of ["source", "production"]) {
@@ -126,6 +127,7 @@ try {
   })
 }
 
+/** @returns {string} */
 function createConsumerSource() {
   return `
     import {
@@ -158,6 +160,7 @@ function createConsumerSource() {
   `
 }
 
+/** @returns {string} */
 function createRuntimeProbeSource() {
   return `
     void (async () => {
@@ -192,6 +195,10 @@ function createRuntimeProbeSource() {
   `
 }
 
+/**
+ * @param {string} consumerRoot
+ * @returns {string}
+ */
 function createImportGuardSource(consumerRoot) {
   const consumerRootUrl = pathToFileURL(`${consumerRoot}/`).href
 
@@ -234,6 +241,11 @@ function createImportGuardSource(consumerRoot) {
   `
 }
 
+/**
+ * @param {readonly string[]} customConditions
+ * @param {string} nodeTypeRoot
+ * @returns {string}
+ */
 function createTypeScriptConfig(customConditions, nodeTypeRoot) {
   return `${JSON.stringify(
     {
@@ -254,6 +266,11 @@ function createTypeScriptConfig(customConditions, nodeTypeRoot) {
   )}\n`
 }
 
+/**
+ * @param {string} consumerRoot
+ * @param {string} mode
+ * @returns {string}
+ */
 function getExpectedTypeEntrypoint(consumerRoot, mode) {
   if (mode === "production") {
     return join(consumerRoot, "dist", "resolved-examples", "index.d.ts")
@@ -266,6 +283,10 @@ function getExpectedTypeEntrypoint(consumerRoot, mode) {
   throw new Error(`Unsupported Examples consumer mode: ${mode}`)
 }
 
+/**
+ * @param {string[]} args
+ * @returns {Record<string, unknown>}
+ */
 function runProbe(args) {
   const output = execFileSync(process.execPath, args, {
     cwd: consumerDirectory,
@@ -275,6 +296,7 @@ function runProbe(args) {
     },
     stdio: ["ignore", "pipe", "pipe"],
   })
+  /** @type {unknown} */
   const parsed = JSON.parse(output)
 
   if (!isUnknownRecord(parsed)) {
@@ -284,6 +306,10 @@ function runProbe(args) {
   return parsed
 }
 
+/**
+ * @param {unknown} value
+ * @returns {value is Record<string, unknown>}
+ */
 function isUnknownRecord(value) {
   return typeof value === "object" && value !== null && !Array.isArray(value)
 }
