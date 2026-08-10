@@ -23,7 +23,7 @@ type CreateBrowserSessionOptions = {
   readonly execute?: AgentBrowserExecutor
 }
 
-type ReplaySafety = "never" | "non-mutating"
+type ReplaySafety = "never" | "restore-navigation" | "retry-command"
 
 export function createBrowserSession(
   env: BrowserTestEnv,
@@ -48,6 +48,8 @@ export function createBrowserSession(
     "10s",
   ] as const
   let closePromise: Promise<unknown> | undefined
+  let navigationToRestore: string[] | undefined
+  let stateReplaySafe = true
 
   async function run(
     args: string[],
@@ -76,12 +78,25 @@ export function createBrowserSession(
       })
 
       if (
-        replaySafety === "non-mutating" &&
+        replaySafety !== "never" &&
         !recoveryAttempted &&
+        stateReplaySafe &&
         failure.details.category === "stale-session-profile-lock"
       ) {
+        const navigation = replaySafety === "restore-navigation" ? navigationToRestore : undefined
+
+        if (replaySafety === "restore-navigation" && navigation === undefined) {
+          throw failure
+        }
+
         await recoverStaleSession()
-        return run(args, replaySafety, true)
+
+        if (navigation !== undefined) {
+          await run(navigation, "never", true)
+          await run(["wait", "--load", "networkidle"], "never", true)
+        }
+
+        return run(args, "never", true)
       }
 
       throw failure
@@ -155,13 +170,21 @@ export function createBrowserSession(
       args.push("--headers", JSON.stringify(headers))
     }
 
-    await run(args, "non-mutating")
-    await run(["wait", "--load", "networkidle"], "non-mutating")
+    await run(args, "retry-command")
+    navigationToRestore = [...args]
+    await run(["wait", "--load", "networkidle"], "restore-navigation")
   }
 
   async function reloadAndWait() {
-    await run(["reload"], "non-mutating")
-    await run(["wait", "--load", "networkidle"], "non-mutating")
+    await run(["reload"], "restore-navigation")
+    await run(["wait", "--load", "networkidle"], "restore-navigation")
+  }
+
+  async function runMutation(args: string[]): Promise<unknown> {
+    // A mutation may have partially completed even when its command reports failure. Once any
+    // mutation starts, destructive profile recovery cannot safely reconstruct the page state.
+    stateReplaySafe = false
+    return run(args)
   }
 
   async function setCookieForUrl(cookieHeader: string, url: string) {
@@ -173,31 +196,32 @@ export function createBrowserSession(
     }
 
     cookieArgs.push("--sameSite", "Lax")
-    await run(cookieArgs)
+    await runMutation(cookieArgs)
   }
 
   return {
     checkCheckbox: (name: string) =>
-      run(["find", "role", "checkbox", "check", "--name", name, "--exact"]),
+      runMutation(["find", "role", "checkbox", "check", "--name", name, "--exact"]),
     clickButton: (name: string) =>
-      run(["find", "role", "button", "click", "--name", name, "--exact"]),
+      runMutation(["find", "role", "button", "click", "--name", name, "--exact"]),
     clickRadioMenuItem: (name: string) =>
-      run(["find", "role", "menuitemradio", "click", "--name", name, "--exact"]),
+      runMutation(["find", "role", "menuitemradio", "click", "--name", name, "--exact"]),
     close,
-    fill: (label: string, value: string) => run(["find", "label", label, "fill", value, "--exact"]),
-    fillSelector: (selector: string, value: string) => run(["fill", selector, value]),
+    fill: (label: string, value: string) =>
+      runMutation(["find", "label", label, "fill", value, "--exact"]),
+    fillSelector: (selector: string, value: string) => runMutation(["fill", selector, value]),
     hasFrameworkError: () =>
       run(
         [
           "eval",
           'Boolean(document.querySelector("[data-nextjs-dialog], #webpack-dev-server-client-overlay"))',
         ],
-        "non-mutating"
+        "restore-navigation"
       ),
     hasText: (text: string) =>
       run(
         ["eval", `document.body.textContent?.includes(${JSON.stringify(text)}) ?? false`],
-        "non-mutating"
+        "restore-navigation"
       ),
     isButtonDisabled: (name: string) =>
       run(
@@ -205,7 +229,7 @@ export function createBrowserSession(
           "eval",
           `Array.from(document.querySelectorAll("button")).some((button) => button.textContent?.trim() === ${JSON.stringify(name)} && button.disabled)`,
         ],
-        "non-mutating"
+        "restore-navigation"
       ),
     isControlDisabled: (selector: string) =>
       run(
@@ -213,7 +237,7 @@ export function createBrowserSession(
           "eval",
           `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLButtonElement && document.querySelector(${JSON.stringify(selector)}).disabled`,
         ],
-        "non-mutating"
+        "restore-navigation"
       ),
     isDisabled: (selector: string) =>
       run(
@@ -221,19 +245,19 @@ export function createBrowserSession(
           "eval",
           `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLInputElement && document.querySelector(${JSON.stringify(selector)}).disabled`,
         ],
-        "non-mutating"
+        "restore-navigation"
       ),
     open: (location: string) => openAndWait(new URL(location, env.HARNESS_APP_URL).toString()),
     openApi: (location: string) => openAndWait(new URL(location, env.HARNESS_API_URL).toString()),
     openWithHeaders: (location: string, headers: Readonly<Record<string, string>>) =>
       openAndWait(new URL(location, env.HARNESS_APP_URL).toString(), headers),
     patchJsonStatus: (location: string, body: unknown) =>
-      run([
+      runMutation([
         "eval",
         `fetch(${JSON.stringify(location)}, { body: ${JSON.stringify(JSON.stringify(body))}, credentials: "same-origin", headers: { "content-type": "application/json" }, method: "PATCH" }).then((response) => response.status)`,
       ]),
     postJsonStatus: (location: string, body: unknown) =>
-      run([
+      runMutation([
         "eval",
         `fetch(${JSON.stringify(location)}, { body: ${JSON.stringify(JSON.stringify(body))}, credentials: "same-origin", headers: { "content-type": "application/json" }, method: "POST" }).then((response) => response.status)`,
       ]),
@@ -243,25 +267,25 @@ export function createBrowserSession(
           "eval",
           `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLInputElement ? document.querySelector(${JSON.stringify(selector)}).value : null`,
         ],
-        "non-mutating"
+        "restore-navigation"
       ),
     waitForHeading: (name: string) =>
-      run(["find", "role", "heading", "text", "--name", name, "--exact"], "non-mutating"),
-    readPageErrors: () => run(["errors"], "non-mutating").then((errors) => errors ?? []),
+      run(["find", "role", "heading", "text", "--name", name, "--exact"], "restore-navigation"),
+    readPageErrors: () => run(["errors"], "restore-navigation").then((errors) => errors ?? []),
     readSelectValue: (selector: string) =>
       run(
         [
           "eval",
           `document.querySelector(${JSON.stringify(selector)}) instanceof HTMLSelectElement ? document.querySelector(${JSON.stringify(selector)}).value : null`,
         ],
-        "non-mutating"
+        "restore-navigation"
       ),
     reload: reloadAndWait,
-    select: (selector: string, value: string) => run(["select", selector, value]),
+    select: (selector: string, value: string) => runMutation(["select", selector, value]),
     setApiCookie: (cookieHeader: string) => setCookieForUrl(cookieHeader, env.HARNESS_API_URL),
     setCookie: (cookieHeader: string) => setCookieForUrl(cookieHeader, env.HARNESS_APP_URL),
-    waitForNetworkIdle: () => run(["wait", "--load", "networkidle"], "non-mutating"),
-    waitForText: (text: string) => run(["wait", "--text", text], "non-mutating"),
+    waitForNetworkIdle: () => run(["wait", "--load", "networkidle"], "restore-navigation"),
+    waitForText: (text: string) => run(["wait", "--text", text], "restore-navigation"),
   }
 }
 

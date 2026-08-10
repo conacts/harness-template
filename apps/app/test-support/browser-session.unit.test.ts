@@ -124,7 +124,7 @@ describe("browser session command contract", () => {
     ])
   })
 
-  it("recovers stale state once before replaying a non-mutating action", async () => {
+  it("recovers stale state once before replaying a self-contained navigation", async () => {
     const calls: AgentBrowserExecutionRequest[] = []
     const cleanedProfiles: string[] = []
     let firstOpen = true
@@ -151,6 +151,87 @@ describe("browser session command contract", () => {
 
     expect(calls.map((call) => call.command)).toEqual(["open", "close", "open", "wait"])
     expect(cleanedProfiles).toEqual(["/tmp/browser-test-profile/stale-read-test"])
+  })
+
+  it("restores navigation before replaying a state-dependent read", async () => {
+    const calls: AgentBrowserExecutionRequest[] = []
+    const cleanedProfiles: string[] = []
+    let firstRead = true
+    const browser = createBrowserSession(env, "stale-navigation-test", {
+      cleanupProfile: async (profile) => {
+        cleanedProfiles.push(profile)
+      },
+      execute: async (request) => {
+        calls.push(request)
+
+        if (request.command === "eval" && firstRead) {
+          firstRead = false
+          throw new BrowserCommandError({
+            category: "stale-session-profile-lock",
+            command: "eval",
+          })
+        }
+
+        return successfulOutput(true)
+      },
+    })
+
+    await browser.openWithHeaders("/settings", { "Next-Test-Data": "fixture" })
+    await browser.hasText("API keys")
+
+    expect(calls.map((call) => call.command)).toEqual([
+      "open",
+      "wait",
+      "eval",
+      "close",
+      "open",
+      "wait",
+      "eval",
+    ])
+    const restoredOpen = calls[4]
+    expect(restoredOpen).toBeDefined()
+    if (restoredOpen === undefined) {
+      throw new Error("Expected recovery to restore the prior navigation.")
+    }
+    expect(readActionArgs(restoredOpen)).toEqual([
+      "open",
+      `${env.HARNESS_APP_URL}/settings`,
+      "--headers",
+      '{"Next-Test-Data":"fixture"}',
+    ])
+    expect(cleanedProfiles).toEqual(["/tmp/browser-test-profile/stale-navigation-test"])
+  })
+
+  it("fails stale reads without cleanup when prior mutations make restoration unsafe", async () => {
+    const calls: AgentBrowserExecutionRequest[] = []
+    const cleanedProfiles: string[] = []
+    let firstRead = true
+    const browser = createBrowserSession(env, "stateful-stale-read-test", {
+      cleanupProfile: async (profile) => {
+        cleanedProfiles.push(profile)
+      },
+      execute: async (request) => {
+        calls.push(request)
+
+        if (request.command === "eval" && firstRead) {
+          firstRead = false
+          throw new BrowserCommandError({
+            category: "stale-session-profile-lock",
+            command: "eval",
+          })
+        }
+
+        return successfulOutput(true)
+      },
+    })
+
+    await browser.setCookie("session_token=app-secret")
+    await browser.open("/settings")
+    const error = await captureRejectedError(() => browser.hasText("API keys"))
+
+    expect(error).toBeInstanceOf(BrowserCommandError)
+    expect(calls.map((call) => call.command)).toEqual(["cookies", "open", "wait", "eval"])
+    expect(cleanedProfiles).toEqual([])
   })
 
   it("never recovers or replays a mutating action", async () => {
