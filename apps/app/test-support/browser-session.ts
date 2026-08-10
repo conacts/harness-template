@@ -1,14 +1,11 @@
 import { execFile } from "node:child_process"
 import path from "node:path"
-import { fileURLToPath } from "node:url"
 import { promisify } from "node:util"
 
 import { z } from "zod"
 
 const execFileAsync = promisify(execFile)
-const agentBrowserCommand = fileURLToPath(
-  new URL("../node_modules/.bin/agent-browser", import.meta.url)
-)
+const agentBrowserCommand = "agent-browser"
 const browserCommandResultSchema = z.object({
   data: z.object({ result: z.unknown().optional() }).loose(),
   success: z.boolean(),
@@ -54,19 +51,14 @@ export function createBrowserSession(
 
   async function setCookieForUrl(cookieHeader: string, url: string) {
     const cookie = readCookie(cookieHeader)
+    const cookieArgs = ["cookies", "set", cookie.name, cookie.value, "--url", url, "--httpOnly"]
 
-    await run([
-      "cookies",
-      "set",
-      cookie.name,
-      cookie.value,
-      "--url",
-      url,
-      "--httpOnly",
-      "--secure",
-      "--sameSite",
-      "Lax",
-    ])
+    if (new URL(url).protocol === "https:") {
+      cookieArgs.push("--secure")
+    }
+
+    cookieArgs.push("--sameSite", "Lax")
+    await run(cookieArgs)
   }
 
   return {

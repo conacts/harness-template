@@ -327,7 +327,11 @@ const materializeReferenceOrganizationEffect = Effect.fn(
     vercelEnv: env.VERCEL_ENV,
   })
   const runId = yield* resolveReferenceOrganizationRunIdEffect(options.runId)
-  yield* validateCurrentWorktreeDatabaseTargetEffect(env.DATABASE_URL, env.HARNESS_WORKSPACE)
+  yield* validateCurrentWorktreeDatabaseTargetEffect(
+    env.DATABASE_URL,
+    env.HARNESS_WORKSPACE,
+    env.HARNESS_APP_URL
+  )
   const sourceExample = yield* createExampleEffect({
     name: "reference-organization",
     referenceOrganization: { scopeId: runId },
@@ -474,10 +478,10 @@ const cleanupReferenceOrganizationEffect = Effect.fn(
 
 const validateCurrentWorktreeDatabaseTargetEffect = Effect.fn(
   "cli.commands.examples.validateCurrentWorktreeDatabaseTarget"
-)(function* (databaseUrl: string, harnessWorkspace?: string) {
+)(function* (databaseUrl: string, harnessWorkspace?: string, appUrl?: string) {
   yield* Effect.try({
     try: () => {
-      assertCurrentWorktreeDatabaseTarget({ databaseUrl, harnessWorkspace })
+      assertCurrentWorktreeDatabaseTarget({ appUrl, databaseUrl, harnessWorkspace })
     },
     catch: (cause) =>
       new ExamplesMaterializerCommandError({

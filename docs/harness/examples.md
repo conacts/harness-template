@@ -239,7 +239,9 @@ for receipt-owned actors, then reports repeat cleanup as skipped.
 Artifact-workflow and reference-organization materialization and cleanup also
 require the active Postgres host, port, database name, and harness workspace to
 match the nearest `.harness/local/resolved.env`; inherited sibling-worktree
-overrides fail before the DB client is loaded. Reference cleanup additionally
+overrides fail before the DB client is loaded. Reference materialization also
+requires `HARNESS_APP_URL` to match that file's canonical worktree app URL, so
+its emitted sign-in link cannot point at a sibling runtime. Reference cleanup additionally
 requires the receipt's recorded harness workspace to match that resolved
 current-worktree identity; missing or sibling-worktree receipt identity fails
 before the DB client is loaded.

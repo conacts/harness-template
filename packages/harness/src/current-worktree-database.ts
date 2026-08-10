@@ -5,6 +5,7 @@ import { parseEnvFile } from "./env.js"
 import { isLocalPostgresHost } from "./postgres-url.js"
 
 export type AssertCurrentWorktreeDatabaseTargetOptions = {
+  appUrl?: string
   cwd?: string
   databaseUrl: string
   harnessWorkspace?: string
@@ -27,6 +28,8 @@ export function assertCurrentWorktreeDatabaseTarget(
 
   let activeTarget: LocalDatabaseTarget
   let resolvedTarget: LocalDatabaseTarget
+  let activeAppUrl: string | undefined
+  let resolvedAppUrl: string | undefined
   let resolvedHarnessDatabaseName: string | undefined
   let resolvedHarnessWorkspace: string | undefined
 
@@ -47,12 +50,24 @@ export function assertCurrentWorktreeDatabaseTarget(
 
     activeTarget = readLocalDatabaseTarget(options.databaseUrl)
     resolvedTarget = readLocalDatabaseTarget(resolvedDatabaseUrl)
+
+    if (options.appUrl !== undefined) {
+      const resolvedHarnessAppUrl = resolvedEnv.HARNESS_APP_URL
+
+      if (resolvedHarnessAppUrl === undefined || resolvedHarnessAppUrl.length === 0) {
+        throw new Error("Current worktree app target is unavailable.")
+      }
+
+      activeAppUrl = readCanonicalAppUrl(options.appUrl)
+      resolvedAppUrl = readCanonicalAppUrl(resolvedHarnessAppUrl)
+    }
   } catch {
     throwCurrentWorktreeDatabaseTargetMismatch()
   }
 
   if (
     resolvedHarnessDatabaseName !== resolvedTarget.databaseName ||
+    activeAppUrl !== resolvedAppUrl ||
     (options.harnessWorkspace !== undefined &&
       (resolvedHarnessWorkspace === undefined ||
         resolvedHarnessWorkspace.length === 0 ||
@@ -63,6 +78,20 @@ export function assertCurrentWorktreeDatabaseTarget(
   ) {
     throwCurrentWorktreeDatabaseTargetMismatch()
   }
+}
+
+function readCanonicalAppUrl(appUrl: string): string {
+  const url = new URL(appUrl)
+
+  if (
+    (url.protocol !== "http:" && url.protocol !== "https:") ||
+    url.username.length > 0 ||
+    url.password.length > 0
+  ) {
+    throw new Error("Expected an HTTP(S) app target without credentials.")
+  }
+
+  return url.toString()
 }
 
 export function findResolvedHarnessEnvPath(start = process.cwd()): string | null {

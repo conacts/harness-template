@@ -711,6 +711,7 @@ async function cleanupReferenceOrganizationTransaction(input: {
     const unexpectedUserResource = await Effect.runPromise(
       findUnexpectedUserResourceEffect({
         dbClient,
+        memberIds: new Set(input.memberResources.map((resource) => resource.resourceId)),
         organizationId: input.organizationId,
         userIds: input.expectedUserIds,
       })
@@ -792,12 +793,12 @@ function createReferenceCleanupPreflightFailureSummary(
   }
 }
 
-type OrganizationReferenceColumn = {
+type ForeignKeyReferenceColumn = {
   readonly columnName: string
   readonly tableName: string
 }
 
-type OrganizationOwnedRecord = Readonly<Record<string, unknown>> & {
+type ReferencedRecord = Readonly<Record<string, unknown>> & {
   readonly id?: unknown
 }
 
@@ -817,46 +818,16 @@ const findUnexpectedOrganizationResourceEffect = Effect.fn(
   readonly userIds: ReadonlySet<string>
   readonly workspaceId: string
 }) {
-  const references = yield* Effect.promise(() =>
-    input.dbClient.pool.query<OrganizationReferenceColumn>(
-      `select distinct
-        child_table.relname as "tableName",
-        child_column.attname as "columnName"
-      from pg_constraint as constraint_definition
-      join pg_class as parent_table
-        on parent_table.oid = constraint_definition.confrelid
-      join pg_namespace as parent_schema
-        on parent_schema.oid = parent_table.relnamespace
-      join pg_class as child_table
-        on child_table.oid = constraint_definition.conrelid
-      join pg_namespace as child_schema
-        on child_schema.oid = child_table.relnamespace
-      cross join lateral unnest(constraint_definition.conkey)
-        with ordinality as child_key(attnum, position)
-      cross join lateral unnest(constraint_definition.confkey)
-        with ordinality as parent_key(attnum, position)
-      join pg_attribute as child_column
-        on child_column.attrelid = child_table.oid
-        and child_column.attnum = child_key.attnum
-      join pg_attribute as parent_column
-        on parent_column.attrelid = parent_table.oid
-        and parent_column.attnum = parent_key.attnum
-      where constraint_definition.contype = 'f'
-        and child_key.position = parent_key.position
-        and parent_schema.nspname = current_schema()
-        and child_schema.nspname = current_schema()
-        and parent_table.relname = 'organization'
-        and parent_column.attname = 'id'
-      order by "tableName", "columnName"`,
-      []
-    )
-  )
+  const references = yield* loadForeignKeyReferencesEffect({
+    dbClient: input.dbClient,
+    parentTableName: "organization",
+  })
 
   for (const reference of references.rows) {
     const tableName = quotePostgresIdentifier(reference.tableName)
     const columnName = quotePostgresIdentifier(reference.columnName)
     const records = yield* Effect.promise(() =>
-      input.dbClient.pool.query<{ record: OrganizationOwnedRecord }>(
+      input.dbClient.pool.query<{ record: ReferencedRecord }>(
         `select to_jsonb(organization_owned_record) as "record"
         from ${tableName} as organization_owned_record
         where ${columnName} = $1
@@ -880,6 +851,7 @@ const findUnexpectedUserResourceEffect = Effect.fn(
   "examples.local.findUnexpectedReferenceUserResource"
 )(function* (input: {
   readonly dbClient: ReferenceCleanupDbClient
+  readonly memberIds: ReadonlySet<string>
   readonly organizationId: string
   readonly userIds: readonly string[]
 }) {
@@ -920,12 +892,90 @@ const findUnexpectedUserResourceEffect = Effect.fn(
     credentialUserIds.add(account.userId)
   }
 
+  const references = yield* loadForeignKeyReferencesEffect({
+    dbClient: input.dbClient,
+    parentTableName: "user",
+  })
+  const expectedUserIds = new Set(input.userIds)
+  for (const reference of references.rows) {
+    if (reference.tableName === "account" && reference.columnName === "user_id") {
+      continue
+    }
+
+    const tableName = quotePostgresIdentifier(reference.tableName)
+    const columnName = quotePostgresIdentifier(reference.columnName)
+    const records = yield* Effect.promise(() =>
+      input.dbClient.pool.query<{ record: ReferencedRecord }>(
+        `select to_jsonb(user_owned_record) as "record"
+        from ${tableName} as user_owned_record
+        where ${columnName} = any($1::text[])
+        order by "id"`,
+        [input.userIds]
+      )
+    )
+
+    for (const { record } of records.rows) {
+      if (
+        !isExpectedReferenceUserRecord(reference.tableName, reference.columnName, record, {
+          memberIds: input.memberIds,
+          organizationId: input.organizationId,
+          userIds: expectedUserIds,
+        })
+      ) {
+        const recordId = typeof record.id === "string" ? record.id : reference.columnName
+        return `${reference.tableName}:${recordId}`
+      }
+    }
+  }
+
   return null
 })
 
+const loadForeignKeyReferencesEffect = Effect.fn("examples.local.loadForeignKeyReferences")(
+  function* (input: {
+    readonly dbClient: ReferenceCleanupDbClient
+    readonly parentTableName: string
+  }) {
+    return yield* Effect.promise(() =>
+      input.dbClient.pool.query<ForeignKeyReferenceColumn>(
+        `select distinct
+        child_table.relname as "tableName",
+        child_column.attname as "columnName"
+      from pg_constraint as constraint_definition
+      join pg_class as parent_table
+        on parent_table.oid = constraint_definition.confrelid
+      join pg_namespace as parent_schema
+        on parent_schema.oid = parent_table.relnamespace
+      join pg_class as child_table
+        on child_table.oid = constraint_definition.conrelid
+      join pg_namespace as child_schema
+        on child_schema.oid = child_table.relnamespace
+      cross join lateral unnest(constraint_definition.conkey)
+        with ordinality as child_key(attnum, position)
+      cross join lateral unnest(constraint_definition.confkey)
+        with ordinality as parent_key(attnum, position)
+      join pg_attribute as child_column
+        on child_column.attrelid = child_table.oid
+        and child_column.attnum = child_key.attnum
+      join pg_attribute as parent_column
+        on parent_column.attrelid = parent_table.oid
+        and parent_column.attnum = parent_key.attnum
+      where constraint_definition.contype = 'f'
+        and child_key.position = parent_key.position
+        and parent_schema.nspname = current_schema()
+        and child_schema.nspname = current_schema()
+        and parent_table.relname = $1
+        and parent_column.attname = 'id'
+      order by "tableName", "columnName"`,
+        [input.parentTableName]
+      )
+    )
+  }
+)
+
 function isExpectedReferenceOrganizationRecord(
   tableName: string,
-  record: OrganizationOwnedRecord,
+  record: ReferencedRecord,
   expected: {
     readonly memberIds: ReadonlySet<string>
     readonly organizationId: string
@@ -954,6 +1004,38 @@ function isExpectedReferenceOrganizationRecord(
       record.active_organization_id === expected.organizationId &&
       typeof record.user_id === "string" &&
       expected.userIds.has(record.user_id) &&
+      record.impersonated_by === null
+    )
+  }
+
+  return false
+}
+
+function isExpectedReferenceUserRecord(
+  tableName: string,
+  columnName: string,
+  record: ReferencedRecord,
+  expected: {
+    readonly memberIds: ReadonlySet<string>
+    readonly organizationId: string
+    readonly userIds: ReadonlySet<string>
+  }
+): boolean {
+  if (tableName === "member" && columnName === "user_id") {
+    return (
+      typeof record.id === "string" &&
+      expected.memberIds.has(record.id) &&
+      record.organization_id === expected.organizationId &&
+      typeof record.user_id === "string" &&
+      expected.userIds.has(record.user_id)
+    )
+  }
+  if (tableName === "session" && columnName === "user_id") {
+    return (
+      typeof record.user_id === "string" &&
+      expected.userIds.has(record.user_id) &&
+      (record.active_organization_id === expected.organizationId ||
+        record.active_organization_id === null) &&
       record.impersonated_by === null
     )
   }

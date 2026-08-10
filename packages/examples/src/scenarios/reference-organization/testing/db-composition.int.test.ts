@@ -1102,6 +1102,164 @@ describe("reference organization example DB composition", () => {
     )
   })
 
+  it("rejects receipt actors that belong to an organization outside the receipt", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const password = `local-${crypto.randomUUID()}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    cleanupOrganizationIds.push(identity.organization.id)
+    cleanupUserIds.push(
+      identity.owner.id,
+      identity.admin.id,
+      identity.member.id,
+      identity.outsider.id
+    )
+    const materialized = await Effect.runPromise(
+      materializeReferenceOrganizationExampleEffect({
+        dbClient,
+        password,
+        runId,
+        signInUrl: "https://app.example.test/sign-in",
+        sourceResolvedExample: source.resolvedExample,
+        target,
+      })
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
+    )
+    const externalOrganizationId = `organization_reference_external_${runId}`
+    const externalMemberId = `member_reference_external_${runId}`
+    cleanupOrganizationIds.push(externalOrganizationId)
+    await dbClient.pool.query(
+      `insert into "organization" ("id", "name", "slug") values ($1, $2, $3)`,
+      [externalOrganizationId, "External Organization", `reference-external-${runId}`]
+    )
+    await dbClient.pool.query(
+      `insert into "member" ("id", "organization_id", "user_id", "role")
+      values ($1, $2, $3, $4)`,
+      [externalMemberId, externalOrganizationId, identity.owner.id, "member"]
+    )
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+      )
+    )
+
+    expect(error).toMatchObject({
+      _tag: "ExampleCleanupInputError",
+      code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+      resourceKey: `member:${externalMemberId}`,
+    })
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "member" where "id" = $1`, [
+        externalMemberId,
+      ])
+    ).resolves.toMatchObject({ rows: [{ id: externalMemberId }] })
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "organization" where "id" = $1`, [
+        identity.organization.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ id: identity.organization.id }] })
+
+    await dbClient.pool.query(`delete from "member" where "id" = $1`, [externalMemberId])
+    await dbClient.pool.query(`delete from "organization" where "id" = $1`, [
+      externalOrganizationId,
+    ])
+    await Effect.runPromise(
+      cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+    )
+  })
+
+  it("rejects other records owned by a receipt actor before cleanup", async () => {
+    const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
+    const password = `local-${crypto.randomUUID()}`
+    const source = await Effect.runPromise(
+      createReferenceOrganizationExampleEffect({ scopeId: runId })
+    )
+    const identity = source.identity
+    cleanupOrganizationIds.push(identity.organization.id)
+    cleanupUserIds.push(
+      identity.owner.id,
+      identity.admin.id,
+      identity.member.id,
+      identity.outsider.id
+    )
+    const materialized = await Effect.runPromise(
+      materializeReferenceOrganizationExampleEffect({
+        dbClient,
+        password,
+        runId,
+        signInUrl: "https://app.example.test/sign-in",
+        sourceResolvedExample: source.resolvedExample,
+        target,
+      })
+    )
+    const projection = await Effect.runPromise(
+      projectResolvedExampleForMaterializationEffect(materialized.resolvedExample)
+    )
+    const storageObjectId = `storage_reference_external_${runId}`
+    await dbClient.pool.query(
+      `insert into "storage_object" (
+        "id",
+        "owner_type",
+        "owner_id",
+        "created_by_user_id",
+        "provider",
+        "bucket",
+        "object_key",
+        "content_type",
+        "byte_size",
+        "status",
+        "visibility",
+        "purpose"
+      ) values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      [
+        storageObjectId,
+        "user",
+        identity.owner.id,
+        identity.owner.id,
+        "local_fake",
+        "reference-test",
+        `external/${runId}.txt`,
+        "text/plain",
+        1,
+        "available",
+        "private",
+        "upload",
+      ]
+    )
+
+    const error = await Effect.runPromise(
+      Effect.flip(
+        cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+      )
+    )
+
+    expect(error).toMatchObject({
+      _tag: "ExampleCleanupInputError",
+      code: "EXAMPLES_CLEANUP_SCOPE_INVALID",
+      resourceKey: `storage_object:${storageObjectId}`,
+    })
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "storage_object" where "id" = $1`, [
+        storageObjectId,
+      ])
+    ).resolves.toMatchObject({ rows: [{ id: storageObjectId }] })
+    await expect(
+      dbClient.pool.query<{ id: string }>(`select "id" from "organization" where "id" = $1`, [
+        identity.organization.id,
+      ])
+    ).resolves.toMatchObject({ rows: [{ id: identity.organization.id }] })
+
+    await dbClient.pool.query(`delete from "storage_object" where "id" = $1`, [storageObjectId])
+    await Effect.runPromise(
+      cleanupReferenceOrganizationExampleEffect({ dbClient, projection, runId, target })
+    )
+  })
+
   it("locks reference parents across the final preflight and cleanup", async () => {
     const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
     const password = `local-${crypto.randomUUID()}`

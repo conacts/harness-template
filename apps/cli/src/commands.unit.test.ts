@@ -709,6 +709,38 @@ describe("CLI command handlers", () => {
     })
   })
 
+  it("rejects an inherited sibling app URL before reference organization materialization loads the database", async () => {
+    let databaseLoads = 0
+    const result = await withCurrentWorktreeDatabaseTarget(env.DATABASE_URL, () =>
+      runExamplesMaterializeReferenceOrganization({
+        allowLocalPassword: true,
+        env: {
+          ...env,
+          HARNESS_APP_URL: "https://app.sibling-worktree.localhost",
+          HARNESS_REFERENCE_ORGANIZATION_PASSWORD: "not-returned-password",
+        },
+        examplesLocalAdapter: {
+          loadDbClientEffect: () =>
+            Effect.sync(() => {
+              databaseLoads += 1
+              return {}
+            }),
+        },
+        runId: "reference-test",
+      })
+    )
+
+    expect(databaseLoads).toBe(0)
+    expect(result).toMatchObject({
+      error: {
+        code: "EXAMPLES_MATERIALIZER_TARGET_NOT_CURRENT_WORKTREE",
+        message:
+          "Example writes require the harness-selected current-worktree database. Run `pnpm runtime:setup` and `pnpm db:setup`.",
+      },
+      ok: false,
+    })
+  })
+
   it("cleans artifact workflows without an app URL or valid reference password", async () => {
     const receipt = buildCleanupReceipt()
     let receivedRunId: string | null = null
@@ -1446,6 +1478,7 @@ async function withCurrentWorktreeDatabaseTarget<T>(
       envPath,
       [
         `DATABASE_URL=${databaseUrl}`,
+        `HARNESS_APP_URL=${env.HARNESS_APP_URL}`,
         `HARNESS_DATABASE_NAME=${databaseName}`,
         `HARNESS_WORKSPACE=${env.HARNESS_WORKSPACE}`,
       ].join("\n")

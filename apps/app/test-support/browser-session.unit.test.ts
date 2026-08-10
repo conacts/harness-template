@@ -45,6 +45,46 @@ describe("browser session diagnostics", () => {
     ])
   })
 
+  it("allows app and API cookies on canonical HTTP origins", async () => {
+    const httpEnv = {
+      ...env,
+      HARNESS_API_URL: "http://api.browser-test.localhost:1815",
+      HARNESS_APP_URL: "http://app.browser-test.localhost:1815",
+    }
+    const calls: string[][] = []
+    const browser = createBrowserSession(httpEnv, "http-cookie-scope-test", {
+      execute: async (args) => {
+        calls.push([...args])
+        return JSON.stringify({ data: {}, error: null, success: true })
+      },
+    })
+
+    await browser.setCookie("session_token=app-secret")
+    await browser.setApiCookie("session_token=api-secret")
+
+    expect(calls.map((call) => call.slice(-7))).toEqual([
+      [
+        "session_token",
+        "app-secret",
+        "--url",
+        httpEnv.HARNESS_APP_URL,
+        "--httpOnly",
+        "--sameSite",
+        "Lax",
+      ],
+      [
+        "session_token",
+        "api-secret",
+        "--url",
+        httpEnv.HARNESS_API_URL,
+        "--httpOnly",
+        "--sameSite",
+        "Lax",
+      ],
+    ])
+    expect(calls.every((call) => !call.includes("--secure"))).toBe(true)
+  })
+
   it("scopes navigation headers to the opened app origin", async () => {
     const calls: string[][] = []
     const browser = createBrowserSession(env, "header-setup-test", {
