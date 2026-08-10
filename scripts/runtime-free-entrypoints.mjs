@@ -1966,8 +1966,13 @@ function listStaticallyBoundFunctionInvocations(functionLike) {
   const seenExecutionPoints = new Set()
   /** @type {import("typescript").CallExpression[]} */
   const executionPoints = []
+  const immediateInvocation = readImmediatelyInvokedFunctionCall(functionLike)
+  const invocations =
+    immediateInvocation === null
+      ? listRawStaticallyBoundFunctionInvocations(functionLike)
+      : [immediateInvocation]
 
-  for (const invocation of listRawStaticallyBoundFunctionInvocations(functionLike)) {
+  for (const invocation of invocations) {
     for (const executionPoint of listReachableInvocationExecutionPoints(invocation, new Set())) {
       if (!seenExecutionPoints.has(executionPoint)) {
         seenExecutionPoints.add(executionPoint)

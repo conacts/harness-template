@@ -3005,6 +3005,57 @@ process.exit(23)
 
   it.each([
     {
+      configurator: "(function () {\n  load = createRequire(import.meta.url)\n})()",
+      iifeKind: "function",
+    },
+    {
+      configurator: "(() => {\n  load = createRequire(import.meta.url)\n})()",
+      iifeKind: "arrow",
+    },
+  ])("follows loader activation inside an anonymous $iifeKind IIFE", ({ configurator }) => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+
+    try {
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./runtime-internal.cjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime.mjs"),
+          `import { createRequire } from "node:module"\nlet load\n${configurator}\nload("./runtime-internal.cjs")\nexport const runtime = true\n`
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime-internal.cjs"),
+          "exports.internal = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toHaveLength(6)
+      expect(report.failures).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "src/runtime-internal.cjs",
+            mode: "source",
+          }),
+          expect.objectContaining({
+            code: "RUNTIME_FREE_DEPENDENCY_EDGE",
+            dependency: "dist/runtime-internal.cjs",
+            mode: "production",
+          }),
+        ])
+      )
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it.each([
+    {
       aliasKind: "declaration-created",
       aliases:
         "const startLoader = activateLoader\nconst runLoaderSetup = startLoader\nrunLoaderSetup()",
