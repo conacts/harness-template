@@ -2974,7 +2974,47 @@ process.exit(23)
     }
   })
 
-  it("follows aliases of nested loader configurators", () => {
+  it("ignores loader activations inside uncalled wrapper functions", () => {
+    const tempRoot = createEntrypointFixture({ eagerImport: "none" })
+    const packageDirectory = path.join(tempRoot, "packages/contract")
+
+    try {
+      for (const mode of ["src", "dist"]) {
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "core.mjs"),
+          'import "./shared.mjs"\nexport const contract = true\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "runtime.mjs"),
+          'import { createRequire } from "node:module"\nconst localLoader = () => undefined\nlet load = localLoader\nfunction activateLoader() {\n  load = createRequire(import.meta.url)\n}\nfunction configureLater() {\n  activateLoader()\n}\nload("./shared.mjs")\nexport { configureLater }\n'
+        )
+        fs.writeFileSync(
+          path.join(packageDirectory, mode, "shared.mjs"),
+          "export const shared = true\n"
+        )
+      }
+
+      const report = checkRuntimeFreeEntrypoints({ root: tempRoot })
+
+      expect(report.failures).toEqual([])
+      expect(report.probes).toBe(6)
+    } finally {
+      fs.rmSync(tempRoot, { force: true, recursive: true })
+    }
+  })
+
+  it.each([
+    {
+      aliasKind: "declaration-created",
+      aliases:
+        "const startLoader = activateLoader\nconst runLoaderSetup = startLoader\nrunLoaderSetup()",
+    },
+    {
+      aliasKind: "assignment-created",
+      aliases:
+        "let startLoader\nstartLoader = activateLoader\nconst runLoaderSetup = startLoader\nrunLoaderSetup()",
+    },
+  ])("follows $aliasKind aliases of nested loader configurators", ({ aliases }) => {
     const tempRoot = createEntrypointFixture({ eagerImport: "none" })
     const packageDirectory = path.join(tempRoot, "packages/contract")
 
@@ -2986,7 +3026,7 @@ process.exit(23)
         )
         fs.writeFileSync(
           path.join(packageDirectory, mode, "runtime.mjs"),
-          'import { createRequire } from "node:module"\nlet load\nfunction activateLoader() {\n  load = createRequire(import.meta.url)\n}\nconst startLoader = activateLoader\nconst runLoaderSetup = startLoader\nrunLoaderSetup()\nload("./runtime-internal.cjs")\nexport const runtime = true\n'
+          `import { createRequire } from "node:module"\nlet load\nfunction activateLoader() {\n  load = createRequire(import.meta.url)\n}\n${aliases}\nload("./runtime-internal.cjs")\nexport const runtime = true\n`
         )
         fs.writeFileSync(
           path.join(packageDirectory, mode, "runtime-internal.cjs"),
