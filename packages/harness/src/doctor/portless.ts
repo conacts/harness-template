@@ -26,6 +26,7 @@ export const checkPortlessStateEffect = Effect.fn("harness.doctor.checkPortlessS
   const proxy = yield* inspectPortlessProxyEffect(
     stateDir,
     context.resources.portlessProxyPort,
+    context.resources.portlessProtocol === "https",
     options.checkPort
   )
   const routes = yield* inspectPortlessRoutesEffect(context, stateDir, options.checkPort)
@@ -56,6 +57,7 @@ const checkServiceUrlEffect = Effect.fn("harness.doctor.checkServiceUrl")(functi
 const inspectPortlessProxyEffect = Effect.fn("harness.doctor.inspectPortlessProxy")(function* (
   stateDir: string,
   expectedPort: number,
+  expectedTls: boolean,
   checkPort?: TcpPortChecker
 ) {
   const pidPath = path.join(stateDir, "proxy.pid")
@@ -63,28 +65,33 @@ const inspectPortlessProxyEffect = Effect.fn("harness.doctor.inspectPortlessProx
   const tlsPath = path.join(stateDir, "proxy.tls")
   const pid = yield* readIntegerFileEffect(pidPath)
   const port = yield* readIntegerFileEffect(portPath)
-  const tls = yield* readBooleanFlagFileEffect(tlsPath)
+  const tlsState = yield* readBooleanFlagFileEffect(tlsPath)
 
   if (pid === null && port === null) {
     const report: PortlessDoctorReport["proxy"] = {
       error: `Portless proxy state is missing at ${stateDir}.`,
       expectedPort,
+      expectedTls,
       pid: null,
       port: null,
       portMatches: null,
       running: false,
       stateDir,
       status: "stopped",
-      tls,
+      tls: tlsState,
+      tlsMatches: tlsState === null ? null : tlsState === expectedTls,
     }
 
     return report
   }
 
+  const tls = tlsState ?? false
+
   if (pid === null || port === null) {
     const report: PortlessDoctorReport["proxy"] = {
       error: "Portless proxy state is incomplete.",
       expectedPort,
+      expectedTls,
       pid,
       port,
       portMatches: port === null ? null : port === expectedPort,
@@ -92,6 +99,7 @@ const inspectPortlessProxyEffect = Effect.fn("harness.doctor.inspectPortlessProx
       stateDir,
       status: "invalid-state",
       tls,
+      tlsMatches: tls === expectedTls,
     }
 
     return report
@@ -106,22 +114,27 @@ const inspectPortlessProxyEffect = Effect.fn("harness.doctor.inspectPortlessProx
   })
   const running = pidAlive && portReport.listening
   const portMatches = port === expectedPort
-  const status: PortlessProxyStatus = !portMatches
-    ? "misconfigured"
-    : running
-      ? "running"
-      : pidAlive
-        ? "unreachable"
-        : "stale-pid"
+  const tlsMatches = tls === expectedTls
+  const status: PortlessProxyStatus =
+    !portMatches || !tlsMatches
+      ? "misconfigured"
+      : running
+        ? "running"
+        : pidAlive
+          ? "unreachable"
+          : "stale-pid"
   const report: PortlessDoctorReport["proxy"] = {
     error: !portMatches
       ? `Portless proxy is configured on port ${port}; expected ${expectedPort}.`
-      : running
-        ? null
-        : !pidAlive
-          ? `Portless proxy PID ${pid} is not running.`
-          : portReport.error,
+      : !tlsMatches
+        ? `Portless proxy is configured for ${formatTlsMode(tls)}; expected ${formatTlsMode(expectedTls)}.`
+        : running
+          ? null
+          : !pidAlive
+            ? `Portless proxy PID ${pid} is not running.`
+            : portReport.error,
     expectedPort,
+    expectedTls,
     pid,
     port,
     portMatches,
@@ -129,10 +142,19 @@ const inspectPortlessProxyEffect = Effect.fn("harness.doctor.inspectPortlessProx
     stateDir,
     status,
     tls,
+    tlsMatches,
   }
 
   return report
 })
+
+function formatTlsMode(tls: boolean | null): string {
+  if (tls === null) {
+    return "an unknown protocol"
+  }
+
+  return tls ? "HTTPS" : "HTTP"
+}
 
 const inspectPortlessRoutesEffect = Effect.fn("harness.doctor.inspectPortlessRoutes")(function* (
   context: HarnessContext,
