@@ -103,10 +103,21 @@ variables, ports, and Dokploy configuration.
 - Skills CLI (`npm i -g skills`) when restoring `skills-lock.json` without
   `npx`
 - agent-browser 0.33.2 for browser verification workflows. Do not install it
-  into a version-scoped npm global directory or rely on a mise shim. Shared and
-  automation hosts use the repository-owned `pnpm host-tools:provision`
-  command from [`conacts/codex-server`](https://github.com/conacts/codex-server).
-  It installs a checksummed native executable under the versioned
+  into a version-scoped npm global directory or rely on a mise shim. Developer
+  workstations, shared hosts, and automation hosts use the repository-owned
+  `pnpm host-tools:provision` command from
+  [`conacts/codex-server`](https://github.com/conacts/codex-server). From a
+  checkout of that repository prepared with its tracked Node and pnpm versions,
+  run:
+
+  ```bash
+  pnpm install --frozen-lockfile
+  pnpm host-tools:provision
+  ```
+
+  This installs only user-scoped host tooling; it does not deploy or start
+  codex-server or enable automation. The provisioner installs a checksummed
+  native executable under the versioned
   `~/.local/share/codex-host-tools/agent-browser/` tree, maintains the stable
   `~/.local/bin/agent-browser` link, keeps `~/.local/bin` ahead of mise shims in
   login shells, and runs `agent-browser install` before its acceptance checks.
