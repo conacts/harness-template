@@ -136,6 +136,7 @@ export type RegisteredTool<TOutput = unknown> = {
 
 export type PrepareRegisteredToolExecutionRequest = ToolApprovalOptions & {
   readonly input: unknown
+  readonly preserveApprovalRequired?: true
 }
 
 export type PreparedRegisteredToolExecution<TOutput> = {
@@ -213,23 +214,25 @@ function prepareRegisteredToolExecutionEffect<TInput, TOutput, TError>(
     const input = yield* parseToolInputEffect(tool, request.input)
     const needsApproval = tool.needsApproval
     const approvalRequired =
-      typeof needsApproval === "function"
-        ? yield* Effect.tryPromise({
-            try: () =>
-              Promise.resolve(
-                needsApproval(input as ToolApprovalInput<TInput>, {
-                  context: request.context,
-                  messages: request.messages,
-                  toolCallId: request.toolCallId,
-                })
-              ),
-            catch: (cause) =>
-              new ToolExecutionError({
-                cause,
-                toolId: tool.id,
-              }),
-          })
-        : needsApproval
+      request.preserveApprovalRequired === true
+        ? true
+        : typeof needsApproval === "function"
+          ? yield* Effect.tryPromise({
+              try: () =>
+                Promise.resolve(
+                  needsApproval(input as ToolApprovalInput<TInput>, {
+                    context: request.context,
+                    messages: request.messages,
+                    toolCallId: request.toolCallId,
+                  })
+                ),
+              catch: (cause) =>
+                new ToolExecutionError({
+                  cause,
+                  toolId: tool.id,
+                }),
+            })
+          : needsApproval
 
     return {
       approvalRequired,

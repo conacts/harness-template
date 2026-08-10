@@ -165,6 +165,7 @@ export function createAgentToolInvocationOperations(
         permissionSnapshot: policy.permissionSnapshot,
         registeredTool,
         run: policy.run,
+        toolInvocation: policy.existing,
       }
     }
   )

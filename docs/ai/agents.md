@@ -182,7 +182,9 @@ Static and dynamic approval policy is evaluated from the registered definition
 against schema-validated input and the authorized run context. A caller may
 request stricter approval, but cannot disable registry-required approval. The
 registry returns a prepared execution that reuses the validated input so schema
-transformations are not applied again before the product effect runs.
+transformations are not applied again before the product effect runs. Once an
+invocation is approval-required, resuming its approved `toolCallId` preserves
+that durable decision instead of recomputing a message-sensitive dynamic policy.
 
 Minimum tool boundary:
 

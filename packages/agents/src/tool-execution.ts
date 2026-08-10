@@ -74,6 +74,9 @@ export function executeAgentToolEffect<TInput, TOutput, TError>(
         input: input.input,
         messages: input.approvalMessages ?? [],
         toolCallId: input.toolCallId,
+        ...(preflight.toolInvocation?.approvalRequired === true
+          ? { preserveApprovalRequired: true as const }
+          : {}),
       })
       .pipe(
         Effect.mapError(

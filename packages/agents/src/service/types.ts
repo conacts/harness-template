@@ -143,6 +143,7 @@ export type PreflightAgentToolInvocationResult<TOutput = unknown> = {
   readonly permissionSnapshot: AgentPermissionSnapshotRecord
   readonly registeredTool: RegisteredTool<TOutput>
   readonly run: AgentRunRecord
+  readonly toolInvocation: AgentToolInvocationRecord | null
 }
 
 export type RecordAgentArtifactInput = {

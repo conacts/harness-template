@@ -570,18 +570,23 @@ describe("executeAgentToolEffect", () => {
     })
   )
 
-  it.effect("enforces dynamic approval from the registered tool", () =>
+  it.effect("enforces and preserves dynamic approval from the registered tool", () =>
     Effect.gen(function* () {
       let executionCount = 0
+      let policyEvaluationCount = 0
       const definition = createDefinition(
         () =>
           Effect.sync(() => {
             executionCount += 1
             return { exportId: "export_dynamic_approval" }
           }),
-        ({ title }) => title.startsWith("Restricted")
+        (_input, { messages }) => {
+          policyEvaluationCount += 1
+          return messages.length === 0
+        }
       )
       const fixture = yield* createFixtureEffect(definition)
+      const toolCallId = "tool_call_dynamic_approval"
       const error = yield* Effect.flip(
         executeAgentToolEffect({
           agentRunId: fixture.runId,
@@ -591,16 +596,39 @@ describe("executeAgentToolEffect", () => {
           definition,
           executionContext,
           input: { title: "Restricted Packet" },
-          toolCallId: "tool_call_dynamic_approval",
+          toolCallId,
         })
       )
+      const requested = yield* fixture.service.requestAgentToolApprovalEffect(context, {
+        agentRunId: fixture.runId,
+        input: { title: "Restricted Packet" },
+        reason: "Test approval is required.",
+        toolCallId,
+        toolId: definition.id,
+        toolName: definition.toolName,
+      })
+
+      yield* fixture.service.resolveAgentApprovalEffect(context, {
+        approvalRequestId: requested.approval.id,
+        status: "approved",
+      })
+
+      const result = yield* executeAgentToolEffect({
+        agentRunId: fixture.runId,
+        agents: fixture.service,
+        approvalMessages: [{ content: "Approved", role: "user" }],
+        approvalRequired: false,
+        context,
+        definition,
+        executionContext,
+        input: { title: "Restricted Packet" },
+        toolCallId,
+      })
 
       assert.instanceOf(error, AgentsToolApprovalRequiredError)
-      assert.strictEqual(executionCount, 0)
-      assert.strictEqual(
-        fixture.repository.listToolInvocations()[0]?.status,
-        "waiting_for_approval"
-      )
+      assert.strictEqual(policyEvaluationCount, 1)
+      assert.strictEqual(executionCount, 1)
+      assert.strictEqual(result.toolInvocation.status, "completed")
     })
   )
 
