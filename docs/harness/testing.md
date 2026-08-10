@@ -542,12 +542,14 @@ click, fill, check, select, cookie, and in-page write commands are never replaye
 Session close uses its own bounded deadline, closes the isolated namespace, and
 removes the owned profile even when the close command fails.
 
-Driver failures are structured and redact command output and arguments. Preserve
-the categories `tool-version`, `launcher-service`,
-`stale-session-profile-lock`, `locator-actionability`, `command-timeout`, and
-`page-framework`; launcher or managed-service failures must not be collapsed
-into a locator error. Run the focused interaction regressions once or twenty
-consecutive times with:
+Driver and runner failures are structured and redact command output, arguments,
+and configuration values. Preserve the categories `tool-version`,
+`configuration`, `launcher-service`, `stale-session-profile-lock`,
+`locator-actionability`, `command-timeout`, and `page-framework`;
+configuration failures name the required harness variable and
+`pnpm runtime:setup` remediation, while launcher or managed-service failures
+must not be collapsed into a locator error. Run the focused interaction
+regressions once or twenty consecutive times with:
 
 ```bash
 pnpm --filter app test:e2e:browser-interactions

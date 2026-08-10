@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest"
 
 import { BrowserCommandError } from "../test-support/agent-browser-driver"
-import { E2eLauncherServiceError, formatE2eRunnerFailure } from "./runner-diagnostics"
+import {
+  E2eConfigurationError,
+  E2eLauncherServiceError,
+  formatE2eRunnerFailure,
+  readRequiredE2eEnv,
+  readRequiredE2ePort,
+  readRequiredE2eUrl,
+} from "./runner-diagnostics"
 
 describe("e2e runner diagnostics", () => {
   it("preserves browser categories separately from launcher failures", () => {
@@ -31,4 +38,44 @@ describe("e2e runner diagnostics", () => {
       '{"category":"launcher-service","error":"E2eLauncherServiceError","operation":"runner"}'
     )
   })
+
+  it("preserves actionable missing configuration without exposing values", () => {
+    const error = captureThrownError(() => readRequiredE2eEnv(undefined, "HARNESS_APP_URL"))
+
+    expect(error).toBeInstanceOf(E2eConfigurationError)
+    expect(formatE2eRunnerFailure(error)).toBe(
+      '{"error":"E2eConfigurationError","category":"configuration","operation":"environment-preflight","remediation":"pnpm runtime:setup","problem":"missing","variable":"HARNESS_APP_URL"}'
+    )
+  })
+
+  it("reports malformed URLs without echoing their secret-bearing value", () => {
+    const secret = "malformed-secret"
+    const error = captureThrownError(() =>
+      readRequiredE2eUrl(`not-a-url?token=${secret}`, "HARNESS_API_URL")
+    )
+    const output = formatE2eRunnerFailure(error)
+
+    expect(output).toBe(
+      '{"error":"E2eConfigurationError","category":"configuration","operation":"environment-preflight","remediation":"pnpm runtime:setup","problem":"invalid-url","variable":"HARNESS_API_URL"}'
+    )
+    expect(output).not.toContain(secret)
+  })
+
+  it("keeps malformed ports in the configuration category", () => {
+    const error = captureThrownError(() => readRequiredE2ePort("70000", "HARNESS_APP_PORT"))
+
+    expect(formatE2eRunnerFailure(error)).toBe(
+      '{"error":"E2eConfigurationError","category":"configuration","operation":"environment-preflight","remediation":"pnpm runtime:setup","problem":"invalid-port","variable":"HARNESS_APP_PORT"}'
+    )
+  })
 })
+
+function captureThrownError(operation: () => unknown): unknown {
+  try {
+    operation()
+  } catch (error) {
+    return error
+  }
+
+  throw new Error("Expected operation to throw.")
+}

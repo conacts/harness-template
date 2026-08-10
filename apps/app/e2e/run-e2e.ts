@@ -2,9 +2,15 @@ import { spawn, type ChildProcess } from "node:child_process"
 import { setTimeout as delay } from "node:timers/promises"
 import { fileURLToPath } from "node:url"
 
-import { env } from "../env"
 import { preflightAgentBrowser } from "../test-support/agent-browser-driver"
-import { E2eLauncherServiceError, formatE2eRunnerFailure } from "./runner-diagnostics"
+import { readE2eRunnerEnvironment } from "./env"
+import {
+  E2eLauncherServiceError,
+  formatE2eRunnerFailure,
+  readRequiredE2eEnv,
+  readRequiredE2ePort,
+  readRequiredE2eUrl,
+} from "./runner-diagnostics"
 
 const repoRoot = fileURLToPath(new URL("../../..", import.meta.url))
 let suppressManagedServiceOutput = false
@@ -81,48 +87,46 @@ async function main(): Promise<void> {
 }
 
 function createManagedServices(): ManagedService[] {
-  const apiUrl = readRequiredUrl(env.HARNESS_API_URL, "HARNESS_API_URL")
-  const appUrl = readRequiredUrl(env.HARNESS_APP_URL, "HARNESS_APP_URL")
-  const webUrl = readRequiredUrl(env.HARNESS_WEB_URL, "HARNESS_WEB_URL")
+  const runnerEnv = readE2eRunnerEnvironment()
+  const apiUrl = readRequiredE2eUrl(runnerEnv.HARNESS_API_URL, "HARNESS_API_URL")
+  const appUrl = readRequiredE2eUrl(runnerEnv.HARNESS_APP_URL, "HARNESS_APP_URL")
+  const webUrl = readRequiredE2eUrl(runnerEnv.HARNESS_WEB_URL, "HARNESS_WEB_URL")
 
   return [
     {
       command: ["pnpm", "--filter", "api", "dev:server"],
       isReady: () => isApiReady(apiUrl),
       name: "API",
-      port: readRequiredEnv(env.HARNESS_API_PORT, "HARNESS_API_PORT"),
-      serviceName: readRequiredEnv(env.HARNESS_API_SERVICE_NAME, "HARNESS_API_SERVICE_NAME"),
+      port: readRequiredE2ePort(runnerEnv.HARNESS_API_PORT, "HARNESS_API_PORT"),
+      serviceName: readRequiredE2eEnv(
+        runnerEnv.HARNESS_API_SERVICE_NAME,
+        "HARNESS_API_SERVICE_NAME"
+      ),
       url: apiUrl,
     },
     {
       command: ["pnpm", "--filter", "app", "start:next"],
       isReady: () => isBrowserAppReady(new URL("/sign-in", appUrl).toString()),
       name: "App",
-      port: readRequiredEnv(env.HARNESS_APP_PORT, "HARNESS_APP_PORT"),
-      serviceName: readRequiredEnv(env.HARNESS_APP_SERVICE_NAME, "HARNESS_APP_SERVICE_NAME"),
+      port: readRequiredE2ePort(runnerEnv.HARNESS_APP_PORT, "HARNESS_APP_PORT"),
+      serviceName: readRequiredE2eEnv(
+        runnerEnv.HARNESS_APP_SERVICE_NAME,
+        "HARNESS_APP_SERVICE_NAME"
+      ),
       url: appUrl,
     },
     {
       command: ["pnpm", "--filter", "web", "start:next"],
       isReady: () => isBrowserAppReady(webUrl),
       name: "Web",
-      port: readRequiredEnv(env.HARNESS_WEB_PORT, "HARNESS_WEB_PORT"),
-      serviceName: readRequiredEnv(env.HARNESS_WEB_SERVICE_NAME, "HARNESS_WEB_SERVICE_NAME"),
+      port: readRequiredE2ePort(runnerEnv.HARNESS_WEB_PORT, "HARNESS_WEB_PORT"),
+      serviceName: readRequiredE2eEnv(
+        runnerEnv.HARNESS_WEB_SERVICE_NAME,
+        "HARNESS_WEB_SERVICE_NAME"
+      ),
       url: webUrl,
     },
   ]
-}
-
-function readRequiredEnv(value: string | undefined, key: string): string {
-  if (value === undefined || value.length === 0) {
-    throw new Error(`Missing ${key}. Run pnpm runtime:setup before pnpm test:e2e.`)
-  }
-
-  return value
-}
-
-function readRequiredUrl(value: string | undefined, key: string): string {
-  return new URL(readRequiredEnv(value, key)).toString().replace(/\/$/, "")
 }
 
 async function isApiReady(baseUrl: string): Promise<boolean> {
