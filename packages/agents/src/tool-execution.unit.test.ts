@@ -249,6 +249,34 @@ describe("executeAgentToolEffect", () => {
     })
   )
 
+  it.effect("derives product audit linkage from the authorized run", () =>
+    Effect.gen(function* () {
+      let productContext: ToolExecutionContext | undefined
+      const definition = createDefinition((request) => {
+        productContext = request.context
+        return Effect.succeed({ exportId: "export_1" })
+      })
+      const fixture = yield* createFixtureEffect(definition, {
+        workflowRunId: "workflow_run_authorized",
+      })
+
+      yield* executeAgentToolEffect({
+        agentRunId: fixture.runId,
+        agents: fixture.service,
+        context,
+        definition,
+        executionContext: {
+          ...executionContext,
+          workflowRunId: "workflow_run_untrusted",
+        },
+        input: { title: "Evidence Packet" },
+        toolCallId: "tool_call_authoritative_linkage",
+      })
+
+      assert.strictEqual(productContext?.workflowRunId, "workflow_run_authorized")
+    })
+  )
+
   it.effect("persists only explicit redacted summaries when callers provide them", () =>
     Effect.gen(function* () {
       const definition = createDefinition(() => Effect.succeed({ exportId: "export_secret" }))
@@ -610,6 +638,67 @@ describe("executeAgentToolEffect", () => {
     })
   )
 
+  it.effect("does not conflate approved null and undefined inputs", () =>
+    Effect.gen(function* () {
+      let executionCount = 0
+      const definition = defineTool({
+        executeEffect: () =>
+          Effect.sync(() => {
+            executionCount += 1
+            return { exportId: "export_nullable_input" }
+          }),
+        id: "test.nullable_input",
+        inputSchema: z.union([z.null(), z.undefined()]),
+        needsApproval: true,
+        outputSchema: createExportOutputSchema,
+        requiredPermissions: [{ permissions: ["create"], resource: "test_export" }],
+        strict: true,
+      })
+      const fixture = yield* createFixtureEffect(definition)
+      const toolCallId = "tool_call_null_approval"
+      const requested = yield* fixture.service.requestAgentToolApprovalEffect(context, {
+        agentRunId: fixture.runId,
+        input: null,
+        reason: "Test approval is required.",
+        toolCallId,
+        toolId: definition.id,
+        toolName: definition.toolName,
+      })
+
+      yield* fixture.service.resolveAgentApprovalEffect(context, {
+        approvalRequestId: requested.approval.id,
+        status: "approved",
+      })
+
+      const changedInputError = yield* Effect.flip(
+        executeAgentToolEffect({
+          agentRunId: fixture.runId,
+          agents: fixture.service,
+          approvalRequired: true,
+          context,
+          definition,
+          executionContext,
+          input: undefined,
+          toolCallId,
+        })
+      )
+      const result = yield* executeAgentToolEffect({
+        agentRunId: fixture.runId,
+        agents: fixture.service,
+        approvalRequired: true,
+        context,
+        definition,
+        executionContext,
+        input: null,
+        toolCallId,
+      })
+
+      assert.instanceOf(changedInputError, AgentsInputError)
+      assert.strictEqual(executionCount, 1)
+      assert.strictEqual(result.toolInvocation.status, "completed")
+    })
+  )
+
   it.effect("closes a running invocation after its run completes during product execution", () =>
     Effect.gen(function* () {
       let completeRun: () => Effect.Effect<void, unknown> = () => Effect.void
@@ -849,7 +938,8 @@ function createDefinition<TError>(
 }
 
 function createFixtureEffect<TInput, TError>(
-  definition: ToolDefinition<TInput, { exportId: string }, TError>
+  definition: ToolDefinition<TInput, { exportId: string }, TError>,
+  runInput: { readonly workflowRunId?: string | null } = {}
 ) {
   return Effect.gen(function* () {
     const repository = createMemoryAgentsRepository({ now: () => testDate })
@@ -877,6 +967,7 @@ function createFixtureEffect<TInput, TError>(
       origin: "api",
       permissions: ["test_export:create"],
       workspaceId: "workspace_1",
+      ...runInput,
     })
 
     return {

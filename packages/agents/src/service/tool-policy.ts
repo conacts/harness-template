@@ -268,63 +268,97 @@ function createToolPermissionKey(resource: string, permission: string): string {
 }
 
 function hashUnknown(value: unknown): string {
-  const normalized = normalizeForHash(value, false)
+  const normalized = normalizeForHash(value)
   const serialized = JSON.stringify(normalized)
   const hash = createHash("sha256").update(serialized).digest("hex")
 
   return `sha256:${hash}`
 }
 
-function normalizeForHash(
-  value: unknown,
-  redactSensitiveKeys: boolean,
-  seen: WeakSet<object> = new WeakSet()
-): unknown {
-  if (
-    value === null ||
-    typeof value === "boolean" ||
-    typeof value === "number" ||
-    typeof value === "string"
-  ) {
-    return value
+function normalizeForHash(value: unknown, seen: WeakSet<object> = new WeakSet()): unknown {
+  if (value === null) {
+    return ["null"]
+  }
+
+  if (typeof value === "boolean") {
+    return ["boolean", value]
+  }
+
+  if (typeof value === "number") {
+    return ["number", normalizeNumberForHash(value)]
+  }
+
+  if (typeof value === "string") {
+    return ["string", value]
   }
 
   if (typeof value === "bigint") {
-    return value.toString()
+    return ["bigint", value.toString()]
   }
 
-  if (value === undefined || typeof value === "function" || typeof value === "symbol") {
-    return null
+  if (value === undefined) {
+    return ["undefined"]
+  }
+
+  if (typeof value === "function") {
+    return ["function", value.toString()]
+  }
+
+  if (typeof value === "symbol") {
+    return ["symbol", value.description ?? null]
   }
 
   if (value instanceof Date) {
-    return value.toISOString()
+    return ["date", Number.isNaN(value.getTime()) ? "invalid" : value.toISOString()]
   }
 
   if (Array.isArray(value)) {
-    return value.map((item) => normalizeForHash(item, redactSensitiveKeys, seen))
-  }
-
-  if (typeof value === "object") {
     if (seen.has(value)) {
-      return "[circular]"
+      return ["circular"]
     }
 
     seen.add(value)
 
-    const normalized: Record<string, unknown> = {}
-
-    for (const key of Object.keys(value).sort()) {
-      normalized[key] =
-        redactSensitiveKeys && isSensitiveHashKey(key)
-          ? "[redacted]"
-          : normalizeForHash(Reflect.get(value, key), redactSensitiveKeys, seen)
-    }
-
-    return normalized
+    return ["array", value.map((item) => normalizeForHash(item, seen))]
   }
 
-  return null
+  if (typeof value === "object") {
+    if (seen.has(value)) {
+      return ["circular"]
+    }
+
+    seen.add(value)
+
+    const normalized: [string, unknown][] = []
+
+    for (const key of Object.keys(value).sort()) {
+      normalized.push([key, normalizeForHash(Reflect.get(value, key), seen)])
+    }
+
+    return ["object", normalized]
+  }
+
+  return ["unknown"]
+}
+
+function normalizeNumberForHash(value: number): string {
+  if (Number.isNaN(value)) {
+    return "nan"
+  }
+
+  if (value === Number.POSITIVE_INFINITY) {
+    return "infinity"
+  }
+
+  if (value === Number.NEGATIVE_INFINITY) {
+    return "-infinity"
+  }
+
+  if (Object.is(value, -0)) {
+    return "-0"
+  }
+
+  return value.toString()
 }
 
 function isSensitiveHashKey(key: string): boolean {
@@ -355,9 +389,58 @@ function summarizeUnknownError(error: unknown): string | null {
     return error
   }
 
-  const serialized = JSON.stringify(normalizeForHash(error, true))
+  const serialized = JSON.stringify(normalizeForSummary(error))
 
   return serialized
+}
+
+function normalizeForSummary(value: unknown, seen: WeakSet<object> = new WeakSet()): unknown {
+  if (
+    value === null ||
+    typeof value === "boolean" ||
+    typeof value === "number" ||
+    typeof value === "string"
+  ) {
+    return value
+  }
+
+  if (typeof value === "bigint") {
+    return value.toString()
+  }
+
+  if (value === undefined || typeof value === "function" || typeof value === "symbol") {
+    return null
+  }
+
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime()) ? "Invalid Date" : value.toISOString()
+  }
+
+  if (typeof value === "object") {
+    if (seen.has(value)) {
+      return "[circular]"
+    }
+
+    seen.add(value)
+  }
+
+  if (Array.isArray(value)) {
+    return value.map((item) => normalizeForSummary(item, seen))
+  }
+
+  if (typeof value === "object") {
+    const normalized: Record<string, unknown> = {}
+
+    for (const key of Object.keys(value).sort()) {
+      normalized[key] = isSensitiveHashKey(key)
+        ? "[redacted]"
+        : normalizeForSummary(Reflect.get(value, key), seen)
+    }
+
+    return normalized
+  }
+
+  return null
 }
 
 function redactSensitiveText(value: string): string {

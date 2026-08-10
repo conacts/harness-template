@@ -29,6 +29,29 @@ describe("agent tool policy", () => {
     assert.match(replacement ?? "", /^sha256:[a-f0-9]{64}$/)
   })
 
+  it("distinguishes null, undefined, and omitted invocation values", () => {
+    const nullHash = createInvocationHash(
+      { agentRunId: "agent_run_1", input: null, toolId: "test.secure_action" },
+      "input",
+      undefined
+    )
+    const undefinedHash = createInvocationHash(
+      { agentRunId: "agent_run_1", input: undefined, toolId: "test.secure_action" },
+      "input",
+      undefined
+    )
+    const omittedHash = createInvocationHash(
+      { agentRunId: "agent_run_1", toolId: "test.secure_action" },
+      "input",
+      undefined
+    )
+
+    assert.notStrictEqual(nullHash, undefinedHash)
+    assert.match(nullHash ?? "", /^sha256:[a-f0-9]{64}$/)
+    assert.match(undefinedHash ?? "", /^sha256:[a-f0-9]{64}$/)
+    assert.strictEqual(omittedHash, null)
+  })
+
   it("still redacts sensitive keys from object error summaries", () => {
     const summary = createSanitizedToolErrorSummary(null, {
       apiToken: "sk_test_super_secret",

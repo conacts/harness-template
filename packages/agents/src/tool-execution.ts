@@ -250,8 +250,14 @@ function createAuthorizedToolExecutionContext<TInput, TOutput, TError>(
       permissionSnapshot,
       run,
     }),
+    chatId: run.chatId,
+    correlationId: run.correlationId ?? input.context.correlationId ?? null,
+    idempotencyKey: run.idempotencyKey,
+    messageId: run.triggerMessageId,
     organizationId: run.organizationId,
+    requestId: run.requestId ?? input.context.requestId ?? null,
     workspaceId: run.workspaceId,
+    workflowRunId: run.workflowRunId,
   }
 }
 
