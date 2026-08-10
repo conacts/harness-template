@@ -65,6 +65,8 @@ export function createBrowserSession(
     check: (selector: string) => run(["check", selector]),
     clickButton: (name: string) =>
       run(["find", "role", "button", "click", "--name", name, "--exact"]),
+    clickRadioMenuItem: (name: string) =>
+      run(["find", "role", "menuitemradio", "click", "--name", name, "--exact"]),
     clickButtonByAriaLabel: async (name: string) => {
       const focused = await run([
         "eval",
@@ -90,7 +92,6 @@ export function createBrowserSession(
 
       await run(["wait", "100"])
     },
-    clickText: (text: string) => run(["find", "text", text, "click", "--exact"]),
     close: () => run(["close"]),
     fill: async (label: string, value: string) => {
       const filled = await run(["eval", createFillControlByLabelScript(label, value)])

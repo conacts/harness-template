@@ -235,7 +235,9 @@ Cleanup validates the complete nine-resource receipt graph and
 its database ownership before deleting, rejects organization-, user-, or
 reference-owned resources outside that receipt while allowing the four
 materializer-created credential accounts and non-impersonated browser sessions
-for receipt-owned actors, then reports repeat cleanup as skipped.
+for receipt-owned actors, and holds the reference parent and API-key write
+scopes through its final preflight and deletion. It then reports repeat cleanup
+as skipped.
 Artifact-workflow and reference-organization materialization and cleanup also
 require the active Postgres host, port, database name, and harness workspace to
 match the nearest `.harness/local/resolved.env`; inherited sibling-worktree

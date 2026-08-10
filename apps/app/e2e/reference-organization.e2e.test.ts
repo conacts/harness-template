@@ -212,7 +212,7 @@ async function signInMember(
   await signIn(browser, email, password)
   await browser.waitForText("Choose an organization")
   await browser.clickButton("Choose an organization")
-  await browser.clickText("Harness Reference Organization")
+  await browser.clickRadioMenuItem("Harness Reference Organization")
   await browser.waitForText("Reference Operations")
 }
 

@@ -104,23 +104,25 @@ describe("browser session diagnostics", () => {
     ])
   })
 
-  it("clicks exact visible text through the browser's semantic locator", async () => {
+  it("clicks an exact radio menu item through its accessible role", async () => {
     const calls: string[][] = []
-    const browser = createBrowserSession(env, "text-click-test", {
+    const browser = createBrowserSession(env, "radio-menu-click-test", {
       execute: async (args) => {
         calls.push([...args])
         return JSON.stringify({ data: {}, error: null, success: true })
       },
     })
 
-    await browser.clickText("Harness Reference Organization")
+    await browser.clickRadioMenuItem("Harness Reference Organization")
 
     expect(calls).toHaveLength(1)
     expect(calls[0]?.slice(6)).toEqual([
       "find",
-      "text",
-      "Harness Reference Organization",
+      "role",
+      "menuitemradio",
       "click",
+      "--name",
+      "Harness Reference Organization",
       "--exact",
     ])
   })

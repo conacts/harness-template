@@ -624,7 +624,7 @@ async function cleanupReferenceOrganizationTransaction(input: {
   try {
     await client.query("begin")
     transactionOpen = true
-    await client.query('lock table "organization", "user" in share row exclusive mode')
+    await client.query('lock table "organization", "user", "apikey" in share row exclusive mode')
     await client.query('select "id" from "organization" where "id" = $1 for update', [
       input.organizationId,
     ])

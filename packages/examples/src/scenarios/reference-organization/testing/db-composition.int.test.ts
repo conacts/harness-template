@@ -1260,7 +1260,7 @@ describe("reference organization example DB composition", () => {
     )
   })
 
-  it("locks reference parents across the final preflight and cleanup", async () => {
+  it("locks reference-owned write scopes across the final preflight and cleanup", async () => {
     const runId = `ref-${crypto.randomUUID().replaceAll("-", "").slice(0, 12)}`
     const password = `local-${crypto.randomUUID()}`
     const source = await Effect.runPromise(
@@ -1289,6 +1289,7 @@ describe("reference organization example DB composition", () => {
     )
     const cleanupImplementation = dbTesting.cleanupTestDatabaseResources
     const concurrentClient = await dbClient.pool.connect()
+    const concurrentApiKeyId = `apikey_reference_concurrent_${runId}`
     const concurrentMemberId = `member_reference_concurrent_${runId}`
     await concurrentClient.query("set lock_timeout = '100ms'")
     const cleanupSpy = vi
@@ -1299,6 +1300,12 @@ describe("reference organization example DB composition", () => {
             `insert into "member" ("id", "organization_id", "user_id", "role")
             values ($1, $2, $3, $4)`,
             [concurrentMemberId, identity.organization.id, identity.outsider.id, "member"]
+          )
+        ).rejects.toMatchObject({ code: "55P03" })
+        await expect(
+          concurrentClient.query(
+            `insert into "apikey" ("id", "key", "reference_id") values ($1, $2, $3)`,
+            [concurrentApiKeyId, `concurrent-reference-key-${runId}`, identity.organization.id]
           )
         ).rejects.toMatchObject({ code: "55P03" })
         await cleanupImplementation(database, cleanupInput)
@@ -1313,6 +1320,11 @@ describe("reference organization example DB composition", () => {
       await expect(
         dbClient.pool.query<{ id: string }>(`select "id" from "member" where "id" = $1`, [
           concurrentMemberId,
+        ])
+      ).resolves.toMatchObject({ rows: [] })
+      await expect(
+        dbClient.pool.query<{ id: string }>(`select "id" from "apikey" where "id" = $1`, [
+          concurrentApiKeyId,
         ])
       ).resolves.toMatchObject({ rows: [] })
     } finally {
