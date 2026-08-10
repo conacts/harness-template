@@ -158,6 +158,11 @@ Reconcile the complete current inventory by stable id and content hash:
 - record every reused, invalidated, removed, or finding-invalidated id in the
   new manifest lineage.
 
+Coverage reuse is strictly immediate-predecessor based. A changed, reappeared,
+or previously uncovered chunk stays uncovered unless the current pass ledger
+records its current hash and token count. Returning to a hash seen in an older
+pass never restores that older coverage.
+
 The append-only marker chain also preserves outcome history. An unchanged
 finding remains present until a later pass resolves it; it may disappear only
 when reconciliation records its chunk-hash invalidation. Required-input

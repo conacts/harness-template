@@ -33,14 +33,22 @@ function assertReconciliationLineage(previous, current) {
     for (const chunk of source.chunks) {
       currentChunks.set(chunk.id, chunk)
       const previousChunk = previousSource?.chunks.find((candidate) => candidate.id === chunk.id)
-      if (
-        !source.pendingReconciliation &&
+      const inheritsImmediateCoverage =
         previousChunk?.coveredAtPass !== null &&
         previousChunk?.coveredAtPass !== undefined &&
         previousChunk.contentHash === chunk.contentHash &&
         previousChunk.coveredAtPass === chunk.coveredAtPass &&
         previousChunk.coveredContentHash === chunk.coveredContentHash
+      if (
+        chunk.coveredAtPass !== null &&
+        !inheritsImmediateCoverage &&
+        chunk.coveredAtPass !== current.pass
       ) {
+        throw new ReviewProgressValidationError([
+          `review-progress chunk ${chunk.id} restored coverage without immediate-predecessor or current-pass proof`,
+        ])
+      }
+      if (!source.pendingReconciliation && inheritsImmediateCoverage) {
         reusedChunkIds.push(chunk.id)
       }
     }

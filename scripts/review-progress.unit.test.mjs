@@ -805,6 +805,54 @@ void test("rejects collection-source removal before replacement-scan exhaustion"
   )
 })
 
+void test("rejects historical coverage replay after a chunk hash changes and reverts", () => {
+  const initialSnapshot = makeSnapshot()
+  const initial = createReviewProgressManifest(initialSnapshot)
+  const firstCoverage = advanceReviewProgress(initial, initialSnapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+  })
+
+  const changedDiff = makeSource({ kind: "diff", version: "v2" })
+  const changedSnapshot = makeSnapshot({
+    recordedAt: "2026-08-10T12:10:00.000Z",
+    sources: [changedDiff],
+  })
+  const changedCoverage = advanceReviewProgress(firstCoverage, changedSnapshot, {
+    coveredChunkIds: [changedDiff.chunks[0].id],
+    collectionPages: {},
+  })
+
+  const revertedSnapshot = makeSnapshot({ recordedAt: "2026-08-10T12:20:00.000Z" })
+  const reverted = advanceReviewProgress(changedCoverage, revertedSnapshot, {
+    coveredChunkIds: [],
+    collectionPages: {},
+  })
+  assert.equal(reverted.status, "in_progress")
+
+  const forged = structuredClone(reverted)
+  const revertedChunk = forged.sources.find((source) => source.kind === "diff").chunks[0]
+  revertedChunk.coveredAtPass = 1
+  revertedChunk.coveredContentHash = revertedChunk.contentHash
+  const coverage = collectCoverage(forged)
+  forged.completedChunks = coverage.completedChunks
+  forged.completedSourceIds = coverage.completedSourceIds
+  forged.remainingChunkIds = coverage.remainingChunkIds
+  forged.coverageHash = hashReviewProgressValue(coverage.completedChunks)
+  forged.status = calculateStatus(forged)
+  forged.manifestHash = hashReviewProgressManifest(forged)
+  assert.equal(forged.status, "complete")
+
+  assert.throws(
+    () => assertReviewProgressChain([initial, firstCoverage, changedCoverage, forged]),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes(
+        "restored coverage without immediate-predecessor or current-pass proof"
+      )
+  )
+})
+
 void test("matches pass-ledger token counts to current covered chunks", () => {
   const snapshot = makeSnapshot({ diffTokens: Array.from({ length: 13 }, () => 10_000) })
   const initial = createReviewProgressManifest(snapshot)
