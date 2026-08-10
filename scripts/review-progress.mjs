@@ -243,14 +243,32 @@ function reconcileManifest(manifest, snapshot) {
   next.headSha = snapshot.headSha
   next.key = `${String(snapshot.baseSha)}:${String(snapshot.headSha)}`
   next.recordedAt = snapshot.recordedAt
-  next.requiredSourceKinds =
+  const requiredSourceKinds =
     snapshot.requiredSourceKinds === undefined
       ? next.requiredSourceKinds
       : normalizeStringArray(snapshot.requiredSourceKinds)
-  next.requiredCollectionKinds =
+  const requiredCollectionKinds =
     snapshot.requiredCollectionKinds === undefined
       ? next.requiredCollectionKinds
       : normalizeStringArray(snapshot.requiredCollectionKinds)
+  const removedRequiredSourceKinds = next.requiredSourceKinds.filter(
+    (kind) => !requiredSourceKinds.includes(kind)
+  )
+  const removedRequiredCollectionKinds = next.requiredCollectionKinds.filter(
+    (kind) => !requiredCollectionKinds.includes(kind)
+  )
+  if (removedRequiredSourceKinds.length > 0 || removedRequiredCollectionKinds.length > 0) {
+    throw new ReviewProgressValidationError([
+      ...removedRequiredSourceKinds.map(
+        (kind) => `snapshot cannot remove required source kind ${kind}`
+      ),
+      ...removedRequiredCollectionKinds.map(
+        (kind) => `snapshot cannot remove required collection kind ${kind}`
+      ),
+    ])
+  }
+  next.requiredSourceKinds = requiredSourceKinds
+  next.requiredCollectionKinds = requiredCollectionKinds
   next.sources = reconciledSources
   next.collections = incomingCollections
   next.findings = retainedFindings
@@ -328,10 +346,16 @@ export function advanceReviewProgress(manifest, snapshot, reviewPass) {
       left.localeCompare(right)
     )
   )
+  const collectionCursorTransitions = Object.fromEntries(
+    Object.entries(reviewPass.collectionCursorTransitions ?? {})
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([collectionId, transitions]) => [collectionId, clone(transitions)])
+  )
   const collectionTransitionFailures = collectReviewProgressCollectionTransitionFailures(
     manifest,
     next,
-    collectionPages
+    collectionPages,
+    collectionCursorTransitions
   )
   if (collectionTransitionFailures.length > 0) {
     throw new ReviewProgressValidationError(collectionTransitionFailures)
@@ -428,6 +452,7 @@ export function advanceReviewProgress(manifest, snapshot, reviewPass) {
     coveredChunks,
     tokenCount,
     collectionPages,
+    collectionCursorTransitions,
   })
 
   const sealed = sealManifest(next)

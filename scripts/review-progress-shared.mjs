@@ -218,17 +218,25 @@ function collectionCursorState(collection) {
  * @param {ReviewProgressManifest} previous
  * @param {ReviewProgressManifest} current
  * @param {unknown} collectionPages
+ * @param {unknown} collectionCursorTransitions
  * @returns {string[]}
  */
 export function collectReviewProgressCollectionTransitionFailures(
   previous,
   current,
-  collectionPages
+  collectionPages,
+  collectionCursorTransitions
 ) {
   /** @type {string[]} */
   const failures = []
   if (!isPlainObject(collectionPages)) {
     return ["collectionPages must be an object"]
+  }
+  const cursorTransitionsByCollection = isPlainObject(collectionCursorTransitions)
+    ? collectionCursorTransitions
+    : {}
+  if (!isPlainObject(collectionCursorTransitions)) {
+    failures.push("collectionCursorTransitions must be an object")
   }
 
   const previousCollections = new Map(
@@ -250,10 +258,22 @@ export function collectReviewProgressCollectionTransitionFailures(
       failures.push(`collection ${collectionId} uses an invalid per-pass page count`)
     }
   }
+  for (const collectionId of Object.keys(cursorTransitionsByCollection)) {
+    if (!currentCollectionIds.has(collectionId)) {
+      failures.push(`pass records cursor transitions for unknown collection ${collectionId}`)
+    }
+  }
 
   for (const collection of current.collections) {
     const previousCollection = previousCollections.get(collection.id)
     const continuesScan = previousCollection?.scanId === collection.scanId
+    const hasCursorTransitions = Object.hasOwn(cursorTransitionsByCollection, collection.id)
+    const rawCursorTransitions = cursorTransitionsByCollection[collection.id]
+    /** @type {unknown[]} */
+    const cursorTransitions = Array.isArray(rawCursorTransitions) ? rawCursorTransitions : []
+    if (hasCursorTransitions && !Array.isArray(rawCursorTransitions)) {
+      failures.push(`collection ${collection.id} cursor transitions must be an array`)
+    }
     let pagesAdvanced = collection.pageCount
 
     if (continuesScan) {
@@ -285,7 +305,11 @@ export function collectReviewProgressCollectionTransitionFailures(
       if (pagesAdvanced > 0 && previousCollection.exhausted) {
         failures.push(`collection ${collection.id} advanced after its scan was exhausted`)
       }
-      if (pagesAdvanced > 0 && collection.lastCursor !== previousCollection.nextCursor) {
+      if (
+        pagesAdvanced === 1 &&
+        !hasCursorTransitions &&
+        collection.lastCursor !== previousCollection.nextCursor
+      ) {
         failures.push(`collection ${collection.id} did not continue from its prior nextCursor`)
       }
       if (
@@ -302,6 +326,51 @@ export function collectReviewProgressCollectionTransitionFailures(
       if (pagesAdvanced === 0 && collection.exhausted) {
         failures.push(
           `collection ${collection.id} cannot exhaust a new scan without reading a page`
+        )
+      }
+    }
+
+    if (hasCursorTransitions && cursorTransitions.length !== pagesAdvanced) {
+      failures.push(
+        `collection ${collection.id} cursor-transition ledger does not match its ${pagesAdvanced}-page advancement`
+      )
+    } else if (!hasCursorTransitions && pagesAdvanced > 1) {
+      failures.push(
+        `collection ${collection.id} requires ${pagesAdvanced} cursor transitions for a multi-page advancement`
+      )
+    }
+    if (hasCursorTransitions && cursorTransitions.length === pagesAdvanced) {
+      let expectedCursor = continuesScan ? previousCollection.nextCursor : null
+      let cursorLedgerValid = true
+      /** @type {string | null | undefined} */
+      let finalLastCursor
+      /** @type {string | null | undefined} */
+      let finalNextCursor
+      for (const [index, transition] of cursorTransitions.entries()) {
+        if (
+          !isPlainObject(transition) ||
+          (transition.lastCursor !== null && typeof transition.lastCursor !== "string") ||
+          (transition.nextCursor !== null && typeof transition.nextCursor !== "string")
+        ) {
+          failures.push(`collection ${collection.id} cursor transition ${index + 1} is malformed`)
+          cursorLedgerValid = false
+          continue
+        }
+        if (transition.lastCursor !== expectedCursor) {
+          failures.push(
+            `collection ${collection.id} cursor transition ${index + 1} did not continue from the prior cursor`
+          )
+        }
+        expectedCursor = transition.nextCursor
+        finalLastCursor = transition.lastCursor
+        finalNextCursor = transition.nextCursor
+      }
+      if (
+        cursorLedgerValid &&
+        (finalLastCursor !== collection.lastCursor || finalNextCursor !== collection.nextCursor)
+      ) {
+        failures.push(
+          `collection ${collection.id} cursor-transition ledger does not match its final cursor state`
         )
       }
     }

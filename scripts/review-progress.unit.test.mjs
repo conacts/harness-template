@@ -442,6 +442,78 @@ void test("binds the page ledger to actual cursor advancement", () => {
     collections: [nextOpenComments],
   })
 
+  const multiPageComments = makeCollection("pr_comments", [prCommentsSource.id], {
+    pageCount: 3,
+    lastCursor: "cursor:pr-comments:201",
+    nextCursor: "cursor:pr-comments:301",
+    exhausted: false,
+  })
+  const multiPageSnapshot = makeSnapshot({
+    recordedAt: "2026-08-10T12:15:00.000Z",
+    sources: [prCommentsSource],
+    collections: [multiPageComments],
+  })
+  assert.throws(
+    () =>
+      advanceReviewProgress(reviewed, multiPageSnapshot, {
+        coveredChunkIds: [],
+        collectionPages: { "collection:pr_comments": 2 },
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("requires 2 cursor transitions")
+  )
+  assert.throws(
+    () =>
+      advanceReviewProgress(reviewed, multiPageSnapshot, {
+        coveredChunkIds: [],
+        collectionPages: { "collection:pr_comments": 2 },
+        collectionCursorTransitions: {
+          "collection:pr_comments": [
+            {
+              lastCursor: "cursor:pr-comments:101",
+              nextCursor: "cursor:pr-comments:201",
+            },
+            {
+              lastCursor: "cursor:pr-comments:unrelated",
+              nextCursor: "cursor:pr-comments:301",
+            },
+          ],
+        },
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("cursor transition 2 did not continue from the prior cursor")
+  )
+  const multiPageAdvance = advanceReviewProgress(reviewed, multiPageSnapshot, {
+    coveredChunkIds: [],
+    collectionPages: { "collection:pr_comments": 2 },
+    collectionCursorTransitions: {
+      "collection:pr_comments": [
+        {
+          lastCursor: "cursor:pr-comments:101",
+          nextCursor: "cursor:pr-comments:201",
+        },
+        {
+          lastCursor: "cursor:pr-comments:201",
+          nextCursor: "cursor:pr-comments:301",
+        },
+      ],
+    },
+  })
+  assert.equal(multiPageAdvance.status, "in_progress")
+  const forgedMultiPageAdvance = structuredClone(multiPageAdvance)
+  forgedMultiPageAdvance.passes.at(-1).collectionCursorTransitions[
+    "collection:pr_comments"
+  ][1].lastCursor = "cursor:pr-comments:forged"
+  forgedMultiPageAdvance.manifestHash = hashReviewProgressManifest(forgedMultiPageAdvance)
+  assert.throws(
+    () => assertReviewProgressChain([initial, reviewed, forgedMultiPageAdvance]),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("cursor transition 2 did not continue from the prior cursor")
+  )
+
   const skippedCursor = makeCollection("pr_comments", [prCommentsSource.id], {
     pageCount: 2,
     lastCursor: "cursor:pr-comments:unrelated",
@@ -623,6 +695,66 @@ void test("preserves observed source ids across pages of one collection scan", (
     (error) =>
       error instanceof ReviewProgressValidationError &&
       error.message.includes("observedSourceIds removed prior-page evidence within one scan")
+  )
+})
+
+void test("preserves expanded required kinds across reconciliation and marker chains", () => {
+  const specialSource = makeSource({ kind: "special", id: "source:special:primary" })
+  specialSource.collectionId = "collection:special"
+  const specialCollection = makeCollection("special", [specialSource.id])
+  const initialSnapshot = makeSnapshot({ sources: [specialSource] })
+  initialSnapshot.collections.push(specialCollection)
+  initialSnapshot.requiredSourceKinds = [...REQUIRED_REVIEW_SOURCE_KINDS, "special"]
+  initialSnapshot.requiredCollectionKinds = [...REQUIRED_REVIEW_COLLECTION_KINDS, "special"]
+  const initial = createReviewProgressManifest(initialSnapshot)
+  const complete = advanceReviewProgress(initial, initialSnapshot, {
+    coveredChunkIds: allRemainingChunkIds(initial),
+    collectionPages: {},
+  })
+
+  const removedRequirementSnapshot = makeSnapshot({
+    recordedAt: "2026-08-10T12:10:00.000Z",
+  })
+  removedRequirementSnapshot.requiredSourceKinds = [...REQUIRED_REVIEW_SOURCE_KINDS]
+  removedRequirementSnapshot.requiredCollectionKinds = [...REQUIRED_REVIEW_COLLECTION_KINDS]
+  assert.throws(
+    () =>
+      advanceReviewProgress(complete, removedRequirementSnapshot, {
+        coveredChunkIds: [],
+        collectionPages: {},
+      }),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("cannot remove required source kind special") &&
+      error.message.includes("cannot remove required collection kind special")
+  )
+
+  const retainedSnapshot = structuredClone(initialSnapshot)
+  retainedSnapshot.recordedAt = "2026-08-10T12:20:00.000Z"
+  const retained = advanceReviewProgress(complete, retainedSnapshot, {
+    coveredChunkIds: [],
+    collectionPages: {},
+  })
+  const forged = structuredClone(retained)
+  forged.requiredSourceKinds = [...REQUIRED_REVIEW_SOURCE_KINDS]
+  forged.requiredCollectionKinds = [...REQUIRED_REVIEW_COLLECTION_KINDS]
+  forged.sources = forged.sources.filter((source) => source.kind !== "special")
+  forged.collections = forged.collections.filter((collection) => collection.kind !== "special")
+  const coverage = collectCoverage(forged)
+  forged.completedChunks = coverage.completedChunks
+  forged.completedSourceIds = coverage.completedSourceIds
+  forged.remainingChunkIds = coverage.remainingChunkIds
+  forged.inventoryHash = calculateInventoryHash(forged)
+  forged.coverageHash = hashReviewProgressValue(coverage.completedChunks)
+  forged.status = calculateStatus(forged)
+  forged.manifestHash = hashReviewProgressManifest(forged)
+  assert.equal(forged.status, "complete")
+
+  assert.throws(
+    () => assertReviewProgressChain([initial, complete, forged]),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("chain removed required source kind special")
   )
 })
 
@@ -1014,6 +1146,7 @@ void test("matches pass-ledger token counts to current covered chunks", () => {
       ),
       tokenCount: 0,
       collectionPages: {},
+      collectionCursorTransitions: {},
     },
   ]
   const coverage = collectCoverage(forged)

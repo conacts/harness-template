@@ -46,6 +46,11 @@ export interface ReviewProgressCoveredChunk {
   tokens: number
 }
 
+interface ReviewProgressCursorTransition {
+  lastCursor: string | null
+  nextCursor: string | null
+}
+
 interface ReviewProgressCompletedChunk {
   id: string
   contentHash: string
@@ -58,6 +63,7 @@ interface ReviewProgressPassRecord {
   coveredChunks: ReviewProgressCoveredChunk[]
   tokenCount: number
   collectionPages: Record<string, number>
+  collectionCursorTransitions: Record<string, ReviewProgressCursorTransition[]>
 }
 
 export interface ReviewProgressFinding {
@@ -143,6 +149,7 @@ interface ReviewProgressFailureInput {
 export interface ReviewProgressPassInput {
   coveredChunkIds?: string[]
   collectionPages?: Record<string, number>
+  collectionCursorTransitions?: Record<string, ReviewProgressCursorTransition[]>
   findings?: ReviewProgressFindingInput[]
   failures?: ReviewProgressFailureInput[]
   resolvedFindingIds?: string[]

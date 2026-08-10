@@ -40,7 +40,9 @@ exhaustion without reading a page fails validation rather than creating false
 progress. A continuing scan must start at its previously recorded
 `nextCursor`, and its observed stable-source inventory must grow monotonically
 across pages; page counts cannot hide a skipped cursor or discarded earlier
-evidence.
+evidence. A pass that reads more than one page also records every page's input
+and output cursor. The cursor ledger must start at the prior `nextCursor`, chain
+without gaps, and end at the collection's recorded cursor state.
 
 When the next required chunk or page would exceed a pass budget, stop before
 reading it, append the next valid `codex-review-progress` manifest, release the
@@ -103,7 +105,7 @@ comment; never edit an older progress marker. Each manifest records:
   manifest hash;
 - required source and collection kinds, sources, chunks, collections, and
   cursor exhaustion;
-- the per-pass chunk/token/page ledger;
+- the per-pass chunk/token/page and per-page cursor-transition ledger;
 - current-hash completed chunks and sources, remaining chunks, and a coverage
   hash;
 - stable findings and fail-closed input failures; and
@@ -160,6 +162,11 @@ Reconcile the complete current inventory by stable id and content hash:
 - preserve a finding only while its referenced chunk hash is unchanged; and
 - record every reused, invalidated, removed, or finding-invalidated id in the
   new manifest lineage.
+
+Repository- or issue-specific required source and collection kinds are
+monotonic across the marker chain. A later snapshot may add requirements but
+cannot remove a prior requirement without a future explicit, validated policy
+transition.
 
 Coverage reuse is strictly immediate-predecessor based. A changed, reappeared,
 or previously uncovered chunk stays uncovered unless the current pass ledger

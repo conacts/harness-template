@@ -485,6 +485,49 @@ export function validateReviewProgressManifest(manifest) {
         }
       }
     }
+    if (!isPlainObject(pass.collectionCursorTransitions)) {
+      failures.push(`pass ${pass.number} is missing collectionCursorTransitions`)
+    } else {
+      for (const [collectionId, transitions] of Object.entries(pass.collectionCursorTransitions)) {
+        if (!collectionIds.has(collectionId)) {
+          failures.push(`pass ${pass.number} records cursor transitions for an unknown collection`)
+        }
+        if (!Array.isArray(transitions)) {
+          failures.push(`pass ${pass.number} records a non-array cursor-transition ledger`)
+          continue
+        }
+        const recordedPages = isPlainObject(pass.collectionPages)
+          ? pass.collectionPages[collectionId]
+          : undefined
+        if (transitions.length !== recordedPages) {
+          failures.push(
+            `pass ${pass.number} cursor-transition ledger does not match collectionPages`
+          )
+        }
+        for (const transition of transitions) {
+          if (
+            !isPlainObject(transition) ||
+            (transition.lastCursor !== null && typeof transition.lastCursor !== "string") ||
+            (transition.nextCursor !== null && typeof transition.nextCursor !== "string")
+          ) {
+            failures.push(`pass ${pass.number} records a malformed cursor transition`)
+          }
+        }
+      }
+      if (isPlainObject(pass.collectionPages)) {
+        for (const [collectionId, pageCount] of Object.entries(pass.collectionPages)) {
+          if (
+            Number.isInteger(pageCount) &&
+            pageCount > 1 &&
+            !Object.hasOwn(pass.collectionCursorTransitions, collectionId)
+          ) {
+            failures.push(
+              `pass ${pass.number} is missing cursor transitions for a multi-page collection advance`
+            )
+          }
+        }
+      }
+    }
   }
 
   for (const source of sources) {

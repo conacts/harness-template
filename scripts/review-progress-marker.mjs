@@ -303,11 +303,26 @@ export function assertReviewProgressChain(manifests) {
           "review-progress chain changed its Linear issue or pull request",
         ])
       }
+      for (const kind of previous.requiredSourceKinds) {
+        if (!manifest.requiredSourceKinds.includes(kind)) {
+          throw new ReviewProgressValidationError([
+            `review-progress chain removed required source kind ${kind}`,
+          ])
+        }
+      }
+      for (const kind of previous.requiredCollectionKinds) {
+        if (!manifest.requiredCollectionKinds.includes(kind)) {
+          throw new ReviewProgressValidationError([
+            `review-progress chain removed required collection kind ${kind}`,
+          ])
+        }
+      }
       const latestPass = manifest.passes.at(-1)
       const transitionFailures = collectReviewProgressCollectionTransitionFailures(
         previous,
         manifest,
-        latestPass?.collectionPages
+        latestPass?.collectionPages,
+        latestPass?.collectionCursorTransitions
       )
       if (transitionFailures.length > 0) {
         throw new ReviewProgressValidationError(transitionFailures)
