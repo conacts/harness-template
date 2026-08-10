@@ -181,7 +181,7 @@ export function executeBoundedCommand(
             category,
             command: request.command,
             ...(exitCode === undefined ? {} : { exitCode }),
-            ...(error.signal === null ? {} : { signal: error.signal }),
+            signal: error.signal,
             ...(timedOut ? { timeoutMs: request.timeoutMs } : {}),
           })
         )
@@ -199,7 +199,8 @@ function readNativeBinaryName(): string {
 
   if (currentPlatform === "linux") {
     const report = process.report.getReport() as { header?: { glibcVersionRuntime?: string } }
-    const linuxTarget = report.header?.glibcVersionRuntime ? "linux" : "linux-musl"
+    const glibcVersion = report.header?.glibcVersionRuntime
+    const linuxTarget = glibcVersion !== undefined && glibcVersion !== "" ? "linux" : "linux-musl"
     return `agent-browser-${linuxTarget}-${normalizedArch}${executableSuffix}`
   }
 

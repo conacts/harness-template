@@ -31,7 +31,7 @@ describe("agent-browser driver diagnostics", () => {
     )
 
     expect(error).toBeInstanceOf(BrowserCommandError)
-    expect((error as BrowserCommandError).details).toEqual({
+    expect(requireBrowserCommandError(error).details).toEqual({
       category: "tool-version",
       command: "version",
       expectedVersion: "0.33.2",
@@ -52,7 +52,7 @@ describe("agent-browser driver diagnostics", () => {
     )
 
     expect(error).toBeInstanceOf(BrowserCommandError)
-    expect((error as BrowserCommandError).details).toEqual({
+    expect(requireBrowserCommandError(error).details).toEqual({
       category: "tool-version",
       command: "version",
       exitCode: 127,
@@ -83,7 +83,7 @@ describe("agent-browser driver diagnostics", () => {
     )
 
     expect(error).toBeInstanceOf(BrowserCommandError)
-    expect((error as BrowserCommandError).details.category).toBe(category)
+    expect(requireBrowserCommandError(error).details.category).toBe(category)
   })
 
   it("redacts malformed and valid failure payloads", () => {
@@ -115,7 +115,7 @@ describe("agent-browser driver diagnostics", () => {
 
     expect(Date.now() - startedAt).toBeLessThan(2_000)
     expect(error).toBeInstanceOf(BrowserCommandError)
-    expect((error as BrowserCommandError).details).toMatchObject({
+    expect(requireBrowserCommandError(error).details).toMatchObject({
       category: "command-timeout",
       command: "open",
       timeoutMs: 50,
@@ -142,4 +142,12 @@ async function captureRejectedError(operation: () => Promise<unknown>): Promise<
   }
 
   throw new Error("Expected operation to reject.")
+}
+
+function requireBrowserCommandError(error: unknown): BrowserCommandError {
+  if (!(error instanceof BrowserCommandError)) {
+    throw new Error("Expected a BrowserCommandError.")
+  }
+
+  return error
 }

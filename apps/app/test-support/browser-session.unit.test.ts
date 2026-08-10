@@ -172,7 +172,10 @@ describe("browser session command contract", () => {
     const error = await captureRejectedError(() => browser.clickButton("Submit"))
 
     expect(error).toBeInstanceOf(BrowserCommandError)
-    expect((error as BrowserCommandError).details.category).toBe("stale-session-profile-lock")
+    if (!(error instanceof BrowserCommandError)) {
+      throw new Error("Expected a BrowserCommandError.")
+    }
+    expect(error.details.category).toBe("stale-session-profile-lock")
     expect(calls.map((call) => call.command)).toEqual(["find"])
     expect(cleanedProfiles).toEqual([])
   })

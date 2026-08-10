@@ -48,7 +48,7 @@ beforeEach(cleanupBrowserInteractionResources)
 afterEach(cleanupBrowserInteractionResources)
 afterAll(cleanupBrowserInteractionResources)
 
-describe.sequential("agent-browser regression interactions", () => {
+describe("agent-browser regression interactions", { concurrent: false }, () => {
   it.each(repeatRuns)(
     "checks the API-key acknowledgement by accessible label (run %i)",
     async () => {

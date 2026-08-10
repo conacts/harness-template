@@ -113,7 +113,7 @@ export function createBrowserSession(
 
   async function close(): Promise<unknown> {
     closePromise ??= (async () => {
-      let closeFailure: unknown
+      let closeFailure: BrowserCommandError | undefined
 
       try {
         const stdout = await execute({

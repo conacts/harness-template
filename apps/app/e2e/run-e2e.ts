@@ -187,13 +187,12 @@ async function waitForServiceReady(service: ManagedService, child: ChildProcess)
   const startedAt = Date.now()
   const timeoutMs = 60_000
   let exitResult: CommandResult | undefined
-  let spawnFailed = false
 
   child.once("exit", (code, signal) => {
     exitResult = { code, signal }
   })
   child.once("error", () => {
-    spawnFailed = true
+    exitResult = { code: null, signal: null }
   })
 
   while (Date.now() - startedAt < timeoutMs) {
@@ -202,15 +201,15 @@ async function waitForServiceReady(service: ManagedService, child: ChildProcess)
       return
     }
 
-    if (spawnFailed || exitResult || child.exitCode !== null || child.signalCode !== null) {
+    if (exitResult || child.exitCode !== null || child.signalCode !== null) {
       const exitCode = exitResult?.code ?? child.exitCode
       const signal = exitResult?.signal ?? child.signalCode
       throw new E2eLauncherServiceError({
         category: "launcher-service",
         operation: "service-readiness",
         service: service.name,
-        ...(exitCode === null || exitCode === undefined ? {} : { exitCode }),
-        ...(signal === null || signal === undefined ? {} : { signal }),
+        ...(exitCode === null ? {} : { exitCode }),
+        ...(signal === null ? {} : { signal }),
       })
     }
 
