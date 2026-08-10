@@ -678,7 +678,7 @@ function listRuntimeImportSpecifiers(file) {
   /** @type {Set<string>} */
   const specifiers = new Set()
   const patterns = [
-    /\bimport\s+(?!type\b)(?:[^"'`;]+?\s+from\s+)?(["'])([^"']+)\1/g,
+    /\bimport(?:\s|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*(?:\r?\n|$))+(?!type\b)(?:[^"'`;]+?\s+from\s+)?(["'])([^"']+)\1/g,
     /\bexport\s+(?!type\b)(?:\*[^"'`;]*|\{[^}]*\})\s+from\s+(["'])([^"']+)\1/g,
     /\bimport\s*\((?:\s|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*(?:\r?\n|$))*(["'])([^"']+)\1(?=\s*[,)])/g,
     /\brequire\s*\(\s*(["'])([^"']+)\1\s*\)/g,

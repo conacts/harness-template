@@ -918,6 +918,16 @@ fs.copyFileSync(
 
   it.each([
     {
+      loader: "comment-bearing side-effect import",
+      runtimeSource:
+        'import /* runtime-only edge */ "./runtime-internal.mjs"\nexport const runtime = true\n',
+    },
+    {
+      loader: "line-comment-bearing side-effect import",
+      runtimeSource:
+        'import // Runtime-only edge.\n  "./runtime-internal.mjs"\nexport const runtime = true\n',
+    },
+    {
       loader: "comment-bearing dynamic import",
       runtimeSource:
         'await import(/* webpackChunkName: "runtime" */ "./runtime-internal.mjs")\nexport const runtime = true\n',
