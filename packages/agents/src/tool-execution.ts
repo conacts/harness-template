@@ -58,6 +58,8 @@ export function executeAgentToolEffect<TInput, TOutput, TError>(
     const preflight = yield* input.agents.preflightAgentToolInvocationEffect(input.context, {
       agentRunId: input.agentRunId,
       input: input.input,
+      inputSchema: input.definition.inputSchema,
+      outputSchema: input.definition.outputSchema,
       toolCallId: input.toolCallId,
       toolId: input.definition.id,
       toolName: input.definition.toolName,
@@ -95,6 +97,25 @@ export function executeAgentToolEffect<TInput, TOutput, TError>(
         })
       )
     }
+
+    yield* input.agents
+      .claimAgentToolInvocationEffect(input.context, {
+        agentRunId: input.agentRunId,
+        toolCallId: input.toolCallId,
+        toolId: input.definition.id,
+        toolName: input.definition.toolName,
+      })
+      .pipe(
+        Effect.mapError(
+          (cause) =>
+            new AgentsToolExecutionLedgerError({
+              cause,
+              stage: "running",
+              toolCallId: input.toolCallId,
+              toolId: input.definition.id,
+            })
+        )
+      )
 
     return yield* preflight.registeredTool
       .executeEffect({

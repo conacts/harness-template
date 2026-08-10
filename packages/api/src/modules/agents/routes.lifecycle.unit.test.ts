@@ -452,6 +452,8 @@ function createWeatherToolsService() {
         forecast: "sunny",
         inputPresent: request.input !== undefined,
       }),
+    inputSchema: {},
+    outputSchema: {},
   }
 
   return {

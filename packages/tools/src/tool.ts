@@ -124,6 +124,8 @@ export type RegisteredTool = {
   readonly executeEffect: (
     request: ToolExecutionRequest<unknown>
   ) => Effect.Effect<unknown, ToolsServiceError>
+  readonly inputSchema: unknown
+  readonly outputSchema: unknown
 }
 
 export function defineTool<TInput, TOutput, TError = never>(
@@ -184,6 +186,8 @@ export function createRegisteredTool<TInput, TOutput, TError = never>(
               })
         )
       ),
+    inputSchema: tool.inputSchema,
+    outputSchema: tool.outputSchema,
   }
 }
 

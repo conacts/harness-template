@@ -643,6 +643,8 @@ function createTestTools(): readonly RegisteredTool[] {
         toolName: "weather_lookup",
       },
       executeEffect: () => Effect.succeed({ forecast: "sunny" }),
+      inputSchema: {},
+      outputSchema: {},
     },
     {
       descriptor: {
@@ -654,6 +656,8 @@ function createTestTools(): readonly RegisteredTool[] {
         toolName: "billing_charge",
       },
       executeEffect: () => Effect.succeed({ charged: true }),
+      inputSchema: {},
+      outputSchema: {},
     },
   ]
 }

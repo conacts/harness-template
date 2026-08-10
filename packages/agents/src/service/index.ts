@@ -12,6 +12,7 @@ export type {
   AgentsService,
   AgentsServiceEffect,
   CancelAgentRunInput,
+  ClaimAgentToolInvocationInput,
   CompleteAgentRunInput,
   CreateAgentProfileInput,
   CreateAgentsServiceOptions,

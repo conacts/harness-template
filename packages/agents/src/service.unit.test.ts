@@ -657,8 +657,8 @@ describe("createAgentsService", () => {
 
       assert.strictEqual(resolved.status, "approved")
       assert.strictEqual(runningRun?.status, "running")
-      assert.strictEqual(runningTool?.status, "running")
-      assert.strictEqual(runningTool?.startedAt?.toISOString(), testDate.toISOString())
+      assert.strictEqual(runningTool?.status, "pending")
+      assert.isNull(runningTool?.startedAt)
     })
   )
 
@@ -784,7 +784,7 @@ describe("createAgentsService", () => {
         .find((record) => record.id === second.toolInvocation.id)
 
       assert.strictEqual(stillWaitingRun?.status, "waiting_for_approval")
-      assert.strictEqual(firstResolvedTool?.status, "running")
+      assert.strictEqual(firstResolvedTool?.status, "pending")
       assert.strictEqual(secondWaitingTool?.status, "waiting_for_approval")
 
       yield* service.resolveAgentApprovalEffect(testContext, {
@@ -1288,6 +1288,8 @@ function createTestTools(): readonly RegisteredTool[] {
         toolName: "weather_lookup",
       },
       executeEffect: () => Effect.succeed({ forecast: "sunny" }),
+      inputSchema: {},
+      outputSchema: {},
     },
     {
       descriptor: {
@@ -1299,6 +1301,8 @@ function createTestTools(): readonly RegisteredTool[] {
         toolName: "billing_charge",
       },
       executeEffect: () => Effect.succeed({ charged: true }),
+      inputSchema: {},
+      outputSchema: {},
     },
   ]
 }

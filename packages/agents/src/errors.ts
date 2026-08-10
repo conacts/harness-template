@@ -283,7 +283,7 @@ export class AgentsToolExecutionLedgerError extends Schema.TaggedErrorClass<Agen
     cause: Schema.Unknown,
     executionCause: Schema.NullOr(Schema.Unknown),
     message: Schema.String,
-    stage: Schema.Literals(["pending", "completed", "failed"]),
+    stage: Schema.Literals(["pending", "running", "completed", "failed"]),
     toolCallId: Schema.String,
     toolId: Schema.String,
   }
@@ -291,7 +291,7 @@ export class AgentsToolExecutionLedgerError extends Schema.TaggedErrorClass<Agen
   constructor(args: {
     readonly cause: unknown
     readonly executionCause?: unknown
-    readonly stage: "pending" | "completed" | "failed"
+    readonly stage: "pending" | "running" | "completed" | "failed"
     readonly toolCallId: string
     readonly toolId: string
   }) {

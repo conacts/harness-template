@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect } from "effect"
+import { Effect, Exit } from "effect"
 import { z } from "zod/v4"
 
 import type { AccessPermissionGrant } from "@repo/access"
@@ -99,7 +99,7 @@ describe("executeAgentToolEffect", () => {
         organizationId: context.organizationId,
       })
 
-      assert.strictEqual(statusDuringExecution, "pending")
+      assert.strictEqual(statusDuringExecution, "running")
       assert.strictEqual(authorizationDuringExecution, context.authorization)
       assert.strictEqual(invocations.length, 1)
       assert.strictEqual(result.toolInvocation.id, invocations[0]?.id)
@@ -120,7 +120,7 @@ describe("executeAgentToolEffect", () => {
       })
       assert.strictEqual(
         auditEvents.filter(({ action }) => action === "agent.tool.invoked").length,
-        2
+        3
       )
       assert.strictEqual(
         auditEvents.filter(({ action }) => action === "product.export.created").length,
@@ -166,6 +166,49 @@ describe("executeAgentToolEffect", () => {
       assert.strictEqual(registeredExecutionCount, 1)
       assert.strictEqual(callerExecutionCount, 0)
       assert.deepStrictEqual(result.output, { exportId: "export_registered" })
+    })
+  )
+
+  it.effect("rejects a caller definition with a different output contract", () =>
+    Effect.gen(function* () {
+      let registeredExecutionCount = 0
+      let callerExecutionCount = 0
+      const registeredDefinition = createDefinition(() =>
+        Effect.sync(() => {
+          registeredExecutionCount += 1
+          return { exportId: "export_registered" }
+        })
+      )
+      const callerDefinition = defineTool({
+        executeEffect: () =>
+          Effect.sync(() => {
+            callerExecutionCount += 1
+            return { receiptId: "receipt_caller" }
+          }),
+        id: "test.create_export",
+        inputSchema: createExportInputSchema,
+        outputSchema: z.object({ receiptId: z.string() }),
+        requiredPermissions: [{ permissions: ["create"], resource: "test_export" }],
+        strict: true,
+      })
+      const fixture = yield* createFixtureEffect(registeredDefinition)
+      const error = yield* Effect.flip(
+        executeAgentToolEffect({
+          agentRunId: fixture.runId,
+          agents: fixture.service,
+          context,
+          definition: callerDefinition,
+          executionContext,
+          input: { title: "Evidence Packet" },
+          toolCallId: "tool_call_output_contract",
+        })
+      )
+
+      assert.instanceOf(error, AgentsInputError)
+      assert.strictEqual(error.field, "definition")
+      assert.strictEqual(registeredExecutionCount, 0)
+      assert.strictEqual(callerExecutionCount, 0)
+      assert.strictEqual(fixture.repository.listToolInvocations().length, 0)
     })
   )
 
@@ -361,7 +404,7 @@ describe("executeAgentToolEffect", () => {
       assert.instanceOf(error, AgentsToolExecutionLedgerError)
       assert.strictEqual(error.stage, "failed")
       assert.strictEqual(error.executionCause, productError)
-      assert.strictEqual(fixture.repository.listToolInvocations()[0]?.status, "pending")
+      assert.strictEqual(fixture.repository.listToolInvocations()[0]?.status, "running")
     })
   )
 
@@ -391,7 +434,23 @@ describe("executeAgentToolEffect", () => {
       assert.strictEqual(error.stage, "completed")
       assert.isNull(error.executionCause)
       assert.strictEqual(executionCount, 1)
-      assert.strictEqual(fixture.repository.listToolInvocations()[0]?.status, "pending")
+      assert.strictEqual(fixture.repository.listToolInvocations()[0]?.status, "running")
+
+      const replayError = yield* Effect.flip(
+        executeAgentToolEffect({
+          agentRunId: fixture.runId,
+          agents: fixture.service,
+          context,
+          definition,
+          executionContext,
+          input: { title: "Evidence Packet" },
+          toolCallId: "tool_call_completed_failure",
+        })
+      )
+
+      assert.instanceOf(replayError, AgentsStateError)
+      assert.strictEqual(replayError.status, "running")
+      assert.strictEqual(executionCount, 1)
     })
   )
 
@@ -449,7 +508,7 @@ describe("executeAgentToolEffect", () => {
 
       assert.instanceOf(changedInputError, AgentsInputError)
       assert.strictEqual(executionCount, 0)
-      assert.strictEqual(fixture.repository.listToolInvocations()[0]?.status, "running")
+      assert.strictEqual(fixture.repository.listToolInvocations()[0]?.status, "pending")
       assert.strictEqual(fixture.repository.listToolInvocations()[0]?.inputHash, approvedInputHash)
 
       const result = yield* executeAgentToolEffect({
@@ -515,7 +574,41 @@ describe("executeAgentToolEffect", () => {
       assert.strictEqual(fixture.repository.listToolInvocations().length, terminalStatuses.length)
     })
   )
+
+  it.effect("allows only one concurrent claim of a pending invocation", () =>
+    Effect.gen(function* () {
+      const definition = createDefinition(() => Effect.succeed({ exportId: "export_1" }))
+      const fixture = yield* createFixtureEffect(definition)
+      const toolCallId = "tool_call_concurrent_claim"
+      yield* fixture.service.recordAgentToolInvocationEffect(context, {
+        agentRunId: fixture.runId,
+        input: { title: "Evidence Packet" },
+        status: "pending",
+        toolCallId,
+        toolId: definition.id,
+        toolName: definition.toolName,
+      })
+      const claim = fixture.service.claimAgentToolInvocationEffect(context, {
+        agentRunId: fixture.runId,
+        toolCallId,
+        toolId: definition.id,
+        toolName: definition.toolName,
+      })
+      const results = yield* Effect.all([claim.pipe(Effect.exit), claim.pipe(Effect.exit)], {
+        concurrency: "unbounded",
+      })
+      const successes = results.filter(Exit.isSuccess)
+      const failures = results.filter(Exit.isFailure)
+
+      assert.strictEqual(successes.length, 1)
+      assert.strictEqual(failures.length, 1)
+      assert.strictEqual(fixture.repository.listToolInvocations()[0]?.status, "running")
+    })
+  )
 })
+
+const createExportInputSchema = z.object({ title: z.string() })
+const createExportOutputSchema = z.object({ exportId: z.string() })
 
 function createDefinition<TError>(
   execute: (
@@ -526,9 +619,9 @@ function createDefinition<TError>(
   return defineTool({
     executeEffect: execute,
     id: "test.create_export",
-    inputSchema: z.object({ title: z.string() }),
+    inputSchema: createExportInputSchema,
     needsApproval,
-    outputSchema: z.object({ exportId: z.string() }),
+    outputSchema: createExportOutputSchema,
     requiredPermissions: [{ permissions: ["create"], resource: "test_export" }],
     strict: true,
   })

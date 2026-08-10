@@ -125,7 +125,16 @@ export type RecordAgentToolInvocationInput = {
 export type PreflightAgentToolInvocationInput = {
   readonly agentRunId: string
   readonly input?: unknown
+  readonly inputSchema: unknown
+  readonly outputSchema: unknown
   readonly toolCallId?: string | null
+  readonly toolId: string
+  readonly toolName?: string
+}
+
+export type ClaimAgentToolInvocationInput = {
+  readonly agentRunId: string
+  readonly toolCallId: string
   readonly toolId: string
   readonly toolName?: string
 }
@@ -210,6 +219,10 @@ export type AgentsService = {
     context: AgentOrganizationContext,
     input: CancelAgentRunInput
   ) => AgentsServiceEffect<AgentRunRecord>
+  readonly claimAgentToolInvocationEffect: (
+    context: AgentOrganizationContext,
+    input: ClaimAgentToolInvocationInput
+  ) => AgentsServiceEffect<AgentToolInvocationRecord>
   readonly checkHealthEffect: () => AgentsServiceEffect<AgentsHealth>
   readonly completeAgentRunEffect: (
     context: AgentOrganizationContext,

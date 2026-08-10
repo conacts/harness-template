@@ -203,6 +203,7 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
       allowedImport("./types.js", {
         types: [
           "AgentsService",
+          "ClaimAgentToolInvocationInput",
           "PreflightAgentToolInvocationInput",
           "RecordAgentToolInvocationInput",
         ],
@@ -210,7 +211,7 @@ const lifecycleHostContracts: readonly LifecycleHostContract[] = [
     ],
     allowedAdditionalLifecycleBindings: ["createToolInvocationId"],
     expectedFactoryName: "createAgentToolInvocationOperations",
-    expectedLifecycleCalls: 1,
+    expectedLifecycleCalls: 2,
     relativePath: "tool-invocations.ts",
   },
   {

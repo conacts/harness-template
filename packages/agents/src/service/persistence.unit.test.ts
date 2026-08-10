@@ -466,6 +466,8 @@ function createTestTool(): RegisteredTool {
       toolName: "agents_persistence_test",
     },
     executeEffect: () => Effect.succeed({ ok: true }),
+    inputSchema: {},
+    outputSchema: {},
   }
 }
 
