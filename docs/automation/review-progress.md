@@ -77,7 +77,7 @@ most 10 pages in any collection. These limits bound one model invocation. They
 do not limit the total evidence a pull request may require and do not make a
 large pull request ineligible for review.
 
-The initial pass-0 manifest has no pass ledger, so it may contain at most one
+The initial pass-0 manifest has no pass ledger, so it must contain exactly one
 page per collection, and that page must start with `lastCursor: null`. Every
 later pass may use the full 10-page budget with the page and
 cursor-transition ledgers below, but every newly identified scan also starts

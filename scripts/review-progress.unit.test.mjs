@@ -932,7 +932,29 @@ void test("limits the unledgered initial collection scan to one page", () => {
       createReviewProgressManifest(makeSnapshot({ sources: [source], collections: [collection] })),
     (error) =>
       error instanceof ReviewProgressValidationError &&
-      error.message.includes("pass 0 cannot contain more than one page")
+      error.message.includes("pass 0 must contain exactly one page")
+  )
+})
+
+void test("rejects zero-page initial collections with attacker-selected cursors", () => {
+  const source = makeSource({ kind: "pr_comments", tokens: [1] })
+  const skippedInitialPage = makeCollection("pr_comments", [], {
+    pageCount: 0,
+    itemCount: 0,
+    lastCursor: null,
+    nextCursor: "cursor:pr_comments:attacker-selected",
+    exhausted: false,
+    observedSourceIds: [],
+  })
+
+  assert.throws(
+    () =>
+      createReviewProgressManifest(
+        makeSnapshot({ sources: [source], collections: [skippedInitialPage] })
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("pass 0 must contain exactly one page")
   )
 })
 

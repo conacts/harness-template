@@ -243,8 +243,8 @@ export function validateReviewProgressManifest(manifest) {
     }
     if (!Number.isInteger(collection.pageCount) || collection.pageCount < 0) {
       failures.push(`collection ${String(collection.id)} has an invalid pageCount`)
-    } else if (manifest.pass === 0 && collection.pageCount > 1) {
-      failures.push(`collection ${String(collection.id)} pass 0 cannot contain more than one page`)
+    } else if (manifest.pass === 0 && collection.pageCount !== 1) {
+      failures.push(`collection ${String(collection.id)} pass 0 must contain exactly one page`)
     }
     if (!Number.isInteger(collection.itemCount) || collection.itemCount < 0) {
       failures.push(`collection ${String(collection.id)} has an invalid itemCount`)
