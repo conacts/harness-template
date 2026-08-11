@@ -93,8 +93,10 @@ read-only passes as complete coverage requires.
 
 Use `pnpm review-progress:advance` to fetch the authenticated conversation,
 create or reconcile the next parent-keyed marker, then append its exact
-`marker` output from the trusted review identity. Never handcraft marker hashes
-or accept caller-supplied author, ref, or comment metadata.
+`markers` entries in order from the trusted review identity. A compact state
+uses one comment; larger state uses contiguous comment-limit-safe segments.
+Never handcraft marker hashes or accept caller-supplied author, ref, comment,
+or provider-freshness metadata.
 
 Keep Linear `In Review` while progress is incomplete. Do not add
 `status:needs-human`, move to `Needs Human Assistance`, require a split, or

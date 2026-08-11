@@ -107,6 +107,7 @@ export interface ReviewProgressManifest {
   parentManifestHash: string | null
   requiredSourceKinds: string[]
   requiredCollectionKinds: string[]
+  providerSnapshotHashes: Record<string, string>
   sources: ReviewProgressSource[]
   collections: ReviewProgressCollection[]
   collectionScanHistory: string[]
@@ -132,6 +133,7 @@ export interface ReviewProgressSnapshot {
   recordedAt: string
   requiredSourceKinds?: string[]
   requiredCollectionKinds?: string[]
+  providerSnapshotHashes?: Record<string, string>
   sources: ReviewProgressSnapshotSource[]
   collections: ReviewProgressCollection[]
 }
@@ -165,6 +167,7 @@ export interface ReviewProgressCommentTranscript {
   baseSha: string
   headSha: string
   pullRequestAuthor: { login: string }
+  providerSnapshotHashes: Record<string, string>
   comments: Array<{
     id: string | number
     author: { login: string }

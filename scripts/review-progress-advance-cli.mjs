@@ -9,7 +9,7 @@ import { loadAuthenticatedReviewProgressTranscript } from "./review-progress-git
 import {
   assertReviewProgressChain,
   parseReviewProgressMarkers,
-  serializeReviewProgressMarker,
+  serializeReviewProgressMarkers,
 } from "./review-progress-marker.mjs"
 import { ReviewProgressValidationError, isPlainObject } from "./review-progress-shared.mjs"
 
@@ -63,7 +63,12 @@ if (args.length > 1) {
     const manifests = parseReviewProgressMarkers(transcript, {
       allowEmpty: true,
       allowStaleReviewKey: true,
+      allowStaleProviderState: true,
     })
+    const authenticatedSnapshot = {
+      ...request.snapshot,
+      providerSnapshotHashes: transcript.providerSnapshotHashes,
+    }
     /** @type {ReviewProgressManifest} */
     let candidate
     let alreadyPresent = false
@@ -74,7 +79,7 @@ if (args.length > 1) {
           "an initial review-progress request cannot include pass input",
         ])
       }
-      candidate = createReviewProgressManifest(request.snapshot)
+      candidate = createReviewProgressManifest(authenticatedSnapshot)
       const existing = manifests[0]
       if (existing !== undefined) {
         if (existing.manifestHash !== candidate.manifestHash) {
@@ -99,7 +104,7 @@ if (args.length > 1) {
           `advance parent ${request.parentManifestHash} was not found in the trusted marker chain`,
         ])
       }
-      candidate = advanceReviewProgress(parent, request.snapshot, request.pass)
+      candidate = advanceReviewProgress(parent, authenticatedSnapshot, request.pass)
       const existing = manifests[parentIndex + 1]
       if (existing !== undefined) {
         if (existing.manifestHash !== candidate.manifestHash) {
@@ -135,6 +140,7 @@ if (args.length > 1) {
       assertReviewProgressChain([...manifests, candidate])
     }
 
+    const markers = serializeReviewProgressMarkers(candidate)
     console.log(
       JSON.stringify({
         ok: true,
@@ -147,7 +153,8 @@ if (args.length > 1) {
         status: candidate.status,
         parentManifestHash: candidate.parentManifestHash,
         manifestHash: candidate.manifestHash,
-        marker: serializeReviewProgressMarker(candidate),
+        ...(markers.length === 1 ? { marker: markers[0] } : {}),
+        markers,
         action: getReviewProgressAction(candidate),
       })
     )

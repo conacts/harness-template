@@ -9,10 +9,11 @@ whose complete evidence cannot fit one reviewer pass. Read it with
 The executable schema/reconciler, validator, and marker-chain parser live in
 `scripts/review-progress.mjs`, `scripts/review-progress-validation.mjs`, and
 `scripts/review-progress-marker.mjs`. Operator commands obtain the PR author,
-current base/head SHAs, and every ordered top-level conversation comment
-directly from GitHub through authenticated `gh api` requests. They do not
-accept a caller-supplied identity or comment transcript. Validate the current
-trusted marker chain with:
+current base/head SHAs, and complete paginated snapshots of changed files,
+top-level conversation comments, submitted reviews, review threads, check
+runs, and commit statuses directly from GitHub through authenticated `gh api`
+requests. They do not accept a caller-supplied identity or comment transcript.
+Validate the current trusted marker chain with:
 
 ```bash
 pnpm review-progress:check -- --repo owner/repository --pr 123
@@ -24,6 +25,11 @@ fails until the latest manifest proves complete current coverage. It does not
 approve or merge the PR; the ordinary exact-head review gates still apply.
 GitHub's current base/head must equal the latest manifest key,
 so a previously complete chain fails after either ref advances.
+Each emitted manifest also seals authenticated per-collection freshness hashes.
+The checker re-fetches those collections and fails when files, ordinary
+comments, reviews, thread state, or checks changed without a later scan and
+marker. Progress-marker comments are excluded from the conversation freshness
+hash so publishing the authenticated state does not invalidate itself.
 
 Every comment containing a marker must be authored by an identity in
 `scripts/review-progress-policy.mjs`, and that identity must differ from the PR
@@ -50,14 +56,20 @@ The request contains the complete current `snapshot`, an explicit
 repository and PR from the snapshot, fetches their authenticated metadata and
 complete paginated comment stream, and rejects any caller-supplied `transcript`
 field. Use `parentManifestHash: null` only to create pass 0. The command
-reconciles and seals the next manifest, validates the complete trusted chain,
-and emits one parseable JSON result whose `marker` is the exact PR-comment body
-to append. Unlike the read-only checker, the advance command may ingest a chain
-whose latest key is stale, but its newly sealed candidate must match GitHub's
-current base/head. This is the only path that converts old coverage into a
+reconciles and seals the next manifest, replaces any caller value with the
+authenticated provider freshness hashes, validates the complete trusted
+chain, and emits one parseable JSON result whose `markers` array contains the
+exact PR-comment bodies to append in order. A compact manifest uses one entry.
+A larger manifest is encoded into contiguous authenticated segments, each
+below GitHub's 65,536-character comment limit. Missing, reordered, duplicated,
+mixed-author, or corrupted segments fail closed. Unlike the read-only checker,
+the advance command may ingest a chain whose latest key or provider state is
+stale, but its newly sealed candidate must match GitHub's current base/head and
+provider snapshots. This is the only path that converts old coverage into a
 validated current-key child. It does not mutate GitHub. Replaying a request
-after its marker appears returns that same marker with `alreadyPresent: true`;
-a different child for the parent fails instead of creating a fork.
+after all marker entries appear returns the same `markers` with
+`alreadyPresent: true`; a different child for the parent fails instead of
+creating a fork.
 
 ## Resource Budgets, Not Eligibility Gates
 

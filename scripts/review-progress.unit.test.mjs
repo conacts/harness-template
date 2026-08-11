@@ -18,9 +18,11 @@ import {
   hashReviewProgressValue,
 } from "./review-progress.mjs"
 import {
+  REVIEW_PROGRESS_COMMENT_CHAR_LIMIT,
   assertReviewProgressChain,
   parseReviewProgressMarkers,
   serializeReviewProgressMarker,
+  serializeReviewProgressMarkers,
 } from "./review-progress-marker.mjs"
 import {
   assertReviewProgressComplete,
@@ -58,7 +60,22 @@ function createGitHubCliStub() {
 const { readFileSync } = require("node:fs")
 const transcript = JSON.parse(readFileSync(process.env.REVIEW_PROGRESS_GITHUB_STUB_FILE, "utf8"))
 const endpoint = process.argv.at(-1) ?? ""
-if (endpoint.includes("/pulls/")) {
+const args = process.argv.slice(2)
+const github = transcript.github ?? {}
+if (args.includes("graphql")) {
+  process.stdout.write(JSON.stringify([{
+    data: { repository: { pullRequest: { reviewThreads: { nodes: github.reviewThreads ?? [] } } } },
+  }]))
+} else if (endpoint.includes("/files?")) {
+  process.stdout.write(JSON.stringify([github.files ?? []]))
+} else if (endpoint.includes("/reviews?")) {
+  process.stdout.write(JSON.stringify([github.reviews ?? []]))
+} else if (endpoint.includes("/check-runs?")) {
+  const checkRuns = github.checkRuns ?? []
+  process.stdout.write(JSON.stringify([{ total_count: checkRuns.length, check_runs: checkRuns }]))
+} else if (endpoint.includes("/status?")) {
+  process.stdout.write(JSON.stringify({ statuses: github.statuses ?? [] }))
+} else if (endpoint.includes("/pulls/")) {
   process.stdout.write(JSON.stringify({
     number: transcript.pullRequest,
     user: transcript.pullRequestAuthor,
@@ -95,21 +112,48 @@ if (endpoint.includes("/pulls/")) {
 }
 
 /**
+ * @param {Array<{ id: string | number, author: { login: string }, body: string }>} comments
+ */
+function makeProviderSnapshotHashes(comments = []) {
+  const nonMarkerComments = comments.filter(
+    (comment) => !/<!--\s*codex-review-progress(?:-part)?\b/u.test(comment.body)
+  )
+  return {
+    changed_files: hashReviewProgressValue([]),
+    pr_comments: hashReviewProgressValue(
+      nonMarkerComments.map((comment) => ({
+        id: comment.id,
+        author: comment.author.login,
+        body: comment.body,
+        createdAt: undefined,
+        updatedAt: undefined,
+      }))
+    ),
+    reviews: hashReviewProgressValue([]),
+    review_threads: hashReviewProgressValue([]),
+    checks: hashReviewProgressValue({ checkRuns: [], statuses: [] }),
+  }
+}
+
+/**
  * @param {string[]} bodies
- * @param {{ author?: string, pullRequestAuthor?: string, pullRequest?: number, repository?: string, base?: string, head?: string }} [options]
+ * @param {{ author?: string, pullRequestAuthor?: string, pullRequest?: number, repository?: string, base?: string, head?: string, providerSnapshotHashes?: Record<string, string>, github?: Record<string, unknown[]> }} [options]
  */
 function makeCommentTranscript(bodies, options = {}) {
+  const comments = bodies.map((body, index) => ({
+    id: `comment:${String(index + 1)}`,
+    author: { login: options.author ?? trustedReviewAuthor },
+    body,
+  }))
   return {
     repository: options.repository ?? repository,
     pullRequest: options.pullRequest ?? 240,
     baseSha: options.base ?? baseSha,
     headSha: options.head ?? headSha,
     pullRequestAuthor: { login: options.pullRequestAuthor ?? "pull-request-author" },
-    comments: bodies.map((body, index) => ({
-      id: `comment:${String(index + 1)}`,
-      author: { login: options.author ?? trustedReviewAuthor },
-      body,
-    })),
+    providerSnapshotHashes: options.providerSnapshotHashes ?? makeProviderSnapshotHashes(comments),
+    github: options.github,
+    comments,
   }
 }
 
@@ -117,7 +161,7 @@ function makeCommentTranscript(bodies, options = {}) {
 function makeManifestTranscript(manifests) {
   const latest = manifests.at(-1)
   return makeCommentTranscript(
-    manifests.map((manifest) => serializeReviewProgressMarker(manifest)),
+    manifests.flatMap((manifest) => serializeReviewProgressMarkers(manifest)),
     {
       repository: latest?.repository,
       pullRequest: latest?.pullRequest,
@@ -238,6 +282,7 @@ function makeSnapshot({
     baseSha: base,
     headSha: head,
     recordedAt,
+    providerSnapshotHashes: makeProviderSnapshotHashes(),
     sources,
     collections,
   }
@@ -1824,6 +1869,12 @@ void test("requires trusted independent provenance for every progress marker", (
   const marker = serializeReviewProgressMarker(createReviewProgressManifest(makeSnapshot()))
 
   assert.equal(parseReviewProgressMarkers(makeCommentTranscript([marker])).length, 1)
+  assert.equal(
+    parseReviewProgressMarkers(
+      makeCommentTranscript([marker], { author: "chatgpt-codex-connector[bot]" })
+    ).length,
+    1
+  )
   assert.throws(
     () =>
       parseReviewProgressMarkers(
@@ -1871,6 +1922,49 @@ void test("serializes stable identifiers containing double hyphens without break
   )
 })
 
+void test("segments large manifests within GitHub's comment limit", () => {
+  const changedFiles = Array.from({ length: 100 }, (_, index) =>
+    makeSource({
+      kind: "changed_files",
+      id: `file:path:packages/example-${String(index).padStart(3, "0")}/implementation.ts`,
+      tokens: [1],
+      version: `file-${String(index)}`,
+    })
+  )
+  const changedFileCollection = makeCollection(
+    "changed_files",
+    changedFiles.map((source) => source.id)
+  )
+  const largeSnapshot = makeSnapshot()
+  largeSnapshot.sources = [
+    ...largeSnapshot.sources.filter((source) => source.kind !== "changed_files"),
+    ...changedFiles,
+  ]
+  largeSnapshot.collections = largeSnapshot.collections.map((collection) =>
+    collection.kind === "changed_files" ? changedFileCollection : collection
+  )
+  const manifest = createReviewProgressManifest(largeSnapshot)
+  const markers = serializeReviewProgressMarkers(manifest)
+
+  assert.ok(markers.length > 1)
+  assert.ok(markers.every((marker) => marker.length <= REVIEW_PROGRESS_COMMENT_CHAR_LIMIT))
+  const parsed = parseReviewProgressMarkers(makeCommentTranscript(markers))
+  assert.equal(parsed.length, 1)
+  assert.equal(parsed[0].manifestHash, manifest.manifestHash)
+
+  assert.throws(
+    () => parseReviewProgressMarkers(makeCommentTranscript(markers.slice(0, -1))),
+    (error) =>
+      error instanceof ReviewProgressValidationError && error.message.includes("is truncated")
+  )
+  assert.throws(
+    () => parseReviewProgressMarkers(makeCommentTranscript([...markers].reverse())),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("must start with part 1")
+  )
+})
+
 void test("fetches authenticated GitHub state for the read-only completion gate", () => {
   const github = createGitHubCliStub()
   try {
@@ -1904,6 +1998,92 @@ void test("fetches authenticated GitHub state for the read-only completion gate"
     assert.equal(report.status, "complete")
     assert.ok(isPlainObject(report.action))
     assert.equal(report.action.mergeAuthorized, false)
+
+    const markerBodies = [initial, complete].map((manifest) =>
+      serializeReviewProgressMarker(manifest)
+    )
+    const changedProviderTranscripts = [
+      makeCommentTranscript([...markerBodies, "new non-marker conversation comment"]),
+      makeCommentTranscript(markerBodies, {
+        github: {
+          files: [
+            {
+              sha: "file-sha",
+              filename: "scripts/new-file.mjs",
+              status: "added",
+              additions: 1,
+              deletions: 0,
+              changes: 1,
+              patch: "+new",
+            },
+          ],
+        },
+      }),
+      makeCommentTranscript(markerBodies, {
+        github: {
+          reviews: [
+            {
+              id: 1,
+              node_id: "review:1",
+              user: { login: "reviewer" },
+              state: "COMMENTED",
+              body: "new review",
+              commit_id: headSha,
+              submitted_at: "2026-08-10T12:30:00.000Z",
+            },
+          ],
+        },
+      }),
+      makeCommentTranscript(markerBodies, {
+        github: {
+          reviewThreads: [
+            {
+              id: "thread:1",
+              isResolved: false,
+              isOutdated: false,
+              path: "scripts/review-progress.mjs",
+              line: 1,
+              startLine: null,
+              diffSide: "RIGHT",
+              comments: { nodes: [], pageInfo: { hasNextPage: false } },
+            },
+          ],
+        },
+      }),
+      makeCommentTranscript(markerBodies, {
+        github: {
+          checkRuns: [
+            {
+              id: 1,
+              name: "new-check",
+              status: "completed",
+              conclusion: "success",
+              app: { slug: "github-actions" },
+            },
+          ],
+        },
+      }),
+    ]
+    for (const changedProviderTranscript of changedProviderTranscripts) {
+      const staleProviderState = spawnSync(
+        process.execPath,
+        [
+          "scripts/review-progress-cli.mjs",
+          "--require-complete",
+          "--repo",
+          repository,
+          "--pr",
+          "240",
+        ],
+        {
+          cwd: process.cwd(),
+          env: github.envFor(changedProviderTranscript),
+          encoding: "utf8",
+        }
+      )
+      assert.equal(staleProviderState.status, 1)
+      assert.match(staleProviderState.stderr, /provider snapshots do not match/u)
+    }
 
     const staleKey = spawnSync(
       process.execPath,

@@ -7,6 +7,7 @@ import {
   isPlainObject,
   repositoryPattern,
   sha1Pattern,
+  sha256Pattern,
 } from "./review-progress-shared.mjs"
 import { TRUSTED_REVIEW_PROGRESS_AUTHORS } from "./review-progress-policy.mjs"
 import { assertReviewProgressManifest } from "./review-progress-validation.mjs"
@@ -14,6 +15,9 @@ import { assertReviewProgressManifest } from "./review-progress-validation.mjs"
 /** @typedef {import("./review-progress-types.d.ts").ReviewProgressChunk} ReviewProgressChunk */
 /** @typedef {import("./review-progress-types.d.ts").ReviewProgressCommentTranscript} ReviewProgressCommentTranscript */
 /** @typedef {import("./review-progress-types.d.ts").ReviewProgressManifest} ReviewProgressManifest */
+
+export const REVIEW_PROGRESS_COMMENT_CHAR_LIMIT = 65_536
+const REVIEW_PROGRESS_SEGMENT_BYTE_SIZE = 47_000
 
 /**
  * @param {ReviewProgressManifest} previous
@@ -254,11 +258,56 @@ function assertOutcomeTransitions(previous, current) {
   }
 }
 
+/**
+ * @param {ReviewProgressManifest} manifest
+ * @returns {string[]}
+ */
+export function serializeReviewProgressMarkers(manifest) {
+  assertReviewProgressManifest(manifest)
+  const payload = JSON.stringify(canonicalize(manifest)).replaceAll("--", "\\u002d\\u002d")
+  const marker = `<!-- codex-review-progress\n${payload}\n-->`
+  if (marker.length <= REVIEW_PROGRESS_COMMENT_CHAR_LIMIT) {
+    return [marker]
+  }
+
+  const payloadBytes = Buffer.from(payload, "utf8")
+  const total = Math.ceil(payloadBytes.length / REVIEW_PROGRESS_SEGMENT_BYTE_SIZE)
+  const markers = []
+  for (let index = 0; index < total; index += 1) {
+    const encodedPayload = payloadBytes
+      .subarray(
+        index * REVIEW_PROGRESS_SEGMENT_BYTE_SIZE,
+        Math.min((index + 1) * REVIEW_PROGRESS_SEGMENT_BYTE_SIZE, payloadBytes.length)
+      )
+      .toString("base64url")
+    const envelope = JSON.stringify({
+      schemaVersion: 1,
+      manifestHash: manifest.manifestHash,
+      part: index + 1,
+      total,
+      encoding: "base64url",
+      payload: encodedPayload,
+    })
+    const segmentedMarker = `<!-- codex-review-progress-part\n${envelope}\n-->`
+    if (segmentedMarker.length > REVIEW_PROGRESS_COMMENT_CHAR_LIMIT) {
+      throw new ReviewProgressValidationError([
+        `review-progress marker segment ${String(index + 1)} exceeds GitHub's comment limit`,
+      ])
+    }
+    markers.push(segmentedMarker)
+  }
+  return markers
+}
+
 /** @param {ReviewProgressManifest} manifest */
 export function serializeReviewProgressMarker(manifest) {
-  assertReviewProgressManifest(manifest)
-  const payload = JSON.stringify(canonicalize(manifest), null, 2).replaceAll("--", "\\u002d\\u002d")
-  return `<!-- codex-review-progress\n${payload}\n-->`
+  const markers = serializeReviewProgressMarkers(manifest)
+  if (markers.length !== 1) {
+    throw new ReviewProgressValidationError([
+      "review-progress manifest requires multiple marker comments; use serializeReviewProgressMarkers",
+    ])
+  }
+  return markers[0]
 }
 
 /** @param {readonly ReviewProgressManifest[]} manifests */
@@ -367,11 +416,24 @@ function assertReviewProgressCommentTranscript(value) {
     !isPlainObject(value.pullRequestAuthor) ||
     typeof value.pullRequestAuthor.login !== "string" ||
     value.pullRequestAuthor.login.length === 0 ||
+    !isPlainObject(value.providerSnapshotHashes) ||
     !Array.isArray(value.comments)
   ) {
     throw new ReviewProgressValidationError([
       "review-progress input must be a structured GitHub comment transcript",
     ])
+  }
+
+  for (const [kind, snapshotHash] of Object.entries(value.providerSnapshotHashes)) {
+    if (
+      kind.length === 0 ||
+      typeof snapshotHash !== "string" ||
+      !sha256Pattern.test(snapshotHash)
+    ) {
+      throw new ReviewProgressValidationError([
+        "review-progress provider snapshot hashes must be named SHA-256 values",
+      ])
+    }
   }
 
   const commentIds = new Set()
@@ -400,7 +462,7 @@ function assertReviewProgressCommentTranscript(value) {
 
 /**
  * @param {unknown} transcriptInput
- * @param {{ allowEmpty?: boolean, allowStaleReviewKey?: boolean }} [options]
+ * @param {{ allowEmpty?: boolean, allowStaleReviewKey?: boolean, allowStaleProviderState?: boolean }} [options]
  */
 export function parseReviewProgressMarkers(transcriptInput, options = {}) {
   assertReviewProgressCommentTranscript(transcriptInput)
@@ -412,34 +474,12 @@ export function parseReviewProgressMarkers(transcriptInput, options = {}) {
   /** @type {ReviewProgressManifest[]} */
   const manifests = []
   const markerPattern = /<!--\s*codex-review-progress\s*\n(?<payload>[\s\S]*?)\n-->/gu
+  const partPattern = /<!--\s*codex-review-progress-part\s*\n(?<payload>[\s\S]*?)\n-->/gu
+  /** @type {{ author: string, manifestHash: string, total: number, parts: Buffer[] } | null} */
+  let pendingSegments = null
 
-  for (const comment of transcript.comments) {
-    const openingCount = [...comment.body.matchAll(/<!--\s*codex-review-progress\b/gu)].length
-    if (openingCount === 0) {
-      continue
-    }
-    const author = comment.author.login.toLocaleLowerCase("en-US")
-    if (!trustedAuthors.has(author) || author === pullRequestAuthor) {
-      throw new ReviewProgressValidationError([
-        `review-progress comment ${String(comment.id)} author ${comment.author.login} is not a trusted independent reviewer`,
-      ])
-    }
-    const matches = [...comment.body.matchAll(markerPattern)]
-    if (openingCount !== matches.length) {
-      throw new ReviewProgressValidationError([
-        `review-progress marker in comment ${String(comment.id)} is truncated or missing its closing delimiter`,
-      ])
-    }
-    if (matches.length !== 1) {
-      throw new ReviewProgressValidationError([
-        `review-progress comment ${String(comment.id)} must contain exactly one marker`,
-      ])
-    }
-
-    const payload = matches[0].groups?.payload
-    if (payload === undefined) {
-      continue
-    }
+  /** @param {string} payload */
+  const parseManifestPayload = (payload) => {
     /** @type {unknown} */
     let parsed
     try {
@@ -454,7 +494,109 @@ export function parseReviewProgressMarkers(transcriptInput, options = {}) {
         "review-progress marker payload must be a JSON object",
       ])
     }
-    manifests.push(assertReviewProgressManifest(parsed))
+    return assertReviewProgressManifest(parsed)
+  }
+
+  for (const comment of transcript.comments) {
+    const openingCount = [...comment.body.matchAll(/<!--\s*codex-review-progress(?:-part)?\b/gu)]
+      .length
+    if (openingCount === 0) {
+      continue
+    }
+    const author = comment.author.login.toLocaleLowerCase("en-US")
+    if (!trustedAuthors.has(author) || author === pullRequestAuthor) {
+      throw new ReviewProgressValidationError([
+        `review-progress comment ${String(comment.id)} author ${comment.author.login} is not a trusted independent reviewer`,
+      ])
+    }
+    const matches = [...comment.body.matchAll(markerPattern)]
+    const partMatches = [...comment.body.matchAll(partPattern)]
+    if (openingCount !== matches.length + partMatches.length) {
+      throw new ReviewProgressValidationError([
+        `review-progress marker in comment ${String(comment.id)} is truncated or missing its closing delimiter`,
+      ])
+    }
+    if (matches.length + partMatches.length !== 1) {
+      throw new ReviewProgressValidationError([
+        `review-progress comment ${String(comment.id)} must contain exactly one marker`,
+      ])
+    }
+
+    const payload = matches[0]?.groups?.payload
+    if (payload !== undefined) {
+      if (pendingSegments !== null) {
+        throw new ReviewProgressValidationError([
+          "review-progress marker segments must be contiguous and complete",
+        ])
+      }
+      manifests.push(parseManifestPayload(payload))
+      continue
+    }
+
+    const partPayload = partMatches[0]?.groups?.payload
+    /** @type {unknown} */
+    let envelope
+    try {
+      envelope = partPayload === undefined ? undefined : JSON.parse(partPayload)
+    } catch (error) {
+      throw new ReviewProgressValidationError([
+        `review-progress marker part contains invalid JSON: ${error instanceof Error ? error.message : String(error)}`,
+      ])
+    }
+    if (
+      !isPlainObject(envelope) ||
+      envelope.schemaVersion !== 1 ||
+      typeof envelope.manifestHash !== "string" ||
+      !Number.isInteger(envelope.part) ||
+      envelope.part < 1 ||
+      !Number.isInteger(envelope.total) ||
+      envelope.total < 2 ||
+      envelope.part > envelope.total ||
+      envelope.encoding !== "base64url" ||
+      typeof envelope.payload !== "string" ||
+      !/^[A-Za-z0-9_-]+$/u.test(envelope.payload)
+    ) {
+      throw new ReviewProgressValidationError(["review-progress marker part is malformed"])
+    }
+    if (pendingSegments === null) {
+      if (envelope.part !== 1) {
+        throw new ReviewProgressValidationError([
+          "review-progress segmented marker must start with part 1",
+        ])
+      }
+      pendingSegments = {
+        author,
+        manifestHash: envelope.manifestHash,
+        total: envelope.total,
+        parts: [],
+      }
+    }
+    if (
+      pendingSegments.author !== author ||
+      pendingSegments.manifestHash !== envelope.manifestHash ||
+      pendingSegments.total !== envelope.total ||
+      envelope.part !== pendingSegments.parts.length + 1
+    ) {
+      throw new ReviewProgressValidationError([
+        "review-progress marker segments changed identity, author, count, or order",
+      ])
+    }
+    pendingSegments.parts.push(Buffer.from(envelope.payload, "base64url"))
+    if (envelope.part === envelope.total) {
+      const manifest = parseManifestPayload(Buffer.concat(pendingSegments.parts).toString("utf8"))
+      if (manifest.manifestHash !== pendingSegments.manifestHash) {
+        throw new ReviewProgressValidationError([
+          "review-progress marker segments do not match their manifest hash",
+        ])
+      }
+      manifests.push(manifest)
+      pendingSegments = null
+    }
+  }
+  if (pendingSegments !== null) {
+    throw new ReviewProgressValidationError([
+      `review-progress segmented marker ${pendingSegments.manifestHash} is truncated`,
+    ])
   }
   if (manifests.length === 0 && options.allowEmpty !== true) {
     throw new ReviewProgressValidationError(["no codex-review-progress marker was found"])
@@ -479,6 +621,15 @@ export function parseReviewProgressMarkers(transcriptInput, options = {}) {
     ) {
       throw new ReviewProgressValidationError([
         `review-progress latest key ${String(latest?.key)} does not match current base/head ${transcript.baseSha}:${transcript.headSha}`,
+      ])
+    }
+    if (
+      options.allowStaleProviderState !== true &&
+      hashReviewProgressValue(latest?.providerSnapshotHashes) !==
+        hashReviewProgressValue(transcript.providerSnapshotHashes)
+    ) {
+      throw new ReviewProgressValidationError([
+        "review-progress latest provider snapshots do not match current GitHub collections",
       ])
     }
   }

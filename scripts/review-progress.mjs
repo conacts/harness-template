@@ -1,5 +1,6 @@
 import { assertReviewProgressManifest } from "./review-progress-validation.mjs"
 import {
+  AUTHENTICATED_GITHUB_COLLECTION_KINDS,
   REQUIRED_REVIEW_COLLECTION_KINDS,
   REQUIRED_REVIEW_SOURCE_KINDS,
   REVIEW_PASS_TOTAL_TOKEN_BUDGET,
@@ -67,6 +68,28 @@ function sealManifest(manifest) {
 
 /**
  * @param {ReviewProgressSnapshot} snapshot
+ * @returns {Record<string, string>}
+ */
+function providerSnapshotHashesFromSnapshot(snapshot) {
+  /** @type {Record<string, string>} */
+  const hashes = {}
+  const provided = snapshot.providerSnapshotHashes
+  if (provided !== undefined) {
+    for (const kind of Object.keys(provided).sort((left, right) => left.localeCompare(right))) {
+      hashes[kind] = provided[kind]
+    }
+    return hashes
+  }
+  for (const collection of snapshot.collections) {
+    if (AUTHENTICATED_GITHUB_COLLECTION_KINDS.includes(collection.kind)) {
+      hashes[collection.kind] = collection.snapshotHash
+    }
+  }
+  return hashes
+}
+
+/**
+ * @param {ReviewProgressSnapshot} snapshot
  * @returns {ReviewProgressManifest}
  */
 export function createReviewProgressManifest(snapshot) {
@@ -90,6 +113,7 @@ export function createReviewProgressManifest(snapshot) {
       snapshot.requiredCollectionKinds === undefined
         ? [...REQUIRED_REVIEW_COLLECTION_KINDS]
         : normalizeStringArray(snapshot.requiredCollectionKinds),
+    providerSnapshotHashes: providerSnapshotHashesFromSnapshot(snapshot),
     sources: snapshot.sources.map(normalizeSnapshotSource),
     collections: snapshot.collections.map(normalizeSnapshotCollection),
     collectionScanHistory: normalizeStringArray(
@@ -314,6 +338,7 @@ function reconcileManifest(manifest, snapshot) {
   }
   next.requiredSourceKinds = requiredSourceKinds
   next.requiredCollectionKinds = requiredCollectionKinds
+  next.providerSnapshotHashes = providerSnapshotHashesFromSnapshot(snapshot)
   next.sources = reconciledSources
   next.collections = incomingCollections
   next.collectionScanHistory = normalizeStringArray([...collectionScanHistory])

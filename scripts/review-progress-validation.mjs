@@ -1,4 +1,5 @@
 import {
+  AUTHENTICATED_GITHUB_COLLECTION_KINDS,
   REQUIRED_REVIEW_COLLECTION_KINDS,
   REQUIRED_REVIEW_SOURCE_KINDS,
   REVIEW_COLLECTION_PAGE_SIZE,
@@ -93,6 +94,7 @@ function hasManifestContainerShape(value) {
     typeof value.recordedAt === "string" &&
     Array.isArray(value.requiredSourceKinds) &&
     Array.isArray(value.requiredCollectionKinds) &&
+    isPlainObject(value.providerSnapshotHashes) &&
     Array.isArray(value.sources) &&
     Array.isArray(value.collections) &&
     Array.isArray(value.collectionScanHistory) &&
@@ -187,6 +189,26 @@ export function validateReviewProgressManifest(manifest) {
   for (const kind of REQUIRED_REVIEW_COLLECTION_KINDS) {
     if (!requiredCollectionKinds.includes(kind)) {
       failures.push(`requiredCollectionKinds cannot omit ${kind}`)
+    }
+  }
+  if (!isPlainObject(manifest.providerSnapshotHashes)) {
+    failures.push("providerSnapshotHashes must be an object")
+  } else {
+    const providerKinds = Object.keys(manifest.providerSnapshotHashes)
+    if (
+      hashReviewProgressValue(providerKinds.sort((left, right) => left.localeCompare(right))) !==
+      hashReviewProgressValue([...AUTHENTICATED_GITHUB_COLLECTION_KINDS].sort())
+    ) {
+      failures.push("providerSnapshotHashes must contain every authenticated GitHub collection")
+    }
+    for (const [kind, snapshotHash] of Object.entries(manifest.providerSnapshotHashes)) {
+      if (
+        !AUTHENTICATED_GITHUB_COLLECTION_KINDS.includes(kind) ||
+        typeof snapshotHash !== "string" ||
+        !sha256Pattern.test(snapshotHash)
+      ) {
+        failures.push(`providerSnapshotHashes has an invalid ${kind} hash`)
+      }
     }
   }
 

@@ -50,6 +50,14 @@ export const REQUIRED_REVIEW_COLLECTION_KINDS = Object.freeze([
   "checks",
 ])
 
+export const AUTHENTICATED_GITHUB_COLLECTION_KINDS = Object.freeze([
+  "changed_files",
+  "pr_comments",
+  "reviews",
+  "review_threads",
+  "checks",
+])
+
 export const allowedFailureCodes = new Set([
   "collection_error",
   "integrity_error",
