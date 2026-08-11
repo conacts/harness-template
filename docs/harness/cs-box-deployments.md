@@ -40,6 +40,7 @@ normal merge boundary.
 | Dokploy project, database, deployment history, and runtime state | Dokploy on `cs-box` |
 | Deployment credentials and application secrets | GitHub and Dokploy secret stores, never Git |
 | Future Codex automation catalog and runtime | [`conacts/codex-server`](https://github.com/conacts/codex-server), including its root `automations/` catalog |
+| Native agent host tools and acceptance checks | The `host-tools:provision` and `host-tools:check` commands in [`conacts/codex-server`](https://github.com/conacts/codex-server) |
 | Currently installed Codex transition runtime | Existing `cs-box` systemd user units and support files; frozen until a separately proven scheduler cutover |
 
 Repository docs own durable boundaries. Dokploy, GitHub Actions, and systemd
@@ -198,6 +199,32 @@ with explicit acceptance evidence; source consolidation alone neither deploys
 `codex-server` nor disables the installed timers. The Harness application
 deployment and Codex delivery runtime remain separate Dokploy workloads and
 must not call or bypass each other's review and merge boundaries.
+
+### Agent host tools
+
+Native tools used by interactive Codex and the temporary host-run automation
+path are host prerequisites, not Node global packages and not application or
+codex-server container contents. The codex-server operator runs
+`pnpm host-tools:provision` during host bootstrap and after every automation
+source deployment. The idempotent command installs the pinned native
+`agent-browser` release under a versioned user host-tools directory, maintains
+the stable `~/.local/bin/agent-browser` link, orders that directory before mise
+shims in login profiles, installs the browser runtime, and finishes by running
+the complete acceptance proof.
+
+Run `pnpm host-tools:check` after a Node upgrade and after a controlled host
+reboot. A passing report requires all of these facts:
+
+- `agent-browser --version` succeeds from the user's login shell;
+- the same command succeeds with only the Codex app-server service PATH;
+- `agent-browser skills get core --full` succeeds; and
+- a uniquely named isolated session opens a local data page, snapshots it, and
+  closes cleanly.
+
+The stable link resolves directly to a checksummed native executable, so mise
+reshims and removal of an older Node version cannot change its target. These
+commands do not edit, redeploy, enable, or disable the frozen transition
+timers; they manage only the host prerequisite those agents consume.
 
 ## Safe Inspection
 
