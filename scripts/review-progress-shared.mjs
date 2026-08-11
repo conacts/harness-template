@@ -363,10 +363,8 @@ export function collectReviewProgressCollectionTransitionFailures(
           `collection ${collection.id} did not start its new scan at the initial null cursor`
         )
       }
-      if (pagesAdvanced === 0 && collection.exhausted) {
-        failures.push(
-          `collection ${collection.id} cannot exhaust a new scan without reading a page`
-        )
+      if (pagesAdvanced === 0) {
+        failures.push(`collection ${collection.id} must read an initial page for every new scan`)
       }
     }
 

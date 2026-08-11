@@ -81,14 +81,14 @@ The initial pass-0 manifest has no pass ledger, so it must contain exactly one
 page per collection, and that page must start with `lastCursor: null`. Every
 later pass may use the full 10-page budget with the page and
 cursor-transition ledgers below, but every newly identified scan also starts
-from the initial null cursor.
+from the initial null cursor and reads at least one initial page.
 
 The per-pass page ledger must equal the actual cumulative `pageCount` increase
 for each continuing scan, or the complete page count for a newly identified
 scan. A cursor, snapshot, item inventory, or exhaustion change without that
 page advancement is invalid. Omitted advancement, a larger jump, or claiming
-exhaustion without reading a page fails validation rather than creating false
-progress. A continuing scan must start at its previously recorded
+any new scan without reading a page fails validation rather than creating
+false progress. A continuing scan must start at its previously recorded
 `nextCursor`, and its observed stable-source inventory must grow monotonically
 across pages; page counts cannot hide a skipped cursor or discarded earlier
 evidence. A pass that reads more than one page also records every page's input

@@ -759,7 +759,29 @@ void test("binds the page ledger to actual cursor advancement", () => {
       ),
     (error) =>
       error instanceof ReviewProgressValidationError &&
-      error.message.includes("cannot exhaust a new scan without reading a page")
+      error.message.includes("must read an initial page for every new scan")
+  )
+
+  const unscannedOpenReplacement = makeCollection("pr_comments", [prCommentsSource.id], {
+    scanId: "scan:pr_comments:open-replacement",
+    pageCount: 0,
+    lastCursor: null,
+    nextCursor: "cursor:pr-comments:attacker-selected",
+    exhausted: false,
+  })
+  assert.throws(
+    () =>
+      advanceReviewProgress(
+        reviewed,
+        makeSnapshot({
+          sources: [prCommentsSource],
+          collections: [unscannedOpenReplacement],
+        }),
+        { coveredChunkIds: [], collectionPages: {} }
+      ),
+    (error) =>
+      error instanceof ReviewProgressValidationError &&
+      error.message.includes("must read an initial page for every new scan")
   )
 
   const skippedFreshScanStart = makeCollection("pr_comments", [prCommentsSource.id], {
