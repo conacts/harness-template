@@ -475,12 +475,10 @@ Large file shape, module depth, dependency-role appropriateness, and whether a
 service/repository should split remain architecture-review concerns instead of
 hard linter rules until existing packages fully converge.
 
-`pnpm lint` includes a non-failing line-count advisory for non-test files above
-800 lines. Treat the warning as a prompt to consider a subdirectory with
-smaller cohesive modules, not as a hard rule. Generated artifacts, migrations,
-snapshots, local build output, archived thread docs, and tests are excluded from
-the default advisory; run `pnpm file-lines:check:tests` when test size is the
-specific question.
+Review the actual diff before recommending a module split or staged delivery.
+Use dependency boundaries, risk, and independent delivery value as the
+qualitative evidence for that recommendation. No fixed changed-line count
+controls review eligibility, labels, status, verdict, or merge behavior.
 
 `pnpm lint` is the fast standard-rule loop. `pnpm lint:type-aware` runs Oxlint
 with the separately installed `oxlint-tsgolint` backend, builds the TypeScript

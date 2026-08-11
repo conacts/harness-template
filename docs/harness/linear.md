@@ -114,6 +114,13 @@ feature by durable vertical outcome rather than by frontend/backend task lists.
 One issue may cross UI, API, package, persistence, audit, and tests when all of
 those pieces are required for one observable user outcome.
 
+“Reviewable” describes a coherent outcome and honest acceptance boundary, not a
+single model-input window or line-count ceiling. Large coherent PRs remain
+eligible and use the resumable pass contract in
+[`../automation/review-progress.md`](../automation/review-progress.md). Size
+alone never sends an issue to `Needs Human Assistance` or makes a split
+mandatory.
+
 Use titles such as:
 
 ```txt
@@ -199,7 +206,9 @@ Backlog -> Todo -> In Progress -> In Review -> Done
   active.
 - `In Review`: the branch is pushed, required targeted checks passed, and
   `pnpm signoff:ci` published evidence for the exact pushed SHA, except for the
-  responder-only partial-adoption recovery state defined below.
+  responder-only partial-adoption recovery state defined below. A valid
+  incomplete `codex-review-progress` chain remains `In Review` across bounded
+  reviewer passes without a response or human-assistance label.
 - `Has Questions`: automation needs one or more material answers that cannot be
   inferred safely from repository contracts, current source, or the issue.
   This is an answer queue, not a request for hands-on work. Batch the questions

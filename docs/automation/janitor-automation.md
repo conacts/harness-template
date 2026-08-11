@@ -9,7 +9,8 @@ reviews code, or merges.
 Read this with
 [`autonomous-development.md`](./autonomous-development.md),
 [`program-control.md`](./program-control.md),
-[`durable-handoffs.md`](./durable-handoffs.md), and
+[`durable-handoffs.md`](./durable-handoffs.md),
+[`review-progress.md`](./review-progress.md), and
 [`../harness/linear.md`](../harness/linear.md).
 
 ## Exclusive Authority
@@ -46,6 +47,7 @@ Inspect a bounded batch of:
 - Linear `In Progress` issues with builder leases;
 - Linear `In Review` issues linked to open, merged, or closed PRs;
 - open PRs with responder or reviewer leases;
+- open PRs with append-only `codex-review-progress` chains;
 - `Has Questions` issues with structured answer evidence;
 - `Needs Human Assistance` issues, including open PRs with
   `status:needs-human`;
@@ -211,7 +213,10 @@ For an expired responder lease:
 
 For an expired reviewer lease:
 
-- PR is open and unchanged: leave it available for the next reviewer;
+- PR is open and unchanged: leave it available for the next reviewer. A valid
+  later progress marker for the lease's exact head proves that one bounded pass
+  ended normally; incomplete coverage, remaining cursors, or a multi-pass size
+  estimate does not create `status:needs-human` or change Linear state;
 - PR head changed during review: record that the old decision cannot apply;
 - PR merged: append this exact handoff, keep the issue `In Review`, and stop:
 
@@ -239,7 +244,9 @@ transition itself.
 For Linear issues in `In Review`:
 
 - open PR: keep `In Review` and reconcile labels with the latest review
-  decision;
+  decision. An `in_progress` or `complete` review-progress marker is evidence,
+  not a review decision or routing label; only a cited finding plus the normal
+  `changes_requested` decision adds `status:needs-review-response`;
 - merged PR: record merge and exact-head evidence, move to `Done`, then inspect
   successors. If a matching `codex-merged-pr-reconciliation-handoff` exists,
   append it with `status: completed` in the same transition;
@@ -307,6 +314,12 @@ in `Needs Human Assistance` and record the exact missing recovery fact. Recovery
 routing makes pushed work eligible for the next independent adoption step; it
 does not publish `signoff/ci`, resolve review findings, or claim review
 readiness.
+
+Review-progress continuation never enters Published Partial Recovery. A valid
+large-review manifest keeps the issue in `In Review` for the next reviewer; it
+is neither unsigned implementation nor an external blocker. The janitor never
+derives routing labels, status, verdict, or merge behavior from change size or
+a reviewer staging recommendation.
 
 ## Ticket Blocker Recovery
 
@@ -379,6 +392,11 @@ If any retained-PR condition is ambiguous or the PR head changed, keep the issue
 in `Needs Human Assistance`, preserve `status:needs-human`, and record the
 exact missing evidence or recovery action. Branch-only work without an
 exact-head partial is not adoptable and remains in `Needs Human Assistance`.
+
+Do not open or resolve a ticket blocker solely because review-progress coverage
+is incomplete or exceeds one pass. The recovery operator acts only on a real
+unreadable/integrity failure or external action recorded by the reviewer; size
+and remaining work stay with reviewer ownership.
 
 ## Circuit Breaker Recovery
 

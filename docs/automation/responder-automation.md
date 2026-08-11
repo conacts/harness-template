@@ -4,7 +4,8 @@ The responder repairs one actionable signal on an existing Codex PR and
 returns a newly signed exact head to independent review. Read this with
 [`autonomous-development.md`](./autonomous-development.md),
 [`durable-handoffs.md`](./durable-handoffs.md),
-[`reviewer-automation.md`](./reviewer-automation.md), and
+[`reviewer-automation.md`](./reviewer-automation.md),
+[`review-progress.md`](./review-progress.md), and
 [`../harness/signoff.md`](../harness/signoff.md).
 
 ## Boundary
@@ -38,6 +39,9 @@ actionable signal:
 - the latest applicable `<!-- codex-review-decision -->` requests changes for
   the current or an ancestor head and the selected finding has not received a
   later successful responder handoff;
+- a `changes_requested` decision cites a stable finding from a valid
+  `codex-review-progress` manifest and that finding has not received a later
+  successful responder handoff;
 - `status:needs-review-response` is present and at least one underlying signal
   remains actionable;
 - a requested-changes review or unresolved review thread exists;
@@ -79,6 +83,9 @@ overlap two runs on the same signal or branch mutation.
 - Fix the smallest complete cause, not only the reviewed line.
 - Add or update focused tests when behavior changes.
 - Resolve review threads only after the fix and evidence are present.
+- Never edit or replace a reviewer progress marker. A response head gets a new
+  base/head-keyed manifest chain from the next independent reviewer; unchanged
+  source/chunk hashes may be reused and every changed or new input is queued.
 - Do not broaden the PR into adjacent cleanup.
 - Create a linked Linear follow-up for unrelated findings.
 - Never force-push by default.
@@ -109,6 +116,14 @@ signal. Then:
 5. remove `status:needs-review-response` only when the PR is genuinely ready
    for independent review; and
 6. keep the Linear issue `In Review` with next owner `reviewer/merger`.
+
+The responder does not complete or certify the prior head's review-progress
+coverage. Its new commit invalidates exact-head completion until a reviewer
+reconciles the new diff, conversation, threads, checks, contracts, and
+verification under `review-progress.md`. A large remaining inventory is normal
+review work, not human assistance. Do not turn review size or a qualitative
+staging recommendation into a response label, status transition, or split
+requirement.
 
 Do not clear `status:needs-human` without evidence that the requested external
 action or decision is resolved. Do not treat a prior head's signoff as evidence

@@ -111,24 +111,27 @@ Publish a delivery-scope audit in the same pre-claim comment:
 linear_issue: HAR-N
 result: ready|discovery|required_split
 observable_outcomes: <count>
-review_envelope: bounded|at_risk|over_limit
+review_passes: single|multiple
 recorded_at: <timestamp>
 -->
 ```
 
-Use `ready` only when one observable outcome still fits one reviewable PR and
-the issue's complete diff, discussion, contracts, and verification can
-reasonably stay within the reviewer's bounded input envelope. Likely package
-count is evidence, not an automatic rejection; multiple independently valuable
-outcomes, unresolved product shaping, or a known over-limit review footprint
-are rejection signals.
+Use `ready` only when one observable outcome still fits one coherent PR with
+clear acceptance and verification boundaries. Record `review_passes: multiple`
+when the complete diff, discussion, contracts, or verification will likely need
+the resumable bounded-pass contract in
+[`review-progress.md`](./review-progress.md). Multiple independently valuable
+outcomes or unresolved product shaping remain rejection signals; a large but
+coherent outcome does not.
 
 For `discovery` or `required_split`, do not create the branch. Move the issue
 back to `Backlog`, add `delivery:discovery` only when open-ended shaping is
 still required, and propose the smallest blocker-linked child outcomes without
 promoting them. The queue promoter or human owner must independently revalidate
 those children. This correction is successful admission control, not a failed
-builder run.
+builder run. Never use `required_split` solely because review requires multiple
+passes. Recommend coherent staging only when the actual diff, dependency
+boundaries, risk, or independent delivery value supports it.
 
 ## Lock And Claim
 
@@ -207,11 +210,12 @@ When a focused fix was already pushed, record both its
 Recoverable run failures preserve the stage and leave a useful handoff.
 
 If repository investigation after the claim proves that the original acceptance
-criteria themselves cannot fit one reviewable PR, stop before further
-expansion. Finish and publish only a coherent independently valuable slice when
-the issue already authorizes that outcome. Otherwise preserve the branch,
-record the exact split or product decision required, and use `Has Questions`;
-never misclassify scope ambiguity as hands-on human assistance.
+criteria contain multiple independently valuable outcomes that cannot form one
+coherent PR, stop before further expansion. Finish and publish only a coherent
+independently valuable slice when the issue already authorizes that outcome.
+Otherwise preserve the branch, record the exact split or product decision
+required, and use `Has Questions`. Review-pass count does not justify a split,
+and scope ambiguity is not hands-on human assistance.
 
 ## Verification And Signoff
 

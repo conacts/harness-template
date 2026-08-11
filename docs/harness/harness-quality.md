@@ -308,7 +308,9 @@ Expected:
   generated changes, and screenshots when relevant;
 - changes stay scoped;
 - generated code and contracts are reviewed by tests;
-- large refactors are split when possible.
+- large refactors receive complete review, with the smallest coherent staging
+  split recommended when it materially improves delivery; line or token size
+  alone is never a review-eligibility gate.
 
 Red flags:
 

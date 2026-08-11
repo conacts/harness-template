@@ -16,6 +16,9 @@ pnpm --filter <workspace> test
 pnpm --filter <workspace> test:unit
 pnpm --filter <workspace> test:int
 pnpm --filter <workspace> test:e2e
+node --test scripts/review-progress.unit.test.mjs
+pnpm review-progress:advance -- <advance-request.json
+pnpm review-progress:check -- --require-complete --repo owner/repository --pr 123
 ```
 
 Before choosing test scope, run the affected-change workflow in
@@ -38,6 +41,15 @@ After the pull-request branch is committed and pushed, use `pnpm signoff:ci` as
 the handoff gate. It runs `pnpm ci:pr`, verifies the repository did not change,
 and publishes `signoff/ci` for the exact pushed SHA. See
 [`signoff.md`](./signoff.md).
+
+Repository automation markers with executable parsers need deterministic root
+script tests. The review-progress suite proves multi-pass budgets above 120,000
+tokens, current-hash reuse/invalidation, collection exhaustion, finding and
+failure routing, and rejection of malformed, duplicated, missing, or stale
+coverage, trusted marker provenance, and idempotent parent-keyed state
+advancement. The check command validates structured PR-comment metadata, while
+the advance command deterministically emits the next append-only marker;
+neither replaces exact-head signoff or independent review.
 
 Pair the signoff handoff with targeted DB or e2e checks when the change touches
 persistence, migrations, API runtime behavior, or cross-package journeys. Prefer
@@ -204,11 +216,9 @@ pnpm --filter <workspace> test:watch
   through `pnpm --filter cli test:int`; excluding it keeps `pnpm test` and
   `pnpm verify` self-contained after database setup.
 - Keep fast unit tests close to the code they cover.
-- Test files are excluded from the default 800-line file-size advisory because
-  long lifecycle and integration tests can be clearer as a single scenario file.
-  This is a pass, not a preference: run `pnpm file-lines:check:tests` when a
-  test file becomes hard to scan and consider splitting by lifecycle, scenario,
-  or fixture category.
+- When a test file becomes hard to scan, consider splitting it by lifecycle,
+  scenario, or fixture category. Keep one file when that makes the end-to-end
+  behavior and shared setup clearer.
 - Before hand-assembling test records, check for a package-local factory,
   builder, or scenario helper.
 - Put reusable test factories, builders, and scenario helpers in explicit
