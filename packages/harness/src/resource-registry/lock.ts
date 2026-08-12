@@ -46,6 +46,8 @@ type AcquireRegistryLockOptions = {
    */
   readonly beforeOwnerlessRemoval?: () => Promise<void> | void
   readonly lockPath: string
+  /** Internal seam for exercising hosts where process start metadata is unavailable. */
+  readonly resolveProcessInstanceId?: (pid: number) => Promise<string | null>
   /** Host-shared lock owners must be readable by every local OS account. */
   readonly shared?: boolean
   readonly timeoutMs: number
@@ -86,15 +88,9 @@ export function releaseRegistryLockEffect(
 }
 
 async function acquireRegistryLock(options: AcquireRegistryLockOptions): Promise<RegistryLock> {
-  const processInstanceId = await readProcessInstanceId(process.pid)
-
-  if (processInstanceId === null) {
-    throw new HarnessResourceLeaseError({
-      code: "registry-lock-process-identity-failed",
-      filePath: options.lockPath,
-      message: "Could not resolve the current process instance for registry lock ownership.",
-    })
-  }
+  const processInstanceId = await (options.resolveProcessInstanceId ?? readProcessInstanceId)(
+    process.pid
+  )
 
   const owner: RegistryLockOwner = {
     pid: process.pid,
@@ -377,6 +373,7 @@ async function readRegistryLockOwnerFile(ownerPath: string): Promise<RegistryLoc
       typeof parsed.pid === "number" &&
       parsed.pid > 0 &&
       (parsed.processInstanceId === undefined ||
+        parsed.processInstanceId === null ||
         (typeof parsed.processInstanceId === "string" && parsed.processInstanceId.length > 0)) &&
       typeof parsed.token === "string" &&
       parsed.token.length > 0

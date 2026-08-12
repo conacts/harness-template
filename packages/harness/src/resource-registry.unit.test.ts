@@ -135,6 +135,31 @@ describe("acquireRegistryLockEffect", () => {
     })
   )
 
+  it.effect("acquires conservatively when process start metadata is unavailable", () =>
+    Effect.gen(function* () {
+      const fixture = yield* makeResourceRegistryFixture
+      const lockPath = `${fixture.registryPath}.lock`
+      yield* Effect.sync(() => {
+        fs.mkdirSync(path.dirname(lockPath), { recursive: true })
+      })
+      const lock = yield* acquireRegistryLockEffect({
+        lockPath,
+        resolveProcessInstanceId: async () => null,
+        timeoutMs: 250,
+      })
+      const owner: unknown = JSON.parse(fs.readFileSync(lock.ownerPath, "utf8"))
+
+      assert.deepStrictEqual(owner, {
+        pid: process.pid,
+        processInstanceId: null,
+        token: lock.token,
+      })
+
+      yield* releaseRegistryLockEffect(lock)
+      assert.isFalse(fs.existsSync(lockPath))
+    })
+  )
+
   it.effect("reclaims a stale owner after its PID is reused", () =>
     Effect.gen(function* () {
       const fixture = yield* makeResourceRegistryFixture

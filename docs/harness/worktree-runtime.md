@@ -83,6 +83,9 @@ setup atomic across OS accounts. Repeated setup returns the worktree's exact
 persisted lease. Registry entries whose canonical checkout path no longer
 exists are reclaimed only after all recorded ports stop listening; entries for
 live checkouts are never silently stolen.
+When a hardened runtime hides process start metadata, lock ownership falls back
+to PID liveness. PID reuse can conservatively delay reclamation until the new
+process exits, but it cannot make the harness steal a lock from a live process.
 Malformed registries, foreign local lease records, identity changes, and port
 range changes that exclude a persisted port fail before generated runtime state
 is used.
