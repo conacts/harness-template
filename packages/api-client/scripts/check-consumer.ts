@@ -10,6 +10,7 @@ import { findDependencyPaths } from "./dependency-graph.js"
 const packageDirectory = fileURLToPath(new URL("..", import.meta.url))
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url))
 const productionEntry = join(packageDirectory, "dist", "src", "index.js")
+const tsxLoader = join(packageDirectory, "node_modules", "tsx", "dist", "loader.mjs")
 
 if (!existsSync(productionEntry)) {
   throw new Error("Missing API client build output. Run pnpm --filter @repo/api-client build.")
@@ -77,7 +78,7 @@ try {
     })()
   `
   const sourceProbe = readJson(
-    execFileSync(join(packageDirectory, "node_modules", ".bin", "tsx"), ["--eval", probeSource], {
+    execFileSync(process.execPath, ["--import", tsxLoader, "--eval", probeSource], {
       cwd: consumerDirectory,
       encoding: "utf8",
       stdio: ["ignore", "pipe", "pipe"],

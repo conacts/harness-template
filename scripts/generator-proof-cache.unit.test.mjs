@@ -29,11 +29,11 @@ void test("generator process proof is a repository-wide cached root task", () =>
 
   assert.equal(
     packageDocument.scripts["generators:check"],
-    "pnpm --dir packages/harness exec tsc -p ../../turbo/generators/tsconfig.json && pnpm --dir packages/harness exec tsx ../../turbo/generators/check-snapshots.ts && pnpm --dir packages/harness exec tsx src/generator-proof-observation.ts"
+    "pnpm --dir packages/harness exec tsc -p ../../turbo/generators/tsconfig.json && pnpm --dir packages/harness exec node --import tsx ../../turbo/generators/check-snapshots.ts && pnpm --dir packages/harness exec node --import tsx src/generator-proof-observation.ts"
   )
   assert.equal(
     packageDocument.scripts["generators:process-check"],
-    "pnpm --dir packages/harness exec tsx ../../turbo/generators/check-command-boundary.ts"
+    "pnpm --dir packages/harness exec node --import tsx ../../turbo/generators/check-command-boundary.ts"
   )
   assert.deepEqual(task.env, ["HARNESS_GENERATOR_PROOF_PLATFORM"])
   assert.deepEqual(task.inputs, ["$TURBO_DEFAULT$"])

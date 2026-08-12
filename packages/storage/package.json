@@ -9,7 +9,7 @@
     "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
     "format": "oxfmt .",
     "format:check": "oxfmt --check .",
-    "repair": "tsx src/repair-cli.ts",
+    "repair": "node --import tsx src/repair-cli.ts",
     "test": "vitest run --passWithNoTests && pnpm test:imports",
     "test:imports": "node scripts/check-import-boundary.mjs",
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",

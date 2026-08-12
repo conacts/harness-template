@@ -10,7 +10,7 @@ const authPackageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), ".
 const sessionPolicyEntryUrl = pathToFileURL(
   resolve(authPackageDirectory, "src/session-policy.ts")
 ).href
-const tsxExecutable = resolve(authPackageDirectory, "node_modules/.bin/tsx")
+const tsxLoader = resolve(authPackageDirectory, "node_modules/tsx/dist/loader.mjs")
 
 describe("@repo/auth/session-policy import boundary", () => {
   it("declares source and production exports for the runtime-free entry point", () => {
@@ -49,9 +49,11 @@ describe("@repo/auth/session-policy import boundary", () => {
 
     try {
       const result = spawnSync(
-        tsxExecutable,
+        process.execPath,
         [
-          "-e",
+          "--import",
+          tsxLoader,
+          "--eval",
           `
 void import(${JSON.stringify(sessionPolicyEntryUrl)}).then(
   (policy) => {

@@ -12,6 +12,7 @@ import {
   getTcpListenerCommand,
   isLoopbackHost,
   parseListenerHosts,
+  resolveReachabilityHost,
   toNetworkUrl,
 } from "./runtime-loopback.mjs"
 
@@ -25,6 +26,19 @@ void test("dev smoke observes an existing development process", async () => {
 
   assert.match(packageJson, /"dev:smoke": [^\n]*smoke-existing-development\.mjs/)
   assert.doesNotMatch(packageJson, /"dev:smoke": "pnpm runtime:smoke:loopback"/)
+  assert.match(
+    packageJson,
+    /"runtime:smoke:isolated": [^\n]*smoke-local-runtime-loopback\.mjs --isolated-network/
+  )
+})
+
+void test("isolated smoke does not inspect unavailable host network interfaces", () => {
+  assert.equal(
+    resolveReachabilityHost(true, () => {
+      throw new Error("network interface enumeration must not run")
+    }),
+    undefined
+  )
 })
 
 void test("dev smoke waits for the worktree Portless CA", async () => {

@@ -7,6 +7,15 @@ import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
 
 const repositoryRoot = fileURLToPath(new URL("../../..", import.meta.url))
+const verifierArguments = [
+  "--dir",
+  "packages/harness",
+  "exec",
+  "node",
+  "--import",
+  "tsx",
+  "../../scripts/verify-dokploy-compose.ts",
+]
 
 describe("Dokploy Compose verification CLI", () => {
   it("keeps Git revision failures inside the redacted JSON boundary", () => {
@@ -30,21 +39,17 @@ describe("Dokploy Compose verification CLI", () => {
 
       // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
       const inheritedPath = process.env.PATH ?? ""
-      const result = spawnSync(
-        "pnpm",
-        ["--dir", "packages/harness", "exec", "tsx", "../../scripts/verify-dokploy-compose.ts"],
-        {
-          cwd: repositoryRoot,
-          encoding: "utf8",
-          env: {
-            // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
-            ...process.env,
-            DOKPLOY_VERIFY_TEST_COMMAND_LOG: commandLogPath,
-            DOKPLOY_VERIFY_TEST_DIAGNOSTIC: sensitiveDiagnostic,
-            PATH: `${fakeBinDirectory}${delimiter}${inheritedPath}`,
-          },
-        }
-      )
+      const result = spawnSync("pnpm", verifierArguments, {
+        cwd: repositoryRoot,
+        encoding: "utf8",
+        env: {
+          // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
+          ...process.env,
+          DOKPLOY_VERIFY_TEST_COMMAND_LOG: commandLogPath,
+          DOKPLOY_VERIFY_TEST_DIAGNOSTIC: sensitiveDiagnostic,
+          PATH: `${fakeBinDirectory}${delimiter}${inheritedPath}`,
+        },
+      })
 
       expect(result.error).toBeUndefined()
       expect(result.status).toBe(1)
@@ -209,28 +214,24 @@ esac
       chmodSync(fakeGitPath, 0o755)
       // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
       const inheritedPath = process.env.PATH ?? ""
-      const result = spawnSync(
-        "pnpm",
-        ["--dir", "packages/harness", "exec", "tsx", "../../scripts/verify-dokploy-compose.ts"],
-        {
-          cwd: repositoryRoot,
-          encoding: "utf8",
-          env: {
-            // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
-            ...process.env,
-            DOKPLOY_VERIFY_TEST_APP_REQUEST_LOG: appRequestLogPath,
-            DOKPLOY_VERIFY_TEST_COMMAND_LOG: commandLogPath,
-            DOKPLOY_VERIFY_TEST_CLEANUP_COUNT: cleanupCountPath,
-            DOKPLOY_VERIFY_TEST_DIAGNOSTIC: sensitiveDiagnostic,
-            DOKPLOY_VERIFY_TEST_FAIL_IMAGE_REMOVAL: failure.failImageRemoval,
-            DOKPLOY_VERIFY_TEST_GIT_STATUS: "",
-            DOKPLOY_VERIFY_TEST_PROJECT_CLEANUP_FAILURE_COUNT: failure.projectCleanupFailureCount,
-            DOKPLOY_VERIFY_TEST_REVISION: revision,
-            DOKPLOY_VERIFY_TEST_SERVER_PIDS: serverPidsPath,
-            PATH: `${fakeBinDirectory}${delimiter}${inheritedPath}`,
-          },
-        }
-      )
+      const result = spawnSync("pnpm", verifierArguments, {
+        cwd: repositoryRoot,
+        encoding: "utf8",
+        env: {
+          // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
+          ...process.env,
+          DOKPLOY_VERIFY_TEST_APP_REQUEST_LOG: appRequestLogPath,
+          DOKPLOY_VERIFY_TEST_COMMAND_LOG: commandLogPath,
+          DOKPLOY_VERIFY_TEST_CLEANUP_COUNT: cleanupCountPath,
+          DOKPLOY_VERIFY_TEST_DIAGNOSTIC: sensitiveDiagnostic,
+          DOKPLOY_VERIFY_TEST_FAIL_IMAGE_REMOVAL: failure.failImageRemoval,
+          DOKPLOY_VERIFY_TEST_GIT_STATUS: "",
+          DOKPLOY_VERIFY_TEST_PROJECT_CLEANUP_FAILURE_COUNT: failure.projectCleanupFailureCount,
+          DOKPLOY_VERIFY_TEST_REVISION: revision,
+          DOKPLOY_VERIFY_TEST_SERVER_PIDS: serverPidsPath,
+          PATH: `${fakeBinDirectory}${delimiter}${inheritedPath}`,
+        },
+      })
 
       expect(result.error).toBeUndefined()
       expect(result.status).toBe(1)
@@ -518,25 +519,21 @@ esac
 
       // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
       const inheritedPath = process.env.PATH ?? ""
-      const result = spawnSync(
-        "pnpm",
-        ["--dir", "packages/harness", "exec", "tsx", "../../scripts/verify-dokploy-compose.ts"],
-        {
-          cwd: repositoryRoot,
-          encoding: "utf8",
-          env: {
-            // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
-            ...process.env,
-            DOKPLOY_VERIFY_TEST_APP_REQUEST_LOG: appRequestLogPath,
-            DOKPLOY_VERIFY_TEST_COMMAND_LOG: commandLogPath,
-            DOKPLOY_VERIFY_TEST_GIT_STATUS: "",
-            DOKPLOY_VERIFY_TEST_REVISION: revision,
-            DOKPLOY_VERIFY_TEST_SERVER_PIDS: serverPidsPath,
-            PATH: `${fakeBinDirectory}${delimiter}${inheritedPath}`,
-          },
-          timeout: 10_000,
-        }
-      )
+      const result = spawnSync("pnpm", verifierArguments, {
+        cwd: repositoryRoot,
+        encoding: "utf8",
+        env: {
+          // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
+          ...process.env,
+          DOKPLOY_VERIFY_TEST_APP_REQUEST_LOG: appRequestLogPath,
+          DOKPLOY_VERIFY_TEST_COMMAND_LOG: commandLogPath,
+          DOKPLOY_VERIFY_TEST_GIT_STATUS: "",
+          DOKPLOY_VERIFY_TEST_REVISION: revision,
+          DOKPLOY_VERIFY_TEST_SERVER_PIDS: serverPidsPath,
+          PATH: `${fakeBinDirectory}${delimiter}${inheritedPath}`,
+        },
+        timeout: 10_000,
+      })
 
       expect(result.error).toBeUndefined()
       expect(result.signal).toBeNull()
@@ -599,23 +596,19 @@ esac
 
       // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
       const inheritedPath = process.env.PATH ?? ""
-      const result = spawnSync(
-        "pnpm",
-        ["--dir", "packages/harness", "exec", "tsx", "../../scripts/verify-dokploy-compose.ts"],
-        {
-          cwd: repositoryRoot,
-          encoding: "utf8",
-          env: {
-            // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
-            ...process.env,
-            DOKPLOY_VERIFY_TEST_COMMAND_LOG: commandLogPath,
-            DOKPLOY_VERIFY_TEST_GIT_STATUS:
-              " M scripts/verify-dokploy-compose.ts\n?? packages/deployment/src/new-source.ts\n",
-            DOKPLOY_VERIFY_TEST_REVISION: revision,
-            PATH: `${fakeBinDirectory}${delimiter}${inheritedPath}`,
-          },
-        }
-      )
+      const result = spawnSync("pnpm", verifierArguments, {
+        cwd: repositoryRoot,
+        encoding: "utf8",
+        env: {
+          // oxlint-disable-next-line node/no-process-env -- this subprocess test controls its process edge.
+          ...process.env,
+          DOKPLOY_VERIFY_TEST_COMMAND_LOG: commandLogPath,
+          DOKPLOY_VERIFY_TEST_GIT_STATUS:
+            " M scripts/verify-dokploy-compose.ts\n?? packages/deployment/src/new-source.ts\n",
+          DOKPLOY_VERIFY_TEST_REVISION: revision,
+          PATH: `${fakeBinDirectory}${delimiter}${inheritedPath}`,
+        },
+      })
 
       expect(result.error).toBeUndefined()
       expect(result.status).toBe(1)

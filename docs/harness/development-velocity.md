@@ -86,13 +86,10 @@ transaction layouts, and package-local `src/audit/` or `src/queues/` capability
 folders. These conservative recommendations keep content-sensitive mechanical
 rules visible without putting source-code parsing inside the planner.
 
-Use `pnpm lint` for the fast standard-rule loop and `pnpm lint:type-aware` when
-deeper promise and type-driven diagnostics are useful during development.
-`pnpm lint:all` runs both warning ratchets in `ci:pr`, `verify`, and exact-head
-signoff. The duplicated standard-rule pass is intentional: it independently
-prevents the standard warning budget from growing while the larger combined
-type-aware budget is reduced. Keep `--type-check` separate until the repository
-deliberately changes its TypeScript compiler ownership.
+Use `pnpm lint` for the single zero-warning lint loop and `pnpm typecheck` for
+workspace TypeScript correctness. `ci:pr`, `verify`, and exact-head signoff run
+both. This keeps the agent gate portable and avoids a second type-analysis
+backend that depends on host process metadata.
 
 Action verification is similarly catalog-aware. Capability manifests,
 journeys, API and generated OpenAPI surfaces, product CLI sources, action

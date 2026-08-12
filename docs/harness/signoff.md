@@ -86,12 +86,9 @@ only the commit, Turbo task hash, duration, and whether the proof executed or
 was restored from cache. `pnpm repo:health` displays this outcome alongside the
 signoff phase timing without expanding the signoff timing schema.
 
-The `ci:pr` gate includes `pnpm lint:all` and workspace typechecking, so
-exact-head signoff always runs the fast standard Oxlint pass, the slower
-type-aware project-graph pass, and TypeScript diagnostics for source and test
-files. Their warning caps are regression ratchets: existing cleanup can land
-incrementally, but a larger warning baseline cannot receive successful
-signoff. Test-source typechecking also validates compile-time assertions such
+The `ci:pr` gate includes zero-warning `pnpm lint` and workspace typechecking,
+so exact-head signoff always runs portable Oxlint rules and TypeScript
+diagnostics for source and test files. Test-source typechecking also validates compile-time assertions such
 as `@ts-expect-error`; a runtime-only Vitest pass is not equivalent evidence.
 
 Focused tests are rejected independently of the machine environment. Shared

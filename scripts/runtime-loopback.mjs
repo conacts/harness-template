@@ -32,6 +32,18 @@ export function findNonLoopbackIpv4(interfaces = networkInterfaces()) {
 }
 
 /**
+ * A network-isolated agent has only loopback and may be denied the interface
+ * enumeration syscall entirely. In that explicit mode, skip the host-LAN
+ * assertion without weakening the ordinary developer-machine smoke.
+ *
+ * @param {boolean} isolated
+ * @param {typeof networkInterfaces} [readInterfaces]
+ */
+export function resolveReachabilityHost(isolated, readInterfaces = networkInterfaces) {
+  return isolated ? undefined : findNonLoopbackIpv4(readInterfaces())
+}
+
+/**
  * @param {string} directUrl
  * @param {string} networkHost
  */

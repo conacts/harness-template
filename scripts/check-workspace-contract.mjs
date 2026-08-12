@@ -440,36 +440,30 @@ function checkRootDevScripts() {
     failures.push('root package script "lint" must enforce zero standard Oxlint warnings.')
   }
 
-  const typeAwareLintScript = scripts["lint:type-aware"]
-  if (
-    typeAwareLintScript !==
-    "oxlint --type-aware . --report-unused-disable-directives-severity=warn --max-warnings=0"
-  ) {
-    failures.push(
-      'root package script "lint:type-aware" must enforce the combined standard and type-aware Oxlint warning ratchet.'
-    )
+  for (const removedScript of ["lint:all", "lint:type-aware"]) {
+    if (scripts[removedScript] !== undefined) {
+      failures.push(
+        `root package script "${removedScript}" must stay removed; agent qualification uses standard Oxlint plus TypeScript without the proc-dependent tsgolint backend.`
+      )
+    }
   }
-
-  const allLintScript = scripts["lint:all"]
-  if (allLintScript !== "pnpm lint && pnpm lint:type-aware") {
+  if (pkg.devDependencies["oxlint-tsgolint"] !== undefined) {
     failures.push(
-      'root package script "lint:all" must run both the standard and type-aware Oxlint warning ratchets.'
+      'root devDependencies must not restore the proc-dependent "oxlint-tsgolint" backend.'
     )
   }
 
   for (const gatingScriptName of ["ci:pr", "verify"]) {
     const gatingScript = scripts[gatingScriptName]
-    if (typeof gatingScript !== "string" || !gatingScript.includes("pnpm lint:all")) {
+    if (
+      typeof gatingScript !== "string" ||
+      !gatingScript.includes("pnpm lint") ||
+      !gatingScript.includes("pnpm typecheck")
+    ) {
       failures.push(
-        `root package script "${gatingScriptName}" must include "pnpm lint:all" so both Oxlint warning ratchets run during full verification.`
+        `root package script "${gatingScriptName}" must include standard Oxlint and workspace TypeScript checks.`
       )
     }
-  }
-
-  if (typeof scripts["ci:pr"] !== "string" || !scripts["ci:pr"].includes("pnpm typecheck")) {
-    failures.push(
-      'root package script "ci:pr" must include "pnpm typecheck" so exact-head signoff validates TypeScript contracts.'
-    )
   }
 
   const workspaceCheckScript = scripts["workspace:check"]

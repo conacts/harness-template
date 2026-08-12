@@ -297,7 +297,7 @@ process.exitCode = await runEmailTemplateVerificationCommand({
 `.trimStart()
       )
 
-      const result = spawnSync("pnpm", ["exec", "tsx", runnerPath], {
+      const result = spawnSync("pnpm", ["exec", "node", "--import", "tsx", runnerPath], {
         cwd: emailPackageDirectory,
         encoding: "utf8",
       })

@@ -282,15 +282,12 @@ document for the change and the complete rule set that applies.
   actual diff and recommend coherent staging only when dependency boundaries,
   risk, or independent delivery value supports it; no fixed changed-line count
   controls review eligibility or workflow state.
-  Use `pnpm lint:type-aware` for the slower Oxlint/tsgolint project-graph pass
-  and `pnpm lint:all` for the full lint contract. `ci:pr`, `verify`, and
-  exact-head signoff run `lint:all`. Both lint modes cap their current warning
-  baselines so new warnings fail; lower those caps as findings are fixed and
-  finish at zero. `packages/ui` is regenerated from shadcn/ui and AI Elements
+  `ci:pr`, `verify`, and exact-head signoff pair that portable zero-warning
+  lint pass with workspace `pnpm typecheck`. Do not restore the proc-dependent
+  tsgolint backend to the mandatory agent gate. `packages/ui` is regenerated
+  from shadcn/ui and AI Elements
   sources and is excluded from Oxlint; do not hand-edit generated UI solely to
-  satisfy repository lint rules. Do not enable `--type-check` until its
-  TypeScript 7 compatibility and compiler-ownership implications are
-  deliberately accepted.
+  satisfy repository lint rules.
 - Use Knip through `pnpm knip` when doing dependency, export, or dead-file
   cleanup. Keep `knip.json` focused on intentional workspace entrypoints and
   documented false positives.

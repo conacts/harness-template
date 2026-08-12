@@ -7,7 +7,7 @@ import { assert, describe, it } from "@effect/vitest"
 const storagePackageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), "..")
 
 describe("storage repair CLI", () => {
-  it("runs through the package-declared tsx binary", () => {
+  it("runs through the package-declared Node loader", () => {
     const result = spawnSync(
       "pnpm",
       ["run", "repair", "--owner-type", "unsupported", "--storage-object-id", "obj_test"],
@@ -21,6 +21,6 @@ describe("storage repair CLI", () => {
     assert.strictEqual(result.status, 1)
     assert.match(result.stderr, /"command": "storage:repair"/)
     assert.match(result.stderr, /"tag": "StorageRepairCommandError"/)
-    assert.notMatch(result.stderr, /Command "tsx" not found/)
+    assert.notMatch(result.stderr, /Cannot find package 'tsx'/)
   })
 })

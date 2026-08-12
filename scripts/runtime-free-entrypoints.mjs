@@ -3093,7 +3093,10 @@ function runImportProbe({
     args.push("--import", denyHook)
 
     if (mode === "source" && sourceExtensions.has(extension)) {
-      args.push(path.join(repositoryRoot, "packages/harness/node_modules/tsx/dist/cli.mjs"))
+      args.push(
+        "--import",
+        path.join(repositoryRoot, "packages/harness/node_modules/tsx/dist/loader.mjs")
+      )
     }
 
     args.push("--input-type=module", "--eval", probeSource)

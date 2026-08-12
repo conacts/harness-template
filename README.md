@@ -105,9 +105,8 @@ before changing initiative, release, or terminal-path automation.
 - `packages/workspaces`: organization-scoped workspace service, repository,
   audit, queue, and test helpers.
 - `knip.json`: unused-file, unused-export, and dependency hygiene checks.
-- `.oxlintrc.json`: root Oxlint configuration. `pnpm lint` is the fast
-  standard-rule loop; `pnpm lint:all` adds the type-aware oxlint-tsgolint pass
-  used by full verification and exact-head signoff.
+- `.oxlintrc.json`: root Oxlint configuration. `pnpm lint` is the single
+  zero-warning lint gate; workspace `pnpm typecheck` owns type correctness.
 - `package.json`: Sherif workspace-manifest consistency and the canonical
   `pnpm dedupe --check` wiring through `pnpm workspace:check`.
 - `lefthook.yml`: local git hook configuration.
@@ -174,8 +173,6 @@ pnpm db:generate
 pnpm db:migrate
 pnpm db:studio
 pnpm lint
-pnpm lint:type-aware
-pnpm lint:all
 pnpm knip
 pnpm manifests:check
 pnpm actions:check

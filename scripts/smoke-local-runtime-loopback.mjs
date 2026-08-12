@@ -2,10 +2,10 @@ import { execFile, spawn } from "node:child_process"
 import { promisify } from "node:util"
 
 import {
-  findNonLoopbackIpv4,
   getTcpListenerCommand,
   isLoopbackHost,
   parseListenerHosts,
+  resolveReachabilityHost,
   toNetworkUrl,
 } from "./runtime-loopback.mjs"
 
@@ -13,12 +13,14 @@ const execFileAsync = promisify(execFile)
 const logLimit = 65_536
 const tcpListenerCommand = getTcpListenerCommand()
 const services = loadServices()
-const nonLoopbackHost = findNonLoopbackIpv4()
-const observeDevelopment = process.argv.slice(2).includes("--observe-development")
+const arguments_ = new Set(process.argv.slice(2))
+const isolatedNetwork = arguments_.has("--isolated-network")
+const nonLoopbackHost = resolveReachabilityHost(isolatedNetwork)
+const observeDevelopment = arguments_.has("--observe-development")
 
 if (services === undefined) {
   // loadServices already reported the setup failure.
-} else if (nonLoopbackHost === undefined) {
+} else if (!isolatedNetwork && nonLoopbackHost === undefined) {
   fail("No non-loopback IPv4 interface is available for the reachability assertion.")
 } else {
   void run(nonLoopbackHost)
@@ -44,7 +46,7 @@ function loadServices() {
   }
 }
 
-/** @param {string} networkHost */
+/** @param {string | undefined} networkHost */
 async function run(networkHost) {
   try {
     if (observeDevelopment) {
@@ -61,7 +63,7 @@ async function run(networkHost) {
       console.log(
         JSON.stringify({
           development,
-          networkHost,
+          networkBoundary: networkHost ?? "isolated-network-namespace",
           ok: true,
         })
       )
@@ -92,7 +94,7 @@ async function run(networkHost) {
     console.log(
       JSON.stringify({
         development,
-        networkHost,
+        networkBoundary: networkHost ?? "isolated-network-namespace",
         ok: true,
         production,
       })
@@ -106,7 +108,7 @@ async function run(networkHost) {
  * @param {{
  *   readonly command: readonly string[],
  *   readonly mode: string,
- *   readonly networkHost: string,
+ *   readonly networkHost: string | undefined,
  *   readonly readinessUrls: readonly { readonly name: string, readonly url: string }[],
  *   readonly startupTimeoutMs: number,
  * }} options
@@ -132,7 +134,7 @@ async function runMode({ command, mode, networkHost, readinessUrls, startupTimeo
  * @param {{
  *   readonly child?: ReturnType<typeof spawnRootCommand>,
  *   readonly mode: string,
- *   readonly networkHost: string,
+ *   readonly networkHost: string | undefined,
  *   readonly readinessUrls: readonly { readonly name: string, readonly url: string }[],
  *   readonly startupTimeoutMs: number,
  * }} options
@@ -146,10 +148,12 @@ async function verifyMode({ child, mode, networkHost, readinessUrls, startupTime
   await assertLoopbackListeners()
 
   const rejectedNetworkUrls = []
-  for (const { directUrl, name } of services) {
-    const networkUrl = toNetworkUrl(directUrl, networkHost)
-    await assertUnreachable(name, networkUrl)
-    rejectedNetworkUrls.push(networkUrl)
+  if (networkHost !== undefined) {
+    for (const { directUrl, name } of services) {
+      const networkUrl = toNetworkUrl(directUrl, networkHost)
+      await assertUnreachable(name, networkUrl)
+      rejectedNetworkUrls.push(networkUrl)
+    }
   }
 
   return {

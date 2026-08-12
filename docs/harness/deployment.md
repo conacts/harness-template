@@ -563,7 +563,7 @@ DATABASE_URL="postgresql://user:password@localhost:5433/harness_template" \
 BETTER_AUTH_SECRET="abcdefghijklmnopqrstuvwxyz123456" \
 NEXT_PUBLIC_APP_URL="https://$APP_VERCEL_URL" \
 NEXT_PUBLIC_WEB_URL="https://$WEB_VERCEL_URL" \
-pnpm --filter api exec tsx -e 'void import("./src/server.ts").then((mod) => { if (!mod.default?.fetch) throw new Error("API default export is not a Hono app"); console.log("api entrypoint ok"); })'
+pnpm --filter api exec node --import tsx --eval 'void import("./src/server.ts").then((mod) => { if (!mod.default?.fetch) throw new Error("API default export is not a Hono app"); console.log("api entrypoint ok"); })'
 ```
 
 Use the dummy `DATABASE_URL` only for import/build checks that do not connect to

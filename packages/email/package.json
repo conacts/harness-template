@@ -14,7 +14,7 @@
     "test:int": "vitest run --config vitest.int.config.ts --passWithNoTests",
     "test:unit": "vitest run --config vitest.unit.config.ts --passWithNoTests && pnpm test:imports",
     "test:watch": "vitest --watch --passWithNoTests",
-    "verify:templates": "tsx src/template-verification/cli.ts",
+    "verify:templates": "node --import tsx src/template-verification/cli.ts",
     "typecheck": "tsc --noEmit"
   },
   "exports": {

@@ -480,54 +480,12 @@ Use dependency boundaries, risk, and independent delivery value as the
 qualitative evidence for that recommendation. No fixed changed-line count
 controls review eligibility, labels, status, verdict, or merge behavior.
 
-`pnpm lint` is the fast standard-rule loop. `pnpm lint:type-aware` runs Oxlint
-with the separately installed `oxlint-tsgolint` backend, builds the TypeScript
-project graphs, and runs both the standard rules and type-aware rules such as
-floating-promise and unsafe-stringification checks. Keeping the commands
-separate gives developers a fast inner loop even though type-aware mode is a
-rule superset.
-
-`pnpm lint:all` runs both warning ratchets and is part of `ci:pr`, `verify`, and
-exact-head signoff. The standard and type-aware passes both permit zero
-warnings. Floating promises, unsafe stringification, redundant unions, missing
-sort comparators, unsafe template expressions, and unbound methods are errors
-across production and test code. Unsafe member access, assignment, calls,
-arguments, returns, and narrowing assertions are also global errors. This
-applies to root operator scripts as well as applications, packages, generators,
-and tests; `packages/ui` remains the generated-source exception described
-below. Conditions must state whether they test presence, non-empty text or
-collections, numeric range, or an actual boolean; broad truthiness is not a
-substitute for boundary decoding. Control-flow statements require braces, and
-TypeScript suppression comments require a meaningful description while
-`@ts-ignore` and `@ts-nocheck` remain forbidden. The type-aware pass also
-rejects awaiting non-thenables, array deletion and `for-in` iteration, unsafe
-unary negation, non-Error Promise rejections, and mismatched getter/setter
-types. Promise-returning functions cannot be passed to callbacks that discard
-their result, promise executors must settle through a single path, caught errors
-must remain attached when rethrown with new context, and Promise rejection
-callbacks receive `unknown`. Promise handlers must return consistently,
-executors cannot accidentally return timer handles, and functions created in
-loops cannot capture mutable loop state. Non-null assertions, casts, and
-explicit generic defaults cannot be used when normal control-flow narrowing or
-inference already provides the required type. Type assertions use one
-consistent form, duplicate union or intersection constituents are rejected,
-class members that are never reassigned must be readonly, and generic
-parameters must relate multiple positions in a signature. The generated OpenAPI
-JSON runtime validates successful response bodies against the checked-in
-OpenAPI document before returning operation-specific types. Redundant
-constructors and verbose null guards are rejected, while returned promises
-follow the configured `return-await` policy.
-`typescript/prefer-nullish-coalescing` applies only to missing-value fallback;
-behavior that deliberately treats blank strings, zero, or independent boolean
-predicates as absent must express that policy explicitly.
-`typescript/no-confusing-void-expression` requires void-returning callbacks to
-use block bodies so they cannot look like value-returning expressions.
-`typescript/no-unnecessary-condition` rejects dead conditions, but it must not
-erase runtime validation: external data, dynamically imported configuration,
-provider responses, JavaScript callers, and state that can change across an
-`await` stay `unknown` or use an honestly widened boundary type until decoding
-or narrowing proves the condition. The current baseline needs no exception for
-these three rules.
+`pnpm lint` is the repository's single zero-warning lint loop. Workspace
+`pnpm typecheck` owns TypeScript correctness for source and tests. Both run in
+`ci:pr`, `verify`, and exact-head signoff. The repository deliberately avoids a
+second tsgolint project-graph backend: it duplicated compiler work and required
+host process metadata that is unavailable in a proc-less agent sandbox.
+Generated `packages/ui` source remains the exception described below.
 
 Treat values from JSON, environment/process state, dynamically imported
 modules, provider SDKs, HTTP responses, filesystem state, and JavaScript callers

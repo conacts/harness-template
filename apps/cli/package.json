@@ -6,7 +6,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "clean": "git clean -xdf .cache .turbo .next .react-email coverage dist build out node_modules",
-    "dev": "pnpm --silent --dir ../.. harness exec pnpm --silent --filter cli exec tsx src/index.ts",
+    "dev": "pnpm --silent --dir ../.. harness exec pnpm --silent --filter cli exec node --import tsx src/index.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "pnpm --silent --dir ../.. harness exec pnpm --silent --filter cli start:node",
     "start:node": "env NODE_ENV=production node --conditions=production dist/index.js",

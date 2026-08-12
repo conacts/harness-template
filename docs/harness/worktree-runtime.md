@@ -142,6 +142,10 @@ and resource derivation continue to come from the path or explicit
   production-style local paths in sequence, verify app/web canonical and direct
   health where applicable, prove their listeners reject a non-loopback
   interface, and require both process trees to release their ports.
+- `pnpm runtime:smoke:isolated`: run the same start, readiness, listener, and
+  teardown proof inside an explicitly isolated network namespace. It skips only
+  the host-LAN reachability assertion because that namespace has no LAN
+  interface; the ordinary loopback smoke retains that assertion.
 - `pnpm dev:smoke`: verify the already-running development services for the
   current worktree without starting, stopping, or cleaning up that process. In
   an HTTPS-opted-in worktree it waits briefly for the worktree-local Portless CA

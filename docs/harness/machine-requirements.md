@@ -59,6 +59,14 @@ pnpm signoff:setup --check
 pnpm dev
 ```
 
+The repository qualification contract also supports a stricter Linux agent
+sandbox with no mounted `/proc`, no pathname Unix sockets, and only loopback
+networking. TypeScript operator scripts use Node's `--import tsx` loader rather
+than the tsx CLI daemon, lint/signoff use standard Oxlint plus workspace
+TypeScript, and `pnpm runtime:smoke:isolated` skips only the impossible host-LAN
+probe. Do not solve qualification by mounting `/proc`, adding `SYS_ADMIN`, or
+weakening the agent sandbox.
+
 `pnpm bootstrap` is the DB-free, idempotent clean-checkout boundary. It installs
 frozen dependencies, restores pinned skills, prepares private root env, derives
 worktree runtime state, and builds before the database-backed steps begin.

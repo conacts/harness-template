@@ -71,7 +71,7 @@ describe("Vercel database migration build boundary", () => {
 
     expect(packageManifest.scripts.build).not.toContain("migrate-vercel-database")
     expect(packageManifest.scripts["db:migrate:vercel"]).toBe(
-      "tsx scripts/migrate-vercel-database.ts"
+      "node --import tsx scripts/migrate-vercel-database.ts"
     )
     expect(vercelConfiguration.buildCommand).toBe("pnpm build && pnpm db:migrate:vercel")
   })

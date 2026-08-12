@@ -10,7 +10,7 @@ const authPackageDirectory = resolve(dirname(fileURLToPath(import.meta.url)), ".
 const authTestingEntryUrl = pathToFileURL(
   resolve(authPackageDirectory, "src/testing/index.ts")
 ).href
-const tsxExecutable = resolve(authPackageDirectory, "node_modules/.bin/tsx")
+const tsxLoader = resolve(authPackageDirectory, "node_modules/tsx/dist/loader.mjs")
 
 describe("@repo/auth/testing import safety", () => {
   it("does not initialize database or Better Auth environment at static import time", () => {
@@ -31,9 +31,11 @@ describe("@repo/auth/testing import safety", () => {
       )
 
       const result = spawnSync(
-        tsxExecutable,
+        process.execPath,
         [
-          "-e",
+          "--import",
+          tsxLoader,
+          "--eval",
           `
 void import(${JSON.stringify(authTestingEntryUrl)}).then(
   (testing) => {

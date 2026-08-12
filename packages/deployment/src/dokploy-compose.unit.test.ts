@@ -267,7 +267,7 @@ describe("Dokploy deployment fixtures", () => {
       "deploy/dokploy/compose.yml config --quiet"
     )
     expect(scripts["deployment:compose:test"]).toBe(
-      "pnpm --dir packages/harness exec tsx ../../scripts/verify-dokploy-compose.ts"
+      "pnpm --dir packages/harness exec node --import tsx ../../scripts/verify-dokploy-compose.ts"
     )
   })
 })

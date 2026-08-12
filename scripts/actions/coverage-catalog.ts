@@ -152,7 +152,16 @@ function readCliCommandCatalog(): CliCommandCatalogEntry[] {
   const cliDirectory = fileURLToPath(new URL("../../apps/cli/", import.meta.url))
   const output = execFileSync(
     "pnpm",
-    ["--silent", "--dir", cliDirectory, "exec", "tsx", "src/command-catalog.ts"],
+    [
+      "--silent",
+      "--dir",
+      cliDirectory,
+      "exec",
+      "node",
+      "--import",
+      "tsx",
+      "src/command-catalog.ts",
+    ],
     {
       encoding: "utf8",
       maxBuffer: 1024 * 1024,

@@ -7,7 +7,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "db:generate": "drizzle-kit generate --config drizzle.config.ts",
-    "db:generate:updated-at": "tsx scripts/generate-updated-at-triggers.ts",
+    "db:generate:updated-at": "node --import tsx scripts/generate-updated-at-triggers.ts",
     "db:migrate": "drizzle-kit migrate --config drizzle.config.ts",
     "db:migrate:runtime": "node scripts/migrate.mjs",
     "db:studio": "sh -c 'exec drizzle-kit studio --config drizzle.config.ts --port \"${PORT:-${HARNESS_STUDIO_PORT:-3005}}\"'",
