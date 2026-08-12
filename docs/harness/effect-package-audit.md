@@ -71,7 +71,6 @@ The largest remaining gaps are cross-cutting:
 | `@repo/feature-flags` | N/A | Mostly Vercel Flags and toolbar setup. | Keep pure unless async flag providers are abstracted here. |
 | `@repo/harness` | A | Broad Effect adoption across CLI, setup, context, MCP, cleanup, doctor, and focused platform services/layers. | Keep new runtime IO behind platform services; split services only if the single platform file becomes hard to scan. |
 | `@repo/next-config` | N/A | Pure Next.js config composition. | No Effect target. |
-| `packages/observability` | N/A | Docs-only directory, not a workspace package. | No Effect target. |
 | `@repo/payments` | Deferred | Stripe env/client factory only. | Checkout, webhook, and customer operations should introduce `PaymentsService` with typed Stripe failures and idempotency rules. |
 | `@repo/queues` | B+ | Good Effect wrappers around Vercel Queue publishing and consuming; dispatch and polling config failures are now typed. | Add service/layer seams only if queue dependencies become more complex. |
 | `@repo/seo` | N/A | Pure metadata and JSON-LD helpers. | No Effect target. |
@@ -380,19 +379,6 @@ configuration.
 Targets:
 
 - No Effect target. Keep it pure and easy to import from Next config files.
-
-### `packages/observability`
-
-Grade: `N/A`
-
-Current depth: docs-only directory, not a workspace package.
-
-Targets:
-
-- No Effect target.
-- If observability grows code later, prefer small helpers that integrate with
-  Vercel Observability first. Add Effect only for structured logging, spans, or
-  telemetry services that are reused across runtime packages.
 
 ### `@repo/payments`
 

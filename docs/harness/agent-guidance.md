@@ -87,29 +87,29 @@ document for the change and the complete rule set that applies.
     or consumer behavior.
 31. `packages/feature-flags/README.md` before changing Vercel Flags,
     Flags Explorer, or toolbar behavior.
-32. `packages/observability/README.md` before adding custom observability code.
-33. `docs/harness/logger.md` before changing structured logging, local log
-    drains, or logger framework adapters.
-34. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
-35. `docs/harness/workflows.md` before changing workflow modules, workflow
+32. `docs/harness/logger.md` before changing structured logging, platform
+    observability ownership, local or remote log drains, or logger framework
+    adapters.
+33. `docs/harness/codex-mcp.md` before adding repo-scoped Codex MCP servers.
+34. `docs/harness/workflows.md` before changing workflow modules, workflow
     step IO, or workflow dependency services.
-36. `docs/harness/agent-automation.md` before changing cron, workflow, or
+35. `docs/harness/agent-automation.md` before changing cron, workflow, or
     scheduled agent behavior.
-37. `docs/automation/durable-handoffs.md` before running or changing unattended
+36. `docs/automation/durable-handoffs.md` before running or changing unattended
     builder, responder, blocker, publication, or handoff behavior.
     Read `docs/automation/review-progress.md` before changing reviewer input
     budgets, source/chunk coverage, cursor exhaustion, or progress markers.
-38. `docs/harness/linear.md` before creating, triaging, or automating Linear
+37. `docs/harness/linear.md` before creating, triaging, or automating Linear
     issues for this repository.
-39. `docs/harness/deployment-support-policy.md` before adding or expanding a
+38. `docs/harness/deployment-support-policy.md` before adding or expanding a
     deployment target or changing environment capability ownership. Read
     `docs/harness/deployment.md` before changing Vercel deployment, project
     linking, or provider environment setup.
     Read `docs/harness/cs-box-deployments.md` before changing the `cs-box`
     application trigger, Dokploy control plane, or its boundary with Codex
     delivery automation.
-40. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
-41. `docs/harness/effect.md` before introducing or migrating Effect-based
+39. `docs/harness/machine-requirements.md` when diagnosing local setup issues.
+40. `docs/harness/effect.md` before introducing or migrating Effect-based
     internals.
 
 ## Operating Rules
