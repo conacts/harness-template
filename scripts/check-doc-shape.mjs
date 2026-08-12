@@ -8,7 +8,6 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const readmePath = path.join(root, "README.md")
 const queuesDocPath = path.join(root, "docs/harness/queues.md")
 const workspaceRoots = ["apps", "packages"]
-const allowedDocOnlyShapeEntries = new Set(["packages/observability"])
 
 /** @param {string} workspaceRoot */
 function listWorkspaceDirectories(workspaceRoot) {
@@ -63,7 +62,7 @@ function findDuplicates(values) {
 }
 
 const workspaceShapeEntries = workspaceRoots.flatMap(listWorkspaceDirectories)
-const expectedShapeEntries = new Set([...workspaceShapeEntries, ...allowedDocOnlyShapeEntries])
+const expectedShapeEntries = new Set(workspaceShapeEntries)
 const documentedShapeEntries = collectDocumentedShapeEntries(readCurrentShapeSection())
 const documentedShapeEntrySet = new Set(documentedShapeEntries)
 /** @type {string[]} */
@@ -124,12 +123,6 @@ if (asyncInventory === undefined || asyncInventory.length === 0) {
     failures.push(
       "Async Side-Effect Inventory must distinguish Payments customer provisioning recovery from the providerless Checkout intent."
     )
-  }
-}
-
-for (const entry of allowedDocOnlyShapeEntries) {
-  if (!existsSync(path.join(root, entry))) {
-    failures.push(`README shape allowlist entry ${entry} does not exist.`)
   }
 }
 

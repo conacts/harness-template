@@ -1,7 +1,6 @@
 packages:
   - "apps/*"
   - "packages/*"
-  - "!packages/observability"
 overrides:
   js-yaml: 4.3.0
   next: 16.2.12

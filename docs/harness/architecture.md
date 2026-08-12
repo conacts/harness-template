@@ -610,10 +610,8 @@ The root TypeScript version-specifier difference is an intentional,
 specifier-scoped Sherif exception while TypeScript remains pinned at `5.9.3`.
 The workspace contract independently requires the root manifest to use exactly
 `5.9.3` and every workspace TypeScript declaration to use `^5.9.3`, so the
-Sherif exception cannot hide later workspace drift. The docs-only
-`packages/observability` directory is explicitly excluded from
-`pnpm-workspace.yaml`; new unmatched package directories remain visible to
-Sherif.
+Sherif exception cannot hide later workspace drift. New unmatched package
+directories remain visible to Sherif.
 
 Run `pnpm generators:check` after changing generator internals, registrations,
 or templates. The generator snapshot is a dry-run contract for prompt/action

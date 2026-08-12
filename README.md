@@ -91,7 +91,6 @@ before changing initiative, release, or terminal-path automation.
 - `packages/logger`: evlog-backed structured operational logging helpers,
   local drains, and framework adapters.
 - `packages/next-config`: shared Next.js configuration defaults.
-- `packages/observability`: repository stance for Vercel Observability.
 - `packages/payments`: Stripe env contract and server-side SDK helpers.
 - `packages/queues`: Vercel Queues event envelope, topic, publisher, and
   consumer helpers.

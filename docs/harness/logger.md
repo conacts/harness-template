@@ -29,6 +29,24 @@ headers, API keys, provider tokens, customer secrets, or full provider
 responses. Prefer IDs, counts, statuses, stable action names, and typed failure
 codes.
 
+## Platform Observability Ownership
+
+Vercel Observability is the default source of truth for deployment and platform
+telemetry in hosted environments, including deployment logs, function logs,
+performance data, traffic patterns, and the operational views in the Vercel
+dashboard. `packages/logger` owns structured application logs, local drains,
+and the opt-in PostHog Logs drain; it does not replace those platform views.
+
+Deployment log retention and external platform drains belong in provider and
+production configuration. Future alerting, incident response, escalation, and
+retention operations belong in deployment and production operating guidance,
+not in logger runtime behavior. The production checklist records those launch
+obligations.
+
+Do not reserve a package-shaped directory for possible future telemetry code.
+A shared observability package requires an explicit product or runtime need and
+must be created through the ordinary workspace path when that need exists.
+
 ## Configuration
 
 The logger package owns these optional variables:
